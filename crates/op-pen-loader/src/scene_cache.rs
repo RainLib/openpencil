@@ -32,9 +32,19 @@ pub use component_previews::ComponentPreviews;
 pub struct SceneBuildCache {
     last: Option<BuiltInputs>,
     canvas_text_measure: Option<Rc<CanvasTextMeasure>>,
+    #[cfg(target_os = "macos")]
+    browser_font_measure: BrowserFontMeasure,
     canvas_line_boxes: CanvasLineBoxes,
     canvas_stroke_geometry: CanvasStrokeGeometry,
     component_previews: ComponentPreviews,
+}
+
+#[cfg(target_os = "macos")]
+#[derive(Default)]
+struct BrowserFontMeasure {
+    fonts: op_editor_core::browser_fonts::BrowserFonts,
+    canvas: Option<Rc<CanvasTextMeasure>>,
+    layout: Option<Rc<dyn jian_core::layout::measure::MeasureBackend>>,
 }
 
 /// Every value `editor_state_to_active_page_layout_scene` reads off the
@@ -74,6 +84,35 @@ impl SceneBuildCache {
         self.invalidate();
     }
 
+    #[cfg(all(target_os = "macos", feature = "skia-measure"))]
+    pub fn set_browser_font_measurers(
+        &mut self,
+        fonts: &op_editor_core::browser_fonts::BrowserFonts,
+        build: impl FnOnce() -> Option<(Rc<CanvasTextMeasure>, jian_skia::SkiaMeasure)>,
+    ) -> bool {
+        if self.browser_font_measure.fonts.same_snapshot(fonts) {
+            return false;
+        }
+        let (canvas, layout) = match build() {
+            Some((canvas, layout)) => (
+                Some(canvas),
+                Some(
+                    Rc::new(crate::measure_cache::CachingMeasureBackend::new(Rc::new(
+                        layout,
+                    ))) as Rc<dyn jian_core::layout::measure::MeasureBackend>,
+                ),
+            ),
+            None => (None, None),
+        };
+        self.browser_font_measure = BrowserFontMeasure {
+            fonts: fonts.clone(),
+            canvas,
+            layout,
+        };
+        self.invalidate();
+        true
+    }
+
     /// Resolved Auto metrics for the same active scene the cache last built.
     pub fn canvas_line_boxes(&self) -> &CanvasLineBoxes {
         &self.canvas_line_boxes
@@ -109,10 +148,14 @@ impl SceneBuildCache {
         let normal_presentation = crate::editor_scene::normal_presentation(state);
         let professional_canvas =
             !normal_table_view && !state.editor_ui.preview.mode && !preserve_authored_geometry;
-        let canvas_text_measure = self
-            .canvas_text_measure
+        let canvas_measure = self.canvas_text_measure.as_deref();
+        #[cfg(target_os = "macos")]
+        let canvas_measure = self
+            .browser_font_measure
+            .canvas
             .as_deref()
-            .filter(|_| professional_canvas);
+            .or(canvas_measure);
+        let canvas_text_measure = canvas_measure.filter(|_| professional_canvas);
         // Resolves the active theme + transient fill/stroke ref caches + the
         // doc-defined variables — every non-doc input the builder consumes.
         // Proportional to variable count, not node count, so cheap to rebuild
@@ -165,6 +208,8 @@ impl SceneBuildCache {
             canvas_text_measure,
             &mut self.canvas_line_boxes,
             paint_roots,
+            #[cfg(target_os = "macos")]
+            self.browser_font_measure.layout.as_ref(),
         );
         self.canvas_stroke_geometry = if professional_canvas {
             CanvasStrokeGeometry::compile(
@@ -212,13 +257,20 @@ impl SceneBuildCache {
         let professional_canvas = !state.editor_ui.workspace.visible
             && !state.editor_ui.preview.mode
             && !state.editor_ui.preserve_authored_geometry;
+        let canvas_measure = self.canvas_text_measure.as_deref();
+        #[cfg(target_os = "macos")]
+        let canvas_measure = self
+            .browser_font_measure
+            .canvas
+            .as_deref()
+            .or(canvas_measure);
         let scene = crate::editor_scene::active_canvas_scene(
             state,
-            self.canvas_text_measure
-                .as_deref()
-                .filter(|_| professional_canvas),
+            canvas_measure.filter(|_| professional_canvas),
             &mut details.canvas_line_boxes,
             Some(roots),
+            #[cfg(target_os = "macos")]
+            self.browser_font_measure.layout.as_ref(),
         );
         if professional_canvas {
             details.canvas_stroke_geometry =

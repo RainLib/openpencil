@@ -26,18 +26,11 @@
 //!
 //!   - **Persisted** `variables` + `themes` → `EditorState.doc`
 //!     (`PenDocument::variables` / `PenDocument::themes`). They
-//!     serialize with the `.op` file. They are NOT duplicated on
-//!     `EditorState`.
+//!     serialize with the `.op` file.
 //!   - **Transient** `active_theme` selection + `fill_refs` /
 //!     `stroke_refs` resolution caches → `EditorState.ui.variables`
 //!     (`UiDraftState::variables`). They are rebuilt on load and
 //!     never serialized.
-//!
-//! ## Scope of this task (4.4)
-//!
-//! Types only. The mutator `impl`s (`translate_selected`,
-//! `delete_selected`, undo/redo push, …) are Task 4.5. A minimal
-//! constructor is provided so the type is usable + testable.
 
 use crate::chat_sessions::ChatSessions;
 use crate::codegen::CodegenState;
@@ -66,6 +59,9 @@ pub struct EditorState {
     pub(crate) document_provenance: crate::document_authority::DocumentProvenance,
     /// Render-only bindings for this document's relative image sources.
     pub project_images: crate::project_images::ProjectImages,
+    /// Validated Browser face bytes, retained with this tab (also before Save).
+    #[cfg(target_os = "macos")]
+    pub browser_fonts: crate::browser_fonts::BrowserFonts,
     /// Selected node id(s) + anchor. Page-scoped (the active page
     /// index lives on `ui`).
     pub selection: SelectionState,
@@ -156,6 +152,8 @@ impl EditorState {
             doc,
             document_provenance: Default::default(),
             project_images: Default::default(),
+            #[cfg(target_os = "macos")]
+            browser_fonts: Default::default(),
             selection: SelectionState::empty(),
             tool: Tool::default(),
             viewport: Viewport::IDENTITY,
@@ -214,6 +212,10 @@ impl EditorState {
             return;
         }
         self.project_images = Default::default();
+        #[cfg(target_os = "macos")]
+        {
+            self.browser_fonts = Default::default();
+        }
         self.components = ComponentLibrary::from_document(&doc);
         let old_doc = std::mem::replace(&mut self.doc, doc);
         jian_ops_schema::image_thumbs::activate_for_document(&self.doc);
@@ -405,7 +407,6 @@ fn empty_document() -> jian_ops_schema::PenDocument {
         conversion: None,
         motion: None,
         comments: None,
-        // A fresh empty document never opts into the responsive schema.
         responsive: None,
     }
 }

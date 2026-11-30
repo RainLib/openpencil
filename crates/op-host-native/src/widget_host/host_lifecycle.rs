@@ -25,21 +25,9 @@ impl WidgetHostNative {
         let layout_scene = op_pen_loader::editor_state_to_active_page_layout_scene(&editor_state);
         let last_chat_session_index = editor_state.chat.active_index();
         let mut scene_cache = op_pen_loader::SceneBuildCache::new();
-        let fonts = std::cell::OnceCell::new();
-        let wrap_fonts = RefCell::new(None);
-        scene_cache.set_canvas_text_measure(std::rc::Rc::new(move |request| {
-            let fonts = fonts.get_or_init(crate::backend::skia::canvas_font_resolver);
-            op_editor_ui::widgets::canvas_text_edit::measure_canvas_text(
-                request,
-                |run, family, size, weight, italic| {
-                    fonts.measure_text(run, size, Some(family), weight, italic)
-                },
-                |text, family, size| measure_canvas_line_box(fonts, text, family, size),
-                |text, family, size, width| {
-                    measure_canvas_emergency_ranges(fonts, &wrap_fonts, text, family, size, width)
-                },
-            )
-        }));
+        scene_cache.set_canvas_text_measure(canvas_text_measure(
+            crate::backend::skia::canvas_font_resolver,
+        ));
         Self {
             editor_state,
             layout_scene,
@@ -302,6 +290,26 @@ impl WidgetHostNative {
             .as_mut()
             .is_some_and(|preview| preview.pump(now_ms).needs_redraw)
     }
+}
+
+pub(super) fn canvas_text_measure(
+    build: impl Fn() -> jian_skia::FontResolver + 'static,
+) -> std::rc::Rc<op_pen_loader::CanvasTextMeasure> {
+    let fonts = std::cell::OnceCell::new();
+    let wrap_fonts = RefCell::new(None);
+    std::rc::Rc::new(move |request| {
+        let fonts = fonts.get_or_init(&build);
+        op_editor_ui::widgets::canvas_text_edit::measure_canvas_text(
+            request,
+            |run, family, size, weight, italic| {
+                fonts.measure_text(run, size, Some(family), weight, italic)
+            },
+            |text, family, size| measure_canvas_line_box(fonts, text, family, size),
+            |text, family, size, width| {
+                measure_canvas_emergency_ranges(fonts, &wrap_fonts, text, family, size, width)
+            },
+        )
+    })
 }
 
 fn measure_canvas_line_box(

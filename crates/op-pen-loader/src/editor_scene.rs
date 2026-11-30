@@ -120,7 +120,14 @@ fn full_scene(state: &op_editor_core::EditorState, paged: bool, full_content: bo
 pub fn editor_state_to_active_page_layout_scene(
     state: &op_editor_core::EditorState,
 ) -> LayoutScene {
-    active_canvas_scene(state, None, &mut CanvasLineBoxes::new(), None)
+    active_canvas_scene(
+        state,
+        None,
+        &mut CanvasLineBoxes::new(),
+        None,
+        #[cfg(target_os = "macos")]
+        None,
+    )
 }
 
 pub(crate) fn active_canvas_scene(
@@ -128,6 +135,7 @@ pub(crate) fn active_canvas_scene(
     canvas_text_measure: Option<&crate::CanvasTextMeasure>,
     canvas_line_boxes: &mut CanvasLineBoxes,
     draft_roots: Option<&[jian_ops_schema::node::PenNode]>,
+    #[cfg(target_os = "macos")] layout_measure: Option<&NativeLayoutMeasure>,
 ) -> LayoutScene {
     active_scene(
         state,
@@ -135,6 +143,8 @@ pub(crate) fn active_canvas_scene(
         normal_presentation(state),
         canvas_text_measure.map(|measure| (measure, canvas_line_boxes)),
         draft_roots,
+        #[cfg(target_os = "macos")]
+        layout_measure,
     )
 }
 pub fn editor_state_to_active_page_export_layout_scene(
@@ -154,7 +164,15 @@ pub fn editor_state_to_active_page_full_content_export_layout_scene(
 }
 
 fn active_export_scene(state: &op_editor_core::EditorState, full_content: bool) -> LayoutScene {
-    let scene = active_scene(state, true, full_content, None, None);
+    let scene = active_scene(
+        state,
+        true,
+        full_content,
+        None,
+        None,
+        #[cfg(target_os = "macos")]
+        None,
+    );
     if state.selection_count() == 1
         && state.selection.anchor.is_real()
         && scene
@@ -162,17 +180,30 @@ fn active_export_scene(state: &op_editor_core::EditorState, full_content: bool) 
             .is_some_and(|page| page.find(state.selection.anchor.as_str()).is_none())
     {
         // A specifically selected record remains exportable outside page one.
-        active_scene(state, false, full_content, None, None)
+        active_scene(
+            state,
+            false,
+            full_content,
+            None,
+            None,
+            #[cfg(target_os = "macos")]
+            None,
+        )
     } else {
         scene
     }
 }
+
+#[cfg(target_os = "macos")]
+type NativeLayoutMeasure = std::rc::Rc<dyn jian_core::layout::measure::MeasureBackend>;
+
 fn active_scene(
     state: &op_editor_core::EditorState,
     paged: bool,
     full_content: bool,
     canvas_text_measure: Option<(&crate::CanvasTextMeasure, &mut CanvasLineBoxes)>,
     draft_roots: Option<&[jian_ops_schema::node::PenNode]>,
+    #[cfg(target_os = "macos")] layout_measure: Option<&NativeLayoutMeasure>,
 ) -> LayoutScene {
     let (mut pages, active_page_index, roots): (
         Vec<ScenePage>,
@@ -275,7 +306,23 @@ fn active_scene(
         }));
         measurements
     });
-    let payload = match measurements.as_ref().filter(|sizes| !sizes.is_empty()) {
+    let measurements = measurements.as_ref().filter(|sizes| !sizes.is_empty());
+    #[cfg(target_os = "macos")]
+    let payload = match layout_measure {
+        Some(measure) if !state.editor_ui.preserve_authored_geometry => {
+            Some(crate::adapter::build_page_with_canvas_text(
+                &active_meta.id,
+                &active_meta.name,
+                prepared.as_ref(),
+                measure.clone(),
+                measurements,
+            ))
+        }
+        _ => None,
+    };
+    #[cfg(not(target_os = "macos"))]
+    let payload: Option<crate::payload::PagePayload> = None;
+    let payload = payload.unwrap_or_else(|| match measurements {
         Some(measurements) => crate::adapter::build_page_with_canvas_text(
             &active_meta.id,
             &active_meta.name,
@@ -290,7 +337,7 @@ fn active_scene(
             active_page_index,
             state.editor_ui.preserve_authored_geometry,
         ),
-    };
+    });
     let var_table = editor_state_var_table(state);
     pages[active_page_index].children = payload
         .children

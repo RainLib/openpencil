@@ -710,6 +710,12 @@ fn can_skip_unchanged_current_save(
 }
 
 fn can_copy_clean_bound_op(state: &EditorState, source: &Path, target: &Path) -> bool {
+    #[cfg(target_os = "macos")]
+    if !state.browser_fonts.is_empty() {
+        // A font-bearing copy must use this tab's captured bytes, not a
+        // potentially moved or externally modified source on disk.
+        return false;
+    }
     !state.is_dirty()
         && paths_provably_distinct(source, target)
         && source.is_file()

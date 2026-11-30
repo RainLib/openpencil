@@ -1,0 +1,338 @@
+//! Real R279 WebKit payload plus the Desktop save worker and a cold editor.
+
+use std::{
+    path::{Path, PathBuf},
+    process::Command,
+};
+
+use jian_ops_schema::node::{text::FontWeight, TextContent};
+use op_editor_core::{
+    browser_fonts::{self, BrowserFonts},
+    EditorCommand, Locale,
+};
+use op_host_native::{NativeBackend, NativeFrameBackend, WidgetHostNative};
+use op_host_services::doc_io::{
+    browser_fonts::has_missing_assets, load_desktop_editor_state_with_report,
+};
+use serde_json::Value;
+
+use super::*;
+use crate::save_session::{EnqueueOutcome, SaveSession};
+
+const FAMILY: &str = "OP R279 Fixture";
+const PICKED: &str = include_str!("../../../../docs/testing/r279-browser-fonts/picked.wire");
+const FULL: &str = include_str!("../../../../docs/testing/r279-browser-fonts/full.wire");
+const CHILD_ENV: &str = "OP_R280_PORTABILITY_CHILD";
+
+fn stage(wire: &str, assets: &mut BrowserFonts) -> (PenNode, usize, bool) {
+    let (fonts, snapshot) = wire.split_once('\n').unwrap();
+    let Converted::Editable {
+        mut frame, fonts, ..
+    } = convert_capture(CaptureData::Editable {
+        snapshot: snapshot.to_owned(),
+        fonts: fonts.to_owned(),
+    })
+    .unwrap()
+    else {
+        panic!("Browser capture must yield editable layers");
+    };
+    let outcome = fonts.stage(&mut frame, assets);
+    (frame, outcome.staged, outcome.incomplete)
+}
+
+fn staged_state() -> EditorState {
+    let mut state = EditorState::new();
+    state.doc.format_version = Some(jian_ops_schema::version::FORMAT_VERSION_CURRENT.to_owned());
+    let (frame, faces, incomplete) = stage(PICKED, &mut state.browser_fonts);
+    assert_eq!(faces, 2, "two aliases reuse one regular file");
+    assert!(!incomplete);
+    let (_, faces, incomplete) = stage(PICKED, &mut state.browser_fonts);
+    assert_eq!(faces, 2);
+    assert!(!incomplete);
+    assert_eq!(
+        state.browser_fonts.len(),
+        2,
+        "no duplicate copies on recapture"
+    );
+    let scene = op_pen_loader::editor_state_to_active_page_layout_scene(&state);
+    assert!(insert_editable(&mut state, &scene, frame).is_some());
+    assert!(state.is_dirty());
+    state
+}
+
+fn text_samples(state: &EditorState) -> [(NodeId, &str, &str); 2] {
+    let mut pending: Vec<_> = state.active_children().iter().collect();
+    let (mut regular, mut bold) = (None, None);
+    while let Some(node) = pending.pop() {
+        if let PenNode::Text(text) = node {
+            match &text.content {
+                TextContent::Plain(s) if s == "ABBA" => {
+                    assert_eq!(text.font_weight, Some(FontWeight::Number(400)));
+                    let stack = text.font_family.as_deref().unwrap();
+                    let (_, fallback) =
+                        browser_fonts::reference(stack).expect("regular asset alias");
+                    assert!(fallback.contains(r#""R279 Display Alias", sans-serif"#));
+                    regular = Some((NodeId::new(node.id_str()), s.as_str(), stack));
+                }
+                TextContent::Styled(runs) => {
+                    for run in runs.iter().filter(|run| run.font_weight == Some(700)) {
+                        let stack = run.font_family.as_deref().unwrap();
+                        assert!(
+                            browser_fonts::reference(stack).is_some(),
+                            "bold asset alias"
+                        );
+                        bold = Some((NodeId::new(node.id_str()), run.text.as_str(), stack));
+                    }
+                }
+                _ => {}
+            }
+        }
+        pending.extend(node.children().into_iter().flatten());
+    }
+    [
+        regular.expect("editable plain text"),
+        bold.expect("editable styled run"),
+    ]
+}
+
+fn paint(host: &mut WidgetHostNative, backend: &mut NativeBackend) {
+    let mut surface = skia_safe::surfaces::raster_n32_premul((900, 700)).unwrap();
+    let mut frame = NativeFrameBackend::new(backend, surface.canvas());
+    host.paint(&mut frame, 900.0, 700.0);
+}
+
+fn check_real_widths(host: &mut WidgetHostNative, backend: &mut NativeBackend, present: [bool; 2]) {
+    paint(host, backend);
+    for ((_, text, stack), (weight, present)) in text_samples(host.editor_state())
+        .into_iter()
+        .zip([400, 700].into_iter().zip(present))
+    {
+        let (id, fallback) = browser_fonts::reference(stack).unwrap();
+        let actual = backend.measure_text_family_styled(text, 28.0, stack, weight, false);
+        if present {
+            let bytes = host
+                .editor_state()
+                .browser_fonts
+                .iter()
+                .find(|(key, _)| *key == id)
+                .unwrap()
+                .1;
+            let reference = jian_skia::with_font_lock(|| {
+                let face = skia_safe::FontMgr::new()
+                    .new_from_data(bytes, None)
+                    .unwrap();
+                assert_eq!(face.family_name(), FAMILY);
+                assert_eq!(*face.font_style().weight(), i32::from(weight));
+                skia_safe::Font::new(&face, 28.0).measure_str(text, None).0
+            });
+            assert!(
+                (actual - reference).abs() < 0.1,
+                "{weight}: {actual} != real face {reference}"
+            );
+            let fallback = backend.measure_text_family_styled(text, 28.0, fallback, weight, false);
+            assert!(
+                (actual - fallback).abs() > 1.0,
+                "no synthesized or ambient face for {weight}"
+            );
+        } else {
+            let fallback = backend.measure_text_family_styled(text, 28.0, fallback, weight, false);
+            assert!(
+                (actual - fallback).abs() < 0.1,
+                "missing asset should explicitly fall back"
+            );
+        }
+    }
+}
+
+fn scratch() -> PathBuf {
+    let path = std::env::temp_dir().join(format!(
+        "op-r280-test-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir(&path).unwrap();
+    path
+}
+
+struct Scratch(PathBuf);
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn wire_path(path: &Path) -> Value {
+    serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+}
+
+#[test]
+fn browser_font_portability_saves_copies_and_reopens_in_fresh_profile() {
+    let root = Scratch(scratch());
+    let original = root.0.join("original.op");
+    let mut state = staged_state();
+    assert!(
+        std::fs::read_dir(&root.0).unwrap().next().is_none(),
+        "staging did not write a file"
+    );
+    let mut host = WidgetHostNative::new();
+    assert!(host.replace_editor_state(state.clone()));
+    let mut backend = NativeBackend::with_dpi(1.0);
+    check_real_widths(&mut host, &mut backend, [true, true]);
+    // No same-process bleed, even with the same authored aliases and a warmed backend.
+    assert!(host.replace_editor_state(EditorState::from_document(state.doc.clone())));
+    check_real_widths(&mut host, &mut backend, [false, false]);
+    let mut saves = SaveSession::new();
+    assert_eq!(
+        saves.enqueue(&state, 1, original.clone(), true, None),
+        EnqueueOutcome::Started
+    );
+    saves.wait_next().unwrap().result.unwrap();
+    let saved = wire_path(&original);
+    let table = &saved["browserFontAssets"];
+    assert_eq!(table["version"], 1);
+    assert_eq!(table["assets"].as_object().unwrap().len(), 2);
+    assert!(!saved.to_string().contains("__op_browser_font_"));
+
+    // A repeat write does not accumulate copies and does not touch the profile.
+    let _ = saves.enqueue(&state, 1, original.clone(), false, None);
+    saves.wait_next().unwrap().result.unwrap();
+    assert_eq!(saved, wire_path(&original));
+    assert_eq!(std::fs::read_dir(&root.0).unwrap().count(), 1);
+
+    state = load_desktop_editor_state_with_report(&original, Locale::EnUs)
+        .unwrap()
+        .state;
+    assert!(!state.is_dirty());
+    let pen_target = root.0.join("Not portable.pen");
+    assert!(op_host_services::doc_io::save_to_path(&state, &pen_target).is_err());
+    assert!(!pen_target.exists(), "unsupported targets are not written");
+    let moved = root.0.join("clean-location");
+    std::fs::create_dir(&moved).unwrap();
+    let save_as = moved.join("Save As.op");
+    let _ = saves.enqueue_clean_bound_op_save_as(
+        &state,
+        1,
+        original.clone(),
+        save_as.clone(),
+        true,
+        None,
+    );
+    saves.wait_next().unwrap().result.unwrap();
+    assert_eq!(*table, wire_path(&save_as)["browserFontAssets"]);
+    assert_eq!(
+        saved,
+        wire_path(&original),
+        "Save As must not modify its source"
+    );
+    let relocated = moved.join("Renamed copied file.op");
+    std::fs::copy(&save_as, &relocated).unwrap();
+    std::fs::remove_file(&save_as).unwrap();
+    std::fs::remove_file(&original).unwrap();
+    let mut broken = saved.clone();
+    let [(_, _, regular), _] = text_samples(&state);
+    let id = browser_fonts::reference(regular).unwrap().0;
+    broken["browserFontAssets"]["assets"]
+        .as_object_mut()
+        .unwrap()
+        .remove(id);
+    std::fs::write(
+        moved.join("Missing regular.op"),
+        serde_json::to_vec(&broken).unwrap(),
+    )
+    .unwrap();
+    broken.as_object_mut().unwrap().remove("browserFontAssets");
+    std::fs::write(
+        moved.join("No table.op"),
+        serde_json::to_vec(&broken).unwrap(),
+    )
+    .unwrap();
+
+    let output = Command::new(std::env::current_exe().unwrap())
+        .args(["browser_font_portability_cold_editor", "--nocapture"])
+        .env(CHILD_ENV, &moved)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "cold editor:\n{}\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(String::from_utf8_lossy(&output.stdout).contains("cold Browser font checks complete"));
+}
+
+#[test]
+fn browser_font_portability_cold_editor() {
+    let Some(root) = std::env::var_os(CHILD_ENV).map(PathBuf::from) else {
+        return;
+    };
+    let profile = root.join("new-profile");
+    op_config_store::configure_user_root(profile.clone()).unwrap();
+    assert!(std::fs::read_dir(&profile).unwrap().next().is_none());
+    assert!(!jian_skia::list_families()
+        .iter()
+        .any(|entry| entry.family == FAMILY));
+    let mut path = None;
+    let mut host = WidgetHostNative::new();
+    let mut backend = NativeBackend::with_dpi(1.0);
+    for (name, present) in [
+        ("Renamed copied file.op", [true, true]),
+        ("Missing regular.op", [false, true]),
+        ("No table.op", [false, false]),
+    ] {
+        assert!(crate::persistence::open_path(
+            &mut host,
+            root.join(name),
+            &mut path,
+            None
+        ));
+        assert_eq!(
+            has_missing_assets(host.editor_state()),
+            !present.into_iter().all(|value| value)
+        );
+        if !present[0] {
+            let toast = host
+                .editor_state()
+                .editor_ui
+                .editor_toast
+                .as_ref()
+                .expect("visible fallback warning");
+            assert!(toast.i18n_key.contains("Browser font assets are missing"));
+        }
+        check_real_widths(&mut host, &mut backend, present);
+    }
+    let id = text_samples(host.editor_state())[0].0.clone();
+    assert!(host.editor_state_mut().apply(EditorCommand::SetNodeText {
+        node_id: id,
+        text: "BABA".into()
+    }));
+    assert!(!profile.join("fonts").exists());
+    assert!(!jian_skia::list_families()
+        .iter()
+        .any(|entry| entry.family == FAMILY));
+    println!("cold Browser font checks complete");
+}
+
+#[test]
+fn browser_font_portability_full_capture_and_undo() {
+    let mut state = EditorState::new();
+    let (frame, faces, incomplete) = stage(FULL, &mut state.browser_fonts);
+    assert_eq!(faces, 5, "includes original synthetic WOFF and WOFF2");
+    assert!(incomplete, "opaque/CORS resources still report fallback");
+    let scene = op_pen_loader::editor_state_to_active_page_layout_scene(&state);
+    assert!(insert_editable(&mut state, &scene, frame).is_some());
+    let authored = state.doc.clone();
+    assert!(state.undo());
+    assert_eq!(
+        state.browser_fonts.len(),
+        5,
+        "undo does not lose unsaved bytes"
+    );
+    assert!(state.browser_fonts.referenced_in(&state.doc).is_empty());
+    assert!(state.redo());
+    assert_eq!(state.doc, authored);
+    assert_eq!(state.browser_fonts.referenced_in(&state.doc).len(), 5);
+}

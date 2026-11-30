@@ -37,6 +37,8 @@ use std::path::PathBuf;
 use op_editor_core::EditorState;
 
 pub mod atomic_file;
+#[cfg(target_os = "macos")]
+pub mod browser_fonts;
 mod canonical_save;
 mod clean_copy;
 #[cfg(test)]
@@ -67,8 +69,8 @@ pub use error::DocIoError;
 #[cfg(test)]
 use load::looks_like_legacy_doc_payload;
 pub use load::{
-    load_editor_state, load_editor_state_from_source, load_editor_state_with_report,
-    load_editor_state_without_thumbnails,
+    load_desktop_editor_state_with_report, load_editor_state, load_editor_state_from_source,
+    load_editor_state_with_report, load_editor_state_without_thumbnails,
 };
 pub use load_report::{DocumentLoadReport, LoadedEditorState};
 
@@ -92,12 +94,23 @@ pub fn sidecar_path(path: &std::path::Path) -> PathBuf {
 /// without a separate sidecar.
 pub fn save_to_path(state: &EditorState, path: &std::path::Path) -> Result<(), DocIoError> {
     let thumbnails = jian_ops_schema::image_thumbs::capture_snapshot();
-    save_document_with_thumbnails_to_path(
-        &state.doc,
-        op_pen_loader::EditorMeta::from_state(state),
-        &thumbnails,
-        path,
-    )
+    save_editor_state_with_thumbnails_to_path(state, &thumbnails, path)
+}
+
+pub fn save_editor_state_with_thumbnails_to_path(
+    state: &EditorState,
+    thumbnails: &jian_ops_schema::image_thumbs::ImageThumbSnapshot,
+    path: &std::path::Path,
+) -> Result<(), DocIoError> {
+    let meta = op_pen_loader::EditorMeta::from_state(state);
+    #[cfg(target_os = "macos")]
+    if !state.browser_fonts.is_empty() {
+        let fonts = state.browser_fonts.referenced_in(&state.doc);
+        if !fonts.is_empty() {
+            return save_with_browser_fonts(&state.doc, meta, thumbnails, &fonts, path);
+        }
+    }
+    save_document_with_thumbnails_to_path(&state.doc, meta, thumbnails, path)
 }
 
 /// Save WITHOUT capturing the process-global thumbnail registry.
@@ -148,12 +161,42 @@ pub fn save_snapshot_to_path(
     snapshot: &CanonicalSaveSnapshot,
     path: &std::path::Path,
 ) -> Result<(), DocIoError> {
+    #[cfg(target_os = "macos")]
+    if !snapshot.browser_fonts().is_empty() {
+        return save_with_browser_fonts(
+            snapshot.document(),
+            snapshot.editor_meta(),
+            snapshot.image_thumbnails(),
+            snapshot.browser_fonts(),
+            path,
+        );
+    }
     save_serializable_document_with_thumbnails_to_path(
         snapshot.document(),
         snapshot.editor_meta(),
         snapshot.image_thumbnails(),
         path,
     )
+}
+
+#[cfg(target_os = "macos")]
+fn save_with_browser_fonts<
+    D: serde::Serialize + jian_ops_schema::image_table::SaveImageOrder + ?Sized,
+>(
+    document: &D,
+    meta: op_pen_loader::EditorMeta,
+    thumbnails: &jian_ops_schema::image_thumbs::ImageThumbSnapshot,
+    fonts: &op_editor_core::browser_fonts::BrowserFonts,
+    path: &std::path::Path,
+) -> Result<(), DocIoError> {
+    if !browser_fonts::is_op(path) {
+        return Err(DocIoError::Serialize(
+            "Browser font assets require an .op file. Choose an .op filename to keep these fonts."
+                .to_owned(),
+        ));
+    }
+    let document = browser_fonts::DocumentWithFonts::new(document, fonts);
+    save_serializable_document_with_thumbnails_to_path(&document, meta, thumbnails, path)
 }
 
 /// Save a captured document and its matching thumbnail registry. Callers

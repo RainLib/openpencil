@@ -125,6 +125,8 @@ pub use adapter::{
     build_var_table, pen_document_to_payload, pen_document_to_payload_preserving_geometry,
     pen_document_to_payload_with_measure, root_authored_origin, root_available_size, LoadedDoc,
 };
+#[cfg(target_os = "macos")]
+pub use editor_meta::top_level_source_field;
 pub use editor_meta::{
     apply_editor_meta, apply_editor_meta_or_legacy_fallback, extract_editor_meta,
     extract_editor_meta_with_report, write_source_with_current_schema,

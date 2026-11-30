@@ -61,6 +61,21 @@ impl WidgetHostNative {
     /// paint pass both call this before reading `layout_scene`.
     pub(in crate::widget_host) fn refresh_layout_scene(&mut self) {
         self.sync_primary_gradient();
+        #[cfg(target_os = "macos")]
+        {
+            let fonts = &self.editor_state.browser_fonts;
+            self.editor_state_dirty |= self.scene_cache.set_browser_font_measurers(fonts, || {
+                use crate::backend::skia::{
+                    browser_font_manager, canvas_font_resolver_with_manager,
+                };
+                let manager = browser_font_manager(fonts)?;
+                let layout = jian_skia::SkiaMeasure::with_font_manager(manager.clone());
+                let canvas = super::host_lifecycle::canvas_text_measure(move || {
+                    canvas_font_resolver_with_manager(Some(manager.clone()))
+                });
+                Some((canvas, layout))
+            });
+        }
         // A runtime font import/removal advances the font-registry generation
         // without dirtying `editor_state`, so watch it directly — otherwise
         // the early-out below skips the rebuild and the open document keeps

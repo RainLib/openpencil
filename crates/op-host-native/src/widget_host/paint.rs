@@ -24,6 +24,8 @@ impl WidgetHostNative {
         viewport_width: f32,
         viewport_height: f32,
     ) {
+        #[cfg(target_os = "macos")]
+        frame.set_browser_fonts(&self.editor_state.browser_fonts);
         self.image_input_geometry = None;
         self.degraded_canvas_on_screen = false;
         let _shader_frame = op_editor_ui::shader_clock::begin_frame(self.now_ms);
