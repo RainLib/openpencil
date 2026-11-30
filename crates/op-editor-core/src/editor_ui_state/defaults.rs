@@ -64,7 +64,9 @@ impl Default for EditorUiState {
             #[cfg(not(target_arch = "wasm32"))]
             document_tabs: None,
             #[cfg(not(target_arch = "wasm32"))]
-            document_tab_page_start: None,
+            document_tab_scroll_x: 0.0,
+            #[cfg(not(target_arch = "wasm32"))]
+            document_tab_drag: None,
             reduced_motion: false,
             export_scale: 2.0,
             motion_export: Default::default(),

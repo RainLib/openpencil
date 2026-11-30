@@ -47,18 +47,13 @@ impl WidgetHostNative {
         // theme / locale / fullscreen / git / agent chip). Reuses the
         // click hit-test so paint + hover can never drift.
         {
-            use op_editor_ui::widgets::{TopBar, TOP_BAR_HEIGHT};
+            use op_editor_ui::widgets::TOP_BAR_HEIGHT;
             let tb_rect = Rect {
                 origin: Point2D::new(0.0, 0.0),
                 size: Point2D::new(self.last_viewport_w, TOP_BAR_HEIGHT),
             };
-            let top_bar = TopBar::for_editor(&self.editor_state);
-            let new_hover = (!chat_surface_owns_point)
-                .then(|| self.topbar_hit_test(&top_bar, tb_rect, Point2D::new(x, y)))
-                .flatten()
-                .map(op_editor_ui::widgets::editor_state_ext::topbar_button_hover);
-            let ui = &mut self.editor_state.editor_ui;
-            if ui.set_topbar_button_hover(new_hover, self.now_ms) {
+            let pointer = (!chat_surface_owns_point).then(|| Point2D::new(x, y));
+            if self.refresh_top_bar_button_hover(tb_rect, pointer) {
                 self.mark_dirty();
                 if chat_surface_owns_point {
                     ctx.upper_hover_changed = true;
@@ -68,6 +63,20 @@ impl WidgetHostNative {
             }
         }
         None
+    }
+
+    /// Re-probe a moving header under a stationary pointer without running
+    /// the canvas or panel cursor tiers. The window host owns the redraw.
+    pub fn refresh_top_bar_button_hover(&mut self, rect: Rect, pointer: Option<Point2D>) -> bool {
+        let new_hover = pointer
+            .and_then(|point| {
+                let top_bar = op_editor_ui::widgets::TopBar::for_editor(&self.editor_state);
+                self.topbar_hit_test(&top_bar, rect, point)
+            })
+            .map(op_editor_ui::widgets::editor_state_ext::topbar_button_hover);
+        self.editor_state
+            .editor_ui
+            .set_topbar_button_hover(new_hover, self.now_ms)
     }
 
     /// Resolve the chat panel once and apply every chat-owned hover write.

@@ -12,6 +12,8 @@ use crate::widgets::top_bar::*;
 use crate::widgets::top_bar_window_control::paint_window_control_dots;
 use crate::widgets::PaintCx;
 use crate::{Color, Point2D, Rect, TextLayout};
+#[cfg(not(target_arch = "wasm32"))]
+use op_editor_core::editor_ui_state::document_tabs::DocumentTabId;
 use op_editor_core::editor_ui_state::editor_chrome_motion::{ChromeControl, ChromeHover};
 use op_editor_core::{ThemeMode, TopBarButton as B};
 
@@ -182,66 +184,175 @@ impl TopBar {
         layout: &super::top_bar_document_tabs::DocumentTabsLayout<'_>,
         active_fill: Color,
     ) {
-        use super::top_bar_document_tabs::{caption, TITLE_PAD};
-        for tab in &layout.tabs {
-            let body = B::ActivateDocumentTab(tab.document.id);
-            let close = B::CloseDocumentTab(tab.document.id);
-            if tab.active {
-                cx.backend.fill_round_rect(tab.bounds, 7.0, active_fill);
-            }
-            let hovered = self.is_hovered(body) || self.is_pressed(body);
-            if hovered {
-                self.button_ink(cx, tab.activate, body);
-            }
-            let label = caption(&tab.document.title, tab.title.size.x, |text| {
-                text_metrics::measure_chrome(cx.backend, text, FILE_LABEL_SIZE)
-            });
-            cx.backend.save();
-            cx.backend.clip_rect(tab.title);
-            paint_label(
-                cx,
-                tab.title,
-                &label,
-                tab.title.origin.x,
-                FILE_LABEL_SIZE,
-                if tab.active || hovered {
-                    self.file_title_ink()
+        use super::top_bar_document_tabs::GAP;
+
+        let drag = self.document_tab_drag.and_then(|drag| {
+            let from = layout
+                .tabs
+                .iter()
+                .position(|tab| tab.document.id == drag.id)?;
+            Some((drag, from, layout.tabs[from].bounds.size.x + GAP))
+        });
+        cx.backend.save();
+        cx.backend.clip_rect(layout.viewport);
+        for (index, tab) in layout.tabs.iter().enumerate() {
+            let shift = if let Some((drag, from, width)) = drag {
+                if index == from {
+                    continue; // Paint the floating tab above its neighbors.
+                } else if from < index && index <= drag.target_index {
+                    -width
+                } else if drag.target_index <= index && index < from {
+                    width
                 } else {
-                    self.file_status_ink()
-                },
+                    0.0
+                }
+            } else {
+                if let Some(prev) = index.checked_sub(1).map(|i| &layout.tabs[i]) {
+                    if !tab.active
+                        && !prev.active
+                        && !self.document_tab_hovered(tab.document.id)
+                        && !self.document_tab_hovered(prev.document.id)
+                    {
+                        cx.backend.fill_rect(
+                            Rect::xywh(
+                                tab.bounds.origin.x - 1.5,
+                                tab.bounds.origin.y + 6.0,
+                                1.0,
+                                16.0,
+                            ),
+                            self.theme.border,
+                        );
+                    }
+                }
+                0.0
+            };
+            self.paint_document_tab(cx, tab, layout.viewport, shift, active_fill, false);
+        }
+        if let Some((drag, from, _)) = drag {
+            self.paint_document_tab(
+                cx,
+                &layout.tabs[from],
+                layout.viewport,
+                drag.delta_x,
+                active_fill,
+                true,
             );
-            cx.backend.restore();
-            if tab.document.edited {
-                let center_y = tab.bounds.origin.y + tab.bounds.size.y / 2.0;
-                cx.backend.fill_round_rect(
-                    Rect::xywh(tab.bounds.origin.x + TITLE_PAD, center_y - 2.0, 4.0, 4.0),
-                    2.0,
-                    self.theme.primary,
-                );
-            }
-            let ink = self.button_ink(cx, tab.close, close);
+        }
+        cx.backend.restore();
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn document_tab_hovered(&self, id: DocumentTabId) -> bool {
+        [B::ActivateDocumentTab(id), B::CloseDocumentTab(id)]
+            .into_iter()
+            .any(|button| self.is_hovered(button) || self.is_pressed(button))
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn paint_document_tab(
+        &self,
+        cx: &mut PaintCx<'_>,
+        tab: &super::top_bar_document_tabs::PlacedDocumentTab<'_>,
+        viewport: Rect,
+        shift: f32,
+        active_fill: Color,
+        floating: bool,
+    ) {
+        use super::top_bar_document_tabs::caption;
+        let left = tab.bounds.origin.x + shift;
+        if left + tab.bounds.size.x <= viewport.origin.x
+            || left >= viewport.origin.x + viewport.size.x
+        {
+            return;
+        }
+        cx.backend.save();
+        if shift != 0.0 {
+            cx.backend.translate(Point2D::new(shift, 0.0));
+        }
+        let id = tab.document.id;
+        let body = B::ActivateDocumentTab(id);
+        let close = B::CloseDocumentTab(id);
+        let focused = self
+            .chrome_motion
+            .keyboard_focus
+            .and_then(|focus| match focus {
+                ChromeControl::TopBar(focused) if focused == body || focused == close => {
+                    Some(focused)
+                }
+                _ => None,
+            });
+        let hovered = self.document_tab_hovered(id);
+        if tab.active || floating {
+            cx.backend.fill_round_rect(tab.bounds, 14.0, active_fill);
+        } else if hovered {
+            cx.backend
+                .fill_round_rect(tab.bounds, 14.0, self.theme.button_hover);
+        }
+        let ink = if tab.active || hovered {
+            self.file_title_ink()
+        } else {
+            self.file_status_ink()
+        };
+        let mark = Rect::xywh(
+            tab.bounds.origin.x + 2.0,
+            tab.bounds.origin.y,
+            24.0,
+            tab.bounds.size.y,
+        );
+        draw_icon(
+            cx.backend,
+            Icon::FileText,
+            icon_origin(mark, 13.0),
+            13.0,
+            ink,
+            1.35,
+        );
+        let label = caption(&tab.document.title, tab.title.size.x, |text| {
+            text_metrics::measure_chrome(cx.backend, text, FILE_LABEL_SIZE)
+        });
+        cx.backend.save();
+        cx.backend.clip_rect(tab.title);
+        paint_label(
+            cx,
+            tab.title,
+            &label,
+            tab.title.origin.x,
+            FILE_LABEL_SIZE,
+            ink,
+        );
+        cx.backend.restore();
+        let close_bounds = tab.close_icon_bounds;
+        if (hovered || focused.is_some()) && !floating {
+            let ink = self.button_ink(cx, close_bounds, close);
             draw_icon(
                 cx.backend,
                 Icon::Close,
-                icon_origin(tab.close, 12.0),
+                icon_origin(close_bounds, 12.0),
                 12.0,
                 ink,
                 1.4,
             );
-            for (button, bounds) in [(body, tab.activate), (close, tab.close)] {
-                if self.chrome_motion.keyboard_focus == Some(ChromeControl::TopBar(button)) {
-                    crate::workspace_accessibility::paint_focus(
-                        cx.backend,
-                        bounds,
-                        6.0,
-                        &self.theme,
-                    );
-                }
-            }
+        } else if tab.document.edited {
+            let center = close_bounds.origin + close_bounds.size * 0.5;
+            cx.backend.fill_round_rect(
+                Rect::xywh(center.x - 2.0, center.y - 2.0, 4.0, 4.0),
+                2.0,
+                self.theme.primary,
+            );
         }
-        if let Some((bounds, _)) = layout.overflow {
-            self.paint_action(cx, bounds, B::MoreDocumentTabs, Icon::ChevronRight);
+        if let Some(focus) = focused {
+            crate::workspace_accessibility::paint_focus(
+                cx.backend,
+                if focus == close {
+                    close_bounds
+                } else {
+                    tab.bounds
+                },
+                14.0,
+                &self.theme,
+            );
         }
+        cx.backend.restore();
     }
 
     fn paint_command_action(&self, cx: &mut PaintCx<'_>, button: B, rect: Rect, line: Color) {

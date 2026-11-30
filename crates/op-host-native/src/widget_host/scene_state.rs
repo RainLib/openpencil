@@ -371,7 +371,7 @@ impl WidgetHostNative {
     /// serialize, reframe, or reset its undo stack to park it.
     pub fn exchange_document_tab_state(
         &mut self,
-        state: Box<op_editor_core::EditorState>,
+        mut state: Box<op_editor_core::EditorState>,
     ) -> Result<Box<op_editor_core::EditorState>, Box<op_editor_core::EditorState>> {
         if !self.gate_document_tab_exchange() {
             return Err(state);
@@ -383,6 +383,8 @@ impl WidgetHostNative {
         self.canvas_drop_index = None;
         self.last_hover_probe = None;
         self.interaction_hot_until_ms = 0;
+        // Tab scroll is a property of the window, not of the parked canvas.
+        state.editor_ui.document_tab_scroll_x = self.editor_state.editor_ui.document_tab_scroll_x;
         let previous = self.swap_live_editor_state(*state);
         self.force_rotate_layer_panel_owner();
         self.arm_missing_fonts_detection();

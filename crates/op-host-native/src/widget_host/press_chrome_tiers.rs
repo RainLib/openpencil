@@ -167,11 +167,7 @@ impl WidgetHostNative {
             #[cfg(not(target_arch = "wasm32"))]
             if matches!(
                 hit,
-                TopBarHit::ActivateDocumentTab(_)
-                    | TopBarHit::CloseDocumentTab(_)
-                    | TopBarHit::MoreDocumentTabs(
-                        op_editor_ui::widgets::top_bar::DocumentTabOverflow::Activate(_)
-                    )
+                TopBarHit::ActivateDocumentTab(_) | TopBarHit::CloseDocumentTab(_)
             ) {
                 self.blur_text_inputs_on_blank_press();
             }

@@ -42,7 +42,13 @@ fn host() -> WidgetHostNative {
 fn press(host: &mut WidgetHostNative, button: B, width: f32) {
     let top = top_bar_rect(width);
     let bar = TopBar::for_editor(host.editor_state());
-    let rect = bar.button_rect(top, button).expect("visible control");
+    if let Some(offset) = bar.document_tab_button_scroll_target(top, button) {
+        host.editor_state_mut().editor_ui.document_tab_scroll_x = offset;
+    }
+    let bar = TopBar::for_editor(host.editor_state());
+    let rect = bar
+        .button_rect(top, button)
+        .unwrap_or_else(|| panic!("{button:?} is not visible at {width}"));
     let p = rect.origin + rect.size * 0.5;
     assert!(!host.workspace_titlebar_drag_at(top, p));
     assert!(host.apply_press(p.x, p.y, width, H));
@@ -89,7 +95,7 @@ fn document_tabs_physical_press_queues_activate_close_and_real_new() {
 #[test]
 fn document_tabs_a11y_uses_real_ids_full_titles_and_distinct_close_targets() {
     let mut host = host();
-    let tree = host.accessibility_tree_update(820.0, H);
+    let tree = host.accessibility_tree_update(1280.0, H);
     let (active_id, active) = node(&tree, B::ActivateDocumentTab(A));
     let (inactive_id, inactive) = node(&tree, B::ActivateDocumentTab(B_ID));
     let (close_id, close) = node(&tree, B::CloseDocumentTab(B_ID));
@@ -107,7 +113,7 @@ fn document_tabs_a11y_uses_real_ids_full_titles_and_distinct_close_targets() {
         .nodes
         .iter()
         .any(|(_, n)| n.role() == Role::TabList && n.children().contains(&active_id)));
-    let top = top_bar_rect(820.0);
+    let top = top_bar_rect(1280.0);
     let bar = TopBar::for_editor(host.editor_state());
     let rect = bar.button_rect(top, B::CloseDocumentTab(B_ID)).unwrap();
     let bounds = close.bounds().unwrap();
@@ -125,7 +131,7 @@ fn document_tabs_a11y_uses_real_ids_full_titles_and_distinct_close_targets() {
 
     assert!(host.apply_a11y_action(inactive_id.0, true));
     assert_eq!(take(&mut host), None);
-    assert_eq!(host.accessibility_tree_update(820.0, H).focus, inactive_id);
+    assert_eq!(host.accessibility_tree_update(1280.0, H).focus, inactive_id);
     assert!(host.apply_a11y_action(inactive_id.0, false));
     assert_eq!(take(&mut host), Some(FileAction::ActivateDocumentTab(B_ID)));
     assert!(host.apply_a11y_action(close_id.0, false));
@@ -159,47 +165,35 @@ fn document_tabs_a11y_uses_real_ids_full_titles_and_distinct_close_targets() {
 }
 
 #[test]
-fn document_tabs_overflow_is_a_real_semantic_and_pointer_control() {
+fn document_tabs_a11y_focus_reveals_an_offscreen_tab_without_switching() {
     let mut host = host();
-    let w = 760.0;
+    let w = 640.0;
+    let far = DocumentTabId(42);
     host.editor_state_mut()
         .editor_ui
         .document_tabs
         .as_mut()
         .unwrap()
         .tabs
-        .extend((0..12).map(|id| DocumentTab {
-            id: DocumentTabId(id),
-            title: format!("draft {id}.op"),
+        .push(DocumentTab {
+            id: far,
+            title: "Far draft.op".into(),
             edited: false,
-        }));
+        });
     let tree = host.accessibility_tree_update(w, H);
-    let (arrow, _) = node(&tree, B::MoreDocumentTabs);
-    let (active, _) = node(&tree, B::ActivateDocumentTab(A));
-    press(&mut host, B::MoreDocumentTabs, w);
-    let first_offset = host.editor_state().editor_ui.document_tab_page_start;
-    assert!(first_offset.is_some());
+    let (id, hidden) = node(&tree, B::ActivateDocumentTab(far));
+    let bounds = hidden.bounds().unwrap();
+    assert_eq!(bounds.x0, bounds.x1);
+    assert_eq!(hidden.is_selected(), Some(false));
+    assert!(host.apply_a11y_action(id.0, true));
     assert_eq!(take(&mut host), None);
-    assert!(host.apply_a11y_action(arrow.0, false));
-    let ui = &host.editor_state().editor_ui;
-    assert_ne!(ui.document_tab_page_start, first_offset);
-    assert_eq!(ui.document_tabs.as_ref().unwrap().active, A);
-    assert_eq!(take(&mut host), None);
+    assert!(host.editor_state().editor_ui.document_tab_scroll_x > 100.0);
     let tree = host.accessibility_tree_update(w, H);
-    assert_eq!(node(&tree, B::ActivateDocumentTab(A)).0, active);
-}
-
-#[test]
-fn document_tabs_single_slot_overflow_activates_the_next_document() {
-    let mut host = host();
-    let w = 640.0;
-    let tree = host.accessibility_tree_update(w, H);
-    let (arrow, next) = node(&tree, B::MoreDocumentTabs);
-    assert_eq!(next.label(), Some("Switch to next document"));
-    assert!(host.apply_a11y_action(arrow.0, false));
-    assert_eq!(take(&mut host), Some(FileAction::ActivateDocumentTab(B_ID)));
-    press(&mut host, B::MoreDocumentTabs, w);
-    assert_eq!(take(&mut host), Some(FileAction::ActivateDocumentTab(B_ID)));
+    let bounds = node(&tree, B::ActivateDocumentTab(far)).1.bounds().unwrap();
+    assert!(bounds.x1 > bounds.x0);
+    assert_eq!(tree.focus, id);
+    assert!(host.apply_a11y_action(id.0, false));
+    assert_eq!(take(&mut host), Some(FileAction::ActivateDocumentTab(far)));
 }
 
 #[test]

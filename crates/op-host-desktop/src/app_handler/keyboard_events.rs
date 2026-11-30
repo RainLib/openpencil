@@ -62,6 +62,13 @@ impl DesktopApp {
     }
 
     pub(super) fn on_key_pressed(&mut self, logical_key: &Key, text: Option<&str>, repeat: bool) {
+        if !repeat
+            && *logical_key == Key::Named(NamedKey::Escape)
+            && self.cancel_document_tab_drag()
+        {
+            self.request_redraw(true);
+            return;
+        }
         if self.host.linked_library_locate_owns_input() {
             if !repeat {
                 self.handle_key_pressed(logical_key, text);

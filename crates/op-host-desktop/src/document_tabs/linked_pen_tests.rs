@@ -122,6 +122,13 @@ fn component_rail_inserts_pointed_library_refs_and_saves_them_without_copying_so
         .iter()
         .find(|(_, node)| node.description() == Some("v:card"))
         .expect("the Components tab lists the bound source");
+    assert!(app.host.apply_a11y_action(v.0, false));
+    let placed_v = app.host.editor_state().selection.anchor.clone();
+    assert_eq!(rgb(&mut app, placed_v.as_str()), [0xDD, 0xEE, 0xFF]);
+
+    // The palette adds a Create component row once the inserted reference
+    // is selected. Use the new card bounds, not the pre-insert AX snapshot.
+    let tree = app.host.accessibility_tree_update(W, H);
     let alt = &tree
         .nodes
         .iter()
@@ -129,9 +136,6 @@ fn component_rail_inserts_pointed_library_refs_and_saves_them_without_copying_so
         .expect("the similarly named source keeps its own target")
         .1;
     let alt = alt.bounds().unwrap();
-    assert!(app.host.apply_a11y_action(v.0, false));
-    let placed_v = app.host.editor_state().selection.anchor.clone();
-    assert_eq!(rgb(&mut app, placed_v.as_str()), [0xDD, 0xEE, 0xFF]);
 
     let origin = Point2D::new(
         ((alt.x0 + alt.x1) * 0.5) as f32,
@@ -141,6 +145,7 @@ fn component_rail_inserts_pointed_library_refs_and_saves_them_without_copying_so
     let drop = drop_zone.origin + drop_zone.size * 0.55;
     let center = geometry::canvas_doc_point(app.host.editor_state(), drop.x, drop.y, W, H).unwrap();
     assert!(app.host.apply_press(origin.x, origin.y, W, H));
+    assert!(app.host.component_placement_captured());
     assert!(app.host.apply_cursor_move(drop.x, drop.y));
     assert!(app.host.apply_release_with_viewport(W, H));
     let state = app.host.editor_state();

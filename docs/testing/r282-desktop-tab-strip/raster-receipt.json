@@ -1,0 +1,55 @@
+{
+  "samples": [
+    {
+      "viewport": [
+        1280,
+        1130
+      ],
+      "dpr": 2,
+      "initialWarmup": {
+        "total": 71309,
+        "inclusiveDeviceBounds": [
+          38,
+          39,
+          2483,
+          2211
+        ],
+        "belowCapsules": 59041
+      },
+      "scroll": {
+        "total": 23578,
+        "inclusiveDeviceBounds": [
+          586,
+          24,
+          1887,
+          79
+        ],
+        "belowCapsules": 0
+      },
+      "scrolledPngSha256": "6288612cb795038faa05f3db44eec4b7594a7ad8932f6f3b6c0d79a2bf54e947"
+    },
+    {
+      "viewport": [
+        820,
+        760
+      ],
+      "dpr": 2,
+      "initialWarmup": {
+        "total": 0,
+        "inclusiveDeviceBounds": null,
+        "belowCapsules": 0
+      },
+      "scroll": {
+        "total": 13520,
+        "inclusiveDeviceBounds": [
+          512,
+          24,
+          967,
+          79
+        ],
+        "belowCapsules": 0
+      },
+      "scrolledPngSha256": "5eadf6db745d23a5fdf1a7d41da3fea12381ad47cbdb4558ea286bbd863833a8"
+    }
+  ]
+}

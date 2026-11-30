@@ -368,7 +368,6 @@ impl TopBar {
             button,
             B::ActivateDocumentTab(_)
                 | B::CloseDocumentTab(_)
-                | B::MoreDocumentTabs
                 | B::FileTitle
                 | B::NewFile
                 | B::ToggleGitPanel
@@ -393,9 +392,7 @@ impl TopBar {
             }
             B::ToggleGitPanel => self.title_layout(top, &mut measure).git_rect?,
             #[cfg(not(target_arch = "wasm32"))]
-            B::ActivateDocumentTab(_) | B::CloseDocumentTab(_) | B::MoreDocumentTabs => {
-                return None;
-            }
+            B::ActivateDocumentTab(_) | B::CloseDocumentTab(_) => return None,
             B::OpenAgentSettings => {
                 let text_w = self
                     .chip_text_w

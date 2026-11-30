@@ -72,8 +72,6 @@ pub fn tooltip_for(ui: &EditorUiState, button: TopBarButton) -> TopBarTooltip {
         TopBarButton::ActivateDocumentTab(_) => (translate(ui, "topbar.documentTabs"), None),
         #[cfg(not(target_arch = "wasm32"))]
         TopBarButton::CloseDocumentTab(_) => (translate(ui, "common.close"), None),
-        #[cfg(not(target_arch = "wasm32"))]
-        TopBarButton::MoreDocumentTabs => (translate(ui, "topbar.moreDocumentTabs"), None),
         TopBarButton::NewFile => (translate(ui, "fileMenu.newFile"), None),
         TopBarButton::ToggleTheme => (
             // The glyph shows the destination, so the label must too: a
@@ -150,9 +148,9 @@ pub fn suppressed(ui: &EditorUiState, button: TopBarButton) -> bool {
         TopBarButton::ToggleGitPanel => ui.git_panel.open,
         TopBarButton::OpenAccount => ui.account_menu_open,
         #[cfg(not(target_arch = "wasm32"))]
-        TopBarButton::ActivateDocumentTab(_)
-        | TopBarButton::CloseDocumentTab(_)
-        | TopBarButton::MoreDocumentTabs => ui.home.dashboard.interactive(),
+        TopBarButton::ActivateDocumentTab(_) | TopBarButton::CloseDocumentTab(_) => {
+            ui.home.dashboard.interactive()
+        }
         // Sidebar / theme / fullscreen / preview act immediately — they
         // open no surface that could cover or repeat the tooltip.
         TopBarButton::ToggleSidebar
@@ -270,11 +268,6 @@ fn paint_button(
             .find(|tab| tab.id == id)?
             .title
             .as_str(),
-        #[cfg(not(target_arch = "wasm32"))]
-        TopBarButton::MoreDocumentTabs => {
-            let (_, action) = top_bar.document_tabs_layout(top_bar_rect)?.overflow?;
-            translate(ui, action.label_key())
-        }
         _ => label,
     };
     if label.is_empty() {

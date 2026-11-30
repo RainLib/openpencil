@@ -7,30 +7,22 @@ use accesskit::{Action, Node, NodeId, Role, TreeUpdate};
 use op_editor_core::editor_ui_state::{document_tabs::DocumentTabId, EditorUiState};
 
 const BASE: u64 = 0x000E_0000_0000_0000;
-const MORE: u64 = BASE + (1 << 33);
-const TAB_LIST: u64 = MORE + 1;
+const TAB_LIST: u64 = BASE + (1 << 33) + 1;
 
 pub(super) fn owns(button: B) -> bool {
-    matches!(
-        button,
-        B::ActivateDocumentTab(_) | B::CloseDocumentTab(_) | B::MoreDocumentTabs
-    )
+    matches!(button, B::ActivateDocumentTab(_) | B::CloseDocumentTab(_))
 }
 
 pub(super) fn id(button: B) -> u64 {
     match button {
         B::ActivateDocumentTab(id) => BASE + u64::from(id.0) * 2,
         B::CloseDocumentTab(id) => BASE + u64::from(id.0) * 2 + 1,
-        B::MoreDocumentTabs => MORE,
         _ => unreachable!("not a document tab control"),
     }
 }
 
 pub(super) fn button_for_id(id: u64) -> Option<B> {
-    if id == MORE {
-        return Some(B::MoreDocumentTabs);
-    }
-    if !(BASE..MORE).contains(&id) {
+    if !(BASE..BASE + (1 << 33)).contains(&id) {
         return None;
     }
     let offset = id - BASE;
@@ -64,13 +56,6 @@ pub(super) fn append_controls(
             ChromeControl::TopBar(B::CloseDocumentTab(tab.document.id)),
             tab.close,
             format!("{} {}", translate(ui, "common.close"), tab.document.title),
-        ));
-    }
-    if let Some((rect, action)) = layout.overflow {
-        buttons.push(ChromeButton::new(
-            ChromeControl::TopBar(B::MoreDocumentTabs),
-            rect,
-            translate(ui, action.label_key()),
         ));
     }
 }

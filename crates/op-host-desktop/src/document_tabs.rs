@@ -7,6 +7,7 @@ use op_editor_core::editor_ui_state::document_tabs::{
     DocumentTab, DocumentTabId, DocumentTabStrip,
 };
 use op_editor_core::{EditorState, FileAction};
+use op_editor_ui::widgets::top_bar::DocumentTabDrag;
 use op_host_services::doc_io::linked_pen::{LinkedPenSession, LinkedPenSessionError};
 use op_host_services::doc_io::{preserve_app_preferences, set_file_name_display, ErrorKind};
 
@@ -22,6 +23,11 @@ mod bundled_library;
 mod linked_library_picker;
 #[path = "document_tabs/linked_pen.rs"]
 mod linked_pen;
+#[path = "document_tabs/strip_input.rs"]
+mod strip_input;
+#[cfg(test)]
+#[path = "document_tabs/strip_input_tests.rs"]
+mod strip_input_tests;
 
 struct ParkedDocument {
     state: Box<EditorState>,
@@ -64,6 +70,8 @@ pub(crate) struct DesktopDocumentTabs {
     active: Option<DocumentTabId>,
     next_id: u32,
     link_picker: linked_library_picker::LinkPicker,
+    drag: Option<DocumentTabDrag>,
+    middle_pressed: Option<DocumentTabId>,
 }
 
 impl DesktopDocumentTabs {
@@ -73,6 +81,8 @@ impl DesktopDocumentTabs {
             active: None,
             next_id: 1,
             link_picker: Default::default(),
+            drag: None,
+            middle_pressed: None,
         };
         if has_document {
             tabs.add_active();
@@ -146,6 +156,8 @@ fn file_title(state: &EditorState, locale: op_i18n::Locale) -> &str {
 fn clear_departed_chrome(state: &mut EditorState) {
     let ui = &mut state.editor_ui;
     ui.document_tabs = None;
+    ui.document_tab_scroll_x = 0.0;
+    ui.document_tab_drag = None;
     ui.home.hide();
     ui.left_assets.cancel_component_placement();
     ui.left_assets.set_link_picker(None);
@@ -191,6 +203,7 @@ impl DesktopApp {
         let path = self.current_path.as_deref();
         let locale = state.editor_ui.locale;
         let old = &state.editor_ui.document_tabs;
+        let active_changed = active != old.as_ref().map(|strip| strip.active);
         if let Some(active) = active {
             if old.as_ref().is_some_and(|old| {
                 old.active == active
@@ -218,9 +231,14 @@ impl DesktopApp {
             self.host.editor_state_mut().editor_ui.document_tabs =
                 Some(DocumentTabStrip { active, tabs });
         } else if old.is_some() {
-            self.host.editor_state_mut().editor_ui.document_tabs = None;
+            let ui = &mut self.host.editor_state_mut().editor_ui;
+            ui.document_tabs = None;
+            ui.document_tab_scroll_x = 0.0;
         } else {
             return;
+        }
+        if let Some(id) = active.filter(|_| active_changed) {
+            self.reveal_document_tab(id);
         }
         self.redraw_dirty = true;
     }

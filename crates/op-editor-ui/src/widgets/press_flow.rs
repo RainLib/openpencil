@@ -451,9 +451,7 @@ pub fn apply_shared_top_bar_hit(
         }
         TopBarHit::FileTitle => TopBarPress::Handled,
         #[cfg(not(target_arch = "wasm32"))]
-        TopBarHit::ActivateDocumentTab(_)
-        | TopBarHit::CloseDocumentTab(_)
-        | TopBarHit::MoreDocumentTabs(_) => {
+        TopBarHit::ActivateDocumentTab(_) | TopBarHit::CloseDocumentTab(_) => {
             super::top_bar_document_tabs::apply_hit(&mut state.editor_ui, hit);
             TopBarPress::Handled
         }

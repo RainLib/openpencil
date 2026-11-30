@@ -167,6 +167,19 @@ pub trait NavigationHost {
         self.navigation_blur();
         let state = self.navigation_state();
         state.editor_ui.editor_chrome_motion.keyboard_focus = Some(control);
+        #[cfg(not(target_arch = "wasm32"))]
+        if let ChromeControl::TopBar(
+            button @ (op_editor_core::TopBarButton::ActivateDocumentTab(_)
+            | op_editor_core::TopBarButton::CloseDocumentTab(_)),
+        ) = control
+        {
+            let bar = super::TopBar::for_editor(state);
+            if let Some(offset) = bar
+                .document_tab_button_scroll_target(super::editor_workspace::top_bar_rect(w), button)
+            {
+                state.editor_ui.document_tab_scroll_x = offset;
+            }
+        }
         if !is_focus {
             match control {
                 ChromeControl::Play => return self.navigation_play(),
@@ -180,18 +193,6 @@ pub trait NavigationHost {
                         B::ActivateDocumentTab(id) => TopBarHit::ActivateDocumentTab(id),
                         #[cfg(not(target_arch = "wasm32"))]
                         B::CloseDocumentTab(id) => TopBarHit::CloseDocumentTab(id),
-                        #[cfg(not(target_arch = "wasm32"))]
-                        B::MoreDocumentTabs => {
-                            let bar = super::TopBar::for_editor(state);
-                            let top = super::editor_workspace::top_bar_rect(w);
-                            let Some((_, action)) = bar
-                                .document_tabs_layout(top)
-                                .and_then(|layout| layout.overflow)
-                            else {
-                                return false;
-                            };
-                            TopBarHit::MoreDocumentTabs(action)
-                        }
                         _ => return false,
                     };
                     super::press_flow::apply_shared_top_bar_hit(state, hit, now);

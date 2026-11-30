@@ -26,8 +26,6 @@ pub enum TopBarButton {
     ActivateDocumentTab(crate::editor_ui_state::document_tabs::DocumentTabId),
     #[cfg(not(target_arch = "wasm32"))]
     CloseDocumentTab(crate::editor_ui_state::document_tabs::DocumentTabId),
-    #[cfg(not(target_arch = "wasm32"))]
-    MoreDocumentTabs,
     /// Create a fresh untitled document using the host's New File action.
     NewFile,
     /// Sun / Moon icon — flips the theme.

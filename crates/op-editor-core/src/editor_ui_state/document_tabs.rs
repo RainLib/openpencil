@@ -16,3 +16,11 @@ pub struct DocumentTabStrip {
     pub active: DocumentTabId,
     pub tabs: Vec<DocumentTab>,
 }
+
+/// Paint-only movement. The desktop tab ledger changes order on release.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DocumentTabDragPreview {
+    pub id: DocumentTabId,
+    pub target_index: usize,
+    pub delta_x: f32,
+}

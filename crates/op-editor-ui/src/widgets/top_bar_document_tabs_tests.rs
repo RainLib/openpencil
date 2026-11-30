@@ -1,6 +1,6 @@
 use super::editor_state_ext::topbar_button_hover;
 use super::test_capture_backend::CaptureBackend;
-use super::top_bar::{DocumentTabOverflow, TopBar, TopBarHit};
+use super::top_bar::{TopBar, TopBarHit};
 use super::top_bar_document_tabs::caption;
 use super::top_bar_geometry::estimated_text_width;
 use super::top_bar_title::FILE_LABEL_SIZE;
@@ -70,7 +70,6 @@ fn real_document_tabs_share_non_colliding_bounds_with_all_existing_chrome() {
         assert_eq!(documents.tabs[0].document.id, ACTIVE);
         assert!(documents.tabs[0].active);
         assert!(bar.button_rect(top, B::FileTitle).is_none());
-        assert_eq!(documents.overflow.is_some(), width < 1280.0);
         let tab_buttons = documents.tabs.iter().flat_map(|tab| {
             [
                 B::ActivateDocumentTab(tab.document.id),
@@ -80,7 +79,6 @@ fn real_document_tabs_share_non_colliding_bounds_with_all_existing_chrome() {
         let controls: Vec<_> = ALL_TOP_BAR_BUTTONS
             .into_iter()
             .chain(tab_buttons)
-            .chain([B::MoreDocumentTabs])
             .filter_map(|button| bar.button_rect(top, button).map(|rect| (button, rect)))
             .collect();
         for wanted in [
@@ -113,62 +111,89 @@ fn real_document_tabs_share_non_colliding_bounds_with_all_existing_chrome() {
             }
         }
         for tab in documents.tabs {
-            assert!(panels.files.contains(tab.bounds.origin));
-            assert!(panels.files.contains(tab.bounds.origin + tab.bounds.size));
+            for rect in [tab.activate, tab.close] {
+                assert!(documents.viewport.contains(rect.origin));
+                assert!(documents.viewport.contains(rect.origin + rect.size));
+            }
         }
     }
 }
 
 #[test]
-fn overflow_pages_keep_active_visible_and_reveal_every_real_id() {
+fn continuous_scroll_clips_partial_tabs_and_keeps_home_and_new_fixed() {
     let mut bar = bar_with_tabs(&["same.op"; 17]);
-    for width in [760.0, 820.0, 1280.0] {
+    for width in [640.0, 820.0, 1280.0] {
+        bar.document_tab_scroll_x = 0.0;
         let top = top_bar_rect(width);
-        // Also exercise a stale view offset left by a closed document.
-        bar.document_tab_page_start = Some(DocumentTabId(74_384));
-        let expected_overflow = bar.button_rect(top, B::MoreDocumentTabs).unwrap();
-        let mut visited = std::collections::HashSet::new();
-        for _ in 0..17 {
-            let documents = bar.document_tabs_layout(top).unwrap();
-            assert_eq!(documents.tabs.iter().filter(|tab| tab.active).count(), 1);
-            visited.extend(documents.tabs.iter().map(|tab| tab.document.id));
-            let Some((rect, DocumentTabOverflow::PageFrom(next))) = documents.overflow else {
-                panic!("{width} should browse without replacing the active tab");
-            };
-            assert_eq!(rect, expected_overflow);
-            assert_eq!(
-                bar.hit_test(top, center(rect)),
-                Some(TopBarHit::MoreDocumentTabs(DocumentTabOverflow::PageFrom(
-                    next
-                )))
-            );
-            bar.document_tab_page_start = Some(next);
-        }
-        assert_eq!(visited.len(), 17, "{width}");
+        let initial = bar.document_tabs_layout(top).unwrap();
+        let p = center(initial.viewport);
+        let (new, home, initial_x) = (
+            initial.new_file,
+            bar.button_rect(top, B::Home),
+            initial.tabs[0].bounds.origin.x,
+        );
+        assert!(new.is_some());
+        assert_eq!(initial.tabs.len(), 17);
+        assert_eq!(bar.scroll_document_tabs(top, p, -20.0), Some(0.0));
+        assert_eq!(bar.scroll_document_tabs(top, p, 35.5), Some(35.5));
+        bar.document_tab_scroll_x = 35.5;
+        let scrolled = bar.document_tabs_layout(top).unwrap();
+        assert_eq!(scrolled.tabs[0].bounds.origin.x, initial_x - 35.5);
+        assert_eq!(
+            scrolled.tabs[0].activate.origin.x,
+            scrolled.viewport.origin.x
+        );
+        assert!(scrolled.tabs[0].activate.size.x < 96.0 - 24.0);
+        assert_eq!(scrolled.new_file, new);
+        assert_eq!(bar.button_rect(top, B::Home), home);
+        assert_eq!(
+            bar.scroll_document_tabs(top, center(new.unwrap()), 12.0),
+            None
+        );
+
+        let end = bar.scroll_document_tabs(top, p, 99_999.0).unwrap();
+        bar.document_tab_scroll_x = end;
+        assert_eq!(bar.scroll_document_tabs(top, p, 5.0), Some(end));
+        let last = bar.document_tabs_layout(top).unwrap().tabs[16].document.id;
+        assert!(bar
+            .button_rect(top, B::ActivateDocumentTab(ACTIVE))
+            .is_none());
+        let close = bar.button_rect(top, B::CloseDocumentTab(last)).unwrap();
+        assert_eq!(
+            bar.hit_test(top, center(close)),
+            Some(TopBarHit::CloseDocumentTab(last))
+        );
+        assert_eq!(bar.document_tab_scroll_target(top, ACTIVE), Some(0.0));
     }
 }
 
 #[test]
-fn very_narrow_window_keeps_active_new_and_the_overflow_route() {
-    let top = top_bar_rect(640.0);
-    let bar = bar_with_tabs(&[CJK_NAME, "another.op", "third.op"]);
-    let docs = bar.document_tabs_layout(top).unwrap();
-    assert_eq!(docs.tabs.len(), 1);
-    assert_eq!(docs.tabs[0].document.id, ACTIVE);
+fn tab_drag_uses_edges_and_midpoints_and_never_invents_an_identity() {
+    let top = top_bar_rect(1280.0);
+    let bar = bar_with_tabs(&["first.op", "middle.op", "last.op"]);
+    let layout = bar.document_tabs_layout(top).unwrap();
+    let ids: Vec<_> = layout.tabs.iter().map(|tab| tab.document.id).collect();
+    let p = center(layout.tabs[1].activate);
+    let mut drag = bar.begin_document_tab_drag(top, ids[1], p.x).unwrap();
+    assert!(drag.matches(ids.iter().copied()));
+    assert!(!drag.matches(ids.iter().rev().copied()));
+    assert!(drag.update(p.x + 3.5, 0.0).is_none());
+    let left = drag.update(p.x - 200.0, 0.0).unwrap();
+    assert_eq!(left.id, ids[1]);
+    assert_eq!(left.target_index, 0);
     assert_eq!(
-        docs.overflow.unwrap().1,
-        DocumentTabOverflow::Activate(DocumentTabId(37))
+        left.delta_x,
+        layout.tabs[0].bounds.origin.x - layout.tabs[1].bounds.origin.x
     );
-    assert!(docs.new_file.is_some());
-    assert!(bar.button_rect(top, B::OpenImportMenu).is_some());
-    assert!(bar.button_rect(top, B::ToggleFileMenu).is_some());
+    assert_eq!(drag.update(p.x + 200.0, 0.0).unwrap().target_index, 2);
 }
 
 #[test]
 fn actual_titles_close_icons_and_dirty_marker_are_painted_in_their_slots() {
     for width in [760.0, 1280.0] {
         let top = top_bar_rect(width);
-        let bar = bar_with_tabs(&[CJK_NAME, "roadmap.op", "additional.op"]);
+        let mut bar = bar_with_tabs(&[CJK_NAME, "roadmap.op", "additional.op"]);
+        bar.hover = Some(B::ActivateDocumentTab(DocumentTabId(37)));
         let layout = bar.document_tabs_layout(top).unwrap();
         let mut trace = CaptureBackend::default();
         bar.paint_chrome(
@@ -178,7 +203,11 @@ fn actual_titles_close_icons_and_dirty_marker_are_painted_in_their_slots() {
             top,
         );
         assert!(!trace.texts.iter().any(|(text, _)| text == "not-a-tab.op"));
-        for tab in layout.tabs {
+        for tab in layout
+            .tabs
+            .into_iter()
+            .filter(|tab| tab.title.origin.x < layout.viewport.origin.x + layout.viewport.size.x)
+        {
             let (name, _) = trace
                 .texts
                 .iter()
@@ -186,13 +215,14 @@ fn actual_titles_close_icons_and_dirty_marker_are_painted_in_their_slots() {
                 .unwrap();
             assert!(!name.is_empty(), "{width}: {:?}", tab.document);
             assert!(tab.document.title.starts_with(name.chars().next().unwrap()));
-            assert!(trace.svg_strokes.iter().any(|(path, p, ..)| {
-                Icon::Close.paths().contains(&path.as_str()) && tab.close.contains(*p)
-            }));
+            let close = trace.svg_strokes.iter().any(|(path, p, ..)| {
+                Icon::Close.paths().contains(&path.as_str()) && tab.close_icon_bounds.contains(*p)
+            });
+            assert_eq!(close, tab.document.id == DocumentTabId(37));
             assert_eq!(
                 trace
                     .round_fills
-                    .contains(&(tab.bounds, 7.0, Color::rgb_u8(42, 42, 46))),
+                    .contains(&(tab.bounds, 14.0, Color::rgb_u8(42, 42, 46))),
                 tab.active
             );
         }
@@ -220,12 +250,11 @@ fn single_file_and_embedded_hosts_keep_their_previous_chrome() {
     let standalone = TopBar::for_editor_ui(&ui);
     assert!(standalone.document_tabs_layout(top).is_none());
     assert!(standalone.button_rect(top, B::FileTitle).is_some());
-    assert!(standalone.button_rect(top, B::MoreDocumentTabs).is_none());
     ui.document_tabs = bar_with_tabs(&["active.op", "another.op"]).document_tabs;
-    ui.document_tab_page_start = Some(ACTIVE);
+    ui.document_tab_scroll_x = 30.0;
     ui.clear_document_derived();
     assert!(ui.document_tabs.is_some());
-    assert_eq!(ui.document_tab_page_start, None);
+    assert_eq!(ui.document_tab_scroll_x, 30.0);
     ui.embed = EmbedHost::VsCode;
     let embedded = TopBar::for_editor_ui(&ui);
     assert!(embedded.document_tabs_layout(top).is_none());

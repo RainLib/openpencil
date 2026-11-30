@@ -30,6 +30,23 @@ impl DesktopApp {
     pub(super) fn on_cursor_moved(&mut self, position: PhysicalPosition<f64>) -> bool {
         self.cursor_x = position.x as f32 / self.dpi;
         self.cursor_y = position.y as f32 / self.dpi;
+        if let Some(changed) = self.drag_document_tab(self.cursor_x) {
+            // Admit the four-pixel threshold on the delivered pointer event,
+            // even if the cursor returns before a coalesced paint.
+            if changed {
+                if let Some(window) = self.window.as_ref().filter(|_| {
+                    self.host
+                        .editor_state()
+                        .editor_ui
+                        .document_tab_drag
+                        .is_some()
+                }) {
+                    window.set_cursor(winit::window::CursorIcon::Grabbing);
+                }
+                self.request_redraw(true);
+            }
+            return true;
+        }
         // Preserve slop crossings even if the cursor comes back before the next frame.
         if let Some(changed) = self
             .host
@@ -230,6 +247,7 @@ impl DesktopApp {
             self.viewport_width,
             self.viewport_height,
         );
+        self.arm_pressed_document_tab();
         // Press may focus/blur an input or reposition its caret.
         // Publish the anchor before enabling composition.
         self.sync_native_ime();
@@ -417,7 +435,13 @@ impl DesktopApp {
     }
 
     pub(super) fn on_middle_press(&mut self) {
-        if self.host.prototype_link_captured()
+        if self
+            .host
+            .editor_state()
+            .editor_ui
+            .document_tab_drag
+            .is_some()
+            || self.host.prototype_link_captured()
             || self.host.gradient_endpoint_drag_captured()
             || self.host.component_placement_captured()
         {
@@ -425,6 +449,9 @@ impl DesktopApp {
         }
         if self.drain_pending_cursor_move() {
             self.redraw_dirty = true;
+        }
+        if self.arm_middle_document_tab() {
+            return;
         }
         // Middle-button drag pans regardless of the active
         // tool (TS parity: e.button === 1 starts a pan).
@@ -445,6 +472,10 @@ impl DesktopApp {
         if self.drain_pending_cursor_move() {
             self.redraw_dirty = true;
         }
+        if self.release_middle_document_tab() {
+            self.request_redraw(true);
+            return;
+        }
         let consumed = self
             .host
             .apply_release_with_viewport(self.viewport_width, self.viewport_height);
@@ -464,7 +495,8 @@ impl DesktopApp {
             | self.host.cancel_move_selection()
             | self.host.cancel_scale_gesture()
             | self.host.cancel_component_placement()
-            | self.host.lose_prototype_link_capture();
+            | self.host.lose_prototype_link_capture()
+            | self.cancel_document_strip_pointer();
         if !self.collab_runtime.local_edit_in_flight() {
             if cancelled_transform {
                 self.request_redraw(true);
@@ -476,7 +508,10 @@ impl DesktopApp {
     }
 
     pub(super) fn on_cursor_left(&mut self) {
-        if self.host.cancel_component_placement() | self.host.cancel_prototype_link() {
+        if self.host.cancel_component_placement()
+            | self.host.cancel_prototype_link()
+            | self.cancel_document_strip_pointer()
+        {
             self.request_redraw(true);
         }
     }
@@ -522,15 +557,21 @@ impl DesktopApp {
         let clear_move_cursor = self.host.has_escaped_move_resize()
             || self.host.gradient_endpoint_drag_captured()
             || self.host.prototype_link_captured();
+        let reordered = self.release_document_tab_drag();
         let consumed = self
             .host
-            .apply_release_with_viewport(self.viewport_width, self.viewport_height);
+            .apply_release_with_viewport(self.viewport_width, self.viewport_height)
+            | reordered;
         if locate_owned {
             self.sync_native_ime();
             self.request_redraw(consumed);
             return;
         }
-        if let Some(window) = self.window.as_ref().filter(|_| clear_move_cursor) {
+        if let Some(window) = self
+            .window
+            .as_ref()
+            .filter(|_| clear_move_cursor || reordered)
+        {
             window.set_cursor(winit::window::CursorIcon::Default);
         }
         self.drain_fullscreen_toggle(event_loop);
@@ -553,6 +594,14 @@ impl DesktopApp {
     }
 
     pub(super) fn on_mouse_wheel(&mut self, delta: MouseScrollDelta) {
+        let (dx, dy) = match delta {
+            MouseScrollDelta::LineDelta(x, y) => (x * 16.0, y * 16.0),
+            MouseScrollDelta::PixelDelta(p) => (p.x as f32 / self.dpi, p.y as f32 / self.dpi),
+        };
+        if self.scroll_document_tab_strip(dx, dy) {
+            self.request_redraw(true);
+            return;
+        }
         // Figma-style routing: pixel-delta pans, line-delta zooms; Cmd promotes pixel→zoom for trackpad-only laptops
         // a pinch sensor.
         let consumed = match delta {

@@ -627,7 +627,7 @@ impl EditorUiState {
         self.prototype_link.cancel();
         #[cfg(not(target_arch = "wasm32"))]
         {
-            self.document_tab_page_start = None;
+            self.document_tab_drag = None;
         }
         self.hovered_layer_id = None;
         self.hovered_page_index = None;

@@ -306,8 +306,6 @@ pub fn topbar_button_hover(
         W::ActivateDocumentTab(id) => O::ActivateDocumentTab(id),
         #[cfg(not(target_arch = "wasm32"))]
         W::CloseDocumentTab(id) => O::CloseDocumentTab(id),
-        #[cfg(not(target_arch = "wasm32"))]
-        W::MoreDocumentTabs(_) => O::MoreDocumentTabs,
         W::NewFile => O::NewFile,
         W::ToggleTheme => O::ToggleTheme,
         W::ToggleLocale => O::ToggleLocale,

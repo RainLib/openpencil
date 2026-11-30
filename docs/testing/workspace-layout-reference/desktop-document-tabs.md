@@ -1,5 +1,9 @@
 # Desktop tabs use the actual open documents
 
+[R282](../r282-desktop-tab-strip/README.md) replaces the earlier overflow
+paging with a clipped scroll strip and drag ordering. The evidence below
+describes the original document ownership and routing.
+
 New, Open, Recent and a dropped or forwarded `.op` / `.pen` now enter the
 desktop window's document strip. Reopening the same bound path selects its
 existing tab. Tabs with equal file names can have different paths. A stable

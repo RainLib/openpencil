@@ -35,6 +35,7 @@ impl DesktopApp {
     }
 
     pub(super) fn on_resized(&mut self, event_loop: &ActiveEventLoop, size: PhysicalSize<u32>) {
+        self.cancel_document_strip_pointer();
         if let Some(ctx) = self.ctx.as_mut() {
             if let Err(err) = ctx.resize(size.width, size.height) {
                 eprintln!("openpencil-desktop: resize failed: {err}");
