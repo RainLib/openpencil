@@ -23,6 +23,11 @@ pub enum ComposerModelFocus {
     Svg,
     SvgPreview,
     SvgMenu,
+    Reasoning {
+        model: usize,
+        stamp: u64,
+        hot: usize,
+    },
     Connect,
 }
 

@@ -48,6 +48,7 @@ pub enum AIChatHit {
     /// is the index into `chat.available_models`
     /// (`Document::select_chat_model`).
     SelectModel(usize),
+    ShowModelReasoning(usize),
     /// Click landed inside the model-picker search/header area.
     /// The picker owns keyboard input while open, so this consumes
     /// the click without closing the dropdown.
@@ -120,6 +121,7 @@ pub enum AIChatHit {
     SetActionStepExpanded(usize, usize, bool),
     /// Click on a design JSON card's copy affordance.
     CopyDesignBlock(String),
+    RevealTeamResult(usize, op_editor_core::agent_team::TeamMemberId, usize),
     /// Click on an expanded design JSON card's apply affordance.
     ApplyDesignBlock(usize, String),
     /// Press on selectable transcript text.
@@ -211,6 +213,9 @@ impl From<super::ai_chat_transcript::TranscriptHit> for AIChatHit {
             super::ai_chat_transcript::TranscriptHit::StopMember(id) => Self::StopMember(id),
             super::ai_chat_transcript::TranscriptHit::OpenTeamConversation(id) => {
                 Self::ChooseTeamConversation(Some(id))
+            }
+            super::ai_chat_transcript::TranscriptHit::RevealTeamResult(message, member, result) => {
+                Self::RevealTeamResult(message, member, result)
             }
         }
     }

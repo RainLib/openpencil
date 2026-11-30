@@ -134,7 +134,12 @@ impl WidgetHostNative {
         raster_generation: u64,
     ) {
         self.pan_cache_builds = self.pan_cache_builds.wrapping_add(1);
-        let hovered = self.editor_state.editor_ui.canvas_hover_node.clone();
+        let ui = &self.editor_state.editor_ui;
+        let hovered = ui
+            .chat_team_result_hover
+            .as_ref()
+            .or(ui.canvas_hover_node.as_ref())
+            .cloned();
         let viewport = &self.editor_state.viewport;
         self.pan_cache = Some(CanvasPanCache {
             surface,

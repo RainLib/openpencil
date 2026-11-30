@@ -150,6 +150,15 @@ impl WidgetHostNative {
                 .and_then(|probe| probe.design_block_hover)
         };
         chat_hover_changed |= self.apply_chat_design_hover(design_hover);
+        let result_link = if over_topmost {
+            None
+        } else {
+            chat_probe.as_ref().and_then(|probe| probe.hit.as_ref())
+        };
+        chat_hover_changed |= op_editor_ui::widgets::chat_click_flow::set_team_result_hover(
+            &mut self.editor_state,
+            result_link,
+        );
         if chat_hover_changed {
             self.mark_dirty();
             ctx.upper_hover_changed = true;

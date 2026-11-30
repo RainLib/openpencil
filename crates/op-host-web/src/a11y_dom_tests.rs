@@ -77,6 +77,7 @@ fn known_roles_map_to_expected_aria_tokens() {
     assert_eq!(aria_role_for(Role::Canvas), "img");
     assert_eq!(aria_role_for(Role::Toolbar), "toolbar");
     assert_eq!(aria_role_for(Role::Group), "group");
+    assert_eq!(aria_role_for(Role::Link), "link");
     assert_eq!(aria_role_for(Role::GenericContainer), "group");
     assert_eq!(aria_role_for(Role::Dialog), "dialog");
     assert_eq!(aria_role_for(Role::Button), "button");

@@ -332,6 +332,7 @@ pub struct EditorUiState {
     pub pinned_composer_action_focused: bool,
     /// Hovered chat design card `(message_index, block_index)`.
     pub chat_design_block_hover: Option<(usize, usize)>,
+    pub chat_team_result_hover: Option<NodeId>,
     /// Index of the empty-state quick action card under the cursor.
     pub chat_example_hover: Option<usize>,
     /// Chat header hover feedback and the professional dock's transient controls.

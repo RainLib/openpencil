@@ -51,6 +51,7 @@ impl WidgetHost {
             changed |= ui.align_toolbar_hover.take().is_some();
             changed |= ui.statusbar_hover.take().is_some();
             changed |= ui.chat_design_block_hover.take().is_some();
+            changed |= ui.chat_team_result_hover.take().is_some();
             changed |= ui.chat_footer_hover.take().is_some();
             changed |= ui.clear_chat_style_chip_hover();
             changed |= ui.chat_example_hover.take().is_some();

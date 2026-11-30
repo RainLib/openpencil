@@ -155,7 +155,7 @@ struct Menu {
     visible: usize,
 }
 
-fn menu_horizontal(parent: Rect, width: f32, preferred: f32) -> (f32, f32) {
+pub(super) fn menu_horizontal(parent: Rect, width: f32, preferred: f32) -> (f32, f32) {
     let right = parent.origin.x + parent.size.x + MENU_GAP;
     let right_room = (width - MENU_GAP - right).max(0.0);
     let left_room = (parent.origin.x - 2.0 * MENU_GAP).max(0.0);

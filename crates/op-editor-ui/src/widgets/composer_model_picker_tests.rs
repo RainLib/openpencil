@@ -43,6 +43,88 @@ fn press(state: &mut EditorState, dock: Rect, pressed: &str) {
 }
 
 #[test]
+fn reasoning_arrow_selects_the_model_and_effort_without_sending_or_changing_the_draft() {
+    use op_editor_core::agent_settings_connection::ProviderConnectOutcome;
+    use op_editor_core::chat::{AgentProvider, EffortLevel, ModelEntry, ThinkingMode};
+    use op_editor_core::PenNodeExt;
+
+    let mut state = editor();
+    state.editor_ui.external_cli_available = true;
+    for provider in [AgentProvider::ClaudeCode, AgentProvider::CodexCli] {
+        state
+            .editor_ui
+            .agent_settings
+            .apply_provider_connect_outcome(
+                provider,
+                ProviderConnectOutcome {
+                    connected: true,
+                    ..Default::default()
+                },
+            );
+    }
+    state.chat.discovered_models = vec![
+        ModelEntry::new(AgentProvider::ClaudeCode, "local-claude", "Claude fixture"),
+        ModelEntry::new(AgentProvider::CodexCli, "local-codex", "Codex fixture"),
+    ];
+    state.rebuild_chat_models();
+    state.chat.set_input_text("Refine the selected frame");
+    let target = DesignId::new(state.active_children()[0].id_str());
+    state.set_single_selection(target.clone());
+    state.sync_chat_draft_layers(8);
+    let dock = canvas_composer_rect(&state, 1100.0, 900.0).unwrap();
+    open(&mut state, dock);
+    assert!(text(&mut state, "Codex", 11));
+    let tree = chooser_tree(&state, dock, 1100.0);
+    let control = tree
+        .nodes
+        .iter()
+        .find_map(|(_, n)| {
+            (n.label() == Some("Reasoning effort · Codex fixture")).then(|| n.bounds().unwrap())
+        })
+        .unwrap();
+    let at = Point2D::new(
+        ((control.x0 + control.x1) / 2.0) as f32,
+        ((control.y0 + control.y1) / 2.0) as f32,
+    );
+    let hit = AIChatPlaceholder::from_editor(&state)
+        .hit_test(dock, at)
+        .unwrap();
+    assert_eq!(hit, AIChatHit::ShowModelReasoning(1));
+    apply_chat_hit(&mut state, hit, 11);
+    assert!(child_open(&state));
+    assert_eq!(
+        state.chat.selected_model, 0,
+        "opening the submenu is not committing a choice"
+    );
+    let tree = chooser_tree(&state, dock, 1100.0);
+    assert!(tree
+        .nodes
+        .iter()
+        .any(|(_, n)| n.role() == Role::MenuItem && n.label() == Some("High")));
+    assert!(!tree
+        .nodes
+        .iter()
+        .any(|(_, n)| n.role() == Role::MenuItem && n.label() == Some("Max")));
+    press(&mut state, dock, "ArrowDown");
+    press(&mut state, dock, "ArrowDown");
+    press(&mut state, dock, "Enter");
+    assert!(!state.editor_ui.chat_model_picker.open);
+    assert_eq!(
+        state.chat.selected_model_entry().unwrap().value,
+        "local-codex"
+    );
+    assert_eq!(state.chat.effort_level, EffortLevel::High);
+    assert_eq!(state.chat.thinking_mode, ThinkingMode::Enabled);
+    assert_eq!(state.chat.input.text(), "Refine the selected frame");
+    assert!(state.chat.pending_send.is_none());
+    assert!(state.chat.begin_send());
+    assert_eq!(
+        state.chat.take_pending_turn().unwrap().layer_targets,
+        Some(vec![target])
+    );
+}
+
+#[test]
 fn configured_svg_hover_keeps_ime_and_one_explicit_click_captures_the_draft() {
     for (w, h) in [(820.0, 900.0), (1298.0, 1029.0)] {
         let mut state = editor();

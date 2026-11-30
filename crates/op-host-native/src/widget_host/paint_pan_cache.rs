@@ -222,7 +222,12 @@ impl WidgetHostNative {
         }
         let dpi = frame.dpi_scale();
         let raster_generation = frame.raster_generation();
-        let hovered_now = self.editor_state.editor_ui.canvas_hover_node.clone();
+        let ui = &self.editor_state.editor_ui;
+        let hovered_now = ui
+            .chat_team_result_hover
+            .as_ref()
+            .or(ui.canvas_hover_node.as_ref())
+            .cloned();
         {
             let Some(cache) = self.pan_cache.as_ref() else {
                 self.pan_cache_restore = None;

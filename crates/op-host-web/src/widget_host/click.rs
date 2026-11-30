@@ -182,6 +182,9 @@ impl WidgetHost {
                 message_index,
                 text,
             }) => self.apply_chat_design_block(message_index, &text),
+            ChatClickStep::Host(ChatHostAction::RevealTeamResult(id)) => {
+                chat_click_flow::reveal_team_result(self, id)
+            }
             // Inert on web: the failed-subtask retry pipeline (spec
             // retention + single-shot rerun) is desktop host machinery;
             // the web design route streams straight to the browser with no

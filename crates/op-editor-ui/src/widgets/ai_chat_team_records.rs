@@ -34,6 +34,13 @@ pub(super) struct MemberRow {
     pub(super) caption: String,
     pub(super) open: bool,
     pub(super) details: Vec<String>,
+    pub(super) results: Vec<ResultLink>,
+}
+
+pub(super) struct ResultLink {
+    pub(super) index: usize,
+    pub(super) rect: Rect,
+    pub(super) lines: std::ops::Range<usize>,
 }
 
 impl TeamRecords {
@@ -58,15 +65,27 @@ impl TeamRecords {
                 let stop = (member.can_stop() && width >= 170.0)
                     .then(|| Rect::xywh(header.origin.x + width - 53.0, *y + 7.0, 47.0, 22.0));
                 let open = message.open_team_member.as_ref() == Some(&member.id);
-                let details = if open {
+                let mut results = Vec::new();
+                let mut details = Vec::new();
+                if open {
                     let budget = ((width - 24.0) / 6.3).max(1.0) as u32;
-                    detail_lines(member, locale)
-                        .iter()
-                        .flat_map(|line| wrap_units(line, budget))
-                        .collect()
-                } else {
-                    Vec::new()
-                };
+                    for (line, result) in detail_lines(member, locale) {
+                        let first = details.len();
+                        details.extend(wrap_units(&line, budget));
+                        if let Some(index) = result.filter(|_| details.len() > first) {
+                            results.push(ResultLink {
+                                index,
+                                rect: Rect::xywh(
+                                    header.origin.x + 7.0,
+                                    header.origin.y + ROW_HEIGHT + 4.0 + first as f32 * LINE,
+                                    (width - 16.0).max(0.0),
+                                    (details.len() - first) as f32 * LINE,
+                                ),
+                                lines: first..details.len(),
+                            });
+                        }
+                    }
+                }
                 *y += ROW_HEIGHT + 4.0;
                 if open {
                     *y += details.len() as f32 * LINE + 6.0;
@@ -105,6 +124,7 @@ impl TeamRecords {
                     caption: format!("{} · {summary}", op_i18n::translate(locale, kind)),
                     open,
                     details,
+                    results,
                 }
             })
             .collect();
@@ -118,6 +138,15 @@ impl TeamRecords {
     }
 
     pub(crate) fn hit(&self, msg_index: usize, point: Point2D) -> Option<TranscriptHit> {
+        for row in &self.rows {
+            if let Some(result) = row.results.iter().find(|link| link.rect.contains(point)) {
+                return Some(TranscriptHit::RevealTeamResult(
+                    msg_index,
+                    row.id.clone(),
+                    result.index,
+                ));
+            }
+        }
         if let Some(row) = self
             .rows
             .iter()
@@ -196,11 +225,16 @@ impl TeamRecords {
                 );
             }
             for (index, line) in row.details.iter().enumerate() {
+                let color = if row.results.iter().any(|link| link.lines.contains(&index)) {
+                    theme.primary
+                } else {
+                    theme.muted_foreground
+                };
                 draw_label(
                     cx,
                     line,
                     11.0,
-                    theme.muted_foreground,
+                    color,
                     x + 10.0,
                     y + ROW_HEIGHT + 16.0 + LINE * index as f32,
                 );
@@ -237,7 +271,7 @@ fn status_key(member: &MemberRecord) -> &'static str {
     }
 }
 
-fn detail_lines(member: &MemberRecord, locale: Locale) -> Vec<String> {
+fn detail_lines(member: &MemberRecord, locale: Locale) -> Vec<(String, Option<usize>)> {
     let session = format!("{}/{}", member.id.session_id, member.id.index);
     let model = member
         .assignment
@@ -245,27 +279,41 @@ fn detail_lines(member: &MemberRecord, locale: Locale) -> Vec<String> {
         .as_deref()
         .unwrap_or_else(|| op_i18n::translate(locale, "ai.team.providerDefault"));
     let mut lines = vec![
-        op_i18n::translate_with(locale, "ai.team.model", &[("value", model)]),
-        op_i18n::translate_with(locale, "ai.team.session", &[("value", &session)]),
+        (
+            op_i18n::translate_with(locale, "ai.team.model", &[("value", model)]),
+            None,
+        ),
+        (
+            op_i18n::translate_with(locale, "ai.team.session", &[("value", &session)]),
+            None,
+        ),
     ];
-    lines.extend(
-        member
-            .assignment
-            .tasks
-            .iter()
-            .map(|task| op_i18n::translate_with(locale, "ai.team.task", &[("value", task)])),
-    );
-    lines.extend(member.results.iter().map(|result| {
+    lines.extend(member.assignment.tasks.iter().map(|task| {
+        (
+            op_i18n::translate_with(locale, "ai.team.task", &[("value", task)]),
+            None,
+        )
+    }));
+    lines.extend(member.results.iter().enumerate().map(|(index, result)| {
         let count = result.node_count.to_string();
         let key = if result.node_ids.is_some() {
             "ai.team.liveResult"
         } else {
             "ai.team.stagedResult"
         };
-        op_i18n::translate_with(locale, key, &[("task", &result.task), ("count", &count)])
+        let label =
+            op_i18n::translate_with(locale, key, &[("task", &result.task), ("count", &count)]);
+        (
+            label,
+            result
+                .node_ids
+                .as_ref()
+                .filter(|ids| !ids.is_empty())
+                .map(|_| index),
+        )
     }));
     if let Some(detail) = &member.detail {
-        lines.push(detail.clone());
+        lines.push((detail.clone(), None));
     }
     lines
 }
@@ -295,6 +343,10 @@ mod tests {
             },
         }));
         chat.record_team_event(update(TeamUpdate::Started));
+        chat.record_team_event(update(TeamUpdate::Staged {
+            task: "Unpublished option".into(),
+            node_count: 2,
+        }));
         chat.record_team_event(update(TeamUpdate::Committed {
             task: "Cart items".into(),
             node_ids: vec!["n2".into()],
@@ -305,12 +357,27 @@ mod tests {
             TeamRecords::layout(&chat.messages[0], body, &mut 0.0, Locale::EnUs).unwrap()
         };
         let first = layout(&chat);
+        assert!(
+            first.rows[0].results.is_empty(),
+            "collapsed record has no links"
+        );
         let stop = first.rows[0].stop.unwrap();
         assert_eq!(
             first.hit(0, stop.origin + stop.size * 0.5),
             Some(TranscriptHit::StopMember(id.clone()))
         );
         assert!(chat.toggle_member_record(0, id.clone()));
+        let expanded = layout(&chat);
+        assert_eq!(
+            expanded.rows[0].results.len(),
+            1,
+            "staged results are not links"
+        );
+        let receipt = expanded.rows[0].results[0].rect;
+        assert_eq!(
+            expanded.hit(0, receipt.origin + receipt.size * 0.5),
+            Some(TranscriptHit::RevealTeamResult(0, id.clone(), 1))
+        );
         assert!(layout(&chat).rows[0]
             .details
             .iter()

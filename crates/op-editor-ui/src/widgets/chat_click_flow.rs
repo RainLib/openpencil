@@ -48,11 +48,107 @@ pub enum ChatHostAction {
     Send,
     /// Apply a transcript design block onto the document.
     ApplyDesignBlock { message_index: usize, text: String },
+    /// Select and reveal a layer from a committed Agent result.
+    RevealTeamResult(op_editor_core::NodeId),
     /// Retry a failed subtask row.
     RetrySubtask {
         message_index: usize,
         source_index: usize,
     },
+}
+
+fn team_result_node(state: &EditorState, hit: &AIChatHit) -> Option<op_editor_core::NodeId> {
+    let AIChatHit::RevealTeamResult(message, member, result) = hit else {
+        return None;
+    };
+    let ids = state
+        .chat
+        .transcript_messages()
+        .get(*message)?
+        .team_members
+        .iter()
+        .find(|record| &record.id == member)?
+        .results
+        .get(*result)?
+        .node_ids
+        .as_ref()?;
+    ids.iter()
+        .filter_map(op_editor_core::NodeId::new_opt)
+        .find(|id| op_editor_core::walkers::find_node(state.active_children(), id).is_some())
+}
+
+#[test]
+fn team_receipt_targets_actual_canvas_layers_without_touching_the_draft_on_hover() {
+    use op_editor_core::{agent_team::*, ChatMessage, NodeId};
+
+    let doc = jian_ops_schema::load_str(
+        r#"{"version":"1.1","children":[{"type":"frame","id":"landed","width":160,"height":90}]}"#,
+    )
+    .unwrap()
+    .value;
+    let mut state = EditorState::from_document(doc);
+    state.chat.set_input_text("Keep this draft");
+    state.chat.messages.push(ChatMessage::assistant_streaming());
+    let member = TeamMemberId {
+        session_id: "scratch".into(),
+        index: 0,
+    };
+    let event = |update| TeamEvent::new(member.clone(), TeamKind::ScreenSplit, update);
+    state.chat.record_team_event(event(TeamUpdate::Queued {
+        assignment: TeamAssignment {
+            name: "Agent".into(),
+            color: "#111111".into(),
+            label: "Fixture".into(),
+            tasks: Vec::new(),
+            model: None,
+        },
+    }));
+    state.chat.record_team_event(event(TeamUpdate::Committed {
+        task: "Fixture".into(),
+        node_ids: vec!["deleted".into(), "landed".into()],
+        node_count: 2,
+    }));
+    let hit = AIChatHit::RevealTeamResult(0, member.clone(), 0);
+    assert!(set_team_result_hover(&mut state, Some(&hit)));
+    assert_eq!(
+        state.editor_ui.chat_team_result_hover,
+        Some(NodeId::new("landed"))
+    );
+    assert_eq!(state.selection_count(), 0);
+    assert_eq!(state.chat.input.text(), "Keep this draft");
+    assert_eq!(
+        apply_chat_hit(&mut state, hit.clone(), 0),
+        ChatClickStep::Host(ChatHostAction::RevealTeamResult(NodeId::new("landed")))
+    );
+    state.active_children_mut().clear();
+    assert_eq!(
+        apply_chat_hit(&mut state, hit.clone(), 0),
+        ChatClickStep::Clean
+    );
+    assert!(set_team_result_hover(&mut state, Some(&hit)));
+    assert_eq!(state.editor_ui.chat_team_result_hover, None);
+}
+
+/// Hovering a real result does not change the selection, camera or draft.
+pub fn set_team_result_hover(state: &mut EditorState, hit: Option<&AIChatHit>) -> bool {
+    let id = hit.and_then(|hit| team_result_node(state, hit));
+    if state.editor_ui.chat_team_result_hover == id {
+        return false;
+    }
+    state.editor_ui.chat_team_result_hover = id;
+    true
+}
+
+pub fn reveal_team_result<H: super::editor_navigation_host::NavigationHost + ?Sized>(
+    host: &mut H,
+    id: op_editor_core::NodeId,
+) -> bool {
+    let (w, h, _) = host.navigation_metrics();
+    let (state, scene) = host.navigation_scene();
+    state.editor_ui.chat_team_result_hover = None;
+    super::editor_navigation::select_result(state, scene, id, w, h);
+    host.navigation_invalidate();
+    true
 }
 
 /// Map a chat hit onto the pressed-button wash target (footer chips,
@@ -136,6 +232,9 @@ pub fn apply_chat_hit(state: &mut EditorState, hit: AIChatHit, now_ms: u64) -> C
                 ChatClickStep::Clean
             }
         }
+        hit @ AIChatHit::RevealTeamResult(..) => team_result_node(state, &hit)
+            .map(|id| ChatClickStep::Host(ChatHostAction::RevealTeamResult(id)))
+            .unwrap_or(ChatClickStep::Clean),
         AIChatHit::ToggleTeamConversationMenu => {
             state.chat.team_conversation_menu_open ^= true;
             state.chat.blur_input(now_ms);
@@ -323,6 +422,13 @@ pub fn apply_chat_hit(state: &mut EditorState, hit: AIChatHit, now_ms: u64) -> C
             // layout scene is NOT stale for this UI-only preference
             // change, so no `mark_dirty`.
             ChatClickStep::Clean
+        }
+        AIChatHit::ShowModelReasoning(idx) => {
+            if super::ai_chat_model_picker::composer::toggle_reasoning(state, idx, now_ms) {
+                ChatClickStep::Dirty
+            } else {
+                ChatClickStep::Clean
+            }
         }
         AIChatHit::CycleThinking => {
             state.chat.cycle_thinking_mode();

@@ -355,7 +355,7 @@ pub(super) fn paint_model_picker_with_layout(
         cx.backend.clip_rect(list_rect);
         cx.backend.translate(Point2D::new(0.0, -scroll));
         let query_empty = normalized_query(search).is_empty();
-        walk_rows(models, search, list_rect.origin.y, |row, y, h| match row {
+        walk_rows(models, search, list_rect.origin.y, |row, y, _h| match row {
             Row::Header { first_group, label } => {
                 paint_group_header(cx, &tokens, rect, y, *first_group, label);
             }
@@ -376,7 +376,7 @@ pub(super) fn paint_model_picker_with_layout(
                     query_empty,
                     locale,
                     y,
-                    h,
+                    picker.floating,
                 );
             }
         });
@@ -482,7 +482,7 @@ fn paint_model_row(
     query_empty: bool,
     locale: Locale,
     y: f32,
-    _h: f32,
+    reasoning_controls: bool,
 ) {
     let is_selected = idx == selected;
     let pill = model_row_pill_rect(rect, y);
@@ -497,6 +497,21 @@ fn paint_model_row(
             .fill_round_rect(pill, PILL_RADIUS, tokens.hover_fill);
     }
     let entry = models.get(idx);
+    use super::composer::reasoning;
+    let effort = reasoning_controls && entry.is_some_and(reasoning::available);
+    let mut text_rect = rect;
+    if effort {
+        text_rect.size.x = (text_rect.size.x - 25.0).max(0.0);
+        let hit = reasoning::button(Rect::xywh(rect.origin.x, y, rect.size.x, MODEL_ROW_H));
+        draw_icon(
+            cx.backend,
+            Icon::ChevronRight,
+            hit.origin + Point2D::new(6.0, 8.0),
+            14.0,
+            tokens.muted,
+            1.4,
+        );
+    }
     // Provider mark — the builtin / ACP key/plug state moved from
     // the header glyph to the qualifier line, so every row shows its
     // provider's mark.
@@ -513,7 +528,7 @@ fn paint_model_row(
     let detail = row_qualifier(entry, first_in_group, query_empty, locale);
     let label = fit_row_text(
         cx.backend,
-        rect,
+        text_rect,
         is_selected,
         entry.map(|m| m.display_name.as_str()).unwrap_or(""),
         detail.as_deref(),
@@ -551,7 +566,7 @@ fn paint_model_row(
             cx.backend,
             Icon::Check,
             Point2D::new(
-                rect.origin.x + rect.size.x - ROW_INSET_X - CHECK_SIZE - 8.0,
+                text_rect.origin.x + text_rect.size.x - ROW_INSET_X - CHECK_SIZE - 8.0,
                 y + (MODEL_ROW_H - CHECK_SIZE) / 2.0,
             ),
             CHECK_SIZE,

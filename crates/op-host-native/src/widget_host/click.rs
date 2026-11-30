@@ -269,6 +269,9 @@ impl WidgetHostNative {
                 message_index,
                 text,
             }) => self.apply_chat_design_block(message_index, &text),
+            ChatClickStep::Host(ChatHostAction::RevealTeamResult(id)) => {
+                chat_click_flow::reveal_team_result(self, id)
+            }
             ChatClickStep::Host(ChatHostAction::RetrySubtask {
                 message_index,
                 source_index,

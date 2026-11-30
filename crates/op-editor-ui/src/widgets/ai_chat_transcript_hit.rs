@@ -20,6 +20,7 @@ pub enum TranscriptHit {
     ToggleMemberRecord(usize, op_editor_core::agent_team::TeamMemberId),
     StopMember(op_editor_core::agent_team::TeamMemberId),
     OpenTeamConversation(op_editor_core::agent_team::TeamMemberId),
+    RevealTeamResult(usize, op_editor_core::agent_team::TeamMemberId, usize),
 }
 
 pub(crate) fn transcript_hit(

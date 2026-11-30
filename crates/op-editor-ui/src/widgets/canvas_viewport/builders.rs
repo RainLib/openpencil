@@ -157,11 +157,18 @@ impl<'a> CanvasViewport<'a> {
             now_ms: 0,
             hovered: state
                 .editor_ui
-                .canvas_hover_node
+                .chat_team_result_hover
                 .as_ref()
                 // The outline is a selection-tool affordance; a stale id
-                // from a previous tool must not paint.
-                .filter(|_| state.tool.is_selection())
+                // from a previous tool must not paint. Transcript links
+                // are explicit highlights and work independently of tools.
+                .or_else(|| {
+                    state
+                        .editor_ui
+                        .canvas_hover_node
+                        .as_ref()
+                        .filter(|_| state.tool.is_selection())
+                })
                 .map(|id| id.as_str().to_string()),
             // The reader's header owns the page name; a canvas label
             // above the board would sit half under it.

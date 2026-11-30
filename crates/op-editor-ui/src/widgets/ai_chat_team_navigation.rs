@@ -9,7 +9,7 @@ use super::ai_chat_panel::{AIChatPlaceholder, PAD};
 use super::ai_chat_panel_controls::draw_label;
 use super::ai_chat_panel_footer::fit_footer_label;
 use super::ai_chat_team_conversation::{is_option, Selector, TRIGGER};
-use super::ai_chat_team_records::MemberRow;
+use super::ai_chat_team_records::{MemberRow, ResultLink};
 use super::ai_chat_transcript::effective_offset_of;
 use super::ai_chat_transcript_cache::{cached_canonical_transcript_owned, CanonicalTranscript};
 use super::chat_click_flow::{apply_chat_hit, ChatClickStep};
@@ -25,6 +25,8 @@ const SHORTCUT_INSET: f32 = SHORTCUT_H + 7.0;
 const NAMESPACE: u64 = 0x000B_0000_0000_0000;
 pub const JUMP_ID: u64 = NAMESPACE;
 const OPEN_INLINE: u64 = 1 << 47;
+const RESULT_INLINE: u64 = 1 << 46;
+const CONTROL_HASH: u64 = 0x0000_3FFF_FFFF_FFFC;
 
 pub fn is_control(id: u64) -> bool {
     id >> 48 == NAMESPACE >> 48
@@ -110,7 +112,7 @@ fn row_id(instance: u64, row: &MemberRow) -> u64 {
     let mut hash = DefaultHasher::new();
     instance.hash(&mut hash);
     row.id.hash(&mut hash);
-    NAMESPACE | (hash.finish() & 0x0000_7FFF_FFFF_FFFC) | 2
+    NAMESPACE | (hash.finish() & CONTROL_HASH) | 2
 }
 
 fn visible_rect(rect: Rect, body: Rect, scroll: f32) -> Option<Rect> {
@@ -128,11 +130,14 @@ struct MemberControl<'a> {
     rect: Rect,
     message: usize,
     row: &'a MemberRow,
+    result: Option<&'a ResultLink>,
 }
 
 impl MemberControl<'_> {
     fn hit(&self) -> AIChatHit {
-        if is_stop(self.id) {
+        if let Some(result) = self.result {
+            AIChatHit::RevealTeamResult(self.message, self.row.id.clone(), result.index)
+        } else if is_stop(self.id) {
             AIChatHit::StopMember(self.row.id.clone())
         } else if self.id & OPEN_INLINE != 0 {
             AIChatHit::ChooseTeamConversation(Some(self.row.id.clone()))
@@ -142,6 +147,11 @@ impl MemberControl<'_> {
     }
 
     fn node(&self, locale: Locale) -> Node {
+        if let Some(result) = self.result {
+            let mut link = button(self.row.details[result.lines.clone()].join(" "), self.rect);
+            link.set_role(Role::Link);
+            return link;
+        }
         if is_stop(self.id) {
             let stop = op_i18n::translate(locale, "ai.team.stop");
             return button(format!("{stop} · {}", self.row.name), self.rect);
@@ -188,6 +198,7 @@ fn member_controls<'a>(
                         rect: label,
                         message: item.msg_index,
                         row,
+                        result: None,
                     });
                 }
             }
@@ -198,6 +209,7 @@ fn member_controls<'a>(
                         rect,
                         message: item.msg_index,
                         row,
+                        result: None,
                     });
                 }
             }
@@ -210,7 +222,22 @@ fn member_controls<'a>(
                     rect,
                     message: item.msg_index,
                     row,
+                    result: None,
                 });
+            }
+            for link in &row.results {
+                if let Some(rect) = visible_rect(link.rect, body, scroll) {
+                    let mut hash = DefaultHasher::new();
+                    id.hash(&mut hash);
+                    link.index.hash(&mut hash);
+                    result.push(MemberControl {
+                        id: NAMESPACE | RESULT_INLINE | (hash.finish() & CONTROL_HASH) | 2,
+                        rect,
+                        message: item.msg_index,
+                        row,
+                        result: Some(link),
+                    });
+                }
             }
         }
     }
@@ -398,14 +425,15 @@ pub(crate) fn extend(
     }
 }
 
-fn apply_a11y(
-    state: &mut EditorState,
+fn apply_a11y<H: NavigationHost + ?Sized>(
+    host: &mut H,
     rect: Rect,
     owner: u64,
     id: u64,
     focus: bool,
     now: u64,
 ) -> bool {
+    let state = host.navigation_state();
     if !available(state, now) {
         return false;
     }
@@ -446,6 +474,9 @@ fn apply_a11y(
         // Keep keyboard focus in view when streamed output extends the tail.
         state.chat.transcript_scroll.offset = offset;
         state.chat.transcript_pinned = false;
+    }
+    if !focus && id & RESULT_INLINE != 0 {
+        return host.navigation_chat_hit(hit);
     }
     if !focus && apply_chat_hit(state, hit, now) == ChatClickStep::Dirty && is_stop(id) {
         // Stay on the record even if a rejected transport later offers Stop again.
@@ -524,7 +555,7 @@ pub fn host_action<H: NavigationHost + ?Sized>(
     let Some(rect) = host.navigation_composer(w, h) else {
         return Some(false);
     };
-    let changed = apply_a11y(host.navigation_state(), rect, owner, target, focus, now);
+    let changed = apply_a11y(host, rect, owner, target, focus, now);
     if changed {
         host.navigation_invalidate();
     }

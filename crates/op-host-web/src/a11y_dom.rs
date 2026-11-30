@@ -671,6 +671,7 @@ fn aria_role_for(role: Role) -> &'static str {
         Role::Tab => "tab",
         Role::TabPanel => "tabpanel",
         Role::Button => "button",
+        Role::Link => "link",
         Role::Slider => "slider",
         Role::Switch => "switch",
         Role::ListBox => "listbox",

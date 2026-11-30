@@ -13,6 +13,8 @@ use crate::{Point2D, Rect};
 
 #[path = "composer_model_groups.rs"]
 mod groups;
+#[path = "composer_model_reasoning.rs"]
+pub(super) mod reasoning;
 use groups::{svg, Bands};
 
 const WIDTH: f32 = 240.0;
@@ -86,6 +88,10 @@ pub(crate) fn focus_search(state: &mut EditorState, now: u64) {
     state.editor_ui.chat_model_picker_input.touch(now);
 }
 
+pub(crate) fn toggle_reasoning(state: &mut EditorState, index: usize, now: u64) -> bool {
+    reasoning::toggle(state, index, now)
+}
+
 pub(crate) fn paint(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, picker: Rect) {
     if !panel.uses_composer_picker() {
         super::paint_model_picker(
@@ -143,6 +149,7 @@ impl AIChatPlaceholder<'_> {
                 let bands = Bands::new(card);
                 groups::paint_child(self, cx, bands, width);
                 svg::paint_child(self, cx, bands, width);
+                reasoning::paint(self, cx, bands.picker, width);
             }
         }
     }
@@ -153,7 +160,11 @@ pub(crate) fn child_open(state: &EditorState) -> bool {
         && matches!(
             state.editor_ui.composer_model_focus,
             Some(
-                Focus::ImageMenu { .. } | Focus::ImagePreview | Focus::SvgMenu | Focus::SvgPreview
+                Focus::ImageMenu { .. }
+                    | Focus::ImagePreview
+                    | Focus::SvgMenu
+                    | Focus::SvgPreview
+                    | Focus::Reasoning { .. }
             )
         )
 }
@@ -168,7 +179,8 @@ pub(crate) fn child_contains(state: &EditorState, dock: Rect, width: f32, point:
             .model_picker_bounds(dock)
             .and_then(|card| {
                 let bands = Bands::new(card);
-                svg::popup_bounds(&panel, bands, width)
+                reasoning::bounds(&panel, bands.picker, width)
+                    .or_else(|| svg::popup_bounds(&panel, bands, width))
                     .or_else(|| groups::popup_bounds(&panel, bands, width))
             })
             .is_some_and(|r| r.contains(point))
@@ -182,6 +194,9 @@ pub(crate) fn hit(panel: &AIChatPlaceholder<'_>, card: Rect, point: Point2D) -> 
     let query = panel.model_picker_input.text();
     if bands.picker.clear_hit(point, query) {
         return Some(AIChatHit::ClearModelSearch);
+    }
+    if let Some(idx) = reasoning::hit(panel, bands.picker, point) {
+        return Some(AIChatHit::ShowModelReasoning(idx));
     }
     match hit_in_layout(
         panel.model_picker,
@@ -270,7 +285,9 @@ pub(crate) fn press_child_or_dismiss(
         return false;
     };
     let bands = Bands::new(card);
-    if svg::press(state, bands, width, point, now) || groups::press(state, bands, width, point, now)
+    if reasoning::press(state, bands.picker, width, point, now)
+        || svg::press(state, bands, width, point, now)
+        || groups::press(state, bands, width, point, now)
     {
         return true;
     }
@@ -296,7 +313,10 @@ pub(crate) fn scroll(
         return None;
     }
     let bands = Bands::new(panel.model_picker_bounds(dock)?);
-    if svg::popup_bounds(&panel, bands, width).is_some_and(|r| r.contains(point)) {
+    if reasoning::bounds(&panel, bands.picker, width)
+        .or_else(|| svg::popup_bounds(&panel, bands, width))
+        .is_some_and(|r| r.contains(point))
+    {
         return Some(false);
     }
     if let Some(changed) = groups::scroll(state, bands, width, point, delta) {
@@ -319,6 +339,9 @@ pub(crate) fn scroll(
     ui.chat_model_picker.scroll.offset = next;
     if changed {
         ui.chat_model_picker.hover = None;
+        if matches!(ui.composer_model_focus, Some(Focus::Reasoning { .. })) {
+            ui.composer_model_focus = Some(Focus::Search);
+        }
     }
     Some(changed)
 }
@@ -379,6 +402,10 @@ pub(crate) fn key(
     }
     let bands = Bands::new(panel.model_picker_bounds(dock)?);
     let layout = bands.picker;
+    if matches!(focus, Focus::Reasoning { .. }) && !modified && !alt {
+        reasoning::key(state, key, now);
+        return Some(true);
+    }
     if matches!(focus, Focus::ImageMenu { .. }) && !modified && !alt {
         groups::key(state, bands, width, key, shift, now);
         return Some(true);
@@ -478,10 +505,21 @@ pub(crate) fn key(
             .editor_ui
             .chat_model_picker_input
             .move_left(shift, now),
-        "ArrowRight" if !modified => state
-            .editor_ui
-            .chat_model_picker_input
-            .move_right(shift, now),
+        "ArrowRight" if !modified => {
+            if shift
+                || !state.editor_ui.chat_model_picker_input.text().is_empty()
+                || !state
+                    .editor_ui
+                    .chat_model_picker
+                    .hover
+                    .is_some_and(|i| reasoning::toggle(state, i, now))
+            {
+                state
+                    .editor_ui
+                    .chat_model_picker_input
+                    .move_right(shift, now);
+            }
+        }
         "Home" => state
             .editor_ui
             .chat_model_picker_input
@@ -620,6 +658,7 @@ pub(crate) fn extend(
         children.push(NodeId(EMPTY));
     }
     let focus = groups::extend(tree, &mut children, panel, bands, width);
+    let focus = reasoning::extend(tree, &mut children, panel, layout, width).or(focus);
     let mut dialog = node(Role::Dialog, tr("ai.chooseModel"), card);
     dialog.set_modal();
     dialog.set_children(children);
@@ -651,6 +690,14 @@ pub(crate) fn host_action<H: NavigationHost>(
         return Some(false);
     }
     let picker = panel.model_picker_bounds(dock).map(Bands::new);
+    if let Some(applied) =
+        picker.and_then(|bands| reasoning::action(state, bands.picker, id, is_focus, now))
+    {
+        if applied {
+            host.navigation_invalidate();
+        }
+        return Some(applied);
+    }
     match id {
         TRIGGER if !is_focus => {
             apply_chat_hit(state, AIChatHit::ToggleModelPicker, now);

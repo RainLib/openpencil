@@ -647,6 +647,15 @@ impl WidgetHost {
             // through the setter that owns the clock's start / stop rule.
             chat_hover_changed |= ui.set_chat_style_chip_hover(style_chip_hover, now_ms);
         }
+        let result_link = if !over_topmost && !align_owns_point {
+            chat_probe.as_ref().and_then(|probe| probe.hit.as_ref())
+        } else {
+            None
+        };
+        chat_hover_changed |= op_editor_ui::widgets::chat_click_flow::set_team_result_hover(
+            &mut self.editor_state,
+            result_link,
+        );
         if chat_hover_changed {
             self.mark_dirty();
         }

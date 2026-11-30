@@ -394,6 +394,7 @@ impl EditorUiState {
         self.dismiss_top_bar_tip();
         self.statusbar_hover = None;
         self.chat_design_block_hover = None;
+        self.chat_team_result_hover = None;
         self.chat_example_hover = None;
         self.chat_header_hover = None;
         self.chat_footer_hover = None;
