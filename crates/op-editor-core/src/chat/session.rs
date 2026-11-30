@@ -258,6 +258,8 @@ impl ChatState {
         self.pending_attachment_pick = false;
         self.pending_any_attachment_pick = false;
         self.pending_chat_document_file = None;
+        self.pending_chat_project_file = None;
+        self.pending_chat_project_folder_pick = false;
         self.draft_context = Default::default();
         self.pending_new_chat = true;
     }

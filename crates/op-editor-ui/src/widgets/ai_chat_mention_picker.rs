@@ -4,7 +4,8 @@ use accesskit::{Action, Node, NodeId, Role, TreeUpdate};
 use std::collections::HashSet;
 
 use op_editor_core::chat::composer_mentions::{
-    ChatSkillRef, MentionChoice, MentionKind, MentionMenu, MAX_CHAT_FONT_REFERENCES,
+    ChatProjectFile, ChatProjectFiles, ChatSkillRef, MentionChoice, MentionKind, MentionMenu,
+    MAX_CHAT_FONT_REFERENCES,
 };
 use op_editor_core::{EditorState, EditorUiState};
 
@@ -22,6 +23,8 @@ enum Row<'a> {
     Note(&'static str),
     Attach,
     File(u32, &'a str),
+    ProjectFile(&'a ChatProjectFile),
+    ProjectFolder,
     Font(&'a str),
     Bundled(&'a str),
     Installed(&'a ChatSkillRef),
@@ -32,6 +35,8 @@ impl Row<'_> {
         match self {
             Self::Heading(s) | Self::Note(s) => s,
             Self::Attach => "Attach file…",
+            Self::ProjectFile(file) => &file.name,
+            Self::ProjectFolder => "Choose project folder…",
             Self::File(_, s) | Self::Font(s) | Self::Bundled(s) => s,
             Self::Installed(skill) => skill.name(),
         }
@@ -45,6 +50,8 @@ impl Row<'_> {
         Some(match self {
             Self::Attach => MentionChoice::FileChooser,
             Self::File(id, _) => MentionChoice::DocumentFile(*id),
+            Self::ProjectFile(file) => MentionChoice::ProjectFile(file.id),
+            Self::ProjectFolder => MentionChoice::ProjectFolderChooser,
             Self::Font(family) => MentionChoice::Font((*family).to_owned()),
             Self::Bundled(name) => MentionChoice::Skill(ChatSkillRef::Bundled((*name).to_owned())),
             Self::Installed(skill) => MentionChoice::Skill((*skill).clone()),
@@ -138,11 +145,44 @@ fn read_rows<'a>(
                     rows.push(Row::Note("No saved document tabs"));
                 }
                 group("Open editors", start, &mut rows);
-                if q.is_empty() {
-                    rows.push(Row::Note("No workspace file index"));
-                }
             } else if q.is_empty() && sources.attach_file {
                 rows.push(Row::Note("Local document files are desktop-only"));
+            }
+            if can_attach {
+                if let Some(project) = &sources.project_files {
+                    let start = rows.len();
+                    if !matches!(project, ChatProjectFiles::NeedsSavedDesign)
+                        && matches("Choose project folder")
+                    {
+                        rows.push(Row::ProjectFolder);
+                    }
+                    match project {
+                        ChatProjectFiles::NeedsSavedDesign if q.is_empty() => {
+                            rows.push(Row::Note("Save this design to browse its project"));
+                        }
+                        ChatProjectFiles::Loading => rows.push(Row::Note("Finding project files…")),
+                        ChatProjectFiles::Unavailable => {
+                            rows.push(Row::Note("Choose a project folder with this design"));
+                        }
+                        ChatProjectFiles::Ready { files, limited } => {
+                            rows.extend(
+                                files
+                                    .iter()
+                                    .filter(|file| {
+                                        matches(&file.name) || matches(&file.relative_path)
+                                    })
+                                    .map(Row::ProjectFile),
+                            );
+                            if *limited {
+                                rows.push(Row::Note("Project listing is limited"));
+                            } else if q.is_empty() && files.is_empty() {
+                                rows.push(Row::Note("No attachable project files"));
+                            }
+                        }
+                        _ => {}
+                    }
+                    group("Workspace files", start, &mut rows);
+                }
             }
             let start = rows.len();
             let mut seen = HashSet::new();
@@ -385,7 +425,7 @@ pub(super) fn paint(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, dock: R
             cx.backend.fill_round_rect(rect, 5.0, theme.button_hover);
         }
         let (icon, prefix) = match row {
-            Row::Attach | Row::File(..) => (Some(Icon::Paperclip), ""),
+            Row::Attach | Row::File(..) | Row::ProjectFile(_) => (Some(Icon::Paperclip), ""),
             Row::Font(_) => (Some(Icon::Type), ""),
             Row::Bundled(_) | Row::Installed(_) => (None, "/"),
             _ => (None, ""),
@@ -412,12 +452,32 @@ pub(super) fn paint(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, dock: R
         } else {
             12.0
         };
-        let label = super::ai_chat_panel_footer::fit_footer_label(
-            cx.backend,
-            &label,
-            font,
-            (rect.size.x - x - 6.0).max(0.0),
-        );
+        let mut label_w = (rect.size.x - x - 6.0).max(0.0);
+        if let Row::ProjectFile(file) = row {
+            let location = file
+                .relative_path
+                .rsplit_once('/')
+                .map_or("./", |(dir, _)| dir);
+            let detail_font = 10.0;
+            let detail_w = label_w * 0.42;
+            let location = super::ai_chat_panel_footer::fit_footer_label(
+                cx.backend,
+                location,
+                detail_font,
+                detail_w,
+            );
+            draw_label(
+                cx,
+                &location,
+                detail_font,
+                theme.muted_foreground,
+                rect.origin.x + rect.size.x - detail_w - 6.0,
+                jian_widgets::centered_text_baseline_y(rect, detail_font),
+            );
+            label_w = (label_w - detail_w - 6.0).max(0.0);
+        }
+        let label =
+            super::ai_chat_panel_footer::fit_footer_label(cx.backend, &label, font, label_w);
         let ink = if row.selectable() {
             theme.foreground
         } else {
@@ -440,9 +500,23 @@ pub(super) fn paint(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, dock: R
 const MENU_ID: u64 = 0x000D_0100_0000_0000;
 const FIRST_ROW: u64 = MENU_ID + 1;
 const FIRST_CHIP: u64 = FIRST_ROW + MAX_ROWS as u64;
+const PROJECT_ROW_ID: u64 = 0x000D_0101_0000_0000;
+const PROJECT_FOLDER_ID: u64 = 0x000D_0102_0000_0000;
+
+fn row_id(row: &Row<'_>, offset: usize) -> u64 {
+    match row {
+        Row::ProjectFile(file) => PROJECT_ROW_ID | u64::from(file.id),
+        Row::ProjectFolder => PROJECT_FOLDER_ID,
+        _ => FIRST_ROW + offset as u64,
+    }
+}
+
+fn project_option(id: u64) -> bool {
+    id == PROJECT_FOLDER_ID || (id & !u64::from(u32::MAX)) == PROJECT_ROW_ID
+}
 
 pub(crate) fn is_suggestion(id: u64) -> bool {
-    (MENU_ID..FIRST_CHIP).contains(&id)
+    (MENU_ID..FIRST_CHIP).contains(&id) || project_option(id)
 }
 
 fn chips<'a>(
@@ -490,7 +564,7 @@ pub(crate) fn extend(
         let mut popup = node(Role::ListBox, label, view.bounds);
         let mut rows = Vec::new();
         for (offset, row) in view.rows.iter().skip(view.first).take(MAX_ROWS).enumerate() {
-            let id = NodeId(FIRST_ROW + offset as u64);
+            let id = NodeId(row_id(row, offset));
             let mut item = node(
                 if row.selectable() {
                     Role::ListBoxOption
@@ -502,7 +576,14 @@ pub(crate) fn extend(
             );
             if row.selectable() {
                 item.add_action(Action::Click);
-                item.set_selected(view.focus == Some(offset + view.first));
+                let selected = view.focus == Some(offset + view.first);
+                item.set_selected(selected);
+                if selected {
+                    popup.set_active_descendant(id);
+                }
+            }
+            if let Row::ProjectFile(file) = row {
+                item.set_description(&file.relative_path);
             }
             rows.push(id);
             added.push((id, item));
@@ -527,7 +608,7 @@ pub(crate) fn host_action(
     id: u64,
     focus: bool,
 ) -> Option<bool> {
-    if !(FIRST_ROW..FIRST_CHIP + 8).contains(&id) {
+    if !(FIRST_ROW..FIRST_CHIP + 8).contains(&id) && !project_option(id) {
         return None;
     }
     if focus {
@@ -537,15 +618,20 @@ pub(crate) fn host_action(
     let rect = host.navigation_composer(w, h)?;
     let state = host.navigation_state();
     let panel = AIChatPlaceholder::from_editor(state);
-    if id >= FIRST_CHIP {
+    if !project_option(id) && id >= FIRST_CHIP {
         let (_, hit, _) = chips(&panel, rect).nth((id - FIRST_CHIP) as usize)?;
         host.navigation_chat_hit(hit);
     } else {
         let view = View::new(&panel, rect, h)?;
         let choice = view
             .rows
-            .get(view.first + (id - FIRST_ROW) as usize)?
-            .choice()?;
+            .iter()
+            .skip(view.first)
+            .take(MAX_ROWS)
+            .enumerate()
+            .find_map(|(offset, row)| {
+                (row_id(row, offset) == id).then(|| row.choice()).flatten()
+            })?;
         if !state.chat.accept_mention(choice, now) {
             return Some(false);
         }

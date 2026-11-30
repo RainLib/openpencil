@@ -135,3 +135,83 @@ fn desktop_document_option_queues_only_the_host_owned_file_identity() {
     assert!(!state.chat.pending_attachment_pick);
     assert!(state.chat.input.text().is_empty());
 }
+
+#[test]
+fn project_group_filters_relative_paths_and_uses_stable_ax_ids() {
+    let mut state = editor();
+    state.editor_ui.chat_mention_sources.documents = Some(Arc::new(vec![ChatDocumentFile {
+        id: 73,
+        name: "fixture.op".into(),
+    }]));
+    state.editor_ui.system_font_families = Arc::new(vec!["Fixture Sans".into()]);
+    state.editor_ui.chat_mention_sources.project_files = Some(ChatProjectFiles::Ready {
+        files: Arc::new(vec![
+            ChatProjectFile {
+                id: 90,
+                name: "Brief.md".into(),
+                relative_path: "refs/Brief.md".into(),
+            },
+            ChatProjectFile {
+                id: 91,
+                name: "Brief.md".into(),
+                relative_path: "src/Brief.md".into(),
+            },
+        ]),
+        limited: false,
+    });
+    state.chat.insert_input_text("@", 2);
+    {
+        let panel = AIChatPlaceholder::from_editor(&state);
+        let view = View::new(&panel, DOCK, VIEWPORT_H).unwrap();
+        let groups: Vec<_> = view
+            .rows
+            .iter()
+            .filter_map(|row| match row {
+                Row::Heading(group) => Some(*group),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(groups, ["Open editors", "Workspace files", "Fonts"]);
+        assert!(view
+            .rows
+            .iter()
+            .any(|row| matches!(row, Row::ProjectFolder)));
+    }
+    state.chat.insert_input_text("SRC/bri", 3);
+    {
+        let panel = AIChatPlaceholder::from_editor(&state);
+        let view = View::new(&panel, DOCK, VIEWPORT_H).unwrap();
+        assert_eq!(view.rows.len(), 2);
+        assert_eq!(view.rows[1].choice(), Some(MentionChoice::ProjectFile(91)));
+        let row = view.row(1);
+        assert!(view.bounds.contains(row.origin + row.size));
+        let root = NodeId(1);
+        let mut tree = TreeUpdate {
+            nodes: vec![(root, Node::new(Role::Window))],
+            tree: Some(accesskit::Tree::new(root)),
+            tree_id: accesskit::TreeId::ROOT,
+            focus: root,
+        };
+        extend(&mut tree, &panel, DOCK, VIEWPORT_H);
+        let id = PROJECT_ROW_ID | 91;
+        assert!(is_suggestion(id));
+        let node = tree.nodes.iter().find(|(n, _)| n.0 == id).unwrap();
+        assert_eq!(node.1.role(), Role::ListBoxOption);
+        assert_eq!(node.1.label(), Some("Brief.md"));
+        assert_eq!(node.1.description(), Some("src/Brief.md"));
+        assert_eq!(tree.focus, root);
+    }
+    assert_eq!(
+        key(
+            &mut state,
+            DOCK,
+            VIEWPORT_H,
+            "Enter",
+            (false, false, false),
+            4
+        ),
+        Some(true)
+    );
+    assert_eq!(state.chat.pending_chat_project_file, Some(91));
+    assert!(state.chat.pending_send.is_none() && state.chat.pending_attachments.is_empty());
+}

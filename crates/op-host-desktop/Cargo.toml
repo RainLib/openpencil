@@ -408,7 +408,12 @@ accesskit_macos = "0.26"
 # Accessibility (#67) — Windows UI Automation bridge. `SubclassingAdapter`
 # subclasses the HWND (from `Window::window_handle()` → `RawWindowHandle::Win32`).
 # Scaffolded + compiled here; on-device Narrator verification is pending.
+[target.'cfg(unix)'.dependencies]
+# Descriptor-relative, no-follow Desktop project context search.
+rustix = { version = "1.1", features = ["fs"] }
+
 [target.'cfg(target_os = "windows")'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }
 accesskit_windows = "0.33"
 
 # Accessibility (#67) — Linux AT-SPI (D-Bus) bridge. The Unix adapter is

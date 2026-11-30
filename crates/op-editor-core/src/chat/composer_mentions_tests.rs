@@ -85,3 +85,28 @@ fn send_snapshots_selected_context_without_putting_it_in_author_text() {
         ChatTurnContext::default()
     );
 }
+
+#[test]
+fn project_path_filter_and_folder_choice_preserve_the_interior_caret() {
+    let mut chat = ChatState::default();
+    chat.set_input_text("先 read  later");
+    chat.focus_input_at_end(1);
+    let offset = "先 read ".len();
+    chat.set_input_caret(offset, 2);
+    chat.insert_input_text("@", 3);
+    chat.insert_input_text("refs", 4);
+    chat.insert_input_text("/", 5);
+    chat.set_draft_preedit("文", 0, "文".len(), 6);
+    assert!(chat.context_mention_open() && chat.mention_query().is_none());
+    assert!(!chat.accept_mention(MentionChoice::ProjectFile(19), 7));
+    chat.commit_draft_preedit("文", 8);
+    assert_eq!(chat.mention_query().map(|(_, q)| q), Some("refs/文"));
+    assert!(chat.accept_mention(MentionChoice::ProjectFolderChooser, 9));
+    assert!(std::mem::take(&mut chat.pending_chat_project_folder_pick));
+    assert_eq!(chat.mention_query().map(|(_, q)| q), Some("refs/文"));
+    assert!(chat.accept_mention(MentionChoice::ProjectFile(19), 10));
+    assert_eq!(chat.pending_chat_project_file, Some(19));
+    assert_eq!(chat.input.text(), "先 read  later");
+    assert_eq!(chat.input_caret(), offset);
+    assert!(chat.pending_send.is_none() && chat.pending_attachments.is_empty());
+}

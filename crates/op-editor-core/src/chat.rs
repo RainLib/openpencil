@@ -219,6 +219,9 @@ pub struct ChatState {
     /// `@` opens the same file chooser as the paperclip, without its image filter.
     pub pending_any_attachment_pick: bool,
     pub pending_chat_document_file: Option<u32>,
+    /// Desktop consumes this opaque snapshot entry; there is no path in the draft.
+    pub pending_chat_project_file: Option<u32>,
+    pub pending_chat_project_folder_pick: bool,
     pub focused: bool,
     /// Text selection inside a visible transcript user message.
     pub transcript_selection: Option<ChatTranscriptSelection>,
@@ -416,6 +419,8 @@ impl Default for ChatState {
             pending_context: Default::default(),
             pending_any_attachment_pick: false,
             pending_chat_document_file: None,
+            pending_chat_project_file: None,
+            pending_chat_project_folder_pick: false,
             pending_attachment_pick: false,
             pending_subtask_retry: None,
             input_scroll: 0.0,
