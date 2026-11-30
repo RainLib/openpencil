@@ -54,6 +54,7 @@ pub(crate) struct LiveBrowserSync {
     sidebar_request: Option<&'static str>,
     sidebar_allowed: bool,
     covered: bool,
+    play: bool,
     #[serde(skip)]
     pub(crate) inline_activation: Option<(String, String)>,
 }
@@ -128,6 +129,7 @@ impl WidgetHost {
         let inline = browser_layer::take_inline_preview_request(state);
         let sidebar_allowed = browser_layer::can_toggle_sidebar(state);
         let covered = browser_canvas::covered(state);
+        let play = state.editor_ui.preview.mode;
         let inline = inline.filter(|_| !covered && present.is_none() && sidebar.is_none());
         let previous = inline
             .as_ref()
@@ -179,6 +181,7 @@ impl WidgetHost {
             sidebar_request,
             sidebar_allowed,
             covered,
+            play,
             inline_activation,
         }
     }

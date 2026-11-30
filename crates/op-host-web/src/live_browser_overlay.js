@@ -120,9 +120,12 @@ class LiveBrowserOverlay {
       else if (this.view?.authorable) this.canEdit("edit");
     });
     this.activate.dataset.browserActivate = "";
+    // Only this small affordance claims clicks. The rest of the layer
+    // stays selectable and draggable until the guest is activated.
     this.activate.style.cssText = [
       "position:fixed", "pointer-events:auto", "box-sizing:border-box",
-      "background:transparent", "border:0", "color:#324863", "cursor:pointer",
+      "background:#202831", "border:0", "color:#f1f5f9", "cursor:pointer",
+      "max-width:172px", "max-height:29px", "border-radius:6px", "white-space:nowrap",
       "font:500 14px system-ui", "overflow:hidden", "text-overflow:ellipsis",
     ].join(";");
     this.activate.hidden = true;
@@ -577,7 +580,14 @@ class LiveBrowserOverlay {
       view.rect.width * sx / view.documentWidth, view.rect.height * sy / view.documentHeight, view);
   }
 
-  sync({view, sidebarRequest, sidebarAllowed, covered}) {
+  sync({view, sidebarRequest, sidebarAllowed, covered, play}) {
+    if (play && this.mode === "sidebar") {
+      // Play owns the full stage. Keep the docked guest mounted and restore
+      // its current page after Play rather than revisiting its authored URL.
+      this.covered = true;
+      this.place();
+      return;
+    }
     const previous = this.view;
     this.view = view;
     this.covered = covered;

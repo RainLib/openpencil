@@ -13,8 +13,6 @@ use super::inner::CkInner;
 #[wasm_bindgen]
 extern "C" {
     type BrowserOverlay;
-    #[wasm_bindgen(method, getter, structural, js_name = activate)]
-    fn activation_button(this: &BrowserOverlay) -> web_sys::HtmlElement;
     #[wasm_bindgen(method, structural)]
     fn browse(this: &BrowserOverlay);
 }
@@ -121,19 +119,6 @@ impl LiveBrowserOverlay {
             },
         );
         let object = create(canvas, edit.as_ref().unchecked_ref(), &denied);
-        let style = object.activation_button().style();
-        // Only the small affordance claims clicks. The rest of the layer is
-        // selectable/draggable in the canvas until the guest is activated.
-        for (name, value) in [
-            ("max-width", "172px"),
-            ("max-height", "29px"),
-            ("border-radius", "6px"),
-            ("color", "#f1f5f9"),
-            ("background", "#202831"),
-            ("white-space", "nowrap"),
-        ] {
-            let _ = style.set_property(name, value);
-        }
         Some(Self {
             presentation_supported: supports_presentation(&object),
             sidebar_supported: supports_sidebar(&object),
