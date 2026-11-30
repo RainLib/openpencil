@@ -16,9 +16,15 @@ Run in the fixed-target integration worktree after combining the R296 changes:
 bash scripts/cargo-local-verify.sh test --locked -p op-editor-core svg_path_point_edit
 bash scripts/cargo-local-verify.sh test --locked -p op-editor-core svg_import_tests
 bash scripts/cargo-local-verify.sh test --locked -p op-editor-ui svg_path_point_edit
-bash scripts/cargo-local-verify.sh test --locked -p op-host-native --features widget-host widget_host::pen_press_tests
-bash scripts/cargo-local-verify.sh test --locked -p op-host-native --features widget-host widget_host::canvas_select_drag_tests
+bash scripts/cargo-local-verify.sh test --locked -p op-host-native --features gl-host widget_host::pen_press_tests
+bash scripts/cargo-local-verify.sh test --locked -p op-host-native --features gl-host widget_host::canvas_select_drag_tests
 bash scripts/cargo-local-verify.sh test --locked -p op-host-web --features canvaskit widget_host::pen_press_tests
+OPENPENCIL_PERSIST_WEB_CREDENTIALS_SERVER=0 \
+  node docs/testing/r296-svg-path-points/replay.mjs "$WEB_PACKAGE" "$NEW_EDITOR_OUTPUT"
 ```
 
-On Native and Web, open a disposable copy of the RainLib capture and select the nested logo Path from Layers. Zoom until adjacent controls are distinguishable. Capture before and after entering mode, then drag an anchor, select another anchor and drag an existing control, leave via Done, and verify Ctrl/Cmd+Z and redo. Save a copy, reopen it, and confirm the geometry is unchanged from the post-edit canvas. Also check that a nested group without the selected Path drills one level, and that a File SVG with an even-odd cutout and styled stroke keeps its paint when entering edit mode.
+The browser replay follows the nested Path from Layers, locates the ink and
+anchor markers from screenshots, sends trusted clicks, drags an existing
+point, and verifies Undo and Redo against the authored `d`. It uses the
+real Save action, checks the on-disk document, then opens it in a fresh
+daemon and Chrome profile. It does not reconfigure an open user document.

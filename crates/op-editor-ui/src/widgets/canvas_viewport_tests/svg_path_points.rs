@@ -26,9 +26,9 @@ fn svg_path_point_edit_shows_rainlib_points_without_touching_paint() {
     };
     let selected = draw(&state);
     assert!(selected
-        .svg_fills
+        .svg_clips
         .iter()
-        .any(|(path, _, _, rule)| path == d && *rule));
+        .any(|(path, _, rule)| path == d && *rule));
     assert_eq!(
         selected
             .ops
@@ -41,8 +41,8 @@ fn svg_path_point_edit_shows_rainlib_points_without_touching_paint() {
     assert!(state.begin_svg_path_point_edit());
     let editing = draw(&state);
     assert_eq!(
-        selected.svg_fills, editing.svg_fills,
-        "same paint input and bounds"
+        selected.svg_clips, editing.svg_clips,
+        "same authored geometry and fill rule"
     );
     assert_eq!(
         editing

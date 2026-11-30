@@ -198,7 +198,7 @@ pub fn paint_done(backend: &mut dyn RenderBackend, state: &EditorState, viewport
         super::panel_controls::ButtonSpec {
             rect,
             radius: 8.0,
-            label: state.t("code.done"),
+            label: super::editor_state_ext::translate(&state.editor_ui, "code.done"),
             label_size: 12.0,
             hovered: false,
             pressed: false,

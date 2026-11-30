@@ -88,7 +88,7 @@ struct RecordingBackend {
     stroke_is_line: Vec<bool>,
     stroke_rects: Vec<(Rect, Color)>,
     stroke_lines: Vec<(Point2D, Point2D, Color)>,
-    svg_fills: Vec<(String, Rect, Color, bool)>,
+    svg_clips: Vec<(String, Rect, bool)>,
 }
 
 impl crate::RenderBackend for RecordingBackend {
@@ -172,14 +172,9 @@ impl crate::RenderBackend for RecordingBackend {
         self.stroke_is_line.push(false);
         self.ops.push(Op::Stroke);
     }
-    fn fill_svg_path_in_rect_with_fill_rule(
-        &mut self,
-        d: &str,
-        rect: Rect,
-        color: Color,
-        even_odd: bool,
-    ) {
-        self.svg_fills.push((d.to_string(), rect, color, even_odd));
+    fn clip_svg_path_in_rect(&mut self, d: &str, rect: Rect, even_odd: bool) {
+        self.svg_clips.push((d.to_string(), rect, even_odd));
+        self.clip_rect(rect);
     }
     fn fill_round_rect_mesh_gradient(
         &mut self,
