@@ -214,7 +214,8 @@ pub(super) fn hide_for_capture(
         ready(None);
         return;
     }
-    let lease = picker.capture_lease.update(|lease| lease.wrapping_add(1));
+    let lease = picker.capture_lease.get().wrapping_add(1);
+    picker.capture_lease.set(lease);
     let script = capture_overlay_script(attempt.token, lease, "hideForCapture");
     let overlay = CaptureOverlay {
         guest: Weak::new(web),
