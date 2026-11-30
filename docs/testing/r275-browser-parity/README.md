@@ -8,6 +8,7 @@ The Browser is a P0 behavior in the editor. It is not the component browser, a U
 - The Browser tool places a live layer and opens its URL prompt. The layer exposes URL, Device and Zoom. It can be activated in place, opened in the sidebar for import or capture, or sent into its own browser presentation. [Live layers](https://docs.pen.dev/core-concepts/import-and-export#live-browser-layers-desktop-app) · [Browser presentation](https://docs.pen.dev/core-concepts/presentations#present-a-browser-layer)
 - Pen's release notes distinguish click-to-activate from double-click-to-present. They also describe resizing the available document-tab band when the full-height sidebar opens, choosing a device size, restoring completed form fields and scrolling, and routing pinch and modifier-wheel input on the browser to canvas zoom. These are stated behaviors, not newly measured timings. [Pen release notes](https://www.pen.dev/changelog)
 - Pen 1.2.27 on the test Mac exposed Browser controls and Import Web via Browser in its accessibility tree. Its existing window was off-screen, so this observation does not establish sidebar pixels, animation timings, or the result of click/typing. Its open document was not edited.
+- [The packaged 1.2.27 reference](reference-static.md) records the 480 px default width, inset transition, toolbar breakpoints, device values, and live guest handoff. It is static evidence, not window acceptance.
 - OpenPencil baseline `9be3e6888` has working Web inline browsing and presentation for pages that allow embedding, and a native macOS presenter. The globe is tied to presenting a selected Browser, the R13 dock is an example, and the Pen importer maps a native Browser to a frame. These are existing pieces, not sidebar or native on-canvas parity. [Web regression](../r151-browser-presentation/README.md) · [Native presenter](../r152-native-browser/README.md) · [R13 dock](../../../tools/r13-browser-host/README.md)
 
 ## Required visible flows
@@ -24,6 +25,17 @@ Use the same generated site at both editors and start in fresh readable document
 | Canvas → sidebar → Present | Bring the current page to the sidebar without replacing its loaded state with the authored URL. Use Present and Exit, check both address/control focus and design selection, and prove unrelated document bytes are unchanged. Check document-switch and close while loading. |
 
 For desktop, an AppKit/WebKit test or Rust unit test alone does not satisfy an actual window interaction. On Web, compare real iframe behavior and state on supported pages. Site restrictions on embedding and cross-origin state observation must be surfaced, not bypassed. A native, isolated WebKit view is not evidence that an ordinary Web tab offers the same capabilities. Document which behavior works on each host and leave the rest unchecked.
+
+## Shared session fixture
+
+Run `python3 docs/testing/r275-browser-parity/session-fixture.py` and use the printed loopback URL. The server chooses a free port and only generates synthetic test content. Use a fresh process for each replay to keep the receipts unambiguous.
+
+1. Open the fixture in a Browser layer, follow **Second address**, type a disposable draft, increment the count, and scroll. Record the current address, document mount, and load count from `/events`.
+2. Open the layer in the sidebar. The current address, mount, draft, count and scroll should remain. Close and reopen or present the live layer as appropriate and recheck the mount. A fresh mount or load identifies a replacement page even if address and pixels match.
+3. Submit **Open receipt**. Confirm the displayed draft and count and match the receipt's `source` mount in `/events`. Use **Editable sample** for element import and the separate colored markers for visible-area and full-page screenshots.
+4. Device switching reports CSS viewport dimensions and media-query state on the page and, where permitted, in the `/events` feed. Use `/slow.html` for close-while-loading and `/blocked.html` for a controlled embedding denial. Server receipts count HTTP loads, not whether a host actually displayed them.
+
+Before integration, the generated fixture passed direct HTTP checks and a Chrome DPR 2 replay at 390 × 844. The replay navigated to a second mount, typed a draft, incremented twice, and verified the originating mount and count on submission. The existing R151 Browser presentation also passed both viewport lanes against the R274 Web package (SHA-256 `e486cb2a8aa44d4164297b7630bec5abd55bca31ed2bbda613f4a8395dc42b2a`). These are fixture and regression baselines, not sidebar implementation acceptance.
 
 ## Integration
 
