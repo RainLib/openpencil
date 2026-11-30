@@ -89,6 +89,10 @@ fn web_context_lists_real_fonts_and_honestly_hides_local_document_rows() {
             .iter()
             .any(|row| matches!(row, Row::Note(s) if s.contains("desktop-only"))));
         assert!(!view.rows.iter().any(|row| matches!(row, Row::File(..))));
+        assert!(!view
+            .rows
+            .iter()
+            .any(|row| matches!(row, Row::ProjectFile(_) | Row::ProjectFolder)));
         let fonts: Vec<_> = view
             .rows
             .iter()

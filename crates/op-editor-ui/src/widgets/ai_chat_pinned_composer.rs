@@ -131,18 +131,65 @@ fn draw_label(cx: &mut PaintCx<'_>, text: &str, x: f32, baseline: f32, size: f32
     super::ai_chat_panel_controls::draw_label(cx, text, size, color, x, baseline);
 }
 
+pub(super) fn empty_draft_hint(panel: &AIChatPlaceholder<'_>) -> Option<[&'static str; 3]> {
+    use op_editor_core::editor_ui_state::chrome::BrowserLibraryMenu;
+    if !panel.editor_column
+        || panel.mention_ui.browser_library_menu == BrowserLibraryMenu::DownloadCopy
+    {
+        return None;
+    }
+    let sources = &panel.mention_ui.chat_mention_sources;
+    let skills = sources
+        .bundled_skills
+        .as_ref()
+        .is_some_and(|catalog| !catalog.is_empty())
+        || sources
+            .installed_skills
+            .as_ref()
+            .is_some_and(|catalog| !catalog.is_empty());
+    let context = sources.attach_file;
+    match (panel.locale, context, skills) {
+        (_, false, false) => None,
+        (op_i18n::Locale::ZhCn, true, true) => Some([
+            "输入你的需求…  @ 上下文 · / 技能",
+            "@ 上下文 · / 技能",
+            "@ · /",
+        ]),
+        (op_i18n::Locale::ZhCn, true, false) => Some(["输入你的需求…  @ 上下文", "@ 上下文", "@"]),
+        (op_i18n::Locale::ZhCn, false, true) => Some(["输入你的需求…  / 技能", "/ 技能", "/"]),
+        (op_i18n::Locale::ZhTw, true, true) => Some([
+            "輸入你的需求…  @ 上下文 · / 技能",
+            "@ 上下文 · / 技能",
+            "@ · /",
+        ]),
+        (op_i18n::Locale::ZhTw, true, false) => Some(["輸入你的需求…  @ 上下文", "@ 上下文", "@"]),
+        (op_i18n::Locale::ZhTw, false, true) => Some(["輸入你的需求…  / 技能", "/ 技能", "/"]),
+        (_, true, true) => Some([
+            "Ask anything…  @ context · / skills",
+            "@ context · / skills",
+            "@ · /",
+        ]),
+        (_, true, false) => Some(["Ask anything…  @ context", "@ context", "@"]),
+        (_, false, true) => Some(["Ask anything…  / skills", "/ skills", "/"]),
+    }
+}
+
 pub(super) fn paint_placeholder(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, text: Rect) {
     if !panel.state.input.effective_text().is_empty() {
         return;
     }
     let pad = super::ai_chat_input_text::INPUT_TEXT_X_PAD;
     let font = 13.0;
-    let label = super::ai_chat_panel_footer::fit_footer_label(
-        cx.backend,
-        &panel.label_input_placeholder,
-        font,
-        (text.size.x - 2.0 * pad).max(0.0),
-    );
+    let width = (text.size.x - 2.0 * pad).max(0.0);
+    let hint = empty_draft_hint(panel);
+    let label = hint.map_or(panel.label_input_placeholder.as_str(), |options| {
+        // Prefer the complete compact hint over eliding one of the sources.
+        options
+            .into_iter()
+            .find(|text| super::text_metrics::measure_chrome(cx.backend, text, font) <= width)
+            .unwrap_or(options[2])
+    });
+    let label = super::ai_chat_panel_footer::fit_footer_label(cx.backend, label, font, width);
     let baseline = jian_widgets::centered_text_baseline_y(text, font) - 1.0;
     let color = if panel.theme.background.r < 0.5 {
         Color::rgb_u8(122, 122, 122)

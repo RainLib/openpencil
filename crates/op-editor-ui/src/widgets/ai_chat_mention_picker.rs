@@ -244,8 +244,9 @@ impl<'a> View<'a> {
         let visible = rows.len().min(MAX_ROWS);
         let first = menu.first_visible.min(rows.len().saturating_sub(visible));
         let h = visible as f32 * ROW + 2.0 * INSET;
-        let y = if input.origin.y > h + 5.0 {
-            input.origin.y - h - 5.0
+        let anchor_top = input.origin.y - panel.pre_draft_context_h(dock.size.x);
+        let y = if anchor_top > h + 5.0 {
+            anchor_top - h - 5.0
         } else {
             (input.origin.y + input.size.y + 5.0).min((height - h).max(0.0))
         };
@@ -523,11 +524,13 @@ fn chips<'a>(
     panel: &'a AIChatPlaceholder<'_>,
     dock: Rect,
 ) -> impl Iterator<Item = (Rect, AIChatHit, String)> + 'a {
-    panel
-        .mention_row_bounds(dock)
-        .into_iter()
-        .flat_map(move |row| panel.mention_chips(row))
-        .chain(panel.attachment_chip_targets(dock))
+    panel.pinned_context_chips(dock).into_iter().chain(
+        panel
+            .mention_row_bounds(dock)
+            .into_iter()
+            .flat_map(move |row| panel.mention_chips(row))
+            .chain(panel.attachment_chip_targets(dock)),
+    )
 }
 
 fn node(role: Role, label: &str, rect: Rect) -> Node {
@@ -551,6 +554,8 @@ pub(crate) fn extend(
     let Some(root) = tree.tree.as_ref().map(|t| t.root) else {
         return;
     };
+    let chat_id = NodeId(crate::accessibility_regions::AI_CHAT_WIDGET_ID);
+    let group_chips = panel.editor_column && tree.nodes.iter().any(|(id, _)| *id == chat_id);
     let Some((_, window)) = tree.nodes.iter_mut().find(|(id, _)| *id == root) else {
         return;
     };
@@ -583,7 +588,7 @@ pub(crate) fn extend(
                 }
             }
             if let Row::ProjectFile(file) = row {
-                item.set_description(&file.relative_path);
+                item.set_description(file.relative_path.as_str());
             }
             rows.push(id);
             added.push((id, item));
@@ -592,14 +597,25 @@ pub(crate) fn extend(
         children.push(NodeId(MENU_ID));
         added.push((NodeId(MENU_ID), popup));
     }
+    let mut chip_children = Vec::new();
     for (i, (rect, _, label)) in chips(panel, dock).enumerate() {
         let id = NodeId(FIRST_CHIP + i as u64);
         let mut item = node(Role::Button, &format!("Remove {label}"), rect);
         item.add_action(Action::Click);
-        children.push(id);
+        if group_chips {
+            chip_children.push(id);
+        } else {
+            children.push(id);
+        }
         added.push((id, item));
     }
     window.set_children(children);
+    if let Some((_, chat)) = tree.nodes.iter_mut().find(|(id, _)| *id == chat_id) {
+        if !chip_children.is_empty() {
+            chip_children.extend_from_slice(chat.children());
+            chat.set_children(chip_children);
+        }
+    }
     tree.nodes.extend(added);
 }
 

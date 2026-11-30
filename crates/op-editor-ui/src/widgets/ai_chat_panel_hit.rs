@@ -75,6 +75,13 @@ impl<'a> AIChatPlaceholder<'a> {
         if !(rect).contains(point) {
             return None;
         }
+        if let Some((_, hit, _)) = self
+            .pinned_context_chips(rect)
+            .into_iter()
+            .find(|(chip, _, _)| chip.contains(point))
+        {
+            return Some(hit);
+        }
         if let Some(row) = self.mention_row_bounds(rect) {
             if let Some((_, hit, _)) = self
                 .mention_chips(row)
@@ -198,11 +205,12 @@ impl<'a> AIChatPlaceholder<'a> {
             // chips share the row, so both ✕ targets are probed here — the
             // rects come from the same `chip_row` paint draws from.
             let chip_row_h = self.chip_row_h();
-            let text_top = input_rect.origin.y + chip_row_h;
-            let attach_top = text_top + input_area_h;
-            let attach_h = self.attachment_row_h();
+            let chips_end = input_rect.origin.y + chip_row_h;
+            let text_area = self.input_text_rect(rect);
+            let attach_top = text_area.origin.y + input_area_h;
+            let attach_h = self.post_draft_context_h();
             let toolbar_top = attach_top + attach_h;
-            if chip_row_h > 0.0 && point.y < text_top {
+            if chip_row_h > 0.0 && point.y < chips_end {
                 if self
                     .style_receipt_clear_rect(input_rect)
                     .is_some_and(|clear| clear.contains(point))
@@ -217,11 +225,13 @@ impl<'a> AIChatPlaceholder<'a> {
                 }
                 return Some(AIChatHit::FocusInput);
             }
+            if self.editor_column && point.y < text_area.origin.y {
+                return Some(AIChatHit::FocusInput);
+            }
             if point.y < attach_top {
                 if self.is_streaming() {
                     return Some(AIChatHit::Inside);
                 }
-                let text_area = self.input_text_rect(rect);
                 if self.state.has_inline_layer_context() {
                     use super::composer_inline_draft as inline;
                     return Some(inline::hit(self, inline::sidebar_input(text_area), point));
@@ -245,12 +255,9 @@ impl<'a> AIChatPlaceholder<'a> {
                     origin: Point2D::new(input_rect.origin.x, attach_top),
                     size: Point2D::new(input_rect.size.x, attach_h),
                 };
-                if let Some(hit) = attachment_row_hit(
-                    row,
-                    point,
-                    self.state.pending_attachments.len(),
-                    self.editor_column,
-                ) {
+                if let Some(hit) =
+                    attachment_row_hit(row, point, self.state.pending_attachments.len(), false)
+                {
                     return Some(hit);
                 }
                 return Some(AIChatHit::FocusInput);
