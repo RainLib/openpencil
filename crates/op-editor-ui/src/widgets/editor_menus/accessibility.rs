@@ -291,7 +291,9 @@ pub fn extend_accessibility(
         root.set_children(children);
         tree.nodes.extend(slots);
     }
-    if let Some(rect) = layer_area(state, w, h) {
+    if let Some(rect) =
+        layer_area(state, w, h).filter(|_| tree.nodes.iter().any(|(id, _)| id.0 == panel.id.0))
+    {
         let mut rows = Vec::new();
         for (item, row, eye) in visible_layers(panel, rect) {
             let mut layer = node(Role::TreeItem, &item.label, row, true);

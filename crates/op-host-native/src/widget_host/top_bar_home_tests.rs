@@ -35,6 +35,79 @@ fn pressing_workspace_home_opens_dashboard_without_leaving_editor() {
     assert!(host.editor_state.editor_ui.pending_file_action.is_none());
 }
 
+#[cfg(feature = "gl-host")]
+#[test]
+fn dashboard_tree_replaces_the_live_layers_and_restores_them_when_closed() {
+    use accesskit::{Role, TreeUpdate};
+    use std::collections::{HashMap, HashSet};
+
+    fn assert_rooted(update: &TreeUpdate) {
+        let nodes: HashMap<_, _> = update.nodes.iter().map(|(id, node)| (*id, node)).collect();
+        assert_eq!(nodes.len(), update.nodes.len());
+        let mut seen = HashSet::new();
+        let mut remaining = vec![update.tree.as_ref().unwrap().root];
+        while let Some(id) = remaining.pop() {
+            assert!(seen.insert(id), "{id:?} has more than one parent");
+            remaining.extend_from_slice(nodes[&id].children());
+        }
+        assert!(seen.contains(&update.focus));
+        assert_eq!(
+            seen.len(),
+            update.nodes.len(),
+            "detached accessibility nodes"
+        );
+    }
+
+    let mut host = WidgetHostNative::new();
+    let fixture = jian_ops_schema::load_str(include_str!(
+        "../../../../docs/testing/fixtures/editor-ux-pair.op"
+    ))
+    .unwrap()
+    .value;
+    host.editor_state = op_editor_core::EditorState::from_document(fixture);
+    let ui = &mut host.editor_state.editor_ui;
+    ui.home.hide();
+    ui.sidebar_open = true;
+    ui.reduced_motion = true;
+    host.mark_dirty();
+
+    let before = host.accessibility_tree_update(VIEWPORT_W, VIEWPORT_H);
+    assert!(before
+        .nodes
+        .iter()
+        .any(|(_, node)| node.role() == Role::TreeItem));
+    assert_rooted(&before);
+
+    let home = TopBar::for_editor(&host.editor_state).home_button_rect(top_bar_rect());
+    let at = home.origin + home.size / 2.0;
+    assert!(host.apply_press(at.x, at.y, VIEWPORT_W, VIEWPORT_H));
+    let modal = host.accessibility_tree_update(VIEWPORT_W, VIEWPORT_H);
+    assert!(modal
+        .nodes
+        .iter()
+        .any(|(_, node)| node.role() == Role::Dialog && node.label() == Some("Dashboard")));
+    assert_rooted(&modal);
+    assert!(!modal
+        .nodes
+        .iter()
+        .any(|(_, node)| node.role() == Role::TreeItem));
+
+    assert!(host.apply_a11y_action(
+        op_editor_ui::accessibility_regions::DASHBOARD_TRIGGER_ID,
+        false
+    ));
+    let after = host.accessibility_tree_update(VIEWPORT_W, VIEWPORT_H);
+    assert_rooted(&after);
+    assert!(after
+        .nodes
+        .iter()
+        .any(|(_, node)| node.role() == Role::TreeItem));
+    assert!(!after
+        .nodes
+        .iter()
+        .any(|(_, node)| node.role() == Role::Dialog));
+}
+
 #[test]
 fn workspace_new_file_pointer_and_focus_paths_use_the_existing_host_action() {
     use op_editor_core::editor_ui_state::editor_chrome_motion::ChromeControl;

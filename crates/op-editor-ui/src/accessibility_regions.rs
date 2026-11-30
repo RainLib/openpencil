@@ -363,14 +363,16 @@ pub fn editor_tree_update(
         viewport_height,
         now_ms,
     );
-    // Match input priority. Focus belongs to the foreground dialog, not
-    // an earlier overlay's remembered return target.
-    if !ui.preview.mode
-        && !tree
-            .nodes
-            .iter()
-            .any(|(id, _)| matches!(id.0, DASHBOARD_DIALOG_ID | GOODIES_DIALOG_ID))
+    // Dashboard and Goodies replace the editor tree with a modal-only tree.
+    // Do not append canvas or Layers descendants after removing their parents.
+    if tree
+        .nodes
+        .iter()
+        .any(|(id, _)| matches!(id.0, DASHBOARD_DIALOG_ID | GOODIES_DIALOG_ID))
     {
+        return tree;
+    }
+    if !ui.preview.mode {
         if !crate::widgets::editor_navigation::owns_text(state) {
             if let Some(rect) = ai_chat_rect {
                 crate::widgets::ai_chat_team_navigation::extend(&mut tree, &chat, state, rect);
