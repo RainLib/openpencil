@@ -1,0 +1,30 @@
+# Browser parity acceptance
+
+The Browser is a P0 behavior in the editor. It is not the component browser, a URL that opens a system tab, a screenshot, or a request to render HTML once. The two entry points are an independent desktop sidebar and a Browser layer placed in the design.
+
+## Reference and baseline
+
+- The desktop globe opens the built-in browser without needing a selected layer. Pen documents a URL field, localhost and document-relative local pages, element picking, editable import, device and zoom preview, and image capture for a selected element, the visible area, or the full page. [Desktop Browser](https://docs.pen.dev/core-concepts/import-and-export#web-pages-desktop-app)
+- The Browser tool places a live layer and opens its URL prompt. The layer exposes URL, Device and Zoom. It can be activated in place, opened in the sidebar for import or capture, or sent into its own browser presentation. [Live layers](https://docs.pen.dev/core-concepts/import-and-export#live-browser-layers-desktop-app) · [Browser presentation](https://docs.pen.dev/core-concepts/presentations#present-a-browser-layer)
+- Pen's release notes distinguish click-to-activate from double-click-to-present. They also describe resizing the available document-tab band when the full-height sidebar opens, choosing a device size, restoring completed form fields and scrolling, and routing pinch and modifier-wheel input on the browser to canvas zoom. These are stated behaviors, not newly measured timings. [Pen release notes](https://www.pen.dev/changelog)
+- Pen 1.2.27 on the test Mac exposed Browser controls and Import Web via Browser in its accessibility tree. Its existing window was off-screen, so this observation does not establish sidebar pixels, animation timings, or the result of click/typing. Its open document was not edited.
+- OpenPencil baseline `9be3e6888` has working Web inline browsing and presentation for pages that allow embedding, and a native macOS presenter. The globe is tied to presenting a selected Browser, the R13 dock is an example, and the Pen importer maps a native Browser to a frame. These are existing pieces, not sidebar or native on-canvas parity. [Web regression](../r151-browser-presentation/README.md) · [Native presenter](../r152-native-browser/README.md) · [R13 dock](../../../tools/r13-browser-host/README.md)
+
+## Required visible flows
+
+Use the same generated site at both editors and start in fresh readable documents with no user credentials. Record matching window dimensions, DPR, theme, canvas zoom, and available content band. Treat keyboard controls, the first pointer interaction and the page load as distinct events.
+
+| Flow | Evidence required |
+| --- | --- |
+| Globe with no selection | A real full-height sidebar in the existing window, with document tabs retaining a usable band. Record empty, active, loading and failure states; measure width, inner gutters, toolbar, close and resize behavior with wide and narrow windows. Verify navigation, selecting, and editing the design outside the sidebar. |
+| Sidebar navigation and device preview | Use URL, Back, Forward and Reload on a two-page site. Verify the actual resulting address and network receipt. Switch supported laptop, phone and tablet sizes and browser zoom, check the site's viewport and media-query results, and distinguish page zoom from canvas zoom. |
+| Element pick, import, capture | Pick an element on a loaded page after changing the site's own state. Import it as editable nodes and separately capture an image. Do the same for the visible area and full page. Edit a resulting text layer, Undo once, Save, and verify in a fresh editor. An independent re-fetch of the original HTML does not prove that the loaded state was captured. |
+| Create and edit the Browser layer | Start from the real drawing tool, place an empty Browser, submit an address, edit URL/device/zoom and save/reopen. Check an existing native `.pen` Browser with URL, device, zoom and scroll metadata. Don't count loading a bare fallback frame as passing. |
+| Interact inside the canvas | Click the live page, type with keyboard and IME, scroll, submit the generated form and navigate back. Check the current page, its form and scroll position when the design regains focus. With and without the activation camera setting, verify the unobscured view and the 100% ceiling. Check pinch and modifier-wheel behavior separately. |
+| Canvas → sidebar → Present | Bring the current page to the sidebar without replacing its loaded state with the authored URL. Use Present and Exit, check both address/control focus and design selection, and prove unrelated document bytes are unchanged. Check document-switch and close while loading. |
+
+For desktop, an AppKit/WebKit test or Rust unit test alone does not satisfy an actual window interaction. On Web, compare real iframe behavior and state on supported pages. Site restrictions on embedding and cross-origin state observation must be surfaced, not bypassed. A native, isolated WebKit view is not evidence that an ordinary Web tab offers the same capabilities. Document which behavior works on each host and leave the rest unchecked.
+
+## Integration
+
+The native sidebar implementation and shared/Web Browser authoring are split into independent child worktrees. The coordinator combines them with the same fixed Cargo target and WASM staging, preserving the existing preview servers. Existing R9, R148, R151 and R152 checks remain regression inputs. Worktrees are reclaimed only after their changes are safely integrated and checked. See `docs/pen-dev-alignment-todo.md` for the live progress.
