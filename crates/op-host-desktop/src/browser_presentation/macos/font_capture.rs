@@ -49,11 +49,18 @@ pub(super) fn script(
     snapshot_script: &str,
     max_snapshot_bytes: usize,
     allow_refetch: bool,
+    whole_document: bool,
 ) -> String {
     // Compute layout before the brief wait so fonts for currently rendered
     // text can settle. Never call FontFace.load() or start on hidden styles.
     format!(
         r#"{}
+            let sweep = {{}};
+            if ({whole_document}) {{
+                try {{ sweep = await warmWholeBrowserPage(); }}
+                catch (_) {{ sweep = {{incomplete:true}}; }}
+                if (sweep.abandoned) return null;
+            }}
             void document.body?.offsetWidth;
             if (document.fonts?.status === "loading") {{
                 let timer;
@@ -65,12 +72,14 @@ pub(super) fn script(
             let snapshot = {snapshot_script};
             if (typeof snapshot !== "string") return null;
             if (snapshot.length > {max_snapshot_bytes}) return "too large";
+            snapshot = boundSweptImport(snapshot, sweep);
             try {{ snapshot = await promoteLinkedSvg(snapshot, {allow_refetch}, {max_snapshot_bytes}); }}
             catch (_) {{ /* Keep the ordinary image data when promotion fails. */ }}
             if (snapshot === "too large") return snapshot;
             try {{ return await captureFonts(snapshot, {allow_refetch}); }}
             catch (_) {{ return '{{"incomplete":true}}\n' + snapshot; }}"#,
         concat!(
+            include_str!("capture_page_sweep.js"),
             include_str!("font_capture.js"),
             include_str!("svg_asset_capture.js")
         )

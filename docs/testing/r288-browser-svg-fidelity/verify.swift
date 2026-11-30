@@ -26,8 +26,8 @@ private func source(_ relative: String) throws -> String {
 private func script(picked: Bool, allowRefetch: Bool) throws -> String {
     let adapter = try source("\(host)/capture_source.rs")
     let fontRust = try source("\(host)/macos/font_capture.rs")
-    let fontJS = try source("\(host)/macos/font_capture.js")
-        + source("\(host)/macos/svg_asset_capture.js")
+    let fontJS = try source("\(host)/macos/capture_page_sweep.js")
+        + source("\(host)/macos/font_capture.js") + source("\(host)/macos/svg_asset_capture.js")
     let extractor = try source("crates/op-html/assets/snapshot-extractor.js")
     guard let snapshot = adapter.components(separatedBy: "r#\"").dropFirst().first?
         .components(separatedBy: "\"#").first,
@@ -56,6 +56,7 @@ private func script(picked: Bool, allowRefetch: Bool) throws -> String {
         .replacingOccurrences(of: "{max_snapshot_bytes}", with: "50331648")
         .replacingOccurrences(of: "{snapshot_script}", with: capture)
         .replacingOccurrences(of: "{allow_refetch}", with: allowRefetch ? "true" : "false")
+        .replacingOccurrences(of: "{whole_document}", with: picked ? "false" : "true")
 }
 
 @MainActor

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en" style="scroll-behavior:smooth;scroll-snap-type:y proximity;overflow-anchor:auto">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Whole-page import witness</title>
+    <style>
+        body{margin:0;background:#f5f7fb;color:#263247;font:16px system-ui}
+        header{height:62px;padding:12px 24px;box-sizing:border-box;position:sticky;top:0;background:#172944;color:white}
+        main{padding:24px;box-sizing:border-box}
+        article{min-height:130px;border:1px solid #bdc9db;border-radius:8px;padding:12px;margin-bottom:780px;background:#fff}
+        .gap{height:1400px}
+        .batch{height:2600px;background:#dde8f7}
+        footer{padding:24px;background:#dbe7fa;color:#203457}
+        img{display:block;width:88px;height:44px}
+    </style>
+</head>
+<body style="scroll-behavior:smooth;overflow-anchor:auto !important">
+    <header>Live sticky toolbar</header>
+    <main id="content"></main>
+    <script>
+        const content = document.getElementById("content");
+        const feed = new URL(location.href).searchParams.has("feed");
+        if (!feed) {
+            content.innerHTML = '<article id="picked"><h2>Selected summary only</h2><p>Visible authored text.</p></article>'
+                + ["Alpha", "Bravo", "Charlie"].map((label, index) =>
+                    '<article class="lazy" data-label="' + label + '" data-index="' + index + '"><p>Loading section</p></article>'
+                ).join("")
+                + '<footer>Full page footer retained</footer>';
+            const observer = new IntersectionObserver(entries => {
+                for (const entry of entries) {
+                    if (!entry.isIntersecting) continue;
+                    const target = entry.target;
+                    observer.unobserve(target);
+                    setTimeout(() => {
+                        const label = target.dataset.label;
+                        target.innerHTML = '<h2>Loaded offscreen ' + label + '</h2>'
+                            + '<img loading="lazy" src="emblem.svg" width="88" height="44" alt="Vector emblem">';
+                    }, 110 + Number(target.dataset.index) * 25);
+                }
+            }, { threshold: 0.4 });
+            document.querySelectorAll(".lazy").forEach(node => observer.observe(node));
+        } else {
+            content.innerHTML = '<div class="gap"></div><footer>Original authored end</footer><div id="sentinel">Fetch another batch</div>';
+            let tail = document.getElementById("sentinel");
+            let batches = 0;
+            let pending = false;
+            const observer = new IntersectionObserver(entries => {
+                if (pending || batches >= 6 || !entries.some(entry => entry.isIntersecting)) return;
+                pending = true;
+                observer.unobserve(tail);
+                setTimeout(() => {
+                    const row = document.createElement("section");
+                    row.className = "batch";
+                    row.textContent = "Unbounded feed batch " + (++batches);
+                    tail = document.createElement("div");
+                    tail.textContent = "Fetch another batch";
+                    document.body.append(row, tail);
+                    observer.observe(tail);
+                    pending = false;
+                }, 110);
+            }, { threshold: 0.7 });
+            observer.observe(tail);
+        }
+    </script>
+</body>
+</html>

@@ -22,10 +22,11 @@ private func source(_ relative: String) throws -> String {
 
 // Run the exact production adapter and the same Swift-facing WebKit API as
 // capture.rs. This keeps the no-build check useful if either Rust template changes.
-private func script(picked: Bool, allowRefetch: Bool) throws -> String {
+private func script(picked: Bool, allowRefetch: Bool, sweep: Bool = true) throws -> String {
     let adapter = try source("\(host)/capture_source.rs")
     let fontRust = try source("\(host)/macos/font_capture.rs")
-    let fontJS = try source("\(host)/macos/font_capture.js") + source("\(host)/macos/svg_asset_capture.js")
+    let fontJS = try source("\(host)/macos/capture_page_sweep.js")
+        + source("\(host)/macos/font_capture.js") + source("\(host)/macos/svg_asset_capture.js")
     let extractor = try source("crates/op-html/assets/snapshot-extractor.js")
     guard let snapshot = adapter.components(separatedBy: "r#\"").dropFirst().first?
         .components(separatedBy: "\"#").first,
@@ -54,6 +55,7 @@ private func script(picked: Bool, allowRefetch: Bool) throws -> String {
         .replacingOccurrences(of: "{max_snapshot_bytes}", with: "50331648")
         .replacingOccurrences(of: "{snapshot_script}", with: capture)
         .replacingOccurrences(of: "{allow_refetch}", with: allowRefetch ? "true" : "false")
+        .replacingOccurrences(of: "{whole_document}", with: sweep && !picked ? "true" : "false")
 }
 
 @MainActor
@@ -126,6 +128,101 @@ private final class Harness: NSObject, WKNavigationDelegate {
                 done.resume(with: $0.map(Optional.some))
             }
         }
+    }
+
+    func readSnapshot(picked: Bool, sweep: Bool) async throws -> [String:Any] {
+        let value = try await call(script(picked: picked, allowRefetch: allowRefetch, sweep: sweep))
+        guard let wire = value as? String, let payload = wire.split(separator: "\n", maxSplits: 1).dropFirst().first,
+              let snapshot = try JSONSerialization.jsonObject(with: Data(payload.utf8)) as? [String:Any] else {
+            throw CheckFailure(text: "Missing browser snapshot")
+        }
+        return snapshot
+    }
+
+    func verifySweep(_ output: URL, endless: Bool) async throws {
+        let stateScript = """
+            return JSON.stringify({x:scrollX,y:scrollY,
+                html:document.documentElement.getAttribute("style"),body:document.body.getAttribute("style")});
+            """
+        _ = try await call("""
+            window.scrollTo({left:0,top:142,behavior:"instant"});
+            await new Promise(resolve => setTimeout(resolve, 100));
+            return null;
+            """)
+        let original = try await call(stateScript) as! String
+        let bounds = try JSONSerialization.jsonObject(with: Data(original.utf8)) as! [String:Any]
+        try check((bounds["y"] as? Double ?? 0) > 0, "The witness must begin at a nonzero scroll")
+        func nodes(_ object: [String:Any]) -> [[String:Any]] {
+            [object] + (object["children"] as? [[String:Any]] ?? []).flatMap(nodes)
+        }
+        func tree(_ snapshot: [String:Any]) -> [[String:Any]] {
+            nodes(snapshot["root"] as? [String:Any] ?? [:])
+        }
+        func strings(_ snapshot: [String:Any]) -> [String] {
+            tree(snapshot).compactMap { $0["text"] as? String }
+        }
+        func height(_ snapshot: [String:Any]) -> Double {
+            let root = snapshot["root"] as? [String:Any] ?? [:]
+            let rect = root["rect"] as? [String:Double] ?? [:]
+            return rect["h"] ?? -1
+        }
+
+        let before = try await readSnapshot(picked: false, sweep: false)
+        let sourceHeight = height(before)
+        try check(sourceHeight > 1000, "Expected a multi-viewport page")
+        if !endless {
+            _ = try await call("""
+                globalThis.__openPencilPick = {element: document.getElementById("picked")};
+                return null;
+                """)
+            let selected = try await readSnapshot(picked: true, sweep: true)
+            try check(height(selected) < 230 && strings(selected).contains("Selected summary only"),
+                      "Element import must not become a page sweep")
+            let stillUnvisited = try await readSnapshot(picked: false, sweep: false)
+            try check(!strings(stillUnvisited).contains(where: { $0.hasPrefix("Loaded offscreen") }),
+                      "Off-screen sections must not exist before a whole-page sweep")
+        }
+
+        // Run through the same snapshot, crop, and combined native wire path
+        // as the real-page replay, not a fixture-specific extraction.
+        try await capture(picked: false, to: output.appendingPathComponent("initial.wire"))
+        let after = try JSONSerialization.jsonObject(
+            with: Data(contentsOf: output.appendingPathComponent("initial.snapshot.json"))
+        ) as! [String:Any]
+        let restored = try await call(stateScript) as! String
+        try check(restored == original, "The guest must retain its original scroll and styles")
+        var report: [String:Any] = [
+            "sourceHeight":sourceHeight, "importHeight":height(after),
+            "scrollAndInlineStylesRestored":true, "endlessFeed":endless
+        ]
+        if endless {
+            let liveHeight = try await call("return document.scrollingElement.scrollHeight;") as! Double
+            try check(liveHeight > sourceHeight * 2, "The witness must actually grow beyond the sweep")
+            try check(after["truncated"] as? Bool == true && height(after) == sourceHeight,
+                      "An endless feed must be clipped and reported as partial")
+            try check(strings(after).contains("Original authored end") &&
+                      !strings(after).contains(where: { $0.hasPrefix("Unbounded feed batch") }),
+                      "The retained document must not include appended content below its bound")
+            let again = try await readSnapshot(picked: false, sweep: true)
+            try check(height(again) == sourceHeight, "Repeated import must keep the same baseline")
+            let restoredAgain = try await call(stateScript) as! String
+            try check(restoredAgain == original, "Repeat capture must also restore the guest")
+            report["actualGrowingPageHeight"] = liveHeight
+            report["repeatedImportHeight"] = height(again)
+        } else {
+            let restoredText = strings(after)
+            let expected = ["Alpha", "Bravo", "Charlie"].map { "Loaded offscreen " + $0 }
+            try check(expected.allSatisfy(restoredText.contains) && restoredText.contains("Full page footer retained"),
+                      "All delayed sections and the footer must be editable")
+            let vectors = tree(after).filter { $0["svgCapture"] as? String == "vector" }
+            try check(vectors.count == 3, "All three lazy SVG images must become editable vectors")
+            try check(after["truncated"] == nil, "The finite witness must be complete")
+            report["offscreenSections"] = expected.count
+            report["offscreenVectors"] = vectors.count
+            report["selectedScopeIndependent"] = true
+        }
+        let data = try JSONSerialization.data(withJSONObject:report, options:[.prettyPrinted,.sortedKeys])
+        try data.write(to: output.appendingPathComponent("sweep-receipt.json"))
     }
 
     func capture(picked: Bool, to path: URL) async throws {
@@ -287,7 +384,11 @@ Task { @MainActor in
     do {
         let harness = Harness()
         try await harness.load(address)
-        try await harness.verify(output)
+        if CommandLine.arguments.contains("--sweep") {
+            try await harness.verifySweep(output, endless: CommandLine.arguments.contains("--feed"))
+        } else {
+            try await harness.verify(output)
+        }
         exit(0)
     } catch {
         FileHandle.standardError.write(Data("\(error)\n".utf8))

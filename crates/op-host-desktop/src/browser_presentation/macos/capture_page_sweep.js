@@ -1,0 +1,123 @@
+// Warm the current document before a whole-page import. This runs in the
+// private WKWebView world and lets the page load its own visible resources.
+// It does not navigate, open a new guest, or issue any application fetches.
+async function warmWholeBrowserPage() {
+    const html = document.documentElement;
+    const body = document.body;
+    const scroller = document.scrollingElement || html;
+    const viewport = innerHeight;
+    const initial = scroller?.scrollHeight || 0;
+    if (!body || viewport < 1 || initial - viewport <= 1) return {};
+
+    const origin = { left: scrollX, top: scrollY };
+    const url = location.href;
+    const previous = globalThis.__openPencilLastBoundedSweep;
+    // Do not double the retained extent on every repeated import of an
+    // endless feed. Reset the baseline after a real navigation or resize.
+    const baseline = previous?.url === url && previous?.height === initial &&
+        previous?.width === innerWidth && previous?.viewport === viewport
+        ? previous.baseline : initial;
+    const furthest = baseline * 2;
+    const bottom = () => Math.max(0, Math.min(scroller.scrollHeight, furthest) - innerHeight);
+    const maxSteps = 32;
+    const deadline = performance.now() + 12000;
+    const overrides = [];
+    const inlineStyles = [html, body].map(element => ({
+        element, raw: element.getAttribute("style"), serialized: element.style.cssText
+    }));
+    const controller = new AbortController();
+    let interrupted = false;
+    let complete = false;
+    const whileHere = () => !interrupted && location.href === url;
+    const go = (top) => window.scrollTo({left: origin.left, top, behavior: "instant"});
+    const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+    const wait = (ms) => delay(Math.max(0, Math.min(ms, deadline - performance.now())));
+    window.addEventListener("pagehide", () => { interrupted = true; }, {
+        once: true, signal: controller.signal
+    });
+
+    try {
+        for (const element of [html, body]) {
+            for (const [key, temporary] of [
+                ["scroll-behavior", "auto"], ["scroll-snap-type", "none"], ["overflow-anchor", "none"],
+            ]) {
+                const style = element.style;
+                const value = style.getPropertyValue(key);
+                if (value === temporary && style.getPropertyPriority(key) === "important") continue;
+                overrides.push({style, key, temporary, value, priority: style.getPropertyPriority(key)});
+                style.setProperty(key, temporary, "important");
+            }
+        }
+        // A tiny overlap between neighboring views catches observers at
+        // their boundaries. Very tall pages use a proportional stride.
+        const stride = Math.max(1, viewport * 0.8, bottom() / maxSteps);
+        go(0);
+        let last = -1;
+        for (let step = 0; step <= maxSteps + 2 && whileHere() && performance.now() < deadline; step++) {
+            await wait(200);
+            if (!whileHere()) break;
+            if (scrollY >= bottom() - 1) {
+                // Feed and lazy-image observers may run after the scroll
+                // event. Recheck against the new document height.
+                await wait(500);
+                if (!whileHere()) break;
+                if (scrollY >= bottom() - 1) {
+                    complete = true;
+                    break;
+                }
+            }
+            const position = scrollY;
+            if (position <= last + 0.5) break;
+            last = position;
+            go(Math.min(bottom(), position + stride));
+        }
+    } finally {
+        try {
+            if (whileHere()) {
+                go(origin.top);
+                await delay(150);
+            }
+        } finally {
+            for (const {style, key, temporary, value, priority} of overrides.reverse()) {
+                // Do not replace a concurrent change made by the page itself.
+                if (style.getPropertyValue(key) !== temporary ||
+                    style.getPropertyPriority(key) !== "important") continue;
+                if (value) style.setProperty(key, value, priority);
+                else style.removeProperty(key);
+            }
+            for (const {element, raw, serialized} of inlineStyles) {
+                if (element.style.cssText !== serialized || element.getAttribute("style") === raw) continue;
+                if (raw === null) element.removeAttribute("style");
+                else element.setAttribute("style", raw);
+            }
+            controller.abort();
+        }
+    }
+    if (!whileHere()) return {abandoned: true};
+    const grewPastBound = scroller.scrollHeight > furthest;
+    if (grewPastBound) {
+        globalThis.__openPencilLastBoundedSweep = {
+            url, height: scroller.scrollHeight, width: innerWidth, viewport, baseline
+        };
+    } else {
+        delete globalThis.__openPencilLastBoundedSweep;
+    }
+    return {heightLimit: grewPastBound ? baseline : null, incomplete: grewPastBound || !complete};
+}
+
+function boundSweptImport(snapshotJSON, sweep) {
+    if (!sweep.incomplete) return snapshotJSON;
+    const snapshot = JSON.parse(snapshotJSON);
+    snapshot.truncated = true;
+    if (sweep.heightLimit) {
+        const root = snapshot.root;
+        root.rect.h = Math.max(0, Math.min(root.rect.h, sweep.heightLimit - root.rect.y));
+        root.styles = {...root.styles, overflow: "hidden"};
+        const keepBranch = node => {
+            if (node.children) node.children = node.children.filter(keepBranch);
+            return node.rect.y < sweep.heightLimit || Boolean(node.children?.length);
+        };
+        root.children = root.children?.filter(keepBranch);
+    }
+    return JSON.stringify(snapshot);
+}
