@@ -22,6 +22,8 @@ pub(super) struct Patch<'a> {
     pub(super) variant_insertions:
         Vec<super::authoring::variant_insertions::NativeVariantInsertion<'a>>,
     #[cfg(not(target_arch = "wasm32"))]
+    pub(super) variant_members: Vec<super::authoring::variant_members::NativeMemberInsertion<'a>>,
+    #[cfg(not(target_arch = "wasm32"))]
     native_doc: Option<&'a PenDocument>,
 }
 
@@ -117,6 +119,14 @@ fn reconcile_list<'a>(
             }
             #[cfg(not(target_arch = "wasm32"))]
             if let Some(doc) = patch.native_doc {
+                use super::authoring::variant_members::NativeMemberInsertion;
+                if let EditList::Children(parent) = list {
+                    if let Some(member) = NativeMemberInsertion::from_node(doc, parent, node) {
+                        patch.variant_members.push(member);
+                        expected.push(node.clone());
+                        continue;
+                    }
+                }
                 use super::authoring::variant_insertions::NativeVariantInsertion;
                 // The native phase runs after the ordinary root insertions.
                 if let Some(insert) =

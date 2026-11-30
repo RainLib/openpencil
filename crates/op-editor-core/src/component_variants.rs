@@ -47,6 +47,16 @@ pub struct ComponentVariant {
     /// The root is always paired and need not be listed.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     links: BTreeMap<String, String>,
+    /// Original authored template for a native draft clone. The Pen file
+    /// only stores the resulting layers, not this temporary save hint.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    native_template: Option<String>,
+}
+
+impl ComponentVariant {
+    pub fn native_template(&self) -> Option<&str> {
+        self.native_template.as_deref()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -85,6 +95,7 @@ impl ComponentVariantSet {
                     component_id,
                     choices,
                     links: BTreeMap::new(),
+                    native_template: None,
                 })
                 .collect(),
         };
@@ -94,6 +105,12 @@ impl ComponentVariantSet {
 
     pub fn native_order(&self) -> bool {
         self.native_order
+    }
+
+    pub fn discard_native_templates(&mut self) {
+        for member in &mut self.members {
+            member.native_template = None;
+        }
     }
 
     /// Decode a descriptor only on an authored group and expose surviving
@@ -215,6 +232,12 @@ impl ComponentVariantSet {
         let mut ids = HashSet::new();
         for member in &self.members {
             NodeId::new_opt(&member.component_id)?;
+            if let Some(template) = &member.native_template {
+                if !self.native_order || template == &member.component_id {
+                    return None;
+                }
+                NodeId::new_opt(template)?;
+            }
             if !ids.insert(&member.component_id)
                 || member.choices.len() != self.axes.len()
                 || member

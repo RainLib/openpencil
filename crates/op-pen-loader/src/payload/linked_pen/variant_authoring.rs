@@ -89,9 +89,9 @@ fn by_id(doc: &PenDocument) -> HashMap<&str, &PenNode> {
     nodes
 }
 
-/// A new axis can append its default to the reloaded choice marker. The
-/// caller still compares all other fields of the reloaded document exactly.
-pub(in crate::payload::linked_pen) fn align_instance_markers(
+/// Restore only equivalent canonical markers before comparing the
+/// reloaded document. Native files omit default picks and clone hints.
+pub(in crate::payload::linked_pen) fn align_authoring_markers(
     reloaded: &mut PenDocument,
     live: &PenDocument,
 ) {
@@ -130,6 +130,19 @@ pub(in crate::payload::linked_pen) fn align_instance_markers(
                     opened.base.explain.clone_from(&current.base.explain);
                 }
             } else if layer.children().is_some() {
+                if let (Some(current), Some(mut opened)) = (
+                    nodes.get(layer.id_str()),
+                    ComponentVariantSet::from_group(layer)
+                        .filter(ComponentVariantSet::native_order),
+                ) {
+                    if let Some(mut live) = ComponentVariantSet::from_group(current) {
+                        opened.discard_native_templates();
+                        live.discard_native_templates();
+                        if opened == live {
+                            layer.base_mut().explain.clone_from(&current.base().explain);
+                        }
+                    }
+                }
                 let children = layer.children_mut().expect("existing child list");
                 align(children, nodes, doc);
             }
@@ -149,11 +162,15 @@ fn changed_rules<'a>(
     edits: &mut Vec<NativeVariantEdit<'a>>,
 ) -> bool {
     if !next.native_order()
-        || !old
+        || old.members.len() > next.members.len()
+        || !old.members.iter().map(|m| &m.component_id).eq(next
             .members
             .iter()
-            .map(|m| &m.component_id)
-            .eq(next.members.iter().map(|m| &m.component_id))
+            .take(old.members.len())
+            .map(|m| &m.component_id))
+        || next.members[old.members.len()..]
+            .iter()
+            .any(|m| m.native_template().is_none())
     {
         return false;
     }

@@ -22,6 +22,9 @@ pub(super) mod variant_authoring;
 #[path = "variant_insertions.rs"]
 pub(super) mod variant_insertions;
 #[cfg(not(target_arch = "wasm32"))]
+#[path = "variant_members.rs"]
+pub(super) mod variant_members;
+#[cfg(not(target_arch = "wasm32"))]
 #[path = "variant_text.rs"]
 mod variant_text;
 
@@ -301,6 +304,11 @@ impl<'a> LinkedPenDocument<'a> {
                 continue;
             }
             let layer: RawLayer<'a> = serde_json::from_str(raw.get())?;
+            #[cfg(not(target_arch = "wasm32"))]
+            let layer = RawLayer {
+                object: Some(raw),
+                ..layer
+            };
             if let Some(id) = string(layer.id) {
                 if let Some(found) = matches.get_mut(id.as_str()) {
                     if found.replace(layer).is_some() {
@@ -351,6 +359,9 @@ struct RawImports<'a> {
 
 #[derive(Clone, Copy, Deserialize)]
 struct RawLayer<'a> {
+    #[cfg(not(target_arch = "wasm32"))]
+    #[serde(skip)]
+    object: Option<&'a RawValue>,
     #[serde(borrow)]
     id: Option<&'a RawValue>,
     #[serde(borrow, rename = "type")]

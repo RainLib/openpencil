@@ -6,6 +6,8 @@ const NATIVE: &str =
 
 #[path = "variant_instance_tests.rs"]
 mod instances;
+#[path = "variant_member_tests.rs"]
+mod members;
 
 #[test]
 fn standalone_variants_save_as_native_without_touching_rules_or_overrides() {

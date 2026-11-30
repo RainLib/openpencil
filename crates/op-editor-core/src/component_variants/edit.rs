@@ -101,6 +101,7 @@ impl EditorState {
                     component_id: member.id_str().into(),
                     choices: vec![i],
                     links: links::authored_links(&origins[0], member),
+                    native_template: None,
                 })
                 .collect(),
         };
@@ -140,6 +141,7 @@ impl EditorState {
                 0.0,
                 &mut allocator,
                 &mut taken,
+                false,
             )?;
             focus = NodeId::new(&member.component_id);
             set.members.push(member);
@@ -230,18 +232,47 @@ impl EditorState {
         set: &ComponentVariantSet,
         selected_member: Option<&str>,
     ) -> Option<usize> {
-        // The linked Pen writer can update rule values, but cannot yet
-        // insert new native children. Do not advertise an unwritable edit.
-        if set.native_order
-            || set.members.len() >= MAX_VARIANTS
+        if set.members.len() >= MAX_VARIANTS
             || !self.is_editable(&NodeId::new_opt(group.id_str())?)
             || selected_member.is_some_and(|id| !self.is_editable(&NodeId::new(id)))
         {
             return None;
         }
-        set.axes
+        let mut axes = set
+            .axes
             .iter()
-            .position(|axis| axis.values.len() < MAX_AXIS_VALUES)
+            .enumerate()
+            .filter(|(_, axis)| axis.values.len() < MAX_AXIS_VALUES)
+            .map(|(index, _)| index);
+        if !set.native_order {
+            return axes.next();
+        }
+        // Mounted external libraries use the separate paint projection.
+        // Its native writer does not yet admit new variant sources.
+        if !self
+            .editor_ui
+            .left_assets
+            .linked_libraries(self.document_generation())
+            .is_empty()
+        {
+            return None;
+        }
+        let source = selected_member
+            .and_then(|id| set.member(id))
+            .or_else(|| set.default_member())?;
+        // A wildcard on the candidate axis can hide a new value. Prefer an
+        // axis whose extension is visible under first-match semantics, while
+        // keeping the original order and every existing selector unchanged.
+        axes.min_by_key(|&axis| {
+            set.members.iter().any(|earlier| {
+                earlier.choices[axis] == ANY_VARIANT_VALUE
+                    && earlier.choices.iter().zip(&source.choices).enumerate().all(
+                        |(i, (&rule, &choice))| {
+                            i == axis || rule == ANY_VARIANT_VALUE || rule == concrete(choice)
+                        },
+                    )
+            })
+        })
     }
 
     /// Add an editable source from the selected member (or the set's
@@ -255,7 +286,7 @@ impl EditorState {
             .iter()
             .position(|m| m.component_id == source_id)?;
         let children = group.children()?;
-        let source = direct_origin(children, source_id)?;
+        let source = variant_origin(children, source_id, set.native_order)?;
         let name = source.base().name.as_deref().unwrap_or("Variant");
         let mut choices = set.members[index].choices.clone();
         let values = &mut set.axes[axis].values;
@@ -276,15 +307,18 @@ impl EditorState {
         choices[axis] = values.len();
         values.push(value);
         let mut allocator = SequentialIdAllocator::for_document(&self.doc, 1).ok()?;
+        let native = set.native_order;
+        let flow = group.is_auto_layout_container();
         let (addition, copy) = clone_origin(
             source,
             &mut set.members[index],
             choices,
             name.to_owned(),
-            !group.is_auto_layout_container(),
+            !flow,
             right_edge(children) - GAP + VARIANT_SPACING,
             &mut allocator,
             &mut self.collect_node_ids(),
+            native,
         )?;
         let selected = NodeId::new_opt(&addition.component_id)?;
         let group_id = NodeId::new_opt(group.id_str())?;
@@ -296,7 +330,14 @@ impl EditorState {
             return None;
         };
         group.base.explain = Some(marker);
-        group.children.as_mut()?.push(copy);
+        let children = group.children.as_mut()?;
+        // Freeform Pen lists are authored back-to-front. The new rule is
+        // last on disk but its layer is first in canonical paint order.
+        if native && !flow {
+            children.insert(0, copy);
+        } else {
+            children.push(copy);
+        }
         self.register_variant_origins(&set);
         self.set_single_selection(selected.clone());
         self.history_push_past(before);
@@ -374,6 +415,7 @@ impl EditorState {
                 layout_x,
                 &mut allocator,
                 &mut taken,
+                false,
             ) else {
                 return false;
             };
@@ -525,8 +567,14 @@ fn clone_origin(
     x: f64,
     allocator: &mut dyn IdAllocator,
     taken: &mut HashSet<NodeId>,
+    native: bool,
 ) -> Option<(ComponentVariant, PenNode)> {
-    let mut copy = walkers::deep_clone_with_allocator(original, allocator, taken).ok()?;
+    let mut copy = if native {
+        walkers::deep_clone_preserving_children(original, allocator, taken)
+    } else {
+        walkers::deep_clone_with_allocator(original, allocator, taken)
+    }
+    .ok()?;
     let base = copy.base_mut();
     base.name = Some(label);
     base.x = free_layout.then_some(x);
@@ -534,7 +582,17 @@ fn clone_origin(
     let member = ComponentVariant {
         component_id: copy.id_str().into(),
         choices,
-        links: links::cloned_links(original, &copy, source),
+        links: if native {
+            BTreeMap::new()
+        } else {
+            links::cloned_links(original, &copy, source)
+        },
+        native_template: native.then(|| {
+            source
+                .native_template
+                .clone()
+                .unwrap_or_else(|| original.id_str().into())
+        }),
     };
     Some((member, copy))
 }

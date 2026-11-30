@@ -169,6 +169,18 @@ impl LinkedPenCanvas {
             )
         };
         #[cfg(not(target_arch = "wasm32"))]
+        let (bytes, edited_variants) = if patch.variant_members.is_empty() {
+            (bytes, edited_variants)
+        } else {
+            let raw = LinkedPenDocument::parse(bytes.as_ref())?;
+            (
+                Cow::Owned(
+                    raw.apply_native_variant_members(&self.baseline, &patch.variant_members)?,
+                ),
+                true,
+            )
+        };
+        #[cfg(not(target_arch = "wasm32"))]
         let (bytes, edited_variants) = if patch.variant_insertions.is_empty() {
             (bytes, edited_variants)
         } else {
@@ -191,7 +203,7 @@ impl LinkedPenCanvas {
             let shadow = {
                 let mut shadow = shadow;
                 if edited_variants {
-                    super::authoring::variant_authoring::align_instance_markers(&mut shadow, doc);
+                    super::authoring::variant_authoring::align_authoring_markers(&mut shadow, doc);
                 }
                 shadow
             };
