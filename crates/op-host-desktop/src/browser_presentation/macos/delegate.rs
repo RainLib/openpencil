@@ -95,7 +95,7 @@ declare_class!(
             };
             // SAFETY: AppKit calls this target for the committed field value.
             let input = unsafe { toolbar.address.stringValue().to_string() };
-            match state.policy.address(&input) {
+            match state.policy.submitted_address(&input) {
                 Ok(address) => {
                     if let Some(window) = web.window() {
                         window.makeFirstResponder(Some(&web));

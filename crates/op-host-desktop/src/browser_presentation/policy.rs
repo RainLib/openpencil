@@ -6,7 +6,7 @@ use url::{Host, Url};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub(crate) enum NavigationDenial {
-    #[error("Enter an absolute HTTP or HTTPS address.")]
+    #[error("Enter a website address or a local preview URL.")]
     InvalidAddress,
     #[error("Addresses containing credentials are not allowed.")]
     Credentials,
@@ -65,6 +65,58 @@ impl NavigationPolicy {
             return Err(NavigationDenial::EditorService);
         }
         Ok(parsed)
+    }
+
+    /// Expand shortcuts only at the user-facing address field. Requests from
+    /// the document, network redirects and page subframes remain strict.
+    pub(super) fn submitted_address(&self, raw: &str) -> Result<Url, NavigationDenial> {
+        let raw = raw.trim_matches(' ');
+        let authority = raw.split(['/', '?', '#']).next().unwrap_or_default();
+        if raw.is_empty()
+            || raw.chars().any(char::is_control)
+            || raw.contains('\\')
+            || authority.is_empty()
+        {
+            return Err(NavigationDenial::InvalidAddress);
+        }
+        if raw
+            .find("://")
+            .is_some_and(|at| !raw[..at].contains(['/', '?', '#']))
+        {
+            return self.address(raw);
+        }
+        if let Some((port, path)) = raw.split_once('/') {
+            if !port.is_empty() && port.bytes().all(|byte| byte.is_ascii_digit()) {
+                let port = port
+                    .parse::<u16>()
+                    .ok()
+                    .filter(|port| *port != 0)
+                    .ok_or(NavigationDenial::InvalidAddress)?;
+                return self.address(&format!("http://127.0.0.1:{port}/{path}"));
+            }
+        }
+        if authority.contains('@') {
+            return Err(NavigationDenial::Credentials);
+        }
+        if authority.bytes().all(|byte| byte.is_ascii_digit()) {
+            return Err(NavigationDenial::InvalidAddress);
+        }
+        let secure = format!("https://{raw}");
+        let probe = Url::parse(&secure).map_err(|_| NavigationDenial::InvalidAddress)?;
+        let host = probe.host().ok_or(NavigationDenial::InvalidAddress)?;
+        let single_label =
+            matches!(&host, Host::Domain(name) if !name.trim_end_matches('.').contains('.'));
+        if loopback(host) {
+            return if authority.ends_with(":443") {
+                self.address(&secure)
+            } else {
+                self.address(&format!("http://{raw}"))
+            };
+        }
+        if single_label {
+            return Err(NavigationDenial::InvalidAddress);
+        }
+        self.address(&secure)
     }
 
     pub(super) fn frame(&self, raw: &str, main: bool) -> Result<(), NavigationDenial> {
@@ -163,6 +215,73 @@ mod tests {
         ] {
             assert!(policy().address(ok).is_ok(), "{ok}");
         }
+    }
+
+    #[test]
+    fn submitted_addresses_expand_domains_and_local_preview_shortcuts() {
+        for (input, expected) in [
+            ("www.example.org", "https://www.example.org/"),
+            (
+                "example.org/a?q=https://other.test#top",
+                "https://example.org/a?q=https://other.test#top",
+            ),
+            (
+                " localhost:8741/ui?q=a#main ",
+                "http://localhost:8741/ui?q=a#main",
+            ),
+            ("127.0.0.1:8741/", "http://127.0.0.1:8741/"),
+            ("[::1]:8741/ui", "http://[::1]:8741/ui"),
+            ("localhost:443/ui", "https://localhost/ui"),
+            (
+                "8741/teacher.html?mode=demo#top",
+                "http://127.0.0.1:8741/teacher.html?mode=demo#top",
+            ),
+        ] {
+            assert_eq!(
+                policy().submitted_address(input).unwrap().as_str(),
+                expected,
+                "{input}"
+            );
+        }
+    }
+
+    #[test]
+    fn submitted_shortcuts_still_reject_protected_and_ambiguous_targets() {
+        for input in [
+            "3100/index.html",
+            "localhost:3100/",
+            "[::1]:47823",
+            "127.1:3100/mcp",
+        ] {
+            assert_eq!(
+                policy().submitted_address(input),
+                Err(NavigationDenial::EditorService)
+            );
+        }
+        for input in [
+            "",
+            "example",
+            "//example.org",
+            "file:///tmp/test.html",
+            "javascript:alert(1)",
+            "0/foo",
+            "65536/foo",
+            "docs/index.html",
+            "https:example.org/",
+            "www.example.org\t/foo",
+        ] {
+            assert_eq!(
+                policy().submitted_address(input),
+                Err(NavigationDenial::InvalidAddress),
+                "{input}"
+            );
+        }
+        assert_eq!(
+            policy().submitted_address("user@example.org"),
+            Err(NavigationDenial::Credentials)
+        );
+        assert!(policy().address("example.org").is_err());
+        assert!(policy().frame("8741/teacher.html", true).is_err());
     }
 
     #[test]
