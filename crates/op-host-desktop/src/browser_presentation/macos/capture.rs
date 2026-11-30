@@ -2,7 +2,7 @@
 //! uses the shared DOM snapshot format. Raster capture never sees editor pixels.
 
 use block2::RcBlock;
-use objc2::{rc::Weak, runtime::AnyObject, DeclaredClass};
+use objc2::{rc::Weak, runtime::AnyObject};
 use objc2_app_kit::{
     NSBitmapImageFileType, NSBitmapImageRep, NSDeviceRGBColorSpace, NSGraphicsContext, NSImage,
     NSPDFImageRep,

@@ -91,6 +91,13 @@ try {
     await withDaemon(pkg,false,(base,boundFile)=>withChrome(async b=>{
       const {overlaySha,gate,lookup,find,click,domClick,ime,type,mod,geometry}=await editor(b,base,w,h);
       receipt.overlaySha256=overlaySha;
+      // Chrome can paint the Untitled shell before the daemon's bound
+      // document is installed. Interact only once its witness layer exists.
+      if (!await lookup(1000)) {
+        if (!await lookup(1011)) await click(3010);
+        await click(1011);
+      }
+      await find('Page anchor','treeitem');
       const shot=async name=>{
         await b.stable();
         const bytes=Buffer.from(await b.shot(),'base64');
@@ -115,14 +122,37 @@ try {
       if ((await find(4000)).box[0] > 2) await click(3010);
       const [l,t,r] = (await find(4000)).box;
       await click(71016);
+      await b.stable();
       const point=[l+(r-l)*0.28, Math.max(142,t+42)];
+      const railState = () => b.js(`(() => {
+        const tool=document.querySelector('[data-op-a11y-id="71016"]');
+        return {pressed:tool?.getAttribute('aria-pressed'), focused:document.activeElement?.id,
+          hit:document.elementFromPoint(${point[0]},${point[1]})?.tagName,
+          dialogs:[...document.querySelectorAll('[role="dialog"]')].map(e=>e.ariaLabel)};
+      })()`);
+      const beforePlace=await railState();
       await b.click(point);
-      await find('Add Browser','dialog');
+      try {
+        await find('Add Browser','dialog');
+      } catch (error) {
+        const failure={point, beforePlace, afterPlace:await railState(), screenshot:await shot('placement-failed')};
+        await writeFile(join(folder,'placement-failed.json'), JSON.stringify(failure,null,2)+'\n');
+        throw error;
+      }
       await ime();
       await type(site.origin+'/desk.html');
       receipt.prompt=await shot('01-url-prompt');
       await b.key('Enter');
-      const created=await waitLayer(p=>p.url===site.origin+'/desk.html','Browser tool authors the layer');
+      let created;
+      try {
+        created=await waitLayer(p=>p.url===site.origin+'/desk.html','Browser tool authors the layer');
+      } catch (error) {
+        const document=await doc(base);
+        await writeFile(join(folder,'commit-failed.json'), JSON.stringify({
+          ui:await railState(), document, network:gate.result(), snapshot:await shot('commit-failed'),
+        },null,2)+'\n');
+        throw error;
+      }
       assert.equal(site.events.length,start,'authored layer has not navigated by merely committing URL');
       assert.equal(created.name,'Browser');
       await b.key('z','KeyZ',mod);
