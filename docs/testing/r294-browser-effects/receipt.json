@@ -93,5 +93,10 @@
     "layers": 376,
     "max_depth": 15,
     "navigation_depth": 6
+  },
+  "headline_ink_pixels": {
+    "old_native_without_document_face": 3610,
+    "new_native_with_document_face": 4196,
+    "live_browser": 4357
   }
 }

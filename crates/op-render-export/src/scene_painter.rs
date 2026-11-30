@@ -20,6 +20,7 @@
 //! `pdf.rs` uses the same shared painter but its canvas has no native
 //! color surface to bind.
 
+use op_editor_core::browser_fonts::BrowserFonts;
 use op_editor_ui::layout_scene::SceneNode;
 use op_editor_ui::widgets::{canvas_viewport_paint, PaintCx};
 use op_editor_ui::{Point2D, Rect};
@@ -34,6 +35,37 @@ thread_local! {
     /// compile caches are also retained, but not the frame surfaces.
     static EXPORT_BACKEND: Rc<NativeFrameResources> =
         NativeFrameResources::new(NativeBackend::with_dpi(1.0));
+}
+
+/// Use the document's browser font assets for one synchronous export scope.
+/// The previous renderer-local faces are restored even if rendering fails.
+pub fn with_browser_font_assets<R>(fonts: &BrowserFonts, render: impl FnOnce() -> R) -> R {
+    #[cfg(target_os = "macos")]
+    {
+        struct Restore<'a> {
+            backend: &'a NativeFrameResources,
+            previous: BrowserFonts,
+        }
+
+        impl Drop for Restore<'_> {
+            fn drop(&mut self) {
+                self.backend
+                    .backend_mut()
+                    .replace_browser_fonts(&self.previous);
+            }
+        }
+
+        EXPORT_BACKEND.with(|backend| {
+            let previous = backend.backend_mut().replace_browser_fonts(fonts);
+            let _restore = Restore { backend, previous };
+            render()
+        })
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = fonts;
+        render()
+    }
 }
 
 /// Cull rect covering all finite doc-space geometry. Export never

@@ -131,6 +131,18 @@ def comparison(directory):
     result.paste(before.crop(hero), (12, 40))
     result.paste(after.crop(hero), (508, 40))
     result.save(directory / "rainlib-comparison.png")
+    fallback = witness / "before-export-fonts.png"
+    if fallback.exists():
+        def headline_ink(image):
+            return sum(max(image.getpixel((x, y))) < 85
+                       for x in range(135, 345) for y in range(277, 340))
+
+        before_count = headline_ink(Image.open(fallback).convert("RGB"))
+        actual, live = headline_ink(after), headline_ink(before)
+        assert abs(actual - live) < abs(before_count - live)
+        return {"old_native_without_document_face": before_count,
+                "new_native_with_document_face": actual, "live_browser": live}
+    return None
 
 
 def main():
@@ -151,7 +163,9 @@ def main():
         receipt["baseline"] = {"layers": len(old_tree), "max_depth": max(d for _, d in old_tree),
                                "navigation_depth": max(d for _, d in tree(old_nav))}
         assert receipt["baseline"]["max_depth"] > receipt["short_viewport"]["max_depth"]
-    comparison(directory)
+    font_comparison = comparison(directory)
+    if font_comparison:
+        receipt["headline_ink_pixels"] = font_comparison
     text = json.dumps(receipt, indent=2) + "\n"
     (directory / "receipt.json").write_text(text)
     print(text, end="")

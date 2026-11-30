@@ -31,6 +31,14 @@ pub(crate) fn browser_font_manager(fonts: &BrowserFonts) -> Option<FontMgr> {
 }
 
 impl NativeBackend {
+    /// Swap the document-local face set without changing the process font
+    /// registry. Temporary renderers use the returned set to restore scope.
+    pub fn replace_browser_fonts(&mut self, fonts: &BrowserFonts) -> BrowserFonts {
+        let previous = self.browser_fonts.clone();
+        self.set_browser_fonts(fonts);
+        previous
+    }
+
     pub(crate) fn set_browser_fonts(&mut self, fonts: &BrowserFonts) {
         if !self.browser_fonts.same_snapshot(fonts) {
             let resolver = super::canvas_font_resolver_with_manager(browser_font_manager(fonts));

@@ -44,6 +44,7 @@ pub use editor::{
     ExportArtifact,
 };
 pub use error::ExportError;
+pub use scene_painter::with_browser_font_assets;
 use scene_painter::ScenePaint;
 pub use scene_painter::{paint_node, paint_nodes};
 pub use svg::{export_node_svg, export_svg, render_node_svg_bytes, render_svg_bytes};

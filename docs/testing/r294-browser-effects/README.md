@@ -42,6 +42,14 @@ in a group that casts from the actual rendered geometry, not the viewport
 rectangle. This keeps the RainLib hand illustration's shadow transparent
 away from the silhouette.
 
+The openable document also retains the admitted browser font files. The
+cold editor resolves the 900-weight RainLib headline from those assets.
+Explicit local render-shots and editor export use the same validated
+document faces for the duration of their render, without installing fonts
+globally or enabling font parsing on the daemon's generic load path.
+Other unavailable faces still use fallbacks. The receipt's optional
+headline-ink comparison checks the difference made by export font loading.
+
 Same-origin external SVG sprite instances now have an editable path for
 supported visible geometry and SVG paint. The fixture in
 [`r288-browser-svg-fidelity`](../r288-browser-svg-fidelity) exercises shared
