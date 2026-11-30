@@ -21,6 +21,8 @@ Use the [shared loopback site](../r275-browser-parity/README.md#shared-session-f
 3. Make a draft and increment the live count. Switch between split and expanded, then close and reopen. Verify the live draft and mount remain where applicable. Close while expanded and verify the original absolute window width. Repeat in a narrow or full-width window that cannot extend to the right.
 4. With the page loaded, exercise the device, element-picker, editable import, screenshot and more-menu controls. Check that their actual results and the resulting canvas layers agree with the labels.
 
+For the local HTML case, place a copy of `local-fixture` next to the disposable design file and enter `./local-fixture/index.html`. The title, green panel and count button verify the file, sibling stylesheet and sibling script respectively. Follow **Open local details** and verify the address field keeps the relative path, query and fragment. Back and Reload must still use the Browser. Repeat with a `../` path from a design in a subdirectory. [Pen's documented local-path behavior](https://docs.pen.dev/core-concepts/import-and-export#web-pages-desktop-app)
+
 ## Evidence before the toolbar merge
 
 The [earlier native open/close replay](../r275-browser-parity/README.md#desktop-right-dock-behavior) measured 1024 → 1512 → 1024 points before the additional divider gap. The new split layout tests measure 1024 + 496 and keep the pointer's grab offset on drag. Expanded geometry leaves the application bar intact. The submitted-address tests cover HTTPS bare domains, localhost, IPv4/IPv6 loopback and `port/path`, with paths, queries and fragments retained. Known editor services and non-web schemes remain excluded from HTTP(S) browsing.

@@ -10,6 +10,8 @@ use crate::DesktopApp;
 
 #[cfg(target_os = "macos")]
 mod capture_source;
+#[cfg(all(target_os = "macos", test))]
+mod local_preview;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(target_os = "macos")]
