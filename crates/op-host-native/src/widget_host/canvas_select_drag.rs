@@ -84,6 +84,15 @@ impl WidgetHostNative {
             self.exit_image_crop_edit();
         }
         if resolved.is_double && !text_edit_was_active {
+            if !self.alt_held
+                && op_editor_core::browser_layer::request_inline_for_canvas_hit(
+                    &mut self.editor_state,
+                    &resolved.primary,
+                )
+            {
+                self.mark_dirty();
+                return true;
+            }
             if resolved.selected_crop_is_deepest && self.enter_selected_image_crop_edit() {
                 return true;
             }

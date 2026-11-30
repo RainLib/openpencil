@@ -265,6 +265,7 @@ pub(super) fn kind_label(node: &PenNode) -> &'static str {
     match node {
         PenNode::Frame(_) => "Frame",
         PenNode::Group(_) => "Group",
+        PenNode::Rectangle(_) if op_editor_core::browser_layer::is_browser_node(node) => "Browser",
         PenNode::Rectangle(_) => "Rectangle",
         PenNode::Ellipse(_) => "Ellipse",
         PenNode::Line(_) => "Line",
@@ -295,6 +296,9 @@ pub(super) fn icon_for_node(node: &PenNode) -> Icon {
         PenNode::Ref(_) => Icon::Diamond,
         PenNode::Frame(_) => Icon::Hash,
         PenNode::Group(_) => Icon::Square,
+        PenNode::Rectangle(_) if op_editor_core::browser_layer::is_browser_node(node) => {
+            Icon::Globe
+        }
         PenNode::Rectangle(_) => Icon::Square,
         PenNode::Ellipse(_) => Icon::Circle,
         PenNode::Polygon(_) => Icon::Triangle,

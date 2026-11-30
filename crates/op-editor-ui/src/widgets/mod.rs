@@ -33,6 +33,7 @@ pub mod tree;
 
 // Step 2 compositions (built on top of the primitives, driven by
 // `op_editor_core::EditorState`).
+pub mod browser_canvas;
 pub(crate) mod browser_layer_ui;
 pub mod composer_context_menu;
 mod composer_inline_draft;
@@ -258,7 +259,6 @@ pub(crate) mod canvas_viewport_widget;
 pub mod preview_device_switcher;
 pub mod preview_frame_area;
 pub mod scene_paint_options;
-pub mod screen_switcher_pills;
 
 // Phase 6 — shell-core-side `theme()` / `t()` derivations over
 // `op_editor_core::EditorUiState` for widgets ported off `Document`.
@@ -551,7 +551,6 @@ pub use presentation_shell::PresentationShell;
 pub use preview_device_switcher::PreviewDeviceSwitcher;
 pub use preview_frame_area::{canvas_preview_pan, preview_frame_area};
 pub use scene_paint_options::{paint_scene_page_with, paint_scene_subtree, PaintSceneOptions};
-pub use screen_switcher_pills::ScreenSwitcherPills;
 
 pub use icons::{draw_icon, draw_icon_catalog_entry, draw_icon_data, Icon, IconPathData};
 

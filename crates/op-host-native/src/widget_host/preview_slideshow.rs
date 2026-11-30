@@ -163,7 +163,6 @@ impl WidgetHostNative {
                 self.paint_native_play_canvas(backend, shell.stage);
             }
             self.paint_preview_switcher(backend, shell.stage);
-            self.paint_screen_switcher(backend, shell.stage);
         }
         let fullscreen = ui.window_fullscreen;
         shell.paint_controls(

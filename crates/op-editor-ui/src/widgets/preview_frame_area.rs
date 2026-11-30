@@ -1,36 +1,23 @@
 //! The canvas area a Preview device frame may occupy.
 //!
-//! The device switcher (`PreviewDeviceSwitcher`) floats at the canvas top
-//! and, for multi-screen documents, the screen pills
-//! (`ScreenSwitcherPills`) sit just below it. The device frame used to be
-//! fitted to the WHOLE canvas, so both rows covered the phone's status bar
-//! and title, and the floating chat composer covered its bottom edge and
-//! swallowed taps there. Both hosts now fit the frame into this area
-//! instead; everything that derives from the frame (paint, hit-testing,
-//! pointer mapping, scrolling, pinned bars, the mode-switch animation)
-//! follows automatically.
+//! The device switcher floats at the top. Route navigation lives in the
+//! Play chrome, so route names never take a second band above the guest.
+//! Paint and input both use the same fitted device frame.
 
-use crate::widgets::{PreviewDeviceSwitcher, ScreenSwitcherPills};
+use crate::widgets::PreviewDeviceSwitcher;
 use crate::{Point2D, Rect};
 
-/// Breathing room between the switcher rows / an obstacle and the frame.
+/// Breathing room between the switcher / an obstacle and the frame.
 const FRAME_GAP: f32 = 12.0;
 /// Below this height an obstacle is ignored rather than squeezing the
 /// frame to a sliver (tiny windows still keep the switcher band).
 const MIN_FRAME_AREA_H: f32 = 160.0;
 
-/// Area of `canvas` left for the device frame: below the switcher rows
-/// (`screen_pills` = the screen-pill row is shown) and clear of
-/// `obstacle` (the floating chat) when it is anchored to the top or
-/// bottom edge of the canvas.
-pub fn preview_frame_area(canvas: Rect, screen_pills: bool, obstacle: Option<Rect>) -> Rect {
-    let band_bottom = if screen_pills {
-        let row = ScreenSwitcherPills::row_rect(canvas, 1);
-        row.origin.y + row.size.y
-    } else {
-        let pill = PreviewDeviceSwitcher::pill_rect(canvas);
-        pill.origin.y + pill.size.y
-    };
+/// Area below the device switcher, clear of an obstacle when anchored to
+/// the top or bottom of the canvas.
+pub fn preview_frame_area(canvas: Rect, obstacle: Option<Rect>) -> Rect {
+    let pill = PreviewDeviceSwitcher::pill_rect(canvas);
+    let band_bottom = pill.origin.y + pill.size.y;
     let canvas_bottom = canvas.origin.y + canvas.size.y;
     let mut top = (band_bottom + FRAME_GAP).min(canvas_bottom);
     let mut bottom = canvas_bottom - FRAME_GAP;
@@ -56,8 +43,7 @@ pub fn preview_frame_area(canvas: Rect, screen_pills: bool, obstacle: Option<Rec
 
 /// Canvas-mode Preview pan (`viewport.pan_x/pan_y`, canvas-relative) that
 /// frames the scene-space `screen` inside `area` at `zoom`: centred when it
-/// fits, top-aligned just below the switcher rows when it is taller, so the
-/// status bar and title are never parked under the switchers.
+/// fits, top-aligned just below the switcher when it is taller.
 pub fn canvas_preview_pan(canvas: Rect, area: Rect, screen: Rect, zoom: f32) -> (f32, f32) {
     let area_x = area.origin.x - canvas.origin.x;
     let area_y = area.origin.y - canvas.origin.y;
@@ -91,28 +77,27 @@ mod tests {
     }
 
     #[test]
-    fn area_starts_below_both_switcher_rows() {
-        let area = preview_frame_area(canvas(), true, None);
-        let pills = ScreenSwitcherPills::row_rect(canvas(), 2);
-        assert!(area.origin.y >= bottom(pills));
-        let single = preview_frame_area(canvas(), false, None);
-        assert!(single.origin.y >= bottom(PreviewDeviceSwitcher::pill_rect(canvas())));
-        assert!(single.origin.y < area.origin.y);
+    fn area_only_reserves_space_for_the_device_switcher() {
+        let area = preview_frame_area(canvas(), None);
+        assert_eq!(
+            area.origin.y,
+            bottom(PreviewDeviceSwitcher::pill_rect(canvas())) + FRAME_GAP
+        );
     }
 
     #[test]
     fn bottom_chat_trims_the_bottom_and_top_chat_trims_the_top() {
         let chat = Rect::xywh(120.0, 900.0, 300.0, 80.0);
-        let area = preview_frame_area(canvas(), true, Some(chat));
+        let area = preview_frame_area(canvas(), Some(chat));
         assert!(bottom(area) <= chat.origin.y);
         let top_chat = Rect::xywh(120.0, 160.0, 300.0, 80.0);
-        let area = preview_frame_area(canvas(), false, Some(top_chat));
+        let area = preview_frame_area(canvas(), Some(top_chat));
         assert!(area.origin.y >= bottom(top_chat));
     }
 
     #[test]
     fn canvas_pan_keeps_a_tall_screen_top_below_the_switchers() {
-        let area = preview_frame_area(canvas(), true, None);
+        let area = preview_frame_area(canvas(), None);
         let tall = Rect::xywh(0.0, 0.0, 390.0, 2000.0);
         let (_, pan_y) = canvas_preview_pan(canvas(), area, tall, 1.0);
         let screen_top = canvas().origin.y + pan_y;
@@ -127,9 +112,9 @@ mod tests {
     fn a_short_canvas_ignores_the_obstacle_but_keeps_the_band() {
         let short = Rect::xywh(0.0, 0.0, 800.0, 260.0);
         let chat = Rect::xywh(0.0, 180.0, 300.0, 70.0);
-        let area = preview_frame_area(short, true, Some(chat));
+        let area = preview_frame_area(short, Some(chat));
         assert!(area.size.y > 0.0);
-        assert!(area.origin.y >= bottom(ScreenSwitcherPills::row_rect(short, 1)));
+        assert!(area.origin.y >= bottom(PreviewDeviceSwitcher::pill_rect(short)));
         assert!(
             bottom(area) > chat.origin.y,
             "obstacle ignored when it would crush the frame"

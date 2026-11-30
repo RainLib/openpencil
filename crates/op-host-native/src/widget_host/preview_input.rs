@@ -70,10 +70,7 @@ impl WidgetHostNative {
         viewport_h: f32,
     ) {
         let canvas = self.preview_canvas_rect(viewport_w, viewport_h);
-        // Frame the screen in the area left below the Preview switchers
-        // (and clear of the floating chat), not under them.
-        let app_mode = self.preview.as_ref().is_some_and(|p| p.is_app_mode());
-        let area = op_editor_ui::widgets::preview_frame_area(canvas, app_mode, None);
+        let area = op_editor_ui::widgets::preview_frame_area(canvas, None);
         let zoom = self.preview_canvas_camera().zoom;
         let (pan_x, pan_y) = op_editor_ui::widgets::canvas_preview_pan(canvas, area, rect, zoom);
         self.editor_state.editor_ui.preview.canvas_camera =

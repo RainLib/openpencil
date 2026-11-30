@@ -1,6 +1,6 @@
 //! Device-frame preview host glue for the web shell.
 //!
-//! Mirrors the native host's `preview_frame.rs` / `screen_switcher.rs`,
+//! Mirrors the native host's `preview_frame.rs`,
 //! but solves NO geometry of its own: the frame fit/centring, pinned
 //! bottom-nav and top-status-bar detection, scroll extent, and the
 //! screen <-> scene transforms all come from
@@ -13,7 +13,7 @@
 //! (`ModeTransition`), slideshow presentation, and edge-swipe back.
 
 use op_editor_core::PreviewDeviceKind;
-use op_editor_ui::widgets::{PaintCx, PreviewDeviceSwitcher, ScreenSwitcherPills};
+use op_editor_ui::widgets::{PaintCx, PreviewDeviceSwitcher};
 use op_editor_ui::{Point2D, Rect};
 use op_preview_core::presentation_host::PresentationHost;
 
@@ -76,8 +76,6 @@ impl super::WidgetHost {
         self.slideshow_cursor = None;
         self.slideshow_press_screen = None;
         self.editor_state.editor_ui.preview.device = None;
-        self.editor_state.editor_ui.preview.screen_switcher_hover = None;
-        self.editor_state.editor_ui.preview.screen_switcher_pressed = None;
     }
 
     /// Rebuild the cached frame from the current session and viewport.
@@ -127,7 +125,7 @@ impl super::WidgetHost {
         };
         // Fit the frame BELOW the floating switcher rows and clear of the
         // floating chat, instead of under them (shared with native).
-        let canvas = op_editor_ui::widgets::preview_frame_area(canvas, session.is_app_mode(), None);
+        let canvas = op_editor_ui::widgets::preview_frame_area(canvas, None);
         let Some((_root_id, root_rect)) = session.framed_root() else {
             // No framed root yet: keep an empty silhouette so the bezel
             // still paints rather than flashing raw canvas.
@@ -269,8 +267,7 @@ impl super::WidgetHost {
         };
         let canvas = self.preview_canvas_rect(viewport_w, viewport_h);
         // Frame the screen below the Preview switchers (shared with native).
-        let app_mode = self.preview.as_ref().is_some_and(|p| p.is_app_mode());
-        let area = op_editor_ui::widgets::preview_frame_area(canvas, app_mode, None);
+        let area = op_editor_ui::widgets::preview_frame_area(canvas, None);
         let zoom = self.preview_canvas_camera().zoom;
         let (pan_x, pan_y) = op_editor_ui::widgets::canvas_preview_pan(canvas, area, rect, zoom);
         self.editor_state.editor_ui.preview.canvas_camera =
@@ -461,32 +458,6 @@ impl super::WidgetHost {
         switcher.paint(&mut cx, canvas_rect, &self.theme);
     }
 
-    /// App-mode screen pills (one per routed screen).
-    pub(in crate::widget_host) fn paint_screen_switcher(
-        &self,
-        backend: &mut dyn op_editor_ui::RenderBackend,
-        canvas_rect: Rect,
-    ) {
-        let Some(session) = self.preview.as_ref() else {
-            return;
-        };
-        if !session.is_app_mode() {
-            return;
-        }
-        let labels: Vec<String> = session
-            .screen_switcher_entries()
-            .into_iter()
-            .map(|(_, label)| label)
-            .collect();
-        let switcher = ScreenSwitcherPills {
-            labels: &labels,
-            active: session.current_screen_index(),
-            hover: self.editor_state.editor_ui.preview.screen_switcher_hover,
-        };
-        let mut cx = PaintCx { backend };
-        switcher.paint(&mut cx, canvas_rect, &self.theme);
-    }
-
     /// Press on the device switcher — arms a segment for release.
     pub(in crate::widget_host) fn preview_switcher_press(
         &mut self,
@@ -536,76 +507,6 @@ impl super::WidgetHost {
         let hover = PreviewDeviceSwitcher::hit_test(canvas, Point2D::new(x, y));
         if self.editor_state.editor_ui.preview.switcher_hover != hover {
             self.editor_state.editor_ui.preview.switcher_hover = hover;
-            self.mark_dirty();
-        }
-    }
-
-    pub(in crate::widget_host) fn screen_switcher_press(
-        &mut self,
-        x: f32,
-        y: f32,
-        viewport_w: f32,
-        viewport_h: f32,
-    ) -> bool {
-        let Some(session) = self.preview.as_ref() else {
-            return false;
-        };
-        if !session.is_app_mode() {
-            return false;
-        }
-        let count = session.screen_switcher_entries().len();
-        let canvas = self.preview_canvas_rect(viewport_w, viewport_h);
-        let hit = ScreenSwitcherPills::hit_test(canvas, count, Point2D::new(x, y));
-        self.editor_state.editor_ui.preview.screen_switcher_pressed = hit;
-        hit.is_some()
-    }
-
-    pub(in crate::widget_host) fn screen_switcher_release(
-        &mut self,
-        viewport_w: f32,
-        viewport_h: f32,
-    ) -> bool {
-        let pressed = self
-            .editor_state
-            .editor_ui
-            .preview
-            .screen_switcher_pressed
-            .take();
-        let Some(pressed) = pressed else {
-            return false;
-        };
-        if self.editor_state.editor_ui.preview.screen_switcher_hover == Some(pressed) {
-            if let Some(session) = self.preview.as_ref() {
-                if let Some((path, _)) = session.screen_switcher_entries().get(pressed) {
-                    // Queues the route; the paint-time `reconcile` pump is
-                    // what swaps the mounted screen and rebuilds the frame.
-                    session.navigate_to_screen(path);
-                }
-            }
-        }
-        let _ = (viewport_w, viewport_h);
-        self.mark_dirty();
-        true
-    }
-
-    pub(in crate::widget_host) fn screen_switcher_hover(
-        &mut self,
-        x: f32,
-        y: f32,
-        viewport_w: f32,
-        viewport_h: f32,
-    ) {
-        let Some(session) = self.preview.as_ref() else {
-            return;
-        };
-        if !session.is_app_mode() {
-            return;
-        }
-        let count = session.screen_switcher_entries().len();
-        let canvas = self.preview_canvas_rect(viewport_w, viewport_h);
-        let hover = ScreenSwitcherPills::hit_test(canvas, count, Point2D::new(x, y));
-        if self.editor_state.editor_ui.preview.screen_switcher_hover != hover {
-            self.editor_state.editor_ui.preview.screen_switcher_hover = hover;
             self.mark_dirty();
         }
     }

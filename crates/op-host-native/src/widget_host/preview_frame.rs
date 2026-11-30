@@ -129,9 +129,8 @@ impl super::WidgetHostNative {
             self.preview_device_frame = None;
             return;
         };
-        // Leave room for the play-only device and screen switchers.
-        let canvas =
-            op_editor_ui::widgets::preview_frame_area(full_canvas, session.is_app_mode(), None);
+        // Leave room for the device switcher.
+        let canvas = op_editor_ui::widgets::preview_frame_area(full_canvas, None);
         let Some((_root_id, root_rect)) = session.framed_root() else {
             self.preview_device_frame = Some(compute_frame_geometry(
                 kind,

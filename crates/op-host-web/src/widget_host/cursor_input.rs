@@ -67,7 +67,6 @@ impl WidgetHost {
                 return changed;
             }
             self.preview_switcher_hover(x, y, w, h);
-            self.screen_switcher_hover(x, y, w, h);
             return self.preview_dispatch_move(x, y, w, h) || changed;
         }
         if let Some(changed) = self.hover_editor_navigation(Point2D::new(x, y)) {

@@ -46,7 +46,6 @@ impl WidgetHostNative {
             // A shell press never arms a gesture in the design or runtime underneath.
             return self.slideshow_toolbar_release()
                 || self.slideshow_board_release()
-                || self.screen_switcher_release()
                 || self.preview_switcher_release()
                 || self.preview_dispatch_release();
         }

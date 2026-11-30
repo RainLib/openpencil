@@ -269,10 +269,9 @@ fn controls_consume_disabled_clicks_and_fullscreen_is_a_host_intent() {
         SlideshowToolbarButton::Previous,
         SlideshowToolbarButton::Next,
     ] {
-        assert!(!op_editor_ui::widgets::PresentationShell::button_enabled(
-            &host.editor_state.editor_ui.preview,
-            button,
-        ));
+        assert!(!host
+            .presentation_shell(VW, VH)
+            .button_enabled(&host.editor_state.editor_ui.preview, button,));
         let point = toolbar_point(&host, button);
         click(&mut host, point);
         assert_eq!(board_on_screen(&host).as_deref(), Some("slide-1"));

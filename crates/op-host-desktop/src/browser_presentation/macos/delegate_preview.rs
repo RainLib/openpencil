@@ -6,16 +6,27 @@ use objc2_web_kit::WKWebView;
 
 use super::super::controls::rect;
 use super::{picker, Delegate, Mode};
+use crate::browser_presentation::sidebar_layout::Preview;
 use picker::Picker;
 
 impl Delegate {
     pub(in crate::browser_presentation::macos) fn layout(&self, bounds: NSRect) {
+        self.layout_with_content(bounds, None);
+    }
+
+    pub(in crate::browser_presentation::macos) fn layout_with_content(
+        &self,
+        bounds: NSRect,
+        inline_content: Option<NSRect>,
+    ) {
         self.ivars().bounds.set(bounds);
         let (Some(web), Some(toolbar)) = (self.ivars().web.load(), self.toolbar()) else {
             return;
         };
-        let space = toolbar.layout(bounds);
-        let (frame, zoom) = if self.mode() == Some(Mode::Sidebar) {
+        let chrome_space = toolbar.layout(bounds);
+        let space = inline_content.unwrap_or(chrome_space);
+        let zoom_supported = web.respondsToSelector(sel!(setPageZoom:));
+        let (frame, zoom) = if zoom_supported {
             let (w, h, zoom) = self.ivars().device.get().preview(
                 space.size.width,
                 space.size.height,
@@ -34,12 +45,19 @@ impl Delegate {
             if web.frame() != frame {
                 web.setFrame(frame);
             }
-            if web.respondsToSelector(sel!(setPageZoom:)) && web.pageZoom() != zoom {
+            if zoom_supported && web.pageZoom() != zoom {
                 web.setPageZoom(zoom);
             }
         }
         self.restore_initial_scroll(&web);
         self.sync_sidebar_controls();
+    }
+
+    pub(in crate::browser_presentation::macos) fn apply_authored_viewport(&self, preview: Preview) {
+        self.ivars().device.set(preview.device);
+        self.ivars().zoom.set(preview.zoom);
+        // Active scroll and history belong to the guest. The persisted initial
+        // scroll is only restored once, on the first page load of a new guest.
     }
 
     pub(super) fn restore_initial_scroll(&self, web: &WKWebView) {

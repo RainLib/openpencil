@@ -157,3 +157,45 @@ fn authored_address_denials_and_selection_switch_do_not_write_into_the_document(
         SECOND
     );
 }
+
+#[test]
+fn inline_intent_uses_one_real_browser_and_keeps_page_order_selection_and_pose() {
+    let doc = serde_json::from_str(r#"{ "version":"1.0.0", "pages":[
+        {"id":"p1","name":"First","children":[{"type":"rectangle","id":"shape","width":140,"height":140}]},
+        {"id":"p2","name":"Second","children":[]}
+    ]}"#).unwrap();
+    let mut state = EditorState::from_document(doc);
+    state.editor_ui.home.hide();
+    let id = create(&mut state, FIRST);
+    let document = state.doc.clone();
+    let selection = state.selection.clone();
+    let pose = state.viewport;
+    let history = state.history_push_count;
+    assert!(!request_inline_preview(&mut state), "unavailable host");
+    set_inline_capability(&mut state, true);
+    assert!(!request_inline_for_canvas_hit(
+        &mut state,
+        &NodeId::new("shape")
+    ));
+    assert!(request_inline_for_canvas_hit(&mut state, &id));
+    assert_eq!(
+        take_inline_preview_request(&mut state),
+        BrowserSource::parse(FIRST)
+    );
+    assert_eq!(take_inline_preview_request(&mut state), None);
+    assert_eq!(take_sidebar_request(&mut state), None);
+    assert_eq!(take_presentation_request(&mut state), None);
+    assert_eq!(state.doc, document);
+    assert_eq!(state.selection, selection);
+    assert_eq!(state.viewport, pose);
+    assert_eq!(state.history_push_count, history);
+
+    assert!(request_inline_preview(&mut state));
+    state.set_single_selection(NodeId::new("shape"));
+    state.set_single_selection(id.clone());
+    assert_eq!(take_inline_preview_request(&mut state), None);
+    assert!(request_inline_preview(&mut state));
+    state.replace_document(document);
+    state.set_single_selection(id);
+    assert_eq!(take_inline_preview_request(&mut state), None);
+}

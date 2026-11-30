@@ -1,6 +1,7 @@
 //! AppKit attachment, keyboard ownership and teardown. The raw handle is
 //! borrowed once from the already-running editor window on the main thread.
 
+mod canvas_view;
 mod capture;
 mod controls;
 mod delegate;
@@ -33,6 +34,7 @@ use super::{
     sidebar_layout::{width_after_divider_drag, Partition, Preview, DIVIDER_GAP, GUTTER},
     BrowserAction, BrowserPresentationError as Error, CaptureKind, Mode,
 };
+pub(super) use canvas_view::Placement;
 use controls::{rect, BrowserView, PresentationView, Toolbar};
 use delegate::Delegate;
 
@@ -98,6 +100,7 @@ pub(super) struct Session {
 
 struct Mount {
     panel: Retained<PresentationView>,
+    content: Option<Retained<NSView>>,
     monitor: Retained<AnyObject>,
     mode: Mode,
 }
@@ -141,12 +144,8 @@ impl Session {
         }
     }
 
-    pub(super) fn mount(
-        &mut self,
-        mode: Mode,
-        split: Option<Partition>,
-        handoff: bool,
-    ) -> Result<(), Error> {
+    pub(super) fn mount(&mut self, placement: Placement, handoff: bool) -> Result<(), Error> {
+        let mode = placement.mode();
         let mtm = MainThreadMarker::new().ok_or(Error::WindowUnavailable)?;
         if self.modal_is_open() {
             return Err(Error::WindowUnavailable);
@@ -156,70 +155,110 @@ impl Session {
             .as_ref()
             .is_some_and(|native| native.mode == mode)
         {
-            self.layout(split);
+            self.layout(placement);
             return Ok(());
         }
         self.unmount(false);
-        let panel = PresentationView::new(mtm, self.panel_frame(split), mode);
-        if mode == Mode::Sidebar {
-            panel.set_corner_radius(20.0);
+        let panel = PresentationView::new(mtm, self.panel_frame(placement), mode);
+        match mode {
+            Mode::Sidebar => panel.set_corner_radius(20.0),
+            Mode::Canvas => panel.set_corner_radius(0.0),
+            Mode::Present => {}
         }
         let monitor = install_events(&self.attachment, &self.delegate, &panel, mode)?;
         let toolbar = Toolbar::new(mtm, mode, handoff);
         // SAFETY: these children belong to the existing editor NSWindow.
-        unsafe {
-            panel.addSubview(&self.web);
+        let content = unsafe {
+            let content =
+                (mode == Mode::Canvas).then(|| NSView::initWithFrame(mtm.alloc(), NSRect::ZERO));
+            if let Some(content) = &content {
+                content.addSubview(&self.web);
+                panel.addSubview(content);
+            } else {
+                panel.addSubview(&self.web);
+            }
             self.attachment.stage.addSubview_positioned_relativeTo(
                 &panel,
                 NSWindowOrderingMode::NSWindowAbove,
                 None,
             );
-        }
+            content
+        };
         self.delegate.mount(&panel, mode, toolbar);
         unsafe { self.attachment.window.recalculateKeyViewLoop() };
         self.native = Some(Mount {
             panel,
+            content,
             monitor,
             mode,
         });
-        self.layout(split);
+        self.layout(placement);
         Ok(())
     }
 
-    pub(super) fn layout(&self, split: Option<Partition>) {
+    pub(super) fn layout(&self, placement: Placement) {
         let Some(native) = self.native.as_ref() else {
             return;
         };
-        let frame = self.panel_frame(split);
+        let frame = self.panel_frame(placement);
         // SAFETY: the retained main-thread panel is still a child of stage.
         unsafe {
             if native.panel.frame() != frame {
                 native.panel.setFrame(frame);
             }
         }
-        if let Some(toolbar) = self.delegate.toolbar() {
-            toolbar.set_sidebar_expanded(split.is_some_and(|split| split.expanded));
+        match placement {
+            Placement::Canvas(placement) => {
+                if let Some(content) = &native.content {
+                    let (frame, document) = canvas_view::content_frames(placement);
+                    // SAFETY: the wrapper maps document points to the
+                    // clipping panel without resizing the site's viewport.
+                    unsafe {
+                        if content.frame() != frame {
+                            content.setFrame(frame);
+                        }
+                        if content.bounds() != document {
+                            content.setBounds(document);
+                        }
+                    }
+                    self.delegate
+                        .layout_with_content(native.panel.bounds(), Some(document));
+                }
+            }
+            other => {
+                if let Some(toolbar) = self.delegate.toolbar() {
+                    toolbar.set_sidebar_expanded(
+                        matches!(other, Placement::Sidebar(split) if split.expanded),
+                    );
+                }
+                self.delegate.layout(native.panel.bounds());
+            }
         }
-        self.delegate.layout(native.panel.bounds());
     }
 
-    fn panel_frame(&self, split: Option<Partition>) -> NSRect {
+    fn panel_frame(&self, placement: Placement) -> NSRect {
         let bounds = self.attachment.stage.bounds();
-        split.map_or(bounds, |split| {
-            let bottom = f64::from(GUTTER);
-            let top = f64::from(split.browser_top());
-            let y = if self.attachment.stage.isFlipped() {
-                top
-            } else {
-                bottom
-            };
-            rect(
-                bounds.origin.x + f64::from(split.browser_x()),
-                bounds.origin.y + y,
-                f64::from(split.browser),
-                (bounds.size.height - top - bottom).max(0.0),
-            )
-        })
+        match placement {
+            Placement::Present => bounds,
+            Placement::Canvas(placement) => {
+                canvas_view::panel_frame(bounds, self.attachment.stage.isFlipped(), placement.clip)
+            }
+            Placement::Sidebar(split) => {
+                let bottom = f64::from(GUTTER);
+                let top = f64::from(split.browser_top());
+                let y = if self.attachment.stage.isFlipped() {
+                    top
+                } else {
+                    bottom
+                };
+                rect(
+                    bounds.origin.x + f64::from(split.browser_x()),
+                    bounds.origin.y + y,
+                    f64::from(split.browser),
+                    (bounds.size.height - top - bottom).max(0.0),
+                )
+            }
+        }
     }
 
     pub(super) fn mounted(&self) -> bool {
@@ -322,6 +361,10 @@ impl Session {
         self.delegate.set_document_path(path);
     }
 
+    pub(super) fn apply_authored_viewport(&self, preview: Preview) {
+        self.delegate.apply_authored_viewport(preview);
+    }
+
     pub(in crate::browser_presentation) fn set_capture_busy(&self, busy: bool) {
         self.delegate.set_capture_busy(busy);
     }
@@ -416,7 +459,18 @@ fn install_events(
                     | NSEventModifierFlags::NSEventModifierFlagControl
                     | NSEventModifierFlags::NSEventModifierFlagOption
                     | NSEventModifierFlags::NSEventModifierFlagShift);
-            if mode == Mode::Sidebar {
+            if mode == Mode::Canvas {
+                use objc2_app_kit::NSEventType;
+                if key.r#type() == NSEventType::LeftMouseDown
+                    && !contains(&panel, key.locationInWindow())
+                    && owns_focus(&window, &panel, &delegate)
+                {
+                    window.makeFirstResponder(Some(&stage));
+                }
+                if key.r#type() != NSEventType::KeyDown || !owns_focus(&window, &panel, &delegate) {
+                    return event.as_ptr();
+                }
+            } else if mode == Mode::Sidebar {
                 let point = key.locationInWindow();
                 use objc2_app_kit::NSEventType;
                 match key.r#type() {
@@ -471,19 +525,22 @@ fn install_events(
                 return ptr::null_mut();
             }
             if mods == NSEventModifierFlags::NSEventModifierFlagCommand
-                && key
-                    .charactersIgnoringModifiers()
-                    .is_some_and(|value| delegate.handle_shortcut(&value.to_string()))
+                && key.charactersIgnoringModifiers().is_some_and(|value| {
+                    let key = value.to_string();
+                    (mode != Mode::Canvas || key != "l") && delegate.handle_shortcut(&key)
+                })
             {
                 return ptr::null_mut();
             }
         }
         event.as_ptr()
     });
-    let mouse = if mode == Mode::Sidebar {
-        NSEventMask::LeftMouseDown | NSEventMask::LeftMouseUp | NSEventMask::LeftMouseDragged
-    } else {
-        NSEventMask::empty()
+    let mouse = match mode {
+        Mode::Sidebar => {
+            NSEventMask::LeftMouseDown | NSEventMask::LeftMouseUp | NSEventMask::LeftMouseDragged
+        }
+        Mode::Canvas => NSEventMask::LeftMouseDown,
+        Mode::Present => NSEventMask::empty(),
     };
     // SAFETY: AppKit copies this local monitor, which holds only weak
     // references. The mount retains the token needed to unregister it.

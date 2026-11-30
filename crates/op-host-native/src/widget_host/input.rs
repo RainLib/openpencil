@@ -567,7 +567,6 @@ impl WidgetHostNative {
             {
                 return changed;
             }
-            self.screen_switcher_hover(x, y, w, h);
             self.preview_switcher_hover(x, y, w, h);
             return self.preview_dispatch_move(x, y) || changed;
         }

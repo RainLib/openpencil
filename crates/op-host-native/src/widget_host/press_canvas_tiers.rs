@@ -23,6 +23,10 @@ use op_editor_ui::{Point2D, Rect};
 op_editor_ui::impl_prototype_link_host!(WidgetHostNative);
 
 #[cfg(test)]
+#[path = "browser_canvas_input_tests.rs"]
+mod browser_canvas_input_tests;
+
+#[cfg(test)]
 #[path = "prototype_link_input_tests.rs"]
 mod prototype_link_input_tests;
 
@@ -318,6 +322,22 @@ impl WidgetHostNative {
             );
         }
         if ctx.canvas_gradient && self.press_canvas_gradient((point, point), view, false) {
+            return true;
+        }
+        if !self.shift_held
+            && !self.alt_held
+            && !self.editor_state.editor_ui.canvas_direct_select_held
+            && !text_edit_was_active
+            && op_editor_ui::widgets::browser_canvas::entry(
+                &self.editor_state,
+                &self.layout_scene,
+                viewport_width,
+                viewport_height,
+            )
+            .is_some_and(|(button, enabled)| enabled && button.contains(point))
+            && op_editor_core::browser_layer::request_inline_preview(&mut self.editor_state)
+        {
+            self.mark_dirty();
             return true;
         }
         if let Some(hit_path) = self

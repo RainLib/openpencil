@@ -303,7 +303,6 @@ impl WidgetHost {
                 self.paint_ordinary_play_canvas(backend, shell.stage);
             }
             self.paint_preview_switcher(backend, shell.stage);
-            self.paint_screen_switcher(backend, shell.stage);
         }
 
         let fullscreen = self.browser_is_fullscreen();

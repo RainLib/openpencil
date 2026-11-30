@@ -30,6 +30,7 @@ pub enum Action {
     Delete,
     MotionTimeline,
     PresentBrowser,
+    PreviewBrowserInline,
     OpenBrowserSidebar,
     EditBrowser(op_editor_core::browser_layer::BrowserField),
     ZoomPercent(u16),

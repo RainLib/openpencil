@@ -10,6 +10,15 @@ use wasm_bindgen::prelude::*;
 
 use super::inner::CkInner;
 
+#[wasm_bindgen]
+extern "C" {
+    type BrowserOverlay;
+    #[wasm_bindgen(method, getter, structural, js_name = activate)]
+    fn activation_button(this: &BrowserOverlay) -> web_sys::HtmlElement;
+    #[wasm_bindgen(method, structural)]
+    fn browse(this: &BrowserOverlay);
+}
+
 #[wasm_bindgen(module = "/src/live_browser_overlay.js")]
 extern "C" {
     #[wasm_bindgen(js_name = createLiveBrowserOverlay)]
@@ -17,24 +26,25 @@ extern "C" {
         canvas: &web_sys::HtmlCanvasElement,
         edit: &js_sys::Function,
         daemon_origin: &str,
-    ) -> JsValue;
+    ) -> BrowserOverlay;
     #[wasm_bindgen(js_name = syncLiveBrowserOverlay)]
-    fn sync(overlay: &JsValue, payload: &str);
+    fn sync(overlay: &BrowserOverlay, payload: &str);
     #[wasm_bindgen(js_name = supportsLiveBrowserPresentation)]
-    fn supports_presentation(overlay: &JsValue) -> bool;
+    fn supports_presentation(overlay: &BrowserOverlay) -> bool;
     #[wasm_bindgen(js_name = supportsLiveBrowserSidebar)]
-    fn supports_sidebar(overlay: &JsValue) -> bool;
+    fn supports_sidebar(overlay: &BrowserOverlay) -> bool;
     #[wasm_bindgen(js_name = isLiveBrowserSidebarOpen)]
-    fn sidebar_open(overlay: &JsValue) -> bool;
+    fn sidebar_open(overlay: &BrowserOverlay) -> bool;
     #[wasm_bindgen(js_name = disposeLiveBrowserOverlay)]
-    fn dispose(overlay: &JsValue);
+    fn dispose(overlay: &BrowserOverlay);
 }
 
 pub(super) struct LiveBrowserOverlay {
-    object: JsValue,
+    object: BrowserOverlay,
     presentation_supported: bool,
     sidebar_supported: bool,
     denied_origins: Vec<url::Origin>,
+    inline_gate: Rc<RefCell<Option<(String, String)>>>,
     _edit: Closure<dyn FnMut(String, String, String) -> String>,
 }
 
@@ -62,10 +72,23 @@ impl LiveBrowserOverlay {
         let authored_editor = editor_origin.clone();
         let authored_daemon = daemon_origin.clone();
         let inner = Rc::downgrade(inner);
+        let inline_gate = Rc::new(RefCell::new(None));
+        let callback_gate = Rc::clone(&inline_gate);
         let edit = Closure::new(
             move |key: String, command: String, value: String| -> String {
                 if command == "ui" {
                     crate::repaint_coalescer::request();
+                    return String::new();
+                }
+                // A Rust canvas action already validated this one exact slot
+                // and address. The DOM callback is synchronous during paint,
+                // when CkInner is already borrowed by its frame pump.
+                if command == "activate"
+                    && callback_gate
+                        .borrow_mut()
+                        .take_if(|(id, url)| *id == key && *url == value)
+                        .is_some()
+                {
                     return String::new();
                 }
                 let Some(inner) = inner.upgrade() else {
@@ -98,6 +121,19 @@ impl LiveBrowserOverlay {
             },
         );
         let object = create(canvas, edit.as_ref().unchecked_ref(), &denied);
+        let style = object.activation_button().style();
+        // Only the small affordance claims clicks. The rest of the layer is
+        // selectable/draggable in the canvas until the guest is activated.
+        for (name, value) in [
+            ("max-width", "172px"),
+            ("max-height", "29px"),
+            ("border-radius", "6px"),
+            ("color", "#f1f5f9"),
+            ("background", "#202831"),
+            ("white-space", "nowrap"),
+        ] {
+            let _ = style.set_property(name, value);
+        }
         Some(Self {
             presentation_supported: supports_presentation(&object),
             sidebar_supported: supports_sidebar(&object),
@@ -105,12 +141,14 @@ impl LiveBrowserOverlay {
             denied_origins: std::iter::once(editor_origin)
                 .chain(daemon_origin)
                 .collect(),
+            inline_gate,
             _edit: edit,
         })
     }
 
     pub(super) fn sync_capabilities(&self, state: &mut EditorState) {
         browser_layer::set_authoring_denied_origins(state, &self.denied_origins);
+        browser_layer::set_inline_capability(state, self.sidebar_supported);
         state
             .editor_ui
             .editor_navigation
@@ -124,9 +162,15 @@ impl LiveBrowserOverlay {
     }
 
     pub(super) fn sync(&self, host: &mut crate::widget_host::WidgetHost, w: f32, h: f32) {
-        let view = host.take_live_browser_view(w, h);
+        let mut view = host.take_live_browser_view(w, h);
         let payload = serde_json::to_string(&view).unwrap_or_else(|_| "null".to_owned());
         sync(&self.object, &payload);
+        if let Some(intent) = view.inline_activation.take() {
+            self.inline_gate.replace(Some(intent));
+            self.object.browse();
+            self.inline_gate.take();
+            crate::repaint_coalescer::request();
+        }
         browser_layer::set_sidebar_capability(
             host.editor_state_mut(),
             self.sidebar_supported,

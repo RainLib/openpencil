@@ -252,7 +252,6 @@ mod scene_template_install;
 mod scene_template_press;
 #[cfg(test)]
 mod scene_template_touch_tests;
-mod screen_switcher;
 #[cfg(all(test, not(target_os = "windows")))]
 mod screen_switcher_tests;
 mod scroll;

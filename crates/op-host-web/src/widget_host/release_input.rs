@@ -52,9 +52,7 @@ impl WidgetHost {
             if self.slideshow_toolbar_release() || self.slideshow_board_release() {
                 return true;
             }
-            if self.preview_switcher_release(viewport_w, viewport_h)
-                || self.screen_switcher_release(viewport_w, viewport_h)
-            {
+            if self.preview_switcher_release(viewport_w, viewport_h) {
                 self.preview_surface_capture = None;
                 return true;
             }

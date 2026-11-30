@@ -25,11 +25,13 @@ const INPUT_ID: u64 = URL_ID + 5;
 const APPLY_ID: u64 = URL_ID + 6;
 const CANCEL_ID: u64 = URL_ID + 7;
 const CHOICE_ID: u64 = URL_ID + 8;
+const PREVIEW_ID: u64 = URL_ID + 12;
 
 #[derive(Clone)]
 pub(crate) struct Inspector {
     props: BrowserProperties,
     sidebar: bool,
+    preview: bool,
     editable: bool,
     note: Option<&'static str>,
 }
@@ -46,15 +48,10 @@ impl Inspector {
         let sidebar = browser::can_open_selected_in_sidebar(state);
         let note = if !browser::authoring_available(state) {
             Some("Save an .op copy to edit Browser settings.")
-        } else if !state
-            .editor_ui
-            .editor_navigation
-            .browser_presentation
-            .sidebar_available
-        {
-            Some("Live Browser is unavailable on this host.")
-        } else if !cfg!(target_arch = "wasm32") {
-            Some("Device and Zoom apply to Web preview.")
+        } else if !browser::inline_capable(state) {
+            Some("Live canvas preview is unavailable on this host.")
+        } else if browser::has_source(rect) && browser::source(rect).is_none() {
+            Some("This saved URL can’t be previewed.")
         } else if browser::selected_slot(state).is_none() {
             Some("This layer can’t play inline. Use the sidebar.")
         } else {
@@ -63,17 +60,14 @@ impl Inspector {
         Some(Self {
             props,
             sidebar,
+            preview: browser::can_preview_inline(state),
             editable: browser::authoring_available(state),
             note,
         })
     }
 
     pub(crate) fn height(&self) -> f32 {
-        if self.note.is_some() {
-            154.0
-        } else {
-            131.0
-        }
+        131.0 + if self.preview { 30.0 } else { 0.0 } + if self.note.is_some() { 23.0 } else { 0.0 }
     }
 
     fn rows(&self, rect: Rect) -> [(BrowserField, Rect, String); 3] {
@@ -125,6 +119,15 @@ impl Inspector {
         )
     }
 
+    fn preview_rect(rect: Rect) -> Rect {
+        Rect::xywh(
+            rect.origin.x + 10.0,
+            rect.origin.y + 127.0,
+            (rect.size.x - 20.0).max(0.0),
+            25.0,
+        )
+    }
+
     pub(crate) fn paint(&self, cx: &mut PaintCx<'_>, theme: &Theme, rect: Rect) {
         if rect.size.x < 80.0 {
             return;
@@ -154,10 +157,20 @@ impl Inspector {
             text(cx, theme.muted_foreground, row, field_label(field), 11.0);
             button(cx, theme, value_rect, &value, self.editable, false);
         }
+        if self.preview {
+            button(
+                cx,
+                theme,
+                Self::preview_rect(rect),
+                "Preview inline",
+                true,
+                false,
+            );
+        }
         if let Some(note) = self.note {
             let hint = Rect::xywh(
                 rect.origin.x + 10.0,
-                rect.origin.y + 126.0,
+                rect.origin.y + if self.preview { 156.0 } else { 126.0 },
                 rect.size.x - 20.0,
                 20.0,
             );
@@ -282,6 +295,9 @@ pub(crate) fn inspector_press(
     let (inspector, rect) = inspector_rect(state, w, h)?;
     if Inspector::sidebar_rect(rect).contains(p) {
         return inspector.sidebar.then_some(NavAction::OpenBrowserSidebar);
+    }
+    if inspector.preview && Inspector::preview_rect(rect).contains(p) {
+        return Some(NavAction::PreviewBrowserInline);
     }
     inspector
         .editable
@@ -577,6 +593,18 @@ pub(crate) fn extend_inspector(tree: &mut TreeUpdate, panel: &PropertyPanel, rec
             inspector.sidebar,
         ),
     ));
+    if inspector.preview {
+        nodes.push((
+            NodeId(PREVIEW_ID),
+            control(
+                Role::Button,
+                "Preview inline",
+                None,
+                Inspector::preview_rect(rect),
+                true,
+            ),
+        ));
+    }
     let parent = tree
         .nodes
         .iter_mut()
@@ -695,10 +723,17 @@ pub(crate) fn accessibility_action(
             _ => None,
         };
     }
-    if !(URL_ID..=SIDEBAR_ID).contains(&id) {
+    if !(URL_ID..=SIDEBAR_ID).contains(&id) && id != PREVIEW_ID {
         return None;
     }
     let (inspector, _) = inspector_rect(state, w, h)?;
+    if id == PREVIEW_ID && inspector.preview {
+        return Some(if focus {
+            Outcome::Handled
+        } else {
+            Outcome::Run(NavAction::PreviewBrowserInline)
+        });
+    }
     if id == SIDEBAR_ID && inspector.sidebar {
         return Some(if focus {
             Outcome::Handled

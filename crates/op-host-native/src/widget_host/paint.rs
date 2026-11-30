@@ -315,6 +315,13 @@ impl WidgetHostNative {
             });
         }
 
+        op_editor_ui::widgets::browser_canvas::paint_native_entry(
+            frame,
+            &self.editor_state,
+            &self.layout_scene,
+            viewport_width,
+            viewport_height,
+        );
         self.paint_prototype_links(frame, (viewport_width, viewport_height));
         op_editor_ui::widgets::left_assets_panel::paint_drop_target(
             self,
@@ -336,15 +343,12 @@ impl WidgetHostNative {
                 self.paint_left_rail(frame, viewport_width, viewport_height);
             }
         }
-        // The phone reader's chrome frames the canvas it just painted
-        // into the stage; the chat sheet and its scrim paint above it.
         self.paint_works_reader(frame, viewport_width, viewport_height);
         {
             self.paint_mobile_sheet_scrim(frame, viewport_width, viewport_height);
         }
 
-        // Touch overlay: Layers paints after the canvas. Expanded's
-        // persistent rail already painted before it and pushed the canvas.
+        // Touch Layers overlays the already painted canvas.
         if self.editor_state.editor_ui.touch_chrome()
             && self.editor_state.editor_ui.mobile_sheet
                 == Some(op_editor_core::size_class::MobileSheetKind::Layers)

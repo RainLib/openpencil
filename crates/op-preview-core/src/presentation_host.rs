@@ -23,6 +23,10 @@ pub trait PresentationHost {
     fn presentation_shell(&self, w: f32, h: f32) -> PresentationShell {
         let deck = self.play_session().is_some() && self.play_state().preview_slideshow().is_some();
         PresentationShell::new(w, h, deck, self.play_state().editor_ui.touch_chrome())
+            .with_routed_screens(
+                self.play_session()
+                    .is_some_and(PreviewSession::can_cycle_screens),
+            )
     }
 
     fn slideshow_stage_camera(&self, w: f32, h: f32) -> Option<(Viewport, Rect)> {
@@ -257,11 +261,14 @@ pub trait PresentationHost {
 
     fn activate_play_control(&mut self, button: Button) {
         match button {
-            Button::Previous => {
-                self.play_state_mut().cycle_preview_slideshow(-1);
-            }
-            Button::Next => {
-                self.play_state_mut().cycle_preview_slideshow(1);
+            Button::Previous | Button::Next => {
+                let forward = button == Button::Next;
+                if self.play_state().preview_slideshow().is_some() {
+                    self.play_state_mut()
+                        .cycle_preview_slideshow(if forward { 1 } else { -1 });
+                } else if let Some(session) = self.play_session() {
+                    session.cycle_screen(forward);
+                }
             }
             Button::Zoom => {
                 let actual_size = self
@@ -311,7 +318,12 @@ pub trait PresentationHost {
         let Some(session) = self.play_session_mut() else {
             return false;
         };
-        let handled = session.dispatch_key(key, mods);
+        let handled = session.dispatch_key(key, mods)
+            || match key {
+                "PageUp" => session.cycle_screen(false),
+                "PageDown" => session.cycle_screen(true),
+                _ => false,
+            };
         // Focus/caret state can change without a semantic event.
         self.mark_play_dirty();
         handled

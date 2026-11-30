@@ -3,6 +3,8 @@
 
 #[path = "browser_notice.rs"]
 mod browser_notice;
+#[path = "canvas_toolbar.rs"]
+mod canvas_toolbar;
 #[path = "chrome_button.rs"]
 mod chrome_button;
 #[path = "chrome_icons.rs"]
@@ -36,7 +38,7 @@ use objc2_foundation::{
 use objc2_web_kit::{WKWebView, WKWebViewConfiguration, WKWebsiteDataStore};
 use url::Url;
 
-use self::sidebar_toolbar::SidebarToolbar;
+use self::{canvas_toolbar::CanvasToolbar, sidebar_toolbar::SidebarToolbar};
 use super::{super::sidebar_layout::Device, delegate::Delegate, picker::PickState, Mode};
 
 const PRESENT_TOOLBAR: f64 = 61.0;
@@ -205,6 +207,7 @@ enum Extra {
         status: Retained<NSTextField>,
         sidebar: Option<Retained<NSButton>>,
     },
+    Canvas(CanvasToolbar),
     Sidebar(Box<SidebarToolbar>),
 }
 
@@ -226,16 +229,21 @@ impl Toolbar {
         let status = unsafe {
             NSTextField::labelWithString(&NSString::from_str("Preparing Browser…"), mtm)
         };
+        let extra = if mode == Mode::Canvas {
+            Extra::Canvas(CanvasToolbar::new(mtm, status))
+        } else {
+            Extra::Present {
+                exit: button("Exit to design"),
+                status,
+                sidebar: handoff.then(|| button("Open in sidebar")),
+            }
+        };
         Self {
             address,
             back: button("Back"),
             forward: button("Forward"),
             reload: button("Reload"),
-            extra: Extra::Present {
-                exit: button("Exit to design"),
-                status,
-                sidebar: handoff.then(|| button("Open in sidebar")),
-            },
+            extra,
         }
     }
 
@@ -244,6 +252,10 @@ impl Toolbar {
         let y = h - 36.0;
         match &self.extra {
             Extra::Sidebar(sidebar) => sidebar.layout(bounds, &self.address),
+            Extra::Canvas(canvas) => {
+                canvas.layout(bounds);
+                bounds
+            }
             Extra::Present {
                 exit,
                 status,
@@ -278,6 +290,7 @@ impl Toolbar {
         self.common_target(Some(target));
         match &self.extra {
             Extra::Sidebar(sidebar) => sidebar.attach(panel, &self.address, target),
+            Extra::Canvas(canvas) => canvas.attach(panel, target),
             Extra::Present {
                 exit,
                 status,
@@ -314,6 +327,7 @@ impl Toolbar {
                     bind(sidebar, None, sel!(openBrowserSidebar:));
                 }
             }
+            Extra::Canvas(canvas) => canvas.detach(),
         }
     }
 
@@ -336,7 +350,7 @@ impl Toolbar {
             Extra::Sidebar(sidebar) => {
                 sidebar.show(surface, recent, can_enter, notice, capture_busy)
             }
-            Extra::Present { status, .. } => {
+            Extra::Present { status, .. } | Extra::Canvas(CanvasToolbar { status, .. }) => {
                 let text = match surface {
                     Surface::Preparing => "Preparing Browser…",
                     Surface::Start if notice.0.is_empty() => "Enter a URL to browse.",
@@ -344,8 +358,11 @@ impl Toolbar {
                     Surface::Failed(message) => message,
                     _ => notice.0,
                 };
-                // SAFETY: update the native Present status label.
-                unsafe { status.setStringValue(&NSString::from_str(text)) };
+                // SAFETY: update the native Browser status label.
+                unsafe {
+                    status.setStringValue(&NSString::from_str(text));
+                    status.setHidden(text.is_empty());
+                }
             }
         }
     }

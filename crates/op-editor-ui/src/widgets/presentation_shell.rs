@@ -18,6 +18,7 @@ pub struct PresentationShell {
     pub stage: Rect,
     deck: bool,
     touch: bool,
+    routed: bool,
 }
 
 impl PresentationShell {
@@ -26,7 +27,13 @@ impl PresentationShell {
             stage: Rect::xywh(0.0, 0.0, w.max(0.0), h.max(0.0)),
             deck,
             touch,
+            routed: false,
         }
+    }
+
+    pub fn with_routed_screens(mut self, available: bool) -> Self {
+        self.routed = available && !self.deck;
+        self
     }
 
     pub fn button_rects(self) -> impl Iterator<Item = (Button, Rect)> {
@@ -34,14 +41,22 @@ impl PresentationShell {
         let gap = 4.0;
         let edge: f32 = 12.0;
         // Preserve semantic order, including on very small embed viewports.
+        let slots = if self.routed { 5.0 } else { 4.0 };
         let size = size
-            .min((self.stage.size.x - edge * 2.0 - 3.0 * gap) / 4.0)
+            .min((self.stage.size.x - edge * 2.0 - (slots - 1.0) * gap) / slots)
             .min((self.stage.size.y - edge * 2.0) / 2.0)
             .max(0.0);
         let right = self.stage.size.x - edge - size;
         let bottom = self.stage.size.y - edge - size;
         let step = size + gap;
         let top = if self.deck { edge } else { bottom };
+        let next = if self.routed { right - step } else { right };
+        let previous = next - step;
+        let replay = if self.routed {
+            previous - step
+        } else {
+            right - step
+        };
         [
             (Button::Exit, Rect::xywh(edge, top, size, size)),
             (Button::Fullscreen, Rect::xywh(right, top, size, size)),
@@ -49,12 +64,9 @@ impl PresentationShell {
                 Button::Zoom,
                 Rect::xywh(right - 2.0 * step, bottom, size, size),
             ),
-            (
-                Button::Previous,
-                Rect::xywh(right - step, bottom, size, size),
-            ),
-            (Button::Next, Rect::xywh(right, bottom, size, size)),
-            (Button::Replay, Rect::xywh(right - step, bottom, size, size)),
+            (Button::Previous, Rect::xywh(previous, bottom, size, size)),
+            (Button::Next, Rect::xywh(next, bottom, size, size)),
+            (Button::Replay, Rect::xywh(replay, bottom, size, size)),
         ]
         .into_iter()
         .filter(move |(button, _)| {
@@ -62,6 +74,7 @@ impl PresentationShell {
                 && match button {
                     Button::Exit | Button::Fullscreen => true,
                     Button::Replay => !self.deck,
+                    Button::Previous | Button::Next => self.deck || self.routed,
                     _ => self.deck,
                 }
         })
@@ -147,7 +160,7 @@ impl PresentationShell {
         dark: bool,
     ) {
         for (button, rect) in self.button_rects() {
-            let enabled = Self::button_enabled(preview, button);
+            let enabled = self.button_enabled(preview, button);
             let highlighted =
                 preview.toolbar_hover == Some(button) || preview.toolbar_pressed == Some(button);
             let mut icon = theme.foreground;
@@ -186,10 +199,10 @@ impl PresentationShell {
         }
     }
 
-    pub fn button_enabled(preview: &PreviewState, button: Button) -> bool {
+    pub fn button_enabled(self, preview: &PreviewState, button: Button) -> bool {
         match button {
             Button::Previous | Button::Next => {
-                preview.slideshow.as_ref().is_some_and(|s| s.can_cycle())
+                self.routed || preview.slideshow.as_ref().is_some_and(|s| s.can_cycle())
             }
             _ => true,
         }
@@ -320,5 +333,16 @@ mod tests {
         let (camera, actual) = shell.deck_camera(board, true).unwrap();
         assert_eq!(camera.zoom, 1.0);
         assert_eq!(actual.size, board.size);
+    }
+
+    #[test]
+    fn routed_play_uses_bottom_navigation_without_replacing_fullscreen_or_replay() {
+        let shell = PresentationShell::new(190.0, 420.0, false, false).with_routed_screens(true);
+        let buttons: Vec<_> = shell.button_rects().collect();
+        assert_eq!(buttons.len(), 5);
+        for (button, rect) in buttons {
+            assert!(rect.origin.y > 350.0);
+            assert_eq!(shell.hit_test(rect.origin + rect.size * 0.5), Some(button));
+        }
     }
 }

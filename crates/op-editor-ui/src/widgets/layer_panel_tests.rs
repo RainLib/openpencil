@@ -226,6 +226,26 @@ fn unnamed_node_row_falls_back_to_kind_label() {
 }
 
 #[test]
+fn authored_browser_has_a_globe_and_browser_label_without_changing_row_identity() {
+    let mut state = state_from(
+        r#"{"version":"1.0.0","children":[
+        {"type":"rectangle","id":"linked","role":"openpencil:browser-layer:v1","width":300,"height":200},
+        {"type":"rectangle","id":"plain","width":300,"height":200}
+    ]}"#,
+    );
+    state.set_single_selection(NodeId::new("linked"));
+    let panel = LayerPanel::from_editor(&state);
+    let row = &panel.items[0];
+    assert_eq!(row.node_id, NodeId::new("linked"));
+    assert_eq!(panel.selection.anchor, row.node_id);
+    assert_eq!(row.kind_label, "Browser");
+    assert_eq!(row.label, "Browser");
+    assert!(matches!(row.icon, super::Icon::Globe));
+    assert_eq!(panel.items[1].label, "Rectangle");
+    assert!(matches!(panel.items[1].icon, super::Icon::Square));
+}
+
+#[test]
 fn ghost_item_for_unnamed_node_falls_back_to_kind_label() {
     // The drag-ghost row (host paints it at the cursor) shares the same
     // name-or-kind fallback so a nameless node isn't a blank ghost.

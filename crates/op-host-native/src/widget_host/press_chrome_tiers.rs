@@ -310,9 +310,7 @@ impl WidgetHostNative {
         }
         if self.preview_slideshow_active() {
             self.slideshow_board_press(x, y);
-        } else if !self.screen_switcher_press(x, y, w, h)
-            && !self.preview_switcher_press(x, y, w, h)
-        {
+        } else if !self.preview_switcher_press(x, y, w, h) {
             self.preview_dispatch_press(x, y, w, h);
         }
         true

@@ -81,12 +81,14 @@ pub fn tree(shell: PresentationShell, preview: &PreviewState, fullscreen: bool) 
                 Button::Fullscreen => "Fullscreen",
                 Button::Zoom if preview.slideshow_zoom.actual_size() => "Fit slide",
                 Button::Zoom => "Actual size",
+                Button::Previous if shell.routed => "Previous screen",
+                Button::Next if shell.routed => "Next screen",
                 Button::Previous => "Previous slide",
                 Button::Next => "Next slide",
                 Button::Replay => "Replay motion",
             },
             rect,
-            enabled: PresentationShell::button_enabled(preview, button),
+            enabled: shell.button_enabled(preview, button),
         })
         .collect();
     let placed: Vec<_> = controls
@@ -110,7 +112,7 @@ pub fn target(
     if !shell.button_rects().any(|(control, _)| control == button) {
         return None;
     }
-    if is_focus || PresentationShell::button_enabled(preview, button) {
+    if is_focus || shell.button_enabled(preview, button) {
         preview.toolbar_focus = Some(button);
         Some(button)
     } else {

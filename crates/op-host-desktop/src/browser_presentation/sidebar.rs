@@ -5,10 +5,12 @@ use op_editor_core::browser_layer::BrowserSidebarRequest;
 use winit::event::{ElementState, WindowEvent};
 
 use super::{
-    macos::WindowDock,
+    macos::{Placement, WindowDock},
     sidebar_capture::CaptureJob,
     sidebar_chat_context::PickerScope,
-    sidebar_layout::{preferred_width, Partition, DEFAULT_WIDTH, DIVIDER_GAP, GUTTER},
+    sidebar_layout::{
+        editor_partition, preferred_width, Partition, DEFAULT_WIDTH, DIVIDER_GAP, GUTTER,
+    },
     ActiveBrowser, BrowserAction, BrowserPresentationError as Error, DesktopApp, LayerBinding,
     Mode,
 };
@@ -48,6 +50,10 @@ impl Default for Sidebar {
 impl Sidebar {
     pub(super) fn divider_center(&self) -> Option<f32> {
         self.split.and_then(Partition::divider_center)
+    }
+
+    pub(super) fn covers_canvas(&self) -> bool {
+        self.open && self.expanded
     }
 }
 
@@ -168,7 +174,7 @@ impl DesktopApp {
         self.request_redraw(true);
     }
 
-    fn close_sidebar(&mut self) {
+    pub(super) fn close_sidebar(&mut self) {
         let sidebar = &mut self.browser_presentation.sidebar;
         if !std::mem::take(&mut sidebar.open) {
             return;
@@ -205,18 +211,19 @@ impl DesktopApp {
     }
 
     pub(super) fn browser_sidebar_partition(&mut self) -> Option<Partition> {
-        let presenting = self.browser_presentation.active();
+        // Play, like Browser Present, owns the entire already-sized window.
+        // Keep the dock's saved geometry and guest so editing restores both.
+        let presenting =
+            self.browser_presentation.active() || self.host.editor_state().editor_ui.preview.mode;
         let eligible = self.sidebar_eligible();
         let sidebar = &mut self.browser_presentation.sidebar;
-        let split = (sidebar.open && !presenting)
-            .then(|| {
-                if sidebar.expanded {
-                    Partition::expanded(self.window_content_width)
-                } else {
-                    Partition::new(self.window_content_width, sidebar.preferred_width)
-                }
-            })
-            .filter(|split| split.browser >= 270.0);
+        let split = editor_partition(
+            self.window_content_width,
+            sidebar.preferred_width,
+            sidebar.open,
+            sidebar.expanded,
+            presenting,
+        );
         // An editor modal may temporarily take focus away from Browser, but
         // does not widen the editing column or close the separate dock.
         sidebar.split = split.filter(|_| {
@@ -246,7 +253,7 @@ impl DesktopApp {
         browser
             .native
             .set_document_path(self.current_path.as_deref());
-        if let Err(error) = browser.native.mount(Mode::Sidebar, Some(split), false) {
+        if let Err(error) = browser.native.mount(Placement::Sidebar(split), false) {
             tracing::warn!(%error, "could not attach the Browser sidebar");
             self.close_sidebar();
             return;
@@ -258,6 +265,11 @@ impl DesktopApp {
 
     pub(crate) fn browser_ui_event(&mut self, id: u64, mode: Mode, action: BrowserAction) {
         match mode {
+            Mode::Canvas => {
+                if matches!(action, BrowserAction::Close) {
+                    self.exit_inline_browser(Some(id));
+                }
+            }
             Mode::Present => {
                 if self
                     .browser_presentation

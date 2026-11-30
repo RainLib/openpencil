@@ -28,6 +28,10 @@ pub(super) fn finish_navigation(
             Action::Delete => host.navigation_delete(),
             Action::MotionTimeline => host.navigation_state().toggle_motion_timeline(),
             Action::PresentBrowser => browser::request_presentation(host.navigation_state()),
+            Action::PreviewBrowserInline => {
+                host.navigation_blur();
+                browser::request_inline_preview(host.navigation_state());
+            }
             Action::OpenBrowserSidebar => {
                 host.navigation_blur();
                 browser::request_sidebar_for_selected(host.navigation_state());

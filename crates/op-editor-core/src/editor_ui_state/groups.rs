@@ -54,13 +54,6 @@ pub struct PreviewState {
     /// Switcher segment currently pressed (activates on RELEASE
     /// inside the same segment).
     pub switcher_pressed: Option<PreviewDeviceKind>,
-    /// APP MODE screen-switcher pill under the cursor (hover wash),
-    /// indexed into the session's current screen list. `None` outside
-    /// hover and outside APP MODE. Never serialized.
-    pub screen_switcher_hover: Option<usize>,
-    /// APP MODE screen-switcher pill currently pressed (activates on
-    /// RELEASE inside the same pill, mirroring [`Self::switcher_pressed`]).
-    pub screen_switcher_pressed: Option<usize>,
     /// The deck being presented, when this preview is a slideshow rather
     /// than the interactive app preview — see
     /// [`crate::preview_slideshow`]. `None` for every other document, and

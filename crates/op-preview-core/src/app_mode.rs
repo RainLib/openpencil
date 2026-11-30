@@ -95,10 +95,7 @@ impl PreviewSession {
         self.app.is_some()
     }
 
-    /// Track C-2's screen-switcher pill row: `(path, display label)` pairs
-    /// in a STABLE order (paths sorted ascending — not read straight off
-    /// `ScreenTable`'s internal collection so the pill order can't shuffle
-    /// on an unrelated jian refactor). The label is the routed page's own
+    /// `(path, display label)` pairs in stable document order. The label is the routed page's own
     /// `name` (`screen_projection` sets it from the source frame's name),
     /// falling back to the path's slug when a screen was never named.
     /// Empty outside APP MODE.
@@ -131,8 +128,37 @@ impl PreviewSession {
             .position(|p| p == &app.current_path)
     }
 
+    pub fn can_cycle_screens(&self) -> bool {
+        self.app
+            .as_ref()
+            .is_some_and(|app| app.table.paths().len() > 1)
+    }
+
+    /// Follow the author's page order without exposing internal route names
+    /// in the presentation chrome. Navigation remains session-local.
+    pub fn cycle_screen(&self, forward: bool) -> bool {
+        let Some(app) = &self.app else {
+            return false;
+        };
+        let paths = sorted_screen_paths(app);
+        if paths.len() < 2 {
+            return false;
+        }
+        let current = paths
+            .iter()
+            .position(|p| p == &app.current_path)
+            .unwrap_or(0);
+        let target = if forward {
+            (current + 1) % paths.len()
+        } else {
+            current.checked_sub(1).unwrap_or(paths.len() - 1)
+        };
+        self.navigate_to_screen(&paths[target]);
+        true
+    }
+
     /// Navigate to `path` via the installed router — the screen-switcher
-    /// pill row's click handler (Track C-2), and the escape hatch for any
+    /// controls, and the escape hatch for any
     /// screen whose nav tab Track A never bound to `on_tap`. A no-op
     /// outside APP MODE. `path` need not be valid: the router itself
     /// validates and records an unknown-path rejection the next

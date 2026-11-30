@@ -581,14 +581,14 @@ fn tab_switch_animates_across_real_frames_through_the_production_paint_path() {
     );
 }
 
-/// The Preview device / screen switchers float at the canvas top; the
-/// device frame must sit fully below them (and inside the canvas) for
+/// The device switcher floats at the canvas top; the device frame must
+/// fit below it and inside the canvas for
 /// Phone and Desktop, single- and multi-screen, at normal, narrow and
 /// short window sizes — paint, hit-testing and pointer mapping all read
 /// this same frame.
 #[test]
 fn device_frame_sits_below_the_preview_switchers_at_every_size() {
-    use op_editor_ui::widgets::{PreviewDeviceSwitcher, ScreenSwitcherPills};
+    use op_editor_ui::widgets::PreviewDeviceSwitcher;
     let _guard = test_lock();
     let sizes = [
         (1440.0, 900.0),
@@ -615,10 +615,7 @@ fn device_frame_sits_below_the_preview_switchers_at_every_size() {
                     .as_ref()
                     .unwrap_or_else(|| panic!("{label} {kind:?} {w}x{h}: frame"))
                     .frame;
-                let mut band = PreviewDeviceSwitcher::pill_rect(canvas);
-                if host.preview.as_ref().unwrap().is_app_mode() {
-                    band = ScreenSwitcherPills::row_rect(canvas, 2);
-                }
+                let band = PreviewDeviceSwitcher::pill_rect(canvas);
                 let band_bottom = band.origin.y + band.size.y;
                 assert!(
                     frame.origin.y >= band_bottom,

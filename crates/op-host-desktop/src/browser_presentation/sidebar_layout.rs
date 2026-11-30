@@ -16,6 +16,24 @@ pub(super) fn preferred_width(width: f32) -> f32 {
     width.clamp(360.0, 1200.0)
 }
 
+pub(super) fn editor_partition(
+    width: f32,
+    preferred: f32,
+    open: bool,
+    expanded: bool,
+    owns_window: bool,
+) -> Option<Partition> {
+    (open && !owns_window)
+        .then(|| {
+            if expanded {
+                Partition::expanded(width)
+            } else {
+                Partition::new(width, preferred)
+            }
+        })
+        .filter(|split| split.browser >= 270.0)
+}
+
 pub(super) fn width_after_divider_drag(window: f64, pointer_x: f64, grab_offset: f64) -> u16 {
     (window - pointer_x - grab_offset - f64::from(GUTTER))
         .round()
@@ -92,11 +110,31 @@ pub(super) enum Device {
     Tablet,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Preview {
     pub(super) device: Device,
     pub(super) zoom: f64,
     pub(super) scroll: Option<(f64, f64)>,
+}
+
+#[cfg(target_os = "macos")]
+impl From<op_editor_core::browser_layer::BrowserProperties> for Preview {
+    fn from(properties: op_editor_core::browser_layer::BrowserProperties) -> Self {
+        Self {
+            device: match properties.device_id.as_deref() {
+                Some("phone") => Device::Phone,
+                Some("tablet-landscape") => Device::Tablet,
+                _ => Device::Responsive,
+            },
+            zoom: properties.page_zoom(),
+            scroll: (properties.scroll_x.is_some() || properties.scroll_y.is_some()).then(|| {
+                (
+                    properties.scroll_x.unwrap_or(0.0),
+                    properties.scroll_y.unwrap_or(0.0),
+                )
+            }),
+        }
+    }
 }
 
 impl Default for Preview {
@@ -173,6 +211,17 @@ mod tests {
         assert_eq!(expanded.divider_center(), None);
         assert!(!expanded.body_hit(30.0, 55.0, 700.0));
         assert!(expanded.body_hit(30.0, 57.0, 700.0));
+    }
+
+    #[test]
+    fn play_releases_the_whole_window_without_losing_the_editor_partition() {
+        for expanded in [false, true] {
+            let layout =
+                |owns_window| editor_partition(1_520.0, 480.0, true, expanded, owns_window);
+            let edit = layout(false).unwrap();
+            assert_eq!(layout(true).map_or(1_520.0, |split| split.editor), 1_520.0);
+            assert_eq!(layout(false), Some(edit));
+        }
     }
 
     #[test]

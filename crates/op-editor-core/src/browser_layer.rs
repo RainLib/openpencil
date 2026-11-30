@@ -16,7 +16,12 @@ use jian_ops_schema::node::{
 use jian_ops_schema::sizing::SizingBehavior;
 
 mod authoring;
+mod inline_preview;
 pub use authoring::{draft, BrowserDraft, BrowserField};
+pub use inline_preview::{
+    can_preview_inline, inline_capable, request_inline_for_canvas_hit, request_inline_preview,
+    set_inline_capability, take_inline_preview_request,
+};
 #[cfg(test)]
 #[path = "browser_layer/authoring_tests.rs"]
 mod authoring_tests;
@@ -225,6 +230,8 @@ pub fn properties(rect: &RectangleNode) -> Option<BrowserProperties> {
 pub struct BrowserPresentation {
     pub available: bool,
     pending: Option<BrowserTarget>,
+    inline_available: bool,
+    inline_pending: Option<BrowserTarget>,
     pub sidebar_available: bool,
     pub sidebar_open: bool,
     pub native_pen_save: bool,
@@ -258,6 +265,7 @@ impl BrowserPresentation {
     /// Whole-state installs may reuse generation numbers and node ids.
     pub fn clear_request(&mut self) {
         self.pending = None;
+        self.inline_pending = None;
         self.sidebar_pending = None;
         self.draft = None;
     }
@@ -265,6 +273,7 @@ impl BrowserPresentation {
     /// A layer request does not survive even a temporary selection change.
     pub(crate) fn selection_changed(&mut self) {
         self.pending = None;
+        self.inline_pending = None;
         self.draft = None;
         if matches!(self.sidebar_pending, Some(SidebarTarget::Show(_))) {
             self.sidebar_pending = None;
@@ -417,6 +426,12 @@ pub fn selected_browser(state: &EditorState) -> Option<&RectangleNode> {
         }
     }
     selected_slot(state).filter(|rect| legacy_marker(rect).is_some())
+}
+
+/// The authoring type occupies a canonical Rectangle for file compatibility.
+/// Editor surfaces should present it as Browser rather than as a shape.
+pub fn is_browser_node(node: &PenNode) -> bool {
+    matches!(node, PenNode::Rectangle(rect) if is_authored(rect) || legacy_marker(rect).is_some())
 }
 
 pub fn selected_slot(state: &EditorState) -> Option<&RectangleNode> {

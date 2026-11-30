@@ -9,6 +9,8 @@ use winit::{event::WindowEvent, window::Window};
 use crate::DesktopApp;
 
 #[cfg(target_os = "macos")]
+mod canvas;
+#[cfg(target_os = "macos")]
 mod capture_source;
 #[cfg(target_os = "macos")]
 mod local_preview;
@@ -43,6 +45,7 @@ mod sidebar_window_geometry;
 #[cfg(target_os = "macos")]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Mode {
+    Canvas,
     Present,
     Sidebar,
 }
@@ -78,6 +81,8 @@ pub(crate) enum BrowserPresentationError {
     AlreadyPresenting,
     #[error("Select one supported Browser layer on the Design canvas first.")]
     IneligibleSelection,
+    #[error("The Browser layer has no visible space on the canvas.")]
+    CanvasUnavailable,
     #[error("The Browser's private navigation policy could not be prepared.")]
     PolicyUnavailable,
     #[error("The Browser's keyboard controls could not be installed.")]
@@ -91,6 +96,8 @@ pub(crate) struct BrowserPresentation {
     available: bool,
     #[cfg(target_os = "macos")]
     active: Option<(u64, ActiveBrowser)>,
+    #[cfg(target_os = "macos")]
+    inline: Option<(u64, ActiveBrowser)>,
     #[cfg(target_os = "macos")]
     next_id: u64,
     #[cfg(target_os = "macos")]
@@ -109,12 +116,14 @@ struct ActiveBrowser {
     native: macos::Session,
     binding: Option<LayerBinding>,
     policy: policy::NavigationPolicy,
+    authored_preview: sidebar_layout::Preview,
 }
 
 #[cfg(target_os = "macos")]
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct LayerBinding {
     page: crate::PaintedPageIdentity,
+    generation: u64,
     selection: op_editor_core::NodeId,
     source: BrowserSource,
 }
@@ -154,6 +163,7 @@ impl BrowserPresentation {
         #[cfg(target_os = "macos")]
         {
             self.active.take();
+            self.inline.take();
             self.parked.clear();
             self.sidebar = Default::default();
         }
@@ -162,6 +172,12 @@ impl BrowserPresentation {
     pub(crate) fn owns_native_focus(&self) -> bool {
         if self.active() {
             return true;
+        }
+        #[cfg(target_os = "macos")]
+        if let Some((_, browser)) = self.inline.as_ref() {
+            if browser.native.owns_focus() {
+                return true;
+            }
         }
         #[cfg(target_os = "macos")]
         if let Some((_, browser)) = self.sidebar.session.as_ref() {
@@ -235,15 +251,7 @@ impl DesktopApp {
             .is_some_and(|(_, browser)| {
                 browser.binding.as_ref() == Some(&binding) && browser.policy == policy
             });
-        let (id, mut browser) = if return_to_sidebar {
-            self.browser_presentation
-                .sidebar
-                .session
-                .take()
-                .expect("matching sidebar")
-        } else {
-            self.acquire_browser(Some(binding), policy)?
-        };
+        let (id, mut browser) = self.acquire_browser(Some(binding), policy)?;
         if let Some((_, sidebar)) = self.browser_presentation.sidebar.session.as_mut() {
             sidebar.native.unmount(false);
         }
@@ -251,9 +259,11 @@ impl DesktopApp {
         browser
             .native
             .set_document_path(self.current_path.as_deref());
-        if let Err(error) = browser.native.mount(Mode::Present, None, handoff) {
+        if let Err(error) = browser.native.mount(macos::Placement::Present, handoff) {
             if return_to_sidebar {
                 self.browser_presentation.sidebar.session = Some((id, browser));
+            } else {
+                self.browser_presentation.park(id, browser, true);
             }
             return Err(error);
         }
@@ -276,21 +286,40 @@ impl DesktopApp {
         policy: policy::NavigationPolicy,
     ) -> Result<(u64, ActiveBrowser), BrowserPresentationError> {
         use BrowserPresentationError as Error;
+        let preview = binding.as_ref().map_or(Default::default(), |_| {
+            browser_layer::selected_browser(self.host.editor_state())
+                .and_then(browser_layer::properties)
+                .map_or_else(Default::default, sidebar_layout::Preview::from)
+        });
         let browser = &mut self.browser_presentation;
+        if browser
+            .inline
+            .as_ref()
+            .is_some_and(|(_, session)| session.matches(&binding, &policy))
+        {
+            let (id, mut session) = browser.inline.take().expect("matching canvas Browser");
+            session.native.unmount(true);
+            session.update_authored_preview(preview);
+            return Ok((id, session));
+        }
         if browser
             .sidebar
             .session
             .as_ref()
-            .is_some_and(|(_, session)| session.binding == binding && session.policy == policy)
+            .is_some_and(|(_, session)| session.matches(&binding, &policy))
         {
-            return Ok(browser.sidebar.session.take().expect("matching sidebar"));
+            let (id, mut session) = browser.sidebar.session.take().expect("matching sidebar");
+            session.update_authored_preview(preview);
+            return Ok((id, session));
         }
         if let Some(index) = browser
             .parked
             .iter()
-            .rposition(|(_, session)| session.binding == binding && session.policy == policy)
+            .rposition(|(_, session)| session.matches(&binding, &policy))
         {
-            return Ok(browser.parked.remove(index));
+            let (id, mut session) = browser.parked.remove(index);
+            session.update_authored_preview(preview);
+            return Ok((id, session));
         }
         let window = self.window.as_ref().ok_or(Error::WindowUnavailable)?;
         let proxy = self
@@ -300,27 +329,6 @@ impl DesktopApp {
         let id = browser.next_id;
         browser.next_id = id.wrapping_add(1);
         let source = binding.as_ref().map(|binding| binding.source.url());
-        let preview = binding.as_ref().map_or(Default::default(), |_| {
-            use sidebar_layout::{Device, Preview};
-            browser_layer::selected_browser(self.host.editor_state())
-                .and_then(browser_layer::properties)
-                .map_or_else(Preview::default, |properties| Preview {
-                    device: match properties.device_id.as_deref() {
-                        Some("phone") => Device::Phone,
-                        Some("tablet-landscape") => Device::Tablet,
-                        _ => Device::Responsive,
-                    },
-                    zoom: properties.page_zoom(),
-                    scroll: (properties.scroll_x.is_some() || properties.scroll_y.is_some()).then(
-                        || {
-                            (
-                                properties.scroll_x.unwrap_or(0.0),
-                                properties.scroll_y.unwrap_or(0.0),
-                            )
-                        },
-                    ),
-                })
-        });
         let native = macos::Session::new(
             window,
             source,
@@ -336,6 +344,7 @@ impl DesktopApp {
                 native,
                 binding,
                 policy,
+                authored_preview: preview,
             },
         ))
     }
@@ -346,6 +355,7 @@ impl DesktopApp {
         let selected = browser_layer::selected_browser(state).and_then(browser_layer::source)?;
         (selected == *source).then(|| LayerBinding {
             page: self.active_page_paint_identity(),
+            generation: state.document_generation(),
             selection: state.selection.anchor.clone(),
             source: source.clone(),
         })
@@ -397,9 +407,27 @@ impl DesktopApp {
             .map_or(self.window_content_width, |split| split.editor);
         #[cfg(not(target_os = "macos"))]
         let width = self.window_content_width;
-        let changed = self.viewport_width != width;
-        self.viewport_width = width;
-        changed
+        let previous = std::mem::replace(&mut self.viewport_width, width);
+        if previous == width {
+            return false;
+        }
+        if self.host.preview_active() {
+            // The OS window may not emit Resized when Play reclaims a docked
+            // stage. Retarget the device frame and preserve the camera's
+            // center relative to the resized stage, without editing the design.
+            if let Some(camera) = self
+                .host
+                .editor_state_mut()
+                .editor_ui
+                .preview
+                .canvas_camera
+                .as_mut()
+            {
+                camera.pan_x += (width - previous) * 0.5;
+            }
+            self.host.preview_resize(width, self.viewport_height);
+        }
+        true
     }
 
     pub(crate) fn persistent_window_state(&self) -> crate::window_state::WindowState {
@@ -425,9 +453,10 @@ impl DesktopApp {
     pub(crate) fn layout_browser_after_paint(&mut self) {
         #[cfg(target_os = "macos")]
         if let Some((_, browser)) = self.browser_presentation.active.as_ref() {
-            browser.native.layout(None);
+            browser.native.layout(macos::Placement::Present);
         } else {
             self.mount_browser_sidebar();
+            self.layout_inline_browser();
         }
     }
 
@@ -440,8 +469,10 @@ impl DesktopApp {
             .editor_navigation
             .browser_presentation
             .available = self.browser_presentation.available;
+        browser_layer::set_inline_capability(state, self.browser_presentation.available);
         let source = browser_layer::take_presentation_request(state);
         let sidebar_request = browser_layer::take_sidebar_request(state);
+        let inline_request = browser_layer::take_inline_preview_request(state);
         #[cfg(target_os = "macos")]
         {
             self.sync_active_browser(source);
@@ -449,6 +480,7 @@ impl DesktopApp {
             if self.update_browser_viewport() {
                 self.request_redraw(true);
             }
+            self.sync_inline_browser(inline_request);
             self.reconcile_browser_chat_context();
             let sidebar = &self.browser_presentation.sidebar;
             browser_layer::set_sidebar_capability(
@@ -459,7 +491,7 @@ impl DesktopApp {
         }
         #[cfg(not(target_os = "macos"))]
         {
-            let _ = (source, sidebar_request);
+            let _ = (source, sidebar_request, inline_request);
             browser_layer::set_sidebar_capability(state, false, false);
         }
     }
@@ -469,8 +501,7 @@ impl DesktopApp {
         if let Some((_, active)) = self.browser_presentation.active.as_ref() {
             let state = self.host.editor_state();
             if !active.binding.as_ref().is_some_and(|binding| {
-                state.selection.anchor == binding.selection
-                    && self.active_page_paint_identity() == binding.page
+                self.browser_layer_binding(&binding.source).as_ref() == Some(binding)
                     && selected_slot(state)
                         .and_then(browser_layer::source)
                         .as_ref()
@@ -501,7 +532,7 @@ impl DesktopApp {
     pub(crate) fn browser_presentation_filters(&mut self, event: &WindowEvent) -> bool {
         if !self.browser_presentation.active() {
             #[cfg(target_os = "macos")]
-            return self.browser_sidebar_filters(event);
+            return self.browser_sidebar_filters(event) || self.browser_inline_filters(event);
             #[cfg(not(target_os = "macos"))]
             return false;
         }
@@ -566,6 +597,20 @@ impl DesktopApp {
             daemon_port,
         ];
         policy::NavigationPolicy::new(ports.into_iter().flatten(), daemon)
+    }
+}
+
+#[cfg(target_os = "macos")]
+impl ActiveBrowser {
+    fn matches(&self, binding: &Option<LayerBinding>, policy: &policy::NavigationPolicy) -> bool {
+        self.binding == *binding && self.policy == *policy
+    }
+
+    fn update_authored_preview(&mut self, next: sidebar_layout::Preview) {
+        if self.authored_preview != next {
+            self.native.apply_authored_viewport(next);
+            self.authored_preview = next;
+        }
     }
 }
 

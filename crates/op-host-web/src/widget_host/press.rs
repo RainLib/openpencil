@@ -197,9 +197,7 @@ impl WidgetHost {
             }
             if self.preview_slideshow_active() {
                 self.slideshow_board_press(x, y);
-            } else if !self.screen_switcher_press(x, y, viewport_width, viewport_height)
-                && !self.preview_switcher_press(x, y, viewport_width, viewport_height)
-            {
+            } else if !self.preview_switcher_press(x, y, viewport_width, viewport_height) {
                 // Keep drags on the runtime surface where they started,
                 // even if the pointer crosses a pinned nav/status band.
                 self.capture_device_preview_surface(x, y);
