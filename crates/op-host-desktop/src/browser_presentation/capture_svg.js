@@ -86,10 +86,24 @@ function captureInlineSvg(root, computed, box) {
     };
     const color = value => {
         if (/^(none|transparent|#[\da-f]+|rgba?\([\d.% ,/+-]+\))$/i.test(value)) return value;
-        if (!/^[a-z]+$/i.test(value) || /^currentcolor$/i.test(value) || !CSS.supports("color", value)) unsupported();
-        colorContext ||= document.createElement("canvas").getContext("2d");
+        const wide = /^(?:oklab|oklch|lab|lch|color)\([a-z\d.% ,/+-]+\)$/i.test(value);
+        if ((!wide && !/^[a-z]+$/i.test(value)) || /^currentcolor$/i.test(value) ||
+            value.length > 256 || !CSS.supports("color", value)) unsupported();
+        if (!colorContext) {
+            const pixel = document.createElement("canvas");
+            pixel.width = pixel.height = 1;
+            colorContext = pixel.getContext("2d");
+        }
         if (!colorContext) unsupported();
         colorContext.fillStyle = value;
+        if (wide) {
+            // Color 4 only. Resolve the browser's sRGB paint into ordinary
+            // SVG attributes; sample a color, not the DOM or its artwork.
+            colorContext.clearRect(0, 0, 1, 1);
+            colorContext.fillRect(0, 0, 1, 1);
+            const [r, g, b, a] = colorContext.getImageData(0, 0, 1, 1).data;
+            return `rgba(${r},${g},${b},${a / 255})`;
+        }
         return colorContext.fillStyle;
     };
     const paint = (value, el, allowGradient) => {

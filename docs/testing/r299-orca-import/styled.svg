@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50" xml:space="preserve">
+    <style type="text/css">.base { fill: #ff4d38; } .icon { fill: #fff; }</style>
+    <g style="display:inline" transform="translate(10, 0)">
+        <rect class="base" width="80" height="50" rx="7"/>
+        <path class="icon" style="fill:#4fffe0" d="M14 36L40 12L66 36Z"/>
+    </g>
+</svg>

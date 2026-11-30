@@ -303,7 +303,7 @@
         rect: pageRect(rect),
         text: text,
         lines: bands || 1,
-        styles: textPaintStyles(parentComputed, TEXT_STYLE_KEYS),
+        styles: textPaintStyles(parentComputed, TEXT_STYLE_KEYS, textNode.parentElement),
       },
     ];
   }
@@ -376,7 +376,7 @@
   // from the block's left edge.
   function buildTextLines(textNode, parentComputed, lineCount) {
     var content = textNode.textContent || "";
-    var styles = textPaintStyles(parentComputed, TEXT_STYLE_KEYS);
+    var styles = textPaintStyles(parentComputed, TEXT_STYLE_KEYS, textNode.parentElement);
     var range = document.createRange();
     var out = [];
     var start = 0;
@@ -1000,7 +1000,7 @@
       if (!text) return;
       spaceOpen = text.charAt(text.length - 1) === " ";
       var href = nearestHref(owner, parent);
-      var styles = textPaintStyles(window.getComputedStyle(owner), SEGMENT_STYLE_KEYS);
+      var styles = textPaintStyles(window.getComputedStyle(owner), SEGMENT_STYLE_KEYS, owner);
       var key = JSON.stringify(styles) + " " + (href || "");
       var previous = segments[segments.length - 1];
       if (previous && previous.key === key) {
@@ -1065,7 +1065,7 @@
       rect: pageRect(rect),
       text: text,
       lines: lines || 1,
-      styles: textPaintStyles(blockComputed, TEXT_STYLE_KEYS),
+      styles: textPaintStyles(blockComputed, TEXT_STYLE_KEYS, parent),
       segments: emitted,
     };
   }

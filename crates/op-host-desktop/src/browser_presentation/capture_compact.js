@@ -25,6 +25,7 @@ buildElement = function (element) {
     } else {
         node = buildUncompactedBrowserBox(element);
     }
+    if (node && browserSettledFades.has(element)) delete node.styles?.opacity;
     if (node && (node.tag === "body" || wrapperTags.has(node.tag))) {
         // Some visual boundaries are not represented by the current mapper.
         // Do not discard the user's layer for them while reducing wrappers.

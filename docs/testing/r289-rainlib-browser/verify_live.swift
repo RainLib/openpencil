@@ -46,9 +46,10 @@ private func script(picked: Bool, allowRefetch: Bool, sweep: Bool = true) throws
     let svg = try source("\(host)/capture_svg_refs.js") + "\n" + source("\(host)/capture_svg.js")
     let backdrop = try source("\(host)/capture_backdrop.js")
     let compact = try source("\(host)/capture_compact.js")
+    let renderedGeometry = try source("\(host)/capture_rendered_geometry.js")
     let marker = "  var target = requestedRoot || document.body;"
     try check(body.contains(marker), "Production SVG capture marker changed")
-    let joined = body.replacingOccurrences(of: marker, with: "\n\(svg)\n\(backdrop)\n\(compact)\n\(marker)")
+    let joined = body.replacingOccurrences(of: marker, with: "\n\(renderedGeometry)\n\(svg)\n\(backdrop)\n\(compact)\n\(marker)")
     let capture = unescape(snapshot).replacingOccurrences(of: "{target}", with: rootStatement)
         .replacingOccurrences(of: "{body}", with: joined)
     // Substitute placeholders before adding raw JS, which also contains braces.
@@ -72,7 +73,8 @@ private final class Harness: NSObject, WKNavigationDelegate {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         let height = Double(ProcessInfo.processInfo.environment["OP_BROWSER_WITNESS_HEIGHT"] ?? "") ?? 848
-        let bounds = NSRect(x: 0, y: 0, width: 480, height: height)
+        let width = Double(ProcessInfo.processInfo.environment["OP_BROWSER_WITNESS_WIDTH"] ?? "") ?? 480
+        let bounds = NSRect(x: 0, y: 0, width: width, height: height)
         view = WKWebView(frame: bounds, configuration: config)
         view.pageZoom = Double(ProcessInfo.processInfo.environment["OP_BROWSER_WITNESS_ZOOM"] ?? "") ?? 1
         window = NSWindow(contentRect: bounds, styleMask: .borderless, backing: .buffered, defer: false)
@@ -421,7 +423,7 @@ private final class Harness: NSObject, WKNavigationDelegate {
             try await capture(picked:true, to:output.appendingPathComponent("picked.wire"))
         }
         let config = WKSnapshotConfiguration()
-        config.snapshotWidth = 480
+        config.snapshotWidth = NSNumber(value: Double(view.bounds.width))
         let shot: NSImage = try await withCheckedThrowingContinuation { done in
             view.takeSnapshot(with: config) { resultImage, error in
                 if let resultImage { done.resume(returning: resultImage) }
