@@ -3,8 +3,8 @@
 # web bundle's `assets/` directory.
 #
 # The wasm bundle deliberately omits these (see `op_editor_core::web_assets`):
-# the browser fetches each on demand from `/pkg/assets/<dir>/<file>`, which the
-# daemon serves straight out of the resolved bundle directory. The desktop
+# the browser uses the static editor text module or fetches them on demand
+# from `/pkg/assets/`, served out of the resolved bundle directory. The desktop
 # binary still embeds them with `include_bytes!` / `include_str!`, so this
 # script exists only for the web deployment.
 #
@@ -59,6 +59,7 @@ copy_file() {
 
 mkdir -p "${DEST}"
 # Fixed relative ES module imported by the CanvasKit editor's Wasm glue.
+# The full editor's English fallback is ready through this existing import.
 python3 tools/export-web-editor-text.py "${DEST}/editor-text-assets.js"
 copy_dir "${UI_ASSETS}/prompt_center_previews" "prompt_center_previews"
 # The read-only browser tab fetches the same editable archive as desktop.
@@ -96,8 +97,8 @@ copy_dir "packaging/shared/fonts" "fonts"
 # face), not in the desktop font directory, so it is staged separately.
 copy_file "${NATIVE_ASSETS}/Roboto-Regular.ttf" "fonts/Roboto-Regular.ttf"
 
-# Web wasm embeds only the en-US table. Validate all 15 canonical Rust tables,
-# then stage the other 14 under their Locale::code() BCP-47 filenames, including
+# Validate all 15 canonical Rust tables, then stage the 14 fetched catalogs
+# under their Locale::code() BCP-47 filenames, including
 # the zh-CN catalog that the signed-out editor loads before the first paint.
 python3 "${I18N_EXPORTER}" --check
 I18N_DEST="${DEST}/i18n"

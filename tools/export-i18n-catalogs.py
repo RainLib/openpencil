@@ -38,9 +38,10 @@ LOCALE_SPECS = (
     ("vi", "Vi", "vi"),
     ("id", "Id", "id"),
 )
-EMBEDDED_CODES = frozenset(("en-US",))
+# English is synchronous via the staged editor text module, not a lazy JSON.
+SYNCHRONOUS_CODES = frozenset(("en-US",))
 LAZY_LOCALES = tuple(
-    (stem, code) for stem, _variant, code in LOCALE_SPECS if code not in EMBEDDED_CODES
+    (stem, code) for stem, _variant, code in LOCALE_SPECS if code not in SYNCHRONOUS_CODES
 )
 
 CONST_DECLARATION = re.compile(
@@ -324,7 +325,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--output-dir",
         type=Path,
         metavar="DIR",
-        help="write the 14 non-embedded runtime catalogs into DIR",
+        help="write the 14 lazy runtime catalogs into DIR",
     )
     return parser.parse_args(argv)
 

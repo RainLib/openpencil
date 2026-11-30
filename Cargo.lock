@@ -4898,6 +4898,7 @@ name = "op-i18n"
 version = "0.8.6"
 dependencies = [
  "op-html",
+ "wasm-bindgen",
 ]
 
 [[package]]

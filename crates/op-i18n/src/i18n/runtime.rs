@@ -1,9 +1,9 @@
 //! Runtime locale catalogs used by the slim browser bundle.
 //!
-//! The browser host parses JSON before calling this module, keeping
-//! `op-i18n` dependency-free. Each accepted lazy catalog is installed once
-//! and leaked for the process lifetime so translation keeps returning
-//! `&'static str`. The leak is bounded to at most 14 runtime locales.
+//! The browser host parses JSON before calling this module. Each accepted
+//! lazy catalog is installed once and leaked for the process lifetime so
+//! translation keeps returning `&'static str`. The leak is bounded to at most
+//! 14 runtime locales.
 
 use crate::Locale;
 use std::collections::HashMap;
@@ -73,7 +73,7 @@ pub fn install_catalog(locale: Locale, entries: HashMap<String, String>) -> bool
 
 /// Whether the active build can translate `locale` without fetching it.
 pub fn catalog_ready(locale: Locale) -> bool {
-    catalog_embedded(locale) || catalog_installed(locale)
+    catalog_synchronous(locale) || catalog_installed(locale)
 }
 
 /// Stable staged-asset route for a locale catalog.
@@ -98,12 +98,12 @@ pub(super) fn catalog_installed(locale: Locale) -> bool {
     not(all(target_arch = "wasm32", feature = "runtime-locale-catalog")),
     test
 ))]
-const fn catalog_embedded(_locale: Locale) -> bool {
+const fn catalog_synchronous(_locale: Locale) -> bool {
     true
 }
 
 #[cfg(all(target_arch = "wasm32", feature = "runtime-locale-catalog", not(test)))]
-const fn catalog_embedded(locale: Locale) -> bool {
+const fn catalog_synchronous(locale: Locale) -> bool {
     matches!(locale, Locale::EnUs) || (matches!(locale, Locale::ZhCn) && !ACCEPT_RUNTIME_ZH_CN)
 }
 

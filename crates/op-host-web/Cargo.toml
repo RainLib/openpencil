@@ -190,6 +190,7 @@ canvaskit-backend = ["dep:wasm-bindgen-futures"]
 # CanvasKit via the `op_ck_bridge.js` FFI; all widget/draw logic stays in Rust.
 canvaskit = [
   "canvaskit-backend",
+  "op-i18n/browser-text-assets",
   "op-i18n/runtime-zh-cn-catalog",
   "op-editor-ui/runtime-style-guides",
   "op-editor-core/browser-text-assets",

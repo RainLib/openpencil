@@ -72,7 +72,7 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
     if let Some(catalog) = initial_catalog {
         // The XHR itself owns the three-second timeout. Success installs the
         // target catalog; failure leaves the stored locale in place so its first
-        // paint uses the embedded English fallback without blocking mount.
+        // paint uses the synchronous English fallback without blocking mount.
         let _ = catalog.await;
     }
     if let Mode::Library { locale } = mode {
