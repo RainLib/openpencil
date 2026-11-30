@@ -98,6 +98,7 @@ pub enum AIChatHit {
     RemoveAttachment(usize),
     RemoveMentionSkill,
     RemoveMentionFont(usize),
+    RemoveBrowserElement,
     /// Click on the selected-count chip's clear target — host clears
     /// the current canvas selection.
     ClearSelection,

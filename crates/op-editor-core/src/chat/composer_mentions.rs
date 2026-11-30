@@ -27,6 +27,7 @@ impl ChatSkillRef {
 pub struct ChatTurnContext {
     pub skill: Option<ChatSkillRef>,
     pub font_families: Vec<String>,
+    pub browser_element: Option<super::BrowserElementReference>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -73,6 +74,8 @@ pub enum ChatProjectFiles {
 #[derive(Clone, Debug, Default)]
 pub struct ChatMentionSources {
     pub attach_file: bool,
+    /// Names resolved from the active document, not a process font registry.
+    pub document_fonts: Option<Arc<Vec<String>>>,
     pub documents: Option<Arc<Vec<ChatDocumentFile>>>,
     pub project_files: Option<ChatProjectFiles>,
     pub bundled_skills: Option<Arc<Vec<BundledChatSkill>>>,

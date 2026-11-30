@@ -42,6 +42,7 @@ pub struct SceneBuildCache {
 #[cfg(target_os = "macos")]
 #[derive(Default)]
 struct BrowserFontMeasure {
+    #[cfg(feature = "skia-measure")]
     fonts: op_editor_core::browser_fonts::BrowserFonts,
     canvas: Option<Rc<CanvasTextMeasure>>,
     layout: Option<Rc<dyn jian_core::layout::measure::MeasureBackend>>,

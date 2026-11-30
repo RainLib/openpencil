@@ -7,6 +7,7 @@ use winit::event::{ElementState, WindowEvent};
 use super::{
     macos::WindowDock,
     sidebar_capture::CaptureJob,
+    sidebar_chat_context::PickerScope,
     sidebar_layout::{preferred_width, Partition, DEFAULT_WIDTH, DIVIDER_GAP, GUTTER},
     ActiveBrowser, BrowserAction, BrowserPresentationError as Error, DesktopApp, LayerBinding,
     Mode,
@@ -19,6 +20,7 @@ pub(super) struct Sidebar {
     pub(super) return_after_present: bool,
     pub(super) session: Option<(u64, ActiveBrowser)>,
     pub(super) capture: Option<CaptureJob>,
+    pub(super) picker_scope: Option<PickerScope>,
     pub(super) dock: WindowDock,
     split: Option<Partition>,
     preferred_width: f32,
@@ -34,6 +36,7 @@ impl Default for Sidebar {
             return_after_present: false,
             session: None,
             capture: None,
+            picker_scope: None,
             dock: WindowDock::default(),
             split: None,
             preferred_width: DEFAULT_WIDTH,
@@ -302,6 +305,12 @@ impl DesktopApp {
                         }
                     }
                     BrowserAction::Capture(kind) => self.begin_browser_capture(id, kind),
+                    BrowserAction::PickerStarted(token) => {
+                        self.begin_browser_chat_context(id, token)
+                    }
+                    BrowserAction::PickerContextChanged(token) => {
+                        self.update_browser_chat_context(id, token)
+                    }
                     BrowserAction::OpenSidebar => {}
                 }
             }

@@ -22,6 +22,7 @@
 //! - `messages` — `impl ChatState` per-message card state, per-turn
 //!   selectors and attachments
 
+mod browser_element;
 pub mod composer_mentions;
 mod draft_layers;
 mod instance;
@@ -34,6 +35,7 @@ mod team_conversation;
 mod tests;
 mod variant_models;
 
+pub use browser_element::BrowserElementReference;
 pub use draft_layers::{DraftLayerAtom, PendingChatTurn};
 pub use instance::ChatInstanceId;
 pub use message::{ChatImage, ChatMessage, ChatRole, ChatToolCall};

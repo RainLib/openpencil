@@ -68,11 +68,11 @@ pub(super) fn jian_color_to_color4f(c: Color) -> skia_safe::Color4f {
 // `gradient.rs` so this spine stays under the 800-line cap. The
 // methods are added to `NativeBackend` via a sibling `impl` block.
 mod adaptive_contrast;
-#[cfg(target_os = "macos")]
+#[cfg(all(target_os = "macos", feature = "widget-host"))]
 mod browser_fonts;
 mod caches;
 mod generated_fill;
-#[cfg(target_os = "macos")]
+#[cfg(all(target_os = "macos", feature = "widget-host"))]
 pub(crate) use browser_fonts::browser_font_manager;
 mod gradient;
 mod image;
@@ -103,7 +103,7 @@ pub struct NativeBackend {
     /// jian-skia's `SkiaMeasure`, so geometry sees the same typeface
     /// and synthetic-bold branch the painter uses.
     font_resolver: jian_skia::FontResolver,
-    #[cfg(target_os = "macos")]
+    #[cfg(all(target_os = "macos", feature = "widget-host"))]
     browser_fonts: op_editor_core::browser_fonts::BrowserFonts,
     /// Cached Paragraph shaper used only for authored line-box baselines.
     paragraph_baseline: jian_skia::ParagraphBaseline,
@@ -265,7 +265,7 @@ impl NativeBackend {
             skia,
             dpi,
             font_resolver,
-            #[cfg(target_os = "macos")]
+            #[cfg(all(target_os = "macos", feature = "widget-host"))]
             browser_fonts: Default::default(),
             paragraph_baseline,
             shaped_text,

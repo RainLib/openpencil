@@ -14,6 +14,8 @@ impl DesktopApp {
     /// pumps target it even after the user switches tabs. When nothing started
     /// (error bubble only), leave the binding untouched.
     pub(crate) fn launch_chat_if_pending(&mut self) -> bool {
+        #[cfg(target_os = "macos")]
+        self.reconcile_browser_chat_context();
         // Home can replace the transcript and queue its first send in one
         // gesture. Retire the OLD worker before launching that send; otherwise
         // the pointer/redraw tail consumes the reset and aborts the NEW run.

@@ -297,6 +297,23 @@ impl Session {
         self.delegate.page_epoch() == epoch && self.delegate.capture_web().is_some()
     }
 
+    pub(super) fn has_picker(&self, token: u64) -> bool {
+        let picker = self.delegate.picker();
+        self.mounted()
+            && self.delegate.capture_web().is_some()
+            && picker.state() != picker::PickState::Idle
+            && picker.token() == token
+    }
+
+    pub(super) fn picker_context(
+        &self,
+        token: u64,
+    ) -> Option<(u64, Option<op_editor_core::chat::BrowserElementReference>)> {
+        self.has_picker(token)
+            .then(|| self.delegate.picker().context())
+            .flatten()
+    }
+
     pub(super) fn status(&self, text: &str) {
         self.delegate.status(text);
     }

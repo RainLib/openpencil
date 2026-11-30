@@ -6,7 +6,6 @@ use super::super::tests_paint::{assert_close, color_close, rect_close};
 use super::super::*;
 use super::support::*;
 use crate::widgets::ai_chat_hit::{AIChatHit, ChatResizeEdge};
-use crate::widgets::ai_chat_panel_controls::ATTACHMENT_ROW_HEIGHT;
 
 #[test]
 fn hit_test_resolves_input_focus() {
@@ -399,12 +398,12 @@ fn hit_test_resolves_attachment_chip_at_painted_position() {
     });
     let panel = AIChatPlaceholder::from_editor(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
-    // paint: input block top = bottom - input_h + 1; the
-    // attachment row sits right below the textarea.
-    let input_h = INPUT_BASE_HEIGHT + ATTACHMENT_ROW_HEIGHT;
-    let input_top = AI_CHAT_HEIGHT - input_h + 1.0;
-    let attach_row_center = input_top + INPUT_AREA_HEIGHT + ATTACHMENT_ROW_HEIGHT / 2.0;
-    let p = Point2D::new(PAD + 30.0, attach_row_center);
+    let chips = panel.pinned_context_chips(rect);
+    let [(chip, _, _)] = chips.as_slice() else {
+        panic!("the pinned composer paints one attachment chip");
+    };
+    assert!(chip.origin.y + chip.size.y <= panel.input_text_rect(rect).origin.y);
+    let p = chip.origin + chip.size / 2.0;
     assert_eq!(
         panel.hit_test(rect, p),
         Some(AIChatHit::RemoveAttachment(0))

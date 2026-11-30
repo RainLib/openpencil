@@ -69,8 +69,8 @@ pub struct ChatMessage {
     pub completion: Option<ChatCompletion>,
     /// Images the user attached to this message.
     pub images: Vec<ChatImage>,
-    /// Skill and font references selected for this user turn. The authored
-    /// transcript text stays separate from runtime instructions.
+    /// Skill, font, and Browser references selected for this user turn. The
+    /// authored transcript text stays separate from runtime context.
     pub context: super::composer_mentions::ChatTurnContext,
     /// Collapsed state of the thinking block (default collapsed).
     pub thinking_collapsed: bool,

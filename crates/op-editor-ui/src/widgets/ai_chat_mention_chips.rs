@@ -67,7 +67,10 @@ impl AIChatPlaceholder<'_> {
 
     pub(super) fn mention_row_h(&self) -> f32 {
         let context = &self.state.draft_context;
-        if context.skill.is_some() || !context.font_families.is_empty() {
+        if context.skill.is_some()
+            || !context.font_families.is_empty()
+            || context.browser_element.is_some()
+        {
             ATTACHMENT_ROW_HEIGHT
         } else {
             0.0
@@ -80,9 +83,15 @@ impl AIChatPlaceholder<'_> {
     ) -> impl Iterator<Item = (Rect, AIChatHit, String)> + '_ {
         let context = &self.state.draft_context;
         let names = context
-            .skill
+            .browser_element
             .iter()
-            .map(|skill| (AIChatHit::RemoveMentionSkill, format!("/{}", skill.name())))
+            .map(|element| (AIChatHit::RemoveBrowserElement, element.label.clone()))
+            .chain(
+                context
+                    .skill
+                    .iter()
+                    .map(|skill| (AIChatHit::RemoveMentionSkill, format!("/{}", skill.name()))),
+            )
             .chain(
                 context
                     .font_families
@@ -90,7 +99,9 @@ impl AIChatPlaceholder<'_> {
                     .enumerate()
                     .map(|(index, name)| (AIChatHit::RemoveMentionFont(index), name.clone())),
             );
-        let count = usize::from(context.skill.is_some()) + context.font_families.len();
+        let count = usize::from(context.browser_element.is_some())
+            + usize::from(context.skill.is_some())
+            + context.font_families.len();
         let gap = 5.0;
         let width = ((row.size.x - gap * count.saturating_sub(1) as f32) / count.max(1) as f32)
             .clamp(0.0, 128.0);
@@ -108,21 +119,48 @@ impl AIChatPlaceholder<'_> {
     }
 
     pub(super) fn paint_mention_chips(&self, cx: &mut PaintCx<'_>, row: Rect) {
-        for (rect, _, name) in self.mention_chips(row) {
-            paint_context_chip(cx, &self.theme, rect, &name);
+        for (rect, hit, name) in self.mention_chips(row) {
+            paint_context_chip(
+                cx,
+                &self.theme,
+                rect,
+                &name,
+                hit == AIChatHit::RemoveBrowserElement,
+            );
         }
     }
 }
 
-pub(super) fn paint_context_chip(cx: &mut PaintCx<'_>, theme: &Theme, rect: Rect, name: &str) {
+pub(super) fn paint_context_chip(
+    cx: &mut PaintCx<'_>,
+    theme: &Theme,
+    rect: Rect,
+    name: &str,
+    browser: bool,
+) {
     cx.backend.fill_round_rect(rect, 6.0, theme.muted);
     cx.backend.stroke_round_rect(rect, 6.0, theme.border, 1.0);
     let cy = rect.origin.y + rect.size.y * 0.5;
+    let leading = if browser && rect.size.x >= 46.0 {
+        16.0
+    } else {
+        0.0
+    };
+    if leading > 0.0 {
+        draw_icon(
+            cx.backend,
+            Icon::Globe,
+            Point2D::new(rect.origin.x + 6.0, cy - 6.0),
+            12.0,
+            theme.muted_foreground,
+            1.4,
+        );
+    }
     let name = super::ai_chat_panel_footer::fit_footer_label(
         cx.backend,
         name,
         11.0,
-        (rect.size.x - 26.0).max(0.0),
+        (rect.size.x - 26.0 - leading).max(0.0),
     );
     if !name.is_empty() {
         draw_label(
@@ -130,7 +168,7 @@ pub(super) fn paint_context_chip(cx: &mut PaintCx<'_>, theme: &Theme, rect: Rect
             &name,
             11.0,
             theme.foreground,
-            rect.origin.x + 7.0,
+            rect.origin.x + 7.0 + leading,
             cy + 4.0,
         );
     }

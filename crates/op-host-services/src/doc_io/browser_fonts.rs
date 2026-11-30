@@ -45,6 +45,15 @@ pub fn validate_face(bytes: &[u8]) -> Option<ValidatedFace> {
     })
 }
 
+pub fn document_families(fonts: &BrowserFonts) -> Vec<String> {
+    fonts
+        .iter()
+        .filter_map(|(_, bytes)| face_metadata(bytes).map(|(family, _, _)| family))
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect()
+}
+
 fn face_metadata(bytes: &[u8]) -> Option<(String, u16, bool)> {
     if bytes.len() > MAX_FACE_BYTES {
         return None;

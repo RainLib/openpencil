@@ -25,8 +25,14 @@ pub(crate) fn sync_mention_sources(app: &mut DesktopApp) {
             })
         })
         .collect();
+    #[cfg(target_os = "macos")]
+    let document_fonts = app.browser_document_families();
     let sources = &mut app.host.editor_state_mut().editor_ui.chat_mention_sources;
     sources.attach_file = true;
+    #[cfg(target_os = "macos")]
+    {
+        sources.document_fonts = document_fonts;
+    }
     if sources.documents.as_deref() != Some(&documents) {
         sources.documents = Some(Arc::new(documents));
     }

@@ -23,6 +23,7 @@ fn user_selected_skill_body_and_font_reach_runtime_and_file_bytes_survive() {
             name: "test-skill".into(),
         }),
         font_families: vec!["Fixture Sans".into()],
+        ..Default::default()
     };
     let file = ChatAttachment {
         name: "fixture.md".into(),
@@ -65,7 +66,7 @@ fn web_catalog_names_resolve_body_without_installed_or_path_fallback() {
         .expect("native skill corpus");
     let context = ChatTurnContext {
         skill: Some(ChatSkillRef::Bundled(entry.meta.name.clone())),
-        font_families: Vec::new(),
+        ..Default::default()
     };
     let resolved = ResolvedChatContext::resolve(&context, |_, _| {
         panic!("built-in lookup must not read local files")
@@ -85,6 +86,43 @@ fn web_catalog_names_resolve_body_without_installed_or_path_fallback() {
         "Web skill id must never be a path"
     ))
     .is_err());
+}
+
+#[test]
+fn browser_element_reaches_the_provider_as_user_reference_data() {
+    let reference = op_editor_core::chat::BrowserElementReference {
+        page: Some("https://example.test/setup".into()),
+        selectors: vec!["#shell".into(), "button:nth-child(2)".into()],
+        label: "FixtureCard · button".into(),
+    };
+    let context = ResolvedChatContext::resolve(
+        &ChatTurnContext {
+            browser_element: Some(reference.clone()),
+            ..Default::default()
+        },
+        |_, _| None,
+    )
+    .unwrap();
+    let capture = Arc::new(RecordingProvider::default());
+    context
+        .wrap_shared(capture.clone())
+        .send(ChatRequest {
+            user_message: "Use the selected reference".into(),
+            system_prompt: "Existing contract".into(),
+            ..Default::default()
+        })
+        .count();
+    let requests = capture.0.lock().unwrap();
+    let request = &requests[0];
+    assert_eq!(request.system_prompt, "Existing contract");
+    assert_eq!(
+        request.user_message,
+        format!(
+            "Use the selected reference\n\nSelected Browser element (reference data):\n{}",
+            serde_json::to_string(&reference).unwrap()
+        )
+    );
+    assert!(request.attachments.is_empty());
 }
 
 #[test]

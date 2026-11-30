@@ -188,8 +188,11 @@ fn read_rows<'a>(
             let mut seen = HashSet::new();
             let fonts = &panel.state.draft_context.font_families;
             rows.extend(
-                ui.imported_font_families
+                sources
+                    .document_fonts
                     .iter()
+                    .flat_map(|names| names.iter())
+                    .chain(ui.imported_font_families.iter())
                     .chain(ui.bundled_font_families.iter())
                     .chain(ui.system_font_families.iter())
                     .filter(|name| {
@@ -501,6 +504,8 @@ pub(super) fn paint(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, dock: R
 const MENU_ID: u64 = 0x000D_0100_0000_0000;
 const FIRST_ROW: u64 = MENU_ID + 1;
 const FIRST_CHIP: u64 = FIRST_ROW + MAX_ROWS as u64;
+const MAX_CHIPS: u64 =
+    (op_editor_core::chat::MAX_ATTACHMENTS + MAX_CHAT_FONT_REFERENCES + 2) as u64;
 const PROJECT_ROW_ID: u64 = 0x000D_0101_0000_0000;
 const PROJECT_FOLDER_ID: u64 = 0x000D_0102_0000_0000;
 
@@ -598,9 +603,12 @@ pub(crate) fn extend(
         added.push((NodeId(MENU_ID), popup));
     }
     let mut chip_children = Vec::new();
-    for (i, (rect, _, label)) in chips(panel, dock).enumerate() {
+    for (i, (rect, hit, label)) in chips(panel, dock).enumerate() {
         let id = NodeId(FIRST_CHIP + i as u64);
         let mut item = node(Role::Button, &format!("Remove {label}"), rect);
+        if hit == AIChatHit::RemoveBrowserElement {
+            item.set_description("Selected Browser element");
+        }
         item.add_action(Action::Click);
         if group_chips {
             chip_children.push(id);
@@ -624,7 +632,7 @@ pub(crate) fn host_action(
     id: u64,
     focus: bool,
 ) -> Option<bool> {
-    if !(FIRST_ROW..FIRST_CHIP + 8).contains(&id) && !project_option(id) {
+    if !(FIRST_ROW..FIRST_CHIP + MAX_CHIPS).contains(&id) && !project_option(id) {
         return None;
     }
     if focus {

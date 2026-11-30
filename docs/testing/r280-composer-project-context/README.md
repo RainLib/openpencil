@@ -1,6 +1,6 @@
 # R280 · Composer project context
 
-[Pen's AI agents guide](https://docs.pencil.dev/core-concepts/ai-agents#add-context) describes filtering **Open editors** and **Workspace files** from the draft, seeing the file's relative folder, and confirming a specific row. R280 uses the same interaction, but a confirmed file stages the actual selected bytes as a normal removable attachment. The existing `/` skills, Fonts, and native/browser file choosers remain available. [R279 captures and replay](../r279-chat-mentions/README.md)
+[Pen's AI agents guide](https://docs.pen.dev/core-concepts/ai-agents#add-context) describes filtering **Open editors** and **Workspace files** from the draft, seeing the file's relative folder, and confirming a specific row. R280 uses the same interaction, but a confirmed file stages the actual selected bytes as a normal removable attachment. The existing `/` skills, Fonts, and native/browser file choosers remain available. [R279 captures and replay](../r279-chat-mentions/README.md)
 
 ## Desktop scope
 
@@ -40,4 +40,12 @@ The five filesystem tests passed on macOS with the pre-existing dependency artif
 
 For a Desktop candidate smoke test, save synthetic designs in two different temporary project directories. Create `refs/Brief.md` and `src/Brief.md` beside the first design, then type `@src/bri`. Confirm the filtered result by keyboard. Verify the attachment chip is above the text, Enter only confirmed the row and the remaining text/caret did not move. Remove the attachment, switch to the other saved design, reopen `@` and verify the first project's paths are gone. Verify the same-folder grant through **Choose project folder…**, using an ancestor that contains the active design. Do not configure or call a provider.
 
-For the Web candidate, run the [R279 browser replay](../r279-chat-mentions/README.md#verification) at both viewport widths in its disposable daemon. It checks real `@` Fonts and browser chooser, `/` skill selection, IME commit, and the intercepted Standard payload. On the staged screenshot, the Markdown, skill and font chips should share the strip above the draft. On the empty composer, check the description in the accessibility tree and capture the rendered `@` and `/` hint. The replay's preview ports are independent of 4329 and 4336.
+For the Web candidate, run the [R279 browser replay](../r279-chat-mentions/README.md#verification) at both viewport widths in its disposable daemon, passing `pinned` as the final argument. It checks real `@` Fonts and browser chooser, `/` skill selection, IME commit, and the intercepted Standard payload. On the staged screenshot, the Markdown, skill and font chips should share the strip above the draft. It also checks the announced shortcut hint. The replay's preview ports are independent of 4329 and 4336.
+
+## Integrated result
+
+The six native project tests passed in the fixed build target, including attaching the original selected bytes and refusing the old binding after a different tab or Save As. The focused editor tests and all 348 chat widget tests passed. The actual macOS project-folder dialog and Windows execution were not part of this replay.
+
+Chromium at 1280 × 1029 and 820 × 900 loaded the exact optimized candidate `939b1973ffc5136946eb6a4c64a4a2506e1fa95e01fea085e1161449860d3650`. All three removable chips ended 36 CSS pixels above the draft caret in both layouts. The empty field advertised both commands, the real upload returned the original file bytes, and no provider was called. [Pinned layout](context-above-draft.png) · [Empty hint](empty-hint.png) · [Wide receipt](receipt-wide.json) · [Narrow receipt](receipt-narrow.json)
+
+That candidate passed the 6 MiB Wasm gate at 6,280,541 gzip bytes with zero `env.*` imports. Browser sidebar and Live Browser canvas regressions passed at both widths. Existing 4329 and 4336 previews were not replaced.

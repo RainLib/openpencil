@@ -8,8 +8,9 @@ import {join, resolve} from 'node:path';
 import {until, withChrome} from '../../../tools/replay-layer-tree-browser.mjs';
 import {get, withDaemon} from '../r60-slides-rail/harness.mjs';
 
-const [bundle, output, lane = 'wide'] = process.argv.slice(2);
-assert(bundle && output && ['wide', 'narrow'].includes(lane), 'usage: replay.mjs PACKAGE SCRATCH wide|narrow');
+const [bundle, output, lane = 'wide', layout = 'legacy'] = process.argv.slice(2);
+assert(bundle && output && ['wide', 'narrow'].includes(lane) && ['legacy', 'pinned'].includes(layout),
+  'usage: replay.mjs PACKAGE SCRATCH wide|narrow [legacy|pinned]');
 const out = resolve(output);
 await mkdir(out, {recursive: true});
 const fixture = join(out, 'r279-fixture.op');
@@ -62,7 +63,8 @@ await withDaemon(bundle, false, async base => {
 
     const nodes = () => b.js(`Array.from(document.querySelectorAll('[data-op-a11y-id]')).map(e => ({
       id:Number(e.dataset.opA11yId), label:e.getAttribute('aria-label'), role:e.getAttribute('role'),
-      parent:e.parentElement?.getAttribute('aria-label'), box:(e.dataset.opBounds ?? '').split(',').map(Number)
+      parent:e.parentElement?.getAttribute('aria-label'), description:e.getAttribute('aria-description'),
+      box:(e.dataset.opBounds ?? '').split(',').map(Number)
     }))`);
     const by = (name, role) => until(async () => (await nodes()).find(n => (n.label === name || n.id === name) && (!role || n.role === role)), String(name), 12000);
     const click = ({box:[x,y,right,bottom]}) => b.click([(x+right)/2,(y+bottom)/2]);
@@ -90,6 +92,11 @@ await withDaemon(bundle, false, async base => {
         && event.params.response.status === 200), 'Chromium loaded candidate Wasm');
       // The pinned input starts at the top of the separate 91 px card.
       const {box:[x,,right,bottom]} = await by(7000);
+      if (layout === 'pinned') {
+        const hint = (await by(7000)).description;
+        assert(hint?.includes('@ context') && hint.includes('/ skills'), 'both available shortcuts announced');
+        await shot('empty-hint');
+      }
       await b.click([Math.min(x + 48, right - 10), bottom - 66]);
       await until(isDraftFocused, 'real chat text input');
 
@@ -107,6 +114,7 @@ await withDaemon(bundle, false, async base => {
 
       await insert('@');
       await by('Local document files are desktop-only');
+      assert(!(await nodes()).some(node => node.label === 'Workspace files'), 'no daemon project index');
       await insert('archivo');
       const font = await by('Archivo', 'option');
       assert.equal(font.parent, 'Chat context');
@@ -136,6 +144,15 @@ await withDaemon(bundle, false, async base => {
       await insert('文');
       assert.deepEqual(unexpected, []);
       assert.equal(captured.length, 0);
+      let contextAboveDraft;
+      if (layout === 'pinned') {
+        const options = await nodes();
+        const y = await b.js(`document.getElementById('op-ime-input').getBoundingClientRect().top`);
+        const chips = options.filter(node => ['Remove r279-context.md', 'Remove /dashboard', 'Remove Archivo'].includes(node.label));
+        assert.equal(chips.length, 3);
+        assert(chips.every(chip => chip.parent === 'AI chat' && chip.box[3] <= y), 'real chips share the strip above the draft');
+        contextAboveDraft = {chipBottoms:chips.map(chip => chip.box[3]), caretTop:y};
+      }
       await shot('composer');
       allowSend = true;
       await b.key('Enter');
@@ -150,7 +167,7 @@ await withDaemon(bundle, false, async base => {
       assert.deepEqual(Buffer.from(body.attachments[0].data_base64, 'base64'), bytes);
       assert.deepEqual((await get(base, '/api/mcp/document')).document, before);
       await writeFile(join(out, `receipt-${lane}.json`), JSON.stringify({wasmSha256, user:body.user, skills:body.skills,
-        fontFamilies:body.fontFamilies, attachments:body.attachments, providerCalls:0}, null, 2)+'\n');
+        fontFamilies:body.fontFamilies, attachments:body.attachments, providerCalls:0, contextAboveDraft}, null, 2)+'\n');
     } catch (error) {
       await shot('failure');
       await writeFile(join(out, `failure-${lane}.json`), JSON.stringify({nodes:await nodes(), unexpected,

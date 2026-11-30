@@ -13,6 +13,10 @@ use objc2_web_kit::{WKContentWorld, WKWebView};
 use std::cell::{Cell, RefCell};
 
 use super::delegate::Delegate;
+use super::BrowserAction;
+
+#[path = "picker_context.rs"]
+pub(super) mod context;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) enum PickState {
@@ -27,6 +31,7 @@ pub(super) struct Picker {
     token: Cell<u64>,
     state: Cell<PickState>,
     capture_lease: Cell<u64>,
+    context: RefCell<Option<context::Snapshot>>,
 }
 
 impl Picker {
@@ -37,6 +42,19 @@ impl Picker {
     pub(super) fn reset(&self) {
         self.token.update(|token| token.wrapping_add(1));
         self.state.set(PickState::Idle);
+        self.context.borrow_mut().take();
+    }
+
+    pub(super) fn token(&self) -> u64 {
+        self.token.get()
+    }
+
+    pub(super) fn context(
+        &self,
+    ) -> Option<(u64, Option<op_editor_core::chat::BrowserElementReference>)> {
+        let context = self.context.borrow();
+        let current = context.as_ref()?;
+        Some((current.revision, current.element.clone()))
     }
 }
 
@@ -67,6 +85,7 @@ pub(super) fn start(delegate: &Delegate, web: &WKWebView) {
         page: delegate.page_epoch(),
     };
     picker.state.set(PickState::Selecting);
+    delegate.send(BrowserAction::PickerStarted(attempt.token));
     let delegate = Weak::new(delegate);
     let guest = Weak::new(web);
     let completed = RcBlock::new(move |value: *mut AnyObject, error: *mut NSError| {
@@ -95,6 +114,7 @@ pub(super) fn start(delegate: &Delegate, web: &WKWebView) {
         if let Some(web) = guest.load() {
             if picked {
                 watch_end(&delegate, &web, attempt);
+                context::watch(&delegate, &web, attempt, 0);
             } else if !error.is_null() {
                 cancel(&web);
             }

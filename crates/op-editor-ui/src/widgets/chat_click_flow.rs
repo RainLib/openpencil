@@ -418,6 +418,10 @@ pub fn apply_chat_hit(state: &mut EditorState, hit: AIChatHit, now_ms: u64) -> C
             }
             ChatClickStep::Dirty
         }
+        AIChatHit::RemoveBrowserElement => {
+            state.chat.draft_context.browser_element = None;
+            ChatClickStep::Dirty
+        }
         AIChatHit::ClearSelection => {
             state.clear_selection();
             ChatClickStep::Dirty

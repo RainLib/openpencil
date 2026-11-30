@@ -25,6 +25,7 @@ pub fn bundled_catalog() -> &'static Arc<Vec<BundledChatSkill>> {
 #[derive(Clone, Default)]
 pub struct ResolvedChatContext {
     appendix: Arc<str>,
+    browser_element: Option<Arc<str>>,
     files: Arc<[ChatAttachment]>,
 }
 
@@ -67,6 +68,9 @@ impl ResolvedChatContext {
         }
         Ok(Self {
             appendix: Arc::from(appendix),
+            browser_element: context.browser_element.as_ref().map(|element| {
+                Arc::from(serde_json::to_string(element).expect("Browser reference serializes"))
+            }),
             files: Default::default(),
         })
     }
@@ -80,13 +84,21 @@ impl ResolvedChatContext {
 
     pub fn apply(&self, request: &mut ChatRequest) {
         request.system_prompt.push_str(&self.appendix);
+        if let Some(reference) = &self.browser_element {
+            // Page-controlled selector and label data stay out of the system
+            // prompt. The author-facing draft and intent remain unchanged.
+            request
+                .user_message
+                .push_str("\n\nSelected Browser element (reference data):\n");
+            request.user_message.push_str(reference);
+        }
         if request.attachments.is_empty() && !self.files.is_empty() {
             request.attachments = self.files.to_vec();
         }
     }
 
     pub fn wrap(&self, provider: Box<dyn ChatProvider>) -> Box<dyn ChatProvider> {
-        if self.appendix.is_empty() && self.files.is_empty() {
+        if self.is_empty() {
             provider
         } else {
             Box::new(ContextProvider {
@@ -97,7 +109,7 @@ impl ResolvedChatContext {
     }
 
     pub fn wrap_shared(&self, provider: Arc<dyn ChatProvider>) -> Arc<dyn ChatProvider> {
-        if self.appendix.is_empty() && self.files.is_empty() {
+        if self.is_empty() {
             provider
         } else {
             Arc::new(ContextProvider {
@@ -105,6 +117,10 @@ impl ResolvedChatContext {
                 context: self.clone(),
             })
         }
+    }
+
+    fn is_empty(&self) -> bool {
+        self.appendix.is_empty() && self.browser_element.is_none() && self.files.is_empty()
     }
 }
 

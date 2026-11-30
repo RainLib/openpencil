@@ -19,6 +19,7 @@ impl AIChatPlaceholder<'_> {
         self.state.pending_attachments.len()
             + usize::from(self.state.draft_context.skill.is_some())
             + self.state.draft_context.font_families.len()
+            + usize::from(self.state.draft_context.browser_element.is_some())
     }
 
     fn context_layout(&self, width: f32, mut place: impl FnMut(Rect, AIChatHit, &str)) -> f32 {
@@ -27,11 +28,17 @@ impl AIChatPlaceholder<'_> {
         }
         let state = self.state;
         let context = &state.draft_context;
-        let items = state
-            .pending_attachments
+        let items = context
+            .browser_element
             .iter()
-            .enumerate()
-            .map(|(i, att)| (AIChatHit::RemoveAttachment(i), att.name.as_str()))
+            .map(|element| (AIChatHit::RemoveBrowserElement, element.label.as_str()))
+            .chain(
+                state
+                    .pending_attachments
+                    .iter()
+                    .enumerate()
+                    .map(|(i, att)| (AIChatHit::RemoveAttachment(i), att.name.as_str())),
+            )
             .chain(
                 context
                     .skill
@@ -62,10 +69,10 @@ impl AIChatPlaceholder<'_> {
                 .chars()
                 .map(|c| if c.is_ascii() { 6.0 } else { 10.0 })
                 .sum();
-            let prefix_w = if hit == AIChatHit::RemoveMentionSkill {
-                6.0
-            } else {
-                0.0
+            let prefix_w = match hit {
+                AIChatHit::RemoveMentionSkill => 6.0,
+                AIChatHit::RemoveBrowserElement => 16.0,
+                _ => 0.0,
             };
             let chip_w = (label_w + prefix_w + 27.0)
                 .clamp(CHIP_MIN, CHIP_MAX)
@@ -120,8 +127,14 @@ impl AIChatPlaceholder<'_> {
     }
 
     pub(super) fn paint_pinned_context(&self, cx: &mut PaintCx<'_>, dock: Rect) {
-        for (chip, _, label) in self.pinned_context_chips(dock) {
-            paint_context_chip(cx, &self.theme, chip, &label);
+        for (chip, hit, label) in self.pinned_context_chips(dock) {
+            paint_context_chip(
+                cx,
+                &self.theme,
+                chip,
+                &label,
+                hit == AIChatHit::RemoveBrowserElement,
+            );
         }
     }
 }

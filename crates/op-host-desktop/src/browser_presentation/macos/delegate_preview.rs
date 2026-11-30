@@ -89,11 +89,13 @@ impl Delegate {
         if picker.state() == picker::PickState::Idle {
             return false;
         }
+        let token = picker.token();
         picker.reset();
         if let Some(web) = self.ivars().web.load() {
             picker::cancel(&web);
         }
         self.sync_sidebar_controls();
+        self.send(super::BrowserAction::PickerContextChanged(token));
         true
     }
 

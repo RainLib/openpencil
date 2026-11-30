@@ -279,6 +279,9 @@ private final class Harness: NSObject, WKNavigationDelegate {
         let article = try await json("JSON.stringify(__openPencilPick.context())", as: PickContext.self)
         try check(article.element == .init(selectors: ["#target"], tag: "article", label: "FixtureCard · article"),
                   "Committed context did not identify the selected DOM element")
+        if let evidence, let wire = try await eval("JSON.stringify(__openPencilPick.context())") as? String {
+            try Data((wire + "\n").utf8).write(to: evidence.appendingPathComponent("picked-context.json"), options: .atomic)
+        }
         _ = try await eval("globalThis.retargetedContext = null; __openPencilPick.waitForContext(\(article.revision)).then(v => { retargetedContext = v }); true")
         let unchanged = try await eval("retargetedContext === null") as? Bool
         try check(unchanged == true, "No-op waiting produced another context event")

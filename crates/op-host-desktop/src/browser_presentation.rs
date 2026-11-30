@@ -20,6 +20,8 @@ mod policy;
 mod sidebar;
 #[cfg(target_os = "macos")]
 mod sidebar_capture;
+#[cfg(target_os = "macos")]
+mod sidebar_chat_context;
 
 #[cfg(target_os = "macos")]
 pub(crate) fn note_unavailable_browser_fonts(host: &mut op_host_native::WidgetHostNative) {
@@ -61,6 +63,8 @@ pub(crate) enum BrowserAction {
     ToggleExpanded,
     Resize(u16),
     Capture(CaptureKind),
+    PickerStarted(u64),
+    PickerContextChanged(u64),
 }
 
 #[cfg(target_os = "macos")]
@@ -93,6 +97,11 @@ pub(crate) struct BrowserPresentation {
     sidebar: sidebar::Sidebar,
     #[cfg(target_os = "macos")]
     parked: Vec<(u64, ActiveBrowser)>,
+    #[cfg(target_os = "macos")]
+    document_font_catalog: Option<(
+        op_editor_core::browser_fonts::BrowserFonts,
+        std::sync::Arc<Vec<String>>,
+    )>,
 }
 
 #[cfg(target_os = "macos")]
@@ -171,6 +180,26 @@ fn take_matching_entry<T>(slot: &mut Option<(u64, T)>, expected: Option<u64>) ->
 }
 
 impl DesktopApp {
+    #[cfg(target_os = "macos")]
+    pub(crate) fn browser_document_families(&mut self) -> Option<std::sync::Arc<Vec<String>>> {
+        let fonts = &self.host.editor_state().browser_fonts;
+        let cache = &mut self.browser_presentation.document_font_catalog;
+        if fonts.is_empty() {
+            cache.take();
+            return None;
+        }
+        if let Some((known, families)) = cache.as_ref() {
+            if known.same_snapshot(fonts) {
+                return Some(families.clone());
+            }
+        }
+        let families = std::sync::Arc::new(
+            op_host_services::doc_io::browser_fonts::document_families(fonts),
+        );
+        *cache = Some((fonts.clone(), families.clone()));
+        Some(families)
+    }
+
     /// Look up native capability once per window, not per input event.
     pub(crate) fn initialize_browser_presentation(&mut self) {
         self.browser_presentation.available = self
@@ -420,6 +449,7 @@ impl DesktopApp {
             if self.update_browser_viewport() {
                 self.request_redraw(true);
             }
+            self.reconcile_browser_chat_context();
             let sidebar = &self.browser_presentation.sidebar;
             browser_layer::set_sidebar_capability(
                 self.host.editor_state_mut(),

@@ -11,7 +11,7 @@ use super::NativeBackend;
 use op_editor_ui::{Point2D, Rect};
 
 impl<'a> NativeFrameBackend<'a> {
-    #[cfg(target_os = "macos")]
+    #[cfg(all(target_os = "macos", feature = "widget-host"))]
     pub(crate) fn set_browser_fonts(
         &mut self,
         fonts: &op_editor_core::browser_fonts::BrowserFonts,

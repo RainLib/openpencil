@@ -98,6 +98,7 @@ impl WebStandardTurnRequest {
         let context = ChatTurnContext {
             skill: self.ai.skills.first().cloned().map(ChatSkillRef::Bundled),
             font_families: std::mem::take(&mut self.font_families),
+            ..Default::default()
         };
         ResolvedChatContext::resolve(&context, |_, _| None)
     }

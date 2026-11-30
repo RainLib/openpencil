@@ -176,7 +176,10 @@ impl Delegate {
         }
     }
 
-    pub(super) fn current_address(&self, web: &WKWebView) -> Option<Url> {
+    pub(in crate::browser_presentation::macos) fn current_address(
+        &self,
+        web: &WKWebView,
+    ) -> Option<Url> {
         // SAFETY: the URL belongs to this main-thread WKWebView only.
         let url = unsafe { web.URL() }?;
         self.check_frame(Some(&url), true).ok()?;

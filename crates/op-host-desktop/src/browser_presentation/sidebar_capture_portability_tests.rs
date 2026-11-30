@@ -169,6 +169,45 @@ fn wire_path(path: &Path) -> Value {
 }
 
 #[test]
+fn browser_font_mention_uses_actual_document_family_without_installing_it() {
+    let mut host = WidgetHostNative::new();
+    let state = staged_state();
+    let faces = op_host_services::doc_io::browser_fonts::document_families(&state.browser_fonts);
+    assert_eq!(faces, [FAMILY]);
+    assert!(host.replace_editor_state(state));
+    let state = host.editor_state_mut();
+    state.editor_ui.enter_chat_tab();
+    let sources = &mut state.editor_ui.chat_mention_sources;
+    sources.attach_file = true;
+    sources.document_fonts = Some(std::sync::Arc::new(faces));
+    state.chat.expand();
+    state.chat.focus_input_at_end(1);
+    state.chat.insert_input_text("Use this family ", 2);
+    state.chat.insert_input_text("@", 3);
+    state.chat.insert_input_text(FAMILY, 4);
+    let tree = host.accessibility_tree_update(1_200.0, 800.0);
+    let choice = tree
+        .nodes
+        .iter()
+        .find(|(id, node)| {
+            op_editor_ui::accessibility_regions::is_chat_mention_suggestion(id.0)
+                && node.label() == Some(FAMILY)
+        })
+        .expect("the active design offers its embedded family")
+        .0;
+    assert!(host.apply_a11y_action(choice.0, false));
+    let chat = &mut host.editor_state_mut().chat;
+    assert!(chat.begin_send());
+    assert_eq!(
+        chat.take_pending_turn().unwrap().context.font_families,
+        [FAMILY]
+    );
+    assert!(!jian_skia::list_families()
+        .iter()
+        .any(|font| font.family == FAMILY));
+}
+
+#[test]
 fn browser_font_portability_saves_copies_and_reopens_in_fresh_profile() {
     let root = Scratch(scratch());
     let original = root.0.join("original.op");
@@ -262,6 +301,9 @@ fn browser_font_portability_saves_copies_and_reopens_in_fresh_profile() {
         String::from_utf8_lossy(&output.stderr)
     );
     assert!(String::from_utf8_lossy(&output.stdout).contains("cold Browser font checks complete"));
+    if let Some(path) = std::env::var_os("OP_R280_SAMPLE_OP") {
+        std::fs::copy(relocated, path).unwrap();
+    }
 }
 
 #[test]
