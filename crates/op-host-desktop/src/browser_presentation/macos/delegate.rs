@@ -1,5 +1,8 @@
 //! Main-thread WebKit navigation policy and native toolbar actions.
 
+#[path = "delegate_preview.rs"]
+mod preview;
+
 use block2::Block;
 use objc2::{
     declare_class, msg_send_id, mutability,
@@ -10,7 +13,7 @@ use objc2::{
 use objc2_app_kit::NSView;
 use objc2_foundation::{
     MainThreadMarker, NSArray, NSError, NSHTTPURLResponse, NSKeyValueObservingOptions, NSObject,
-    NSObjectNSKeyValueObserverRegistration, NSObjectProtocol, NSString,
+    NSObjectNSKeyValueObserverRegistration, NSObjectProtocol, NSRect, NSString,
     NSURLAuthenticationChallenge, NSURLAuthenticationMethodServerTrust, NSURLCredential,
     NSURLErrorCancelled, NSURLErrorDomain, NSURLRequest,
     NSURLSessionAuthChallengeDisposition as AuthDisposition, NSURL,
@@ -25,16 +28,29 @@ use std::{
     cell::{Cell, RefCell},
     ffi::c_void,
     ptr,
+    rc::Rc,
 };
 use url::Url;
 
 use super::{
     super::policy::{NavigationDenial, NavigationPolicy},
-    controls::Toolbar,
+    super::{
+        sidebar_layout::{Device, Preview},
+        BrowserAction, CaptureKind,
+    },
+    controls::{Toolbar, ZOOMS},
+    picker::{self, Picker},
+    Mode,
 };
 
 static OBSERVATION: u8 = 0;
 const OBSERVED: &[&str] = &["URL", "canGoBack", "canGoForward"];
+
+enum History {
+    Back,
+    Forward,
+    Reload,
+}
 
 fn observation_context() -> *mut c_void {
     ptr::addr_of!(OBSERVATION).cast_mut().cast()
@@ -42,13 +58,21 @@ fn observation_context() -> *mut c_void {
 
 pub(super) struct State {
     web: Weak<WKWebView>,
-    toolbar: Toolbar,
+    toolbar: RefCell<Option<(Mode, Rc<Toolbar>)>>,
     policy: NavigationPolicy,
-    exit: Box<dyn Fn()>,
-    mounted: Cell<bool>,
-    exit_requested: Cell<bool>,
+    emit: Box<dyn Fn(Mode, BrowserAction)>,
+    live: Cell<bool>,
     ready: Cell<bool>,
+    initial: RefCell<Option<Url>>,
     last_submitted: RefCell<Option<Retained<NSURL>>>,
+    status: RefCell<String>,
+    device: Cell<Device>,
+    zoom: Cell<f64>,
+    initial_scroll: Cell<Option<(f64, f64)>>,
+    page_loaded: Cell<bool>,
+    page_epoch: Cell<u64>,
+    bounds: Cell<NSRect>,
+    picker: Picker,
 }
 
 declare_class!(
@@ -66,64 +90,101 @@ declare_class!(
         #[method(submitAddress:)]
         fn submit_address(&self, _sender: Option<&AnyObject>) {
             let state = self.ivars();
-            let Some(web) = state.web.load().filter(|_| self.accepting_navigation()) else {
+            let (Some(web), Some(toolbar)) = (state.web.load(), self.toolbar()) else {
                 return;
             };
             // SAFETY: AppKit calls this target for the committed field value.
-            let input = unsafe { state.toolbar.address.stringValue().to_string() };
+            let input = unsafe { toolbar.address.stringValue().to_string() };
             match state.policy.address(&input) {
                 Ok(address) => {
                     if let Some(window) = web.window() {
                         window.makeFirstResponder(Some(&web));
                     }
-                    self.load_address(&web, &address);
+                    if self.accepting_navigation() {
+                        self.load_address(&web, &address);
+                    } else if state.live.get() {
+                        state.initial.replace(Some(address));
+                    }
                 }
-                Err(reason) => state.toolbar.status(&reason.to_string()),
+                Err(reason) => self.status(&reason.to_string()),
             }
         }
 
         #[method(goBack:)]
         fn back(&self, _sender: Option<&AnyObject>) {
-            if let Some(web) = self.ivars().web.load().filter(|_| self.accepting_navigation()) {
-                // SAFETY: these operations address WebKit's own history, and
-                // resulting frame loads still go through the policy delegate.
-                unsafe {
-                    if web.canGoBack() {
-                        let _ = web.goBack();
-                    }
-                }
-            }
+            self.navigate(History::Back);
         }
 
         #[method(goForward:)]
         fn forward(&self, _sender: Option<&AnyObject>) {
-            if let Some(web) = self.ivars().web.load().filter(|_| self.accepting_navigation()) {
-                // SAFETY: same as Back, using the page's own forward list.
-                unsafe {
-                    if web.canGoForward() {
-                        let _ = web.goForward();
-                    }
-                }
-            }
+            self.navigate(History::Forward);
         }
 
         #[method(reloadPage:)]
         fn reload(&self, _sender: Option<&AnyObject>) {
-            if let Some(web) = self.ivars().web.load().filter(|_| self.accepting_navigation()) {
-                // SAFETY: native WebKit reload stays within the same view.
-                if unsafe { web.reload() }.is_none() {
-                    // A failed first load may not have a committed entry yet.
-                    let submitted = self.ivars().last_submitted.borrow().clone();
-                    if let Some(url) = submitted {
-                        self.load_url(&web, &url);
-                    }
-                }
+            self.navigate(History::Reload);
+        }
+
+        #[method(closeBrowser:)]
+        fn exit(&self, _sender: Option<&AnyObject>) {
+            self.send(BrowserAction::Close);
+        }
+
+        #[method(openBrowserSidebar:)]
+        fn open_sidebar(&self, _sender: Option<&AnyObject>) {
+            self.send(BrowserAction::OpenSidebar);
+        }
+
+        #[method(changeBrowserDevice:)]
+        fn change_device(&self, _sender: Option<&AnyObject>) {
+            let state = self.ivars();
+            let device = state.device.get().next();
+            state.device.set(device);
+            if device == Device::Responsive {
+                state.zoom.set(state.zoom.get().max(0.25));
+            }
+            self.layout(state.bounds.get());
+        }
+
+        #[method(changeBrowserZoom:)]
+        fn change_zoom(&self, _sender: Option<&AnyObject>) {
+            if let Some((_, zoom)) = self.toolbar()
+                .and_then(|toolbar| toolbar.zoom_selection()).and_then(|index| ZOOMS.get(index)) {
+                self.ivars().zoom.set(*zoom);
+                self.layout(self.ivars().bounds.get());
             }
         }
 
-        #[method(exitPresentation:)]
-        fn exit(&self, _sender: Option<&AnyObject>) {
-            self.request_exit();
+        #[method(pickBrowserElement:)]
+        fn pick_element(&self, _sender: Option<&AnyObject>) {
+            if self.ivars().picker.state() != picker::PickState::Idle {
+                self.clear_pick();
+                self.status("");
+                return;
+            }
+            if let Some(web) = self.capture_web() {
+                self.status("Click an element on the page, or press Esc to cancel.");
+                if let Some(window) = web.window() {
+                    window.makeFirstResponder(Some(&web));
+                }
+                picker::start(self, &web);
+                self.sync_sidebar_controls();
+            }
+        }
+
+        #[method(reproduceBrowser:)]
+        fn reproduce(&self, _sender: Option<&AnyObject>) {
+            self.send(BrowserAction::Capture(CaptureKind::Editable));
+        }
+
+        #[method(screenshotVisible:)]
+        fn screenshot_visible(&self, _sender: Option<&AnyObject>) {
+            self.send(BrowserAction::Capture(CaptureKind::Visible));
+        }
+
+        #[method(screenshotPage:)]
+        fn screenshot_page(&self, _sender: Option<&AnyObject>) {
+            self.send(BrowserAction::Capture(CaptureKind::Page));
         }
 
         #[method(observeValueForKeyPath:ofObject:change:context:)]
@@ -134,7 +195,7 @@ declare_class!(
             _change: Option<&AnyObject>,
             context: *mut c_void,
         ) {
-            if context == observation_context() && self.ivars().mounted.get() {
+            if context == observation_context() && self.ivars().live.get() {
                 if let Some(web) = self.ivars().web.load() {
                     self.sync_navigation(&web);
                 }
@@ -207,14 +268,17 @@ declare_class!(
         #[method(webView:didStartProvisionalNavigation:)]
         fn started(&self, _web: &WKWebView, _navigation: Option<&WKNavigation>) {
             if self.accepting_navigation() {
-                self.ivars().toolbar.status("Loading…");
+                self.reset_page();
+                self.status("Loading…");
             }
         }
 
         #[method(webView:didFinishNavigation:)]
         fn finished(&self, web: &WKWebView, _navigation: Option<&WKNavigation>) {
             if self.accepting_navigation() {
-                self.ivars().toolbar.status("");
+                self.ivars().page_loaded.set(true);
+                self.restore_initial_scroll(web);
+                self.status("");
                 self.sync_navigation(web);
             }
         }
@@ -232,7 +296,8 @@ declare_class!(
         #[method(webViewWebContentProcessDidTerminate:)]
         fn terminated(&self, web: &WKWebView) {
             if self.accepting_navigation() {
-                self.ivars().toolbar.status("WebKit stopped. Reload or exit to design.");
+                self.reset_page();
+                self.status("WebKit stopped. Reload to restore the page.");
                 self.sync_navigation(web);
             }
         }
@@ -318,27 +383,36 @@ impl Delegate {
     pub(super) fn new(
         mtm: MainThreadMarker,
         web: &WKWebView,
-        toolbar: Toolbar,
         policy: NavigationPolicy,
-        exit: impl Fn() + 'static,
+        initial: Option<Url>,
+        preview: Preview,
+        emit: impl Fn(Mode, BrowserAction) + 'static,
     ) -> Retained<Self> {
         let delegate = mtm.alloc::<Self>().set_ivars(State {
             web: Weak::new(web),
-            toolbar,
+            toolbar: RefCell::new(None),
             policy,
-            exit: Box::new(exit),
-            mounted: Cell::new(false),
-            exit_requested: Cell::new(false),
+            emit: Box::new(emit),
+            live: Cell::new(false),
             ready: Cell::new(false),
+            initial: RefCell::new(initial),
             last_submitted: RefCell::new(None),
+            status: RefCell::new("Preparing Browser…".into()),
+            device: Cell::new(preview.device),
+            zoom: Cell::new(preview.zoom),
+            initial_scroll: Cell::new(preview.scroll),
+            page_loaded: Cell::new(false),
+            page_epoch: Cell::new(0),
+            bounds: Cell::new(NSRect::ZERO),
+            picker: Picker::default(),
         });
         // SAFETY: NSObject initialization, after Rust ivars are installed.
         unsafe { msg_send_id![super(delegate), init] }
     }
 
-    pub(super) fn attach(&self, panel: &NSView, web: &WKWebView) {
-        self.ivars().mounted.set(true);
-        // SAFETY: Session owns web and this delegate through detach. All
+    pub(super) fn install(&self, web: &WKWebView) {
+        self.ivars().live.set(true);
+        // SAFETY: Session owns web and this delegate through teardown. All
         // observed properties are documented as KVO-compliant on WKWebView.
         unsafe {
             web.setNavigationDelegate(Some(ProtocolObject::from_ref(self)));
@@ -351,17 +425,13 @@ impl Delegate {
                     observation_context(),
                 );
             }
-            panel.addSubview(web);
         }
-        self.ivars().toolbar.attach(panel, self);
-        self.sync_navigation(web);
     }
 
-    pub(super) fn detach(&self, web: &WKWebView) {
-        if !self.ivars().mounted.replace(false) {
+    pub(super) fn dispose(&self, web: &WKWebView) {
+        if !self.ivars().live.replace(false) {
             return;
         }
-        self.ivars().toolbar.detach();
         // SAFETY: unregister the exact observations installed by attach
         // while both objects are still alive, then stop the native load.
         unsafe {
@@ -378,33 +448,105 @@ impl Delegate {
         }
     }
 
-    pub(super) fn request_exit(&self) {
-        let state = self.ivars();
-        if state.mounted.get() && !state.exit_requested.replace(true) {
-            (state.exit)();
+    pub(super) fn mount(&self, panel: &NSView, mode: Mode, toolbar: Toolbar) {
+        let toolbar = Rc::new(toolbar);
+        self.ivars().toolbar.replace(Some((mode, toolbar.clone())));
+        toolbar.attach(panel, self);
+        toolbar.status(&self.ivars().status.borrow());
+        if let Some(web) = self.ivars().web.load() {
+            self.sync_navigation(&web);
         }
     }
 
-    pub(super) fn select_address(&self) {
-        if self.accepting_navigation() {
-            // SAFETY: select the actual native field, independently of WebKit.
-            unsafe { self.ivars().toolbar.address.selectText(None) };
+    pub(super) fn unmount(&self) {
+        // Do not destroy WebKit or stop loading when changing the viewport.
+        // Its back/forward list, form inputs and in-memory DOM live in the view.
+        if self.ivars().picker.state() == picker::PickState::Selecting {
+            self.clear_pick();
+            self.status("");
+        }
+        if let Some((_, toolbar)) = self.ivars().toolbar.take() {
+            toolbar.detach();
         }
     }
 
-    pub(super) fn policy_compiled(&self, rule_list: Option<&WKContentRuleList>, initial: &Url) {
-        let state = self.ivars();
-        let Some(web) = state
+    pub(super) fn send(&self, action: BrowserAction) {
+        if let Some(mode) = self.mode() {
+            (self.ivars().emit)(mode, action);
+        }
+    }
+
+    pub(super) fn handle_shortcut(&self, key: &str) -> bool {
+        match key {
+            "l" => self.select_address(),
+            "r" => self.navigate(History::Reload),
+            "[" => self.navigate(History::Back),
+            "]" => self.navigate(History::Forward),
+            _ => return false,
+        }
+        true
+    }
+
+    fn navigate(&self, direction: History) {
+        let Some(web) = self
+            .ivars()
             .web
             .load()
-            .filter(|_| state.mounted.get() && !state.exit_requested.get())
+            .filter(|_| self.accepting_navigation())
         else {
             return;
         };
+        // SAFETY: these operations use WebKit's own history and still pass
+        // through the policy callbacks for resulting frame loads.
+        unsafe {
+            match direction {
+                History::Back if web.canGoBack() => {
+                    let _ = web.goBack();
+                }
+                History::Forward if web.canGoForward() => {
+                    let _ = web.goForward();
+                }
+                History::Reload if web.reload().is_none() => {
+                    let submitted = self.ivars().last_submitted.borrow().clone();
+                    if let Some(url) = submitted {
+                        self.load_url(&web, &url);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn mode(&self) -> Option<Mode> {
+        self.ivars()
+            .toolbar
+            .borrow()
+            .as_ref()
+            .map(|(mode, _)| *mode)
+    }
+
+    pub(super) fn toolbar(&self) -> Option<Rc<Toolbar>> {
+        self.ivars()
+            .toolbar
+            .borrow()
+            .as_ref()
+            .map(|(_, toolbar)| toolbar.clone())
+    }
+
+    pub(super) fn select_address(&self) {
+        if let Some(toolbar) = self.toolbar() {
+            // SAFETY: select the actual native field, independently of WebKit.
+            unsafe { toolbar.address.selectText(None) };
+        }
+    }
+
+    pub(super) fn policy_compiled(&self, rule_list: Option<&WKContentRuleList>) {
+        let state = self.ivars();
+        let Some(web) = state.web.load().filter(|_| state.live.get()) else {
+            return;
+        };
         let Some(rule_list) = rule_list else {
-            state
-                .toolbar
-                .status("Browser policy could not be prepared. Nothing was loaded.");
+            self.status("Browser policy could not be prepared. Nothing was loaded.");
             return;
         };
         // SAFETY: install the compiled boundary on this view before any
@@ -415,12 +557,18 @@ impl Delegate {
                 .addContentRuleList(rule_list)
         };
         state.ready.set(true);
-        self.load_address(&web, initial);
+        let initial = state.initial.take();
+        if let Some(address) = initial {
+            self.load_address(&web, &address);
+        } else {
+            self.status("Enter a URL to browse or import a page.");
+            self.sync_navigation(&web);
+        }
     }
 
     fn accepting_navigation(&self) -> bool {
         let state = self.ivars();
-        state.mounted.get() && !state.exit_requested.get() && state.ready.get()
+        state.live.get() && state.ready.get()
     }
 
     fn load_address(&self, web: &WKWebView, address: &Url) {
@@ -429,18 +577,17 @@ impl Delegate {
         let url = unsafe { NSURL::URLWithString(&NSString::from_str(address.as_str())) };
         if let Some(url) = url.filter(|url| self.check_frame(Some(url), true).is_ok()) {
             // SAFETY: this updates only the native toolbar for this session.
-            unsafe {
-                self.ivars()
-                    .toolbar
-                    .address
-                    .setStringValue(&NSString::from_str(address.as_str()))
-            };
+            if let Some(toolbar) = self.toolbar() {
+                unsafe {
+                    toolbar
+                        .address
+                        .setStringValue(&NSString::from_str(address.as_str()))
+                };
+            }
             self.ivars().last_submitted.replace(Some(url.clone()));
             self.load_url(web, &url);
         } else {
-            self.ivars()
-                .toolbar
-                .status("This address could not be opened.");
+            self.status("This address could not be opened.");
         }
     }
 
@@ -470,7 +617,7 @@ impl Delegate {
     fn report_denial(&self, result: &Result<(), NavigationDenial>, visible: bool) {
         if visible && self.accepting_navigation() {
             if let Err(reason) = result {
-                self.ivars().toolbar.status(&reason.to_string());
+                self.status(&reason.to_string());
             }
         }
     }
@@ -485,21 +632,21 @@ impl Delegate {
             error.domain().as_ref() == NSURLErrorDomain && error.code() == NSURLErrorCancelled
         };
         if !expected_cancel {
-            self.ivars()
-                .toolbar
-                .status("Page could not be loaded. Try another address or exit to design.");
+            self.status("Page could not be loaded. Try another address or reload.");
         }
         self.sync_navigation(web);
     }
 
     fn sync_navigation(&self, web: &WKWebView) {
         let state = self.ivars();
-        let toolbar = &state.toolbar;
+        let Some(toolbar) = self.toolbar() else {
+            return;
+        };
         let ready = self.accepting_navigation();
         // SAFETY: AppKit controls and WebKit state are accessed on the main
         // thread. Do not replace the current native text editor's draft.
         unsafe {
-            toolbar.address.setEnabled(ready);
+            toolbar.address.setEnabled(state.live.get());
             toolbar.back.setEnabled(ready && web.canGoBack());
             toolbar.forward.setEnabled(ready && web.canGoForward());
             let url = web.URL();
@@ -507,14 +654,36 @@ impl Delegate {
                 .reload
                 .setEnabled(ready && (url.is_some() || state.last_submitted.borrow().is_some()));
             if toolbar.address.currentEditor().is_none() {
-                if let Some(address) = url
+                let address = url
                     .filter(|url| self.check_frame(Some(url), true).is_ok())
                     .and_then(|url| url.absoluteString())
-                {
+                    .or_else(|| {
+                        state
+                            .last_submitted
+                            .borrow()
+                            .as_ref()
+                            .and_then(|url| url.absoluteString())
+                    })
+                    .or_else(|| {
+                        state
+                            .initial
+                            .borrow()
+                            .as_ref()
+                            .map(|url| NSString::from_str(url.as_str()))
+                    });
+                if let Some(address) = address {
                     toolbar.address.setStringValue(&address);
                 }
             }
         }
+        self.sync_sidebar_controls();
+    }
+
+    pub(super) fn status(&self, text: &str) {
+        if let Some(toolbar) = self.toolbar() {
+            toolbar.status(text);
+        }
+        self.ivars().status.replace(text.to_owned());
     }
 }
 

@@ -1,8 +1,10 @@
 //! AppKit attachment, keyboard ownership and teardown. The raw handle is
 //! borrowed once from the already-running editor window on the main thread.
 
+mod capture;
 mod controls;
 mod delegate;
+mod picker;
 
 use block2::RcBlock;
 use objc2::{
@@ -14,18 +16,26 @@ use objc2_app_kit::{
     NSApplication, NSEvent, NSEventMask, NSEventModifierFlags, NSView, NSWindow,
     NSWindowOrderingMode,
 };
-use objc2_foundation::{MainThreadMarker, NSError, NSHTTPURLResponse, NSString, NSURL};
-use objc2_web_kit::{WKContentRuleList, WKContentRuleListStore};
-use op_editor_core::browser_layer::BrowserSource;
-use std::{ptr, ptr::NonNull, rc::Rc};
+use objc2_foundation::{
+    MainThreadMarker, NSError, NSHTTPURLResponse, NSObjectProtocol, NSPoint, NSRect, NSString,
+    NSURL,
+};
+use objc2_web_kit::{WKContentRuleList, WKContentRuleListStore, WKWebView};
+use std::{cell::Cell, ptr, ptr::NonNull, rc::Rc};
 use winit::{
     raw_window_handle::{HasWindowHandle, RawWindowHandle},
     window::Window,
 };
 
-use super::{policy::NavigationPolicy, BrowserPresentationError as Error};
-use controls::{BrowserView, PresentationView, Toolbar};
+use super::{
+    policy::NavigationPolicy,
+    sidebar_layout::{Partition, Preview, GUTTER},
+    BrowserAction, BrowserPresentationError as Error, CaptureKind, Mode,
+};
+use controls::{rect, BrowserView, PresentationView, Toolbar};
 use delegate::Delegate;
+
+pub(super) use capture::{CaptureData, CaptureError};
 
 struct Attachment {
     stage: Retained<NSView>,
@@ -61,82 +71,189 @@ pub(super) fn available(window: &Window) -> bool {
     attachment(window).is_ok()
 }
 
+pub(super) fn sidebar_available(window: &Window) -> bool {
+    available(window)
+        && [
+            sel!(setPageZoom:),
+            sel!(callAsyncJavaScript:arguments:inFrame:inContentWorld:completionHandler:),
+            sel!(evaluateJavaScript:inFrame:inContentWorld:completionHandler:),
+            sel!(takeSnapshotWithConfiguration:completionHandler:),
+            sel!(createPDFWithConfiguration:completionHandler:),
+        ]
+        .into_iter()
+        .all(|selector| WKWebView::class().instance_method(selector).is_some())
+}
+
 pub(super) struct Session {
     attachment: Attachment,
-    panel: Retained<PresentationView>,
+    native: Option<Mount>,
     web: Retained<BrowserView>,
     delegate: Retained<Delegate>,
-    monitor: Option<Retained<AnyObject>>,
     _guard: Rc<GuardCompilation>,
 }
 
+struct Mount {
+    panel: Retained<PresentationView>,
+    monitor: Retained<AnyObject>,
+    mode: Mode,
+}
+
 impl Session {
-    pub(super) fn open(
+    pub(super) fn new(
         window: &Window,
-        source: &BrowserSource,
+        source: Option<&str>,
         policy: NavigationPolicy,
-        exit: impl Fn() + 'static,
+        preview: Preview,
+        emit: impl Fn(Mode, BrowserAction) + 'static,
     ) -> Result<Self, Error> {
         let (mtm, attachment) = attachment(window)?;
-        // SAFETY: the window and the AppKit application are on this thread.
-        if unsafe {
-            NSApplication::sharedApplication(mtm)
-                .modalWindow()
-                .is_some()
-                || attachment.window.attachedSheet().is_some()
-        } {
-            return Err(Error::WindowUnavailable);
-        }
-        let first_address = policy.address(source.url())?;
+        let first_address = source.map(|source| policy.address(source)).transpose()?;
         let rules = Rc::new(GuardCompilation::prepare(&policy)?);
-        let panel = PresentationView::new(mtm, attachment.stage.bounds());
-        let web = BrowserView::new(mtm, panel.bounds());
-        let toolbar = Toolbar::new(mtm, panel.bounds(), first_address.as_str());
-        let delegate = Delegate::new(mtm, &web, toolbar, policy, exit);
-        let monitor = install_keys(&attachment.window, &delegate)?;
-
-        delegate.attach(&panel, &web);
-        // SAFETY: AppKit retains the child. It autoresizes in the existing
-        // casement view's bounds without moving or replacing the GL surface.
-        unsafe {
-            attachment.stage.addSubview_positioned_relativeTo(
-                &panel,
-                NSWindowOrderingMode::NSWindowAbove,
-                None,
-            );
-            web.unregisterDraggedTypes();
-            attachment.window.recalculateKeyViewLoop();
-        }
-        rules.compile(&delegate, first_address);
+        let web = BrowserView::new(mtm);
+        let delegate = Delegate::new(mtm, &web, policy, first_address, preview, emit);
+        delegate.install(&web);
+        // SAFETY: this disables native file drops on the browser itself.
+        unsafe { web.unregisterDraggedTypes() };
+        rules.compile(&delegate);
         Ok(Self {
             attachment,
-            panel,
+            native: None,
             web,
             delegate,
-            monitor: Some(monitor),
             _guard: rules,
         })
     }
 
-    pub(super) fn focus(&self) {
-        self.attachment.window.makeFirstResponder(Some(&self.web));
+    pub(super) fn modal_is_open(&self) -> bool {
+        let Some(mtm) = MainThreadMarker::new() else {
+            return true;
+        };
+        // SAFETY: the window and AppKit application are on this thread.
+        unsafe {
+            NSApplication::sharedApplication(mtm)
+                .modalWindow()
+                .is_some()
+                || self.attachment.window.attachedSheet().is_some()
+        }
     }
 
-    pub(super) fn close(mut self, restore_focus: bool) {
-        self.dispose(restore_focus);
+    pub(super) fn mount(
+        &mut self,
+        mode: Mode,
+        split: Option<Partition>,
+        handoff: bool,
+    ) -> Result<(), Error> {
+        let mtm = MainThreadMarker::new().ok_or(Error::WindowUnavailable)?;
+        if self.modal_is_open() {
+            return Err(Error::WindowUnavailable);
+        }
+        if self
+            .native
+            .as_ref()
+            .is_some_and(|native| native.mode == mode)
+        {
+            self.layout(split);
+            return Ok(());
+        }
+        self.unmount(false);
+        let panel = PresentationView::new(mtm, self.panel_frame(split));
+        if mode == Mode::Sidebar {
+            panel.set_corner_radius(20.0);
+        }
+        let monitor = install_events(&self.attachment, &self.delegate, &panel, mode)?;
+        let toolbar = Toolbar::new(mtm, mode, handoff);
+        // SAFETY: these children belong to the existing editor NSWindow.
+        unsafe {
+            panel.addSubview(&self.web);
+            self.attachment.stage.addSubview_positioned_relativeTo(
+                &panel,
+                NSWindowOrderingMode::NSWindowAbove,
+                None,
+            );
+        }
+        self.delegate.mount(&panel, mode, toolbar);
+        unsafe { self.attachment.window.recalculateKeyViewLoop() };
+        self.native = Some(Mount {
+            panel,
+            monitor,
+            mode,
+        });
+        self.layout(split);
+        Ok(())
     }
 
-    fn dispose(&mut self, restore_focus: bool) {
-        let Some(monitor) = self.monitor.take() else {
+    pub(super) fn layout(&self, split: Option<Partition>) {
+        let Some(native) = self.native.as_ref() else {
             return;
         };
-        // SAFETY: This is the original AppKit monitor token and it is only
-        // removed once. Keep the delegate alive until KVO/weak targets detach.
-        unsafe { NSEvent::removeMonitor(&monitor) };
-        self.delegate.detach(&self.web);
-        // SAFETY: both views are retained by this session on the main thread.
+        let frame = self.panel_frame(split);
+        // SAFETY: the retained main-thread panel is still a child of stage.
         unsafe {
-            self.panel.removeFromSuperview();
+            if native.panel.frame() != frame {
+                native.panel.setFrame(frame);
+            }
+        }
+        self.delegate.layout(native.panel.bounds());
+    }
+
+    fn panel_frame(&self, split: Option<Partition>) -> NSRect {
+        let bounds = self.attachment.stage.bounds();
+        split.map_or(bounds, |split| {
+            let bottom = f64::from(GUTTER);
+            let y = if self.attachment.stage.isFlipped() {
+                0.0
+            } else {
+                bottom
+            };
+            rect(
+                bounds.origin.x + f64::from(split.editor),
+                bounds.origin.y + y,
+                f64::from(split.browser),
+                (bounds.size.height - bottom).max(0.0),
+            )
+        })
+    }
+
+    pub(super) fn mounted(&self) -> bool {
+        self.native.is_some()
+    }
+
+    pub(super) fn focus(&self, address: bool) {
+        if address {
+            self.delegate.select_address();
+        } else {
+            self.attachment.window.makeFirstResponder(Some(&self.web));
+        }
+    }
+
+    pub(super) fn owns_focus(&self) -> bool {
+        self.native.as_ref().is_some_and(|native| {
+            owns_focus(&self.attachment.window, &native.panel, &self.delegate)
+        })
+    }
+
+    pub(super) fn contains_pointer(&self) -> bool {
+        let Some(native) = self.native.as_ref() else {
+            return false;
+        };
+        // SAFETY: polling the mouse is needed for winit wheel/drop events that
+        // do not carry a position, and works even with a stale cursor move.
+        let point = unsafe { self.attachment.window.mouseLocationOutsideOfEventStream() };
+        contains(&native.panel, point)
+    }
+
+    pub(super) fn unmount(&mut self, restore_focus: bool) {
+        let restore_focus = restore_focus && self.owns_focus();
+        let Some(native) = self.native.take() else {
+            return;
+        };
+        self.delegate.unmount();
+        // SAFETY: remove the original local monitor exactly once, then remove
+        // the child views. The WebView and its navigation delegate survive this.
+        unsafe {
+            NSEvent::removeMonitor(&native.monitor);
+            self.web.removeFromSuperview();
+            native.panel.removeFromSuperview();
             self.attachment.window.recalculateKeyViewLoop();
         }
         if restore_focus
@@ -151,32 +268,129 @@ impl Session {
                 .makeFirstResponder(Some(&self.attachment.stage));
         }
     }
+
+    pub(super) fn capture(
+        &self,
+        kind: CaptureKind,
+        done: impl Fn(Result<CaptureData, CaptureError>) + 'static,
+    ) -> Option<u64> {
+        capture::start(&self.delegate, kind, done)
+    }
+
+    pub(super) fn capture_current(&self, epoch: u64) -> bool {
+        self.delegate.page_epoch() == epoch && self.delegate.capture_web().is_some()
+    }
+
+    pub(super) fn status(&self, text: &str) {
+        self.delegate.status(text);
+    }
 }
 
 impl Drop for Session {
     fn drop(&mut self) {
-        self.dispose(false);
+        self.unmount(false);
+        self.delegate.dispose(&self.web);
     }
 }
 
-fn install_keys(window: &NSWindow, delegate: &Delegate) -> Result<Retained<AnyObject>, Error> {
-    let window = Weak::new(window);
-    let delegate = Weak::new(delegate);
+fn owns_focus(window: &NSWindow, panel: &NSView, delegate: &Delegate) -> bool {
+    let Some(responder) = window.firstResponder() else {
+        return false;
+    };
+    // SAFETY: AppKit supplies live objects on the main thread. The address
+    // field editor can be window-owned rather than a descendant of our view.
+    unsafe {
+        if delegate
+            .toolbar()
+            .and_then(|toolbar| toolbar.address.currentEditor())
+            .is_some_and(|field| {
+                std::ptr::from_ref(&*field).cast::<AnyObject>()
+                    == std::ptr::from_ref(&*responder).cast()
+            })
+        {
+            return true;
+        }
+        responder.isKindOfClass(NSView::class())
+            && (&*(std::ptr::from_ref(&*responder).cast::<NSView>())).isDescendantOf(panel)
+    }
+}
+
+fn contains(panel: &NSView, point: NSPoint) -> bool {
+    let local = panel.convertPoint_fromView(point, None);
+    let NSRect { origin, size } = panel.bounds();
+    local.x >= origin.x
+        && local.x < origin.x + size.width
+        && local.y >= origin.y
+        && local.y < origin.y + size.height
+}
+
+fn install_events(
+    attachment: &Attachment,
+    delegate: &Delegate,
+    panel: &PresentationView,
+    mode: Mode,
+) -> Result<Retained<AnyObject>, Error> {
+    let (window, stage) = (
+        Weak::new(&*attachment.window),
+        Weak::new(&*attachment.stage),
+    );
+    let (delegate, panel) = (Weak::new(delegate), Weak::new(panel));
+    let dragging = Cell::new(false);
     let handler = RcBlock::new(move |event: NonNull<NSEvent>| {
         let Some(mtm) = MainThreadMarker::new() else {
             return event.as_ptr();
         };
-        let (Some(window), Some(delegate)) = (window.load(), delegate.load()) else {
+        let (Some(window), Some(stage), Some(delegate), Some(panel)) =
+            (window.load(), stage.load(), delegate.load(), panel.load())
+        else {
             return event.as_ptr();
         };
-        // SAFETY: AppKit passes a live key-down NSEvent to a local monitor
-        // on the main thread. Return it untouched unless it is our shortcut.
+        // SAFETY: AppKit passes a live NSEvent to a local monitor on the
+        // main thread. Return it untouched unless it belongs to our controls.
         unsafe {
             let key = event.as_ref();
             if !key.window(mtm).is_some_and(|w| ptr::eq(&*w, &*window))
                 || window.attachedSheet().is_some()
+                || NSApplication::sharedApplication(mtm)
+                    .modalWindow()
+                    .is_some()
             {
                 return event.as_ptr();
+            }
+            if mode == Mode::Sidebar {
+                let point = key.locationInWindow();
+                use objc2_app_kit::NSEventType;
+                match key.r#type() {
+                    NSEventType::LeftMouseDown => {
+                        let local = panel.convertPoint_fromView(point, None);
+                        if contains(&panel, point) && (0.0..6.0).contains(&local.x) {
+                            dragging.set(true);
+                            if key.clickCount() == 2 {
+                                delegate.send(BrowserAction::Resize(
+                                    super::sidebar_layout::DEFAULT_WIDTH as u16,
+                                ));
+                            }
+                            return ptr::null_mut();
+                        }
+                        if !contains(&panel, point) && owns_focus(&window, &panel, &delegate) {
+                            window.makeFirstResponder(Some(&stage));
+                        }
+                    }
+                    NSEventType::LeftMouseDragged if dragging.get() => {
+                        let x = stage.convertPoint_fromView(point, None).x;
+                        let width = stage.bounds().size.width - x - f64::from(GUTTER);
+                        delegate.send(BrowserAction::Resize(
+                            width.round().clamp(0.0, 1200.0) as u16
+                        ));
+                        return ptr::null_mut();
+                    }
+                    NSEventType::LeftMouseUp if dragging.replace(false) => return ptr::null_mut(),
+                    NSEventType::KeyDown if owns_focus(&window, &panel, &delegate) => {}
+                    _ => return event.as_ptr(),
+                }
+                if key.r#type() != NSEventType::KeyDown {
+                    return event.as_ptr();
+                }
             }
             let mods = key.modifierFlags()
                 & (NSEventModifierFlags::NSEventModifierFlagCommand
@@ -184,24 +398,37 @@ fn install_keys(window: &NSWindow, delegate: &Delegate) -> Result<Retained<AnyOb
                     | NSEventModifierFlags::NSEventModifierFlagOption
                     | NSEventModifierFlags::NSEventModifierFlagShift);
             if mods.is_empty() && key.keyCode() == 53 {
-                delegate.request_exit();
+                if !delegate.clear_pick() {
+                    delegate.send(BrowserAction::Close);
+                } else {
+                    delegate.status("");
+                }
                 return ptr::null_mut();
             }
             if mods == NSEventModifierFlags::NSEventModifierFlagCommand
                 && key
                     .charactersIgnoringModifiers()
-                    .is_some_and(|value| value.to_string() == "l")
+                    .is_some_and(|value| delegate.handle_shortcut(&value.to_string()))
             {
-                delegate.select_address();
                 return ptr::null_mut();
             }
         }
         event.as_ptr()
     });
-    // SAFETY: the escaping block owns weak references only. AppKit copies it,
-    // and Session keeps the token needed to unregister it before teardown.
-    unsafe { NSEvent::addLocalMonitorForEventsMatchingMask_handler(NSEventMask::KeyDown, &handler) }
-        .ok_or(Error::KeyboardUnavailable)
+    let mouse = if mode == Mode::Sidebar {
+        NSEventMask::LeftMouseDown | NSEventMask::LeftMouseUp | NSEventMask::LeftMouseDragged
+    } else {
+        NSEventMask::empty()
+    };
+    // SAFETY: AppKit copies this local monitor, which holds only weak
+    // references. The mount retains the token needed to unregister it.
+    unsafe {
+        NSEvent::addLocalMonitorForEventsMatchingMask_handler(
+            mouse | NSEventMask::KeyDown,
+            &handler,
+        )
+    }
+    .ok_or(Error::KeyboardUnavailable)
 }
 
 struct GuardCompilation {
@@ -233,7 +460,7 @@ impl GuardCompilation {
         })
     }
 
-    fn compile(self: &Rc<Self>, delegate: &Delegate, initial: url::Url) {
+    fn compile(self: &Rc<Self>, delegate: &Delegate) {
         let delegate = Weak::new(delegate);
         let guard = self.clone();
         let handler = RcBlock::new(move |list: *mut WKContentRuleList, error: *mut NSError| {
@@ -247,7 +474,7 @@ impl GuardCompilation {
             // SAFETY: WebKit delivers the compiled result on the main
             // runloop and keeps it alive through the completion.
             let list = unsafe { list.as_ref() }.filter(|_| error.is_null());
-            delegate.policy_compiled(list, &initial);
+            delegate.policy_compiled(list);
         });
         // SAFETY: WebKit copies the block. Its weak delegate may disappear
         // before completion, in which case no WebView is loaded or revived.
