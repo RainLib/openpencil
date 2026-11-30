@@ -115,6 +115,16 @@ impl WidgetHostNative {
         self.pan_cache_restore = None;
     }
 
+    /// Native Browser chrome can change without a document or selection edit.
+    pub fn sync_browser_canvas_chrome(&mut self, live: bool) {
+        use op_editor_core::browser_layer;
+        let previous = browser_layer::inline_active(&self.editor_state);
+        browser_layer::set_inline_active(&mut self.editor_state, live);
+        if previous != browser_layer::inline_active(&self.editor_state) {
+            self.drop_pan_cache();
+        }
+    }
+
     /// Store a freshly rendered layer stamped with this frame's state.
     pub(in crate::widget_host) fn store_pan_cache(
         &mut self,

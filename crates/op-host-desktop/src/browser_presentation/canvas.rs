@@ -255,7 +255,7 @@ impl DesktopApp {
             .inline
             .as_ref()
             .is_some_and(|(_, browser)| browser.native.canvas_live());
-        browser_layer::set_inline_active(self.host.editor_state_mut(), live);
+        self.host.sync_browser_canvas_chrome(live);
     }
 
     pub(super) fn browser_inline_filters(&mut self, event: &WindowEvent) -> bool {

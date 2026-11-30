@@ -25,6 +25,20 @@ fn browser_host() -> WidgetHostNative {
 }
 
 #[test]
+fn inline_browser_chrome_invalidates_only_changed_pan_cache() {
+    let mut host = browser_host();
+    let rect = op_editor_ui::Rect::xywh(0.0, 0.0, W, H);
+    for was_live in [false, true] {
+        let surface = skia_safe::surfaces::raster_n32_premul((4, 4)).unwrap();
+        host.store_pan_cache(surface, rect, 1.0, 0);
+        host.sync_browser_canvas_chrome(was_live);
+        assert!(host.pan_cache.is_some());
+        host.sync_browser_canvas_chrome(!was_live);
+        assert!(host.pan_cache.is_none());
+    }
+}
+
+#[test]
 fn stationary_body_release_activates_without_changing_document_or_camera() {
     let mut host = browser_host();
     let doc = host.editor_state().doc.clone();
