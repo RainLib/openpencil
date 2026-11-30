@@ -16,6 +16,46 @@ use jian_ops_schema::variable::{VariableKind, VariableScalar};
 use op_editor_core::{EditorState, NodeId};
 
 #[test]
+fn inspector_copies_and_exports_live_html_without_starting_codegen() {
+    use crate::widgets::property_panel_action::CodegenAction as Act;
+    use crate::widgets::property_panel_dispatch::{apply_codegen_action, CodegenFollowUp};
+
+    let mut state = state_from(
+        r##"{"version":"1.0.0","children":[{"type":"frame","id":"frame","width":480,"height":270,
+        "fill":[{"type":"solid","color":"#f7f7f8"}],
+        "children":[{"type":"text","id":"text","content":"Inspector HTML","fontSize":16}]}]}"##,
+    );
+    state.editor_ui.home.hide();
+    state.set_single_selection(NodeId::new("frame"));
+    let revision = state.document_revision();
+    let CodegenFollowUp::Copy(tailwind) =
+        apply_codegen_action(&mut state, &Act::CopyDesignMarkup, 0)
+    else {
+        panic!("copy must produce standalone utility HTML")
+    };
+    assert!(tailwind.contains("Inspector HTML") && tailwind.contains("class=\""));
+    assert_eq!(
+        apply_codegen_action(&mut state, &Act::ToggleDesignMarkup, 1),
+        CodegenFollowUp::None
+    );
+    assert!(state.codegen.design_markup_open);
+    assert_eq!(
+        apply_codegen_action(&mut state, &Act::SelectDesignMarkup(true), 2),
+        CodegenFollowUp::None
+    );
+    assert!(!state.codegen.design_markup_open);
+    let CodegenFollowUp::SaveDesignMarkup(html) =
+        apply_codegen_action(&mut state, &Act::ExportDesignMarkup, 3)
+    else {
+        panic!("export must produce the same live selection in plain HTML")
+    };
+    assert!(html.contains("Inspector HTML") && html.contains("style=\""));
+    assert_ne!(tailwind, html);
+    assert!(!state.codegen.pending_generate);
+    assert_eq!(state.document_revision(), revision);
+}
+
+#[test]
 fn effects_add_menu_hits_ordinary_effects_and_generic_shader() {
     use crate::widgets::EffectAddMenuHit;
     let mut state = EditorState::sample();

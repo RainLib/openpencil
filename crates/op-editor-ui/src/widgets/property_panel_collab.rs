@@ -146,6 +146,7 @@ pub fn collab_gate_action(action: &PropertyPanelAction) -> op_editor_core::Colla
         | A::ToggleMotionRow(_)
         | A::LeaveMotionKeyframe
         | A::CloseInteractionMenu
+        | A::OpenBrowserImport
         | A::Codegen(_) => G::LocalUi,
     }
 }

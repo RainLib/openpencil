@@ -1,6 +1,7 @@
 //! The compact, selection-driven workspace inspector. The prefix is a
 //! single layout shared by paint, hit testing, scrolling, and popup anchors.
 
+pub(crate) use super::shape_style::commit_context;
 use super::{
     alignment::AlignmentSection, mixed::MixedFields, PropertyPanel, PropertyPanelAction as A,
     TextGrowthValue,
@@ -38,6 +39,7 @@ pub enum ShapeAction {
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct ShapeProfile {
+    pub(super) kind_icon: crate::widgets::icons::Icon,
     pub(super) text_growth: Option<TextGrowthValue>,
     pub(super) mixed_editability: Option<(bool, bool, bool)>,
     mixed_typography_editability: [bool; 2],
@@ -51,6 +53,8 @@ pub(crate) struct ShapeProfile {
     pub fill_open: bool,
     pub has_stroke: bool,
     pub code: bool,
+    pub(super) browser_import: bool,
+    pub(super) markup_open: bool,
     pub can_align: bool,
     pub editable: bool,
     pub frame: bool,
@@ -83,6 +87,7 @@ impl ShapeProfile {
             op_editor_core::walkers::find_parent_and_index(state.active_children(), anchor)
                 .is_some_and(|(parent, _)| parent.is_some());
         let mut profile = Self {
+            kind_icon: crate::widgets::layer_panel_walkers::icon_for_node(node),
             text_growth,
             mixed_editability: None,
             mixed_typography_editability: [false; 2],
@@ -102,6 +107,8 @@ impl ShapeProfile {
             fill_open: open(D::Fill),
             has_stroke,
             code: panel.code_tab_available,
+            browser_import: op_editor_core::browser_layer::can_toggle_sidebar(state),
+            markup_open: panel.codegen.design_markup_open,
             can_align: editable
                 && nested
                 && !op_editor_core::walkers::is_flow_child_of_flex(state.active_children(), anchor),
@@ -122,6 +129,7 @@ impl ShapeProfile {
 
     pub(super) fn for_mixed(fields: &MixedFields, code: bool) -> Self {
         Self {
+            kind_icon: crate::widgets::icons::Icon::Layers,
             text_growth: None,
             mixed_editability: Some((
                 fields.position_editable,
@@ -142,6 +150,8 @@ impl ShapeProfile {
             fill_open: false,
             has_stroke: false,
             code,
+            browser_import: false,
+            markup_open: false,
             can_align: fields.position_editable,
             editable: false,
             frame: false,
@@ -775,22 +785,5 @@ pub(crate) fn apply(state: &mut EditorState, action: ShapeAction) {
     }
     if state.snapshot_for_history() != before {
         state.history_push_past(before);
-    }
-}
-
-pub(crate) fn commit_context(state: &mut EditorState, draft: &str) {
-    let anchor = state.selection.anchor.clone();
-    if !state.is_editable(&anchor) {
-        return;
-    }
-    let Some(node) = op_editor_core::walkers::find_node_mut(state.active_children_mut(), &anchor)
-    else {
-        return;
-    };
-    let draft = draft.trim();
-    let next = (!draft.is_empty()).then(|| draft.to_owned());
-    if node.base().explain != next {
-        node.base_mut().explain = next;
-        state.mark_document_changed();
     }
 }

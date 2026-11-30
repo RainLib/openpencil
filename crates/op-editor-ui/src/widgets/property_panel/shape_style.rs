@@ -80,11 +80,20 @@ pub(crate) fn solid_row(panel: Rect, y: f32) -> SolidRow {
     }
 }
 
-pub(crate) const CODE_H: f32 = 100.0;
-
-pub(crate) fn code_button(panel: Rect, y: f32) -> Rect {
-    shape::row(panel, y + 58.0)
+pub(crate) fn code_height(profile: shape::ShapeProfile) -> f32 {
+    let base = if profile.browser_import { 136.0 } else { 106.0 };
+    base + format_extra(profile)
 }
+
+fn format_extra(profile: shape::ShapeProfile) -> f32 {
+    if profile.markup_open {
+        52.0
+    } else {
+        0.0
+    }
+}
+
+const MARKUP_FORMATS: [(bool, &str); 2] = [(false, "HTML + Tailwind"), (true, "HTML")];
 
 pub(crate) fn export_rows(panel: Rect, y: f32) -> [Rect; 3] {
     let [scale, format] = shape::halves(panel, y + 36.0);
@@ -183,25 +192,65 @@ pub(super) fn paint_code_and_export(
 ) {
     use super::shape_paint::{button, divider, header_label, text};
     let theme = &panel.theme;
-    if panel.code_tab_available {
+    if let Some(profile) = panel.shape.filter(|profile| profile.code) {
         header_label(cx, theme, rect, y, panel.labels.tab_code);
-        let framework = shape::row(rect, y + 28.0);
-        text(
+        super::shape_paint::button_icon(
             cx,
-            framework,
-            panel.codegen.framework.display_name(),
-            0.0,
-            11.0,
-            theme.muted_foreground,
+            theme,
+            shape::trailing(rect, y + 7.0, 0),
+            Icon::Settings,
+            true,
+        );
+        let framework = shape::row(rect, y + 36.0);
+        let format = MARKUP_FORMATS[usize::from(panel.codegen.design_markup_plain)].1;
+        super::shape_paint::surface(cx, theme, framework);
+        text(cx, framework, format, 8.0, 11.0, theme.foreground);
+        super::shape_paint::button_icon(
+            cx,
+            theme,
+            shape::trailing(rect, y + 36.0, 0),
+            if profile.markup_open {
+                Icon::ChevronUp
+            } else {
+                Icon::ChevronDown
+            },
+            true,
+        );
+        if profile.markup_open {
+            for (i, (plain, label)) in MARKUP_FORMATS.into_iter().enumerate() {
+                let row = shape::row(rect, y + 62.0 + i as f32 * 26.0);
+                if plain == panel.codegen.design_markup_plain {
+                    cx.backend.fill_round_rect(row, 6.0, theme.secondary);
+                }
+                text(cx, row, label, 8.0, 11.0, theme.foreground);
+            }
+        }
+        let extra = format_extra(profile);
+        let [copy, export] = shape::halves(rect, y + extra + 66.0);
+        button(
+            cx,
+            theme,
+            copy,
+            control_text(panel.locale, "Copy HTML", "复制 HTML"),
+            None,
         );
         button(
             cx,
             theme,
-            code_button(rect, y),
-            control_text(panel.locale, "Open Code", "打开代码"),
+            export,
+            control_text(panel.locale, "Export HTML", "导出 HTML"),
             None,
         );
-        y += CODE_H;
+        if profile.browser_import {
+            button(
+                cx,
+                theme,
+                shape::row(rect, y + extra + 96.0),
+                control_text(panel.locale, "Import Web via Browser", "用浏览器导入网页"),
+                None,
+            );
+        }
+        y += code_height(profile);
         divider(cx, theme, rect, y);
     }
     if !panel.capabilities().export {
@@ -236,8 +285,36 @@ pub(super) fn paint_code_and_export(
     );
 }
 
-pub(crate) fn push_code_action(out: &mut Vec<(A, Rect)>, panel: Rect, y: f32) {
-    out.push((A::SetPropertyTab(PropertyTab::Code), code_button(panel, y)));
+pub(crate) fn push_code_action(
+    out: &mut Vec<(A, Rect)>,
+    panel: Rect,
+    y: f32,
+    profile: shape::ShapeProfile,
+) {
+    use crate::widgets::property_panel_action::CodegenAction;
+    out.push((
+        A::SetPropertyTab(PropertyTab::Code),
+        shape::trailing(panel, y + 7.0, 0),
+    ));
+    out.push((
+        A::Codegen(CodegenAction::ToggleDesignMarkup),
+        shape::row(panel, y + 36.0),
+    ));
+    if profile.markup_open {
+        for (i, (plain, _)) in MARKUP_FORMATS.into_iter().enumerate() {
+            out.push((
+                A::Codegen(CodegenAction::SelectDesignMarkup(plain)),
+                shape::row(panel, y + 62.0 + i as f32 * 26.0),
+            ));
+        }
+    }
+    let extra = format_extra(profile);
+    let [copy, export] = shape::halves(panel, y + extra + 66.0);
+    out.push((A::Codegen(CodegenAction::CopyDesignMarkup), copy));
+    out.push((A::Codegen(CodegenAction::ExportDesignMarkup), export));
+    if profile.browser_import {
+        out.push((A::OpenBrowserImport, shape::row(panel, y + extra + 96.0)));
+    }
 }
 
 pub(in crate::widgets) fn control_text(
@@ -252,5 +329,23 @@ pub(in crate::widgets) fn control_text(
         zh
     } else {
         en
+    }
+}
+
+pub(crate) fn commit_context(state: &mut op_editor_core::EditorState, draft: &str) {
+    use op_editor_core::PenNodeExt;
+    let anchor = state.selection.anchor.clone();
+    if !state.is_editable(&anchor) {
+        return;
+    }
+    let Some(node) = op_editor_core::walkers::find_node_mut(state.active_children_mut(), &anchor)
+    else {
+        return;
+    };
+    let draft = draft.trim();
+    let next = (!draft.is_empty()).then(|| draft.to_owned());
+    if node.base().explain != next {
+        node.base_mut().explain = next;
+        state.mark_document_changed();
     }
 }

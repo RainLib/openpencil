@@ -31,6 +31,7 @@ pub use layer_copy_as::{
     press_copy_as,
 };
 pub(super) use layer_copy_html::available as html_available;
+pub(super) use layer_copy_html::selected_markup;
 
 pub fn shape_open(state: &EditorState) -> bool {
     state.editor_ui.shape_picker.open

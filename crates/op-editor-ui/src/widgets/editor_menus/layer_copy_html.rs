@@ -3,7 +3,7 @@
 use crate::layout_scene::{LayoutScene, SceneNode, ScenePage};
 use crate::Rect;
 use op_codegen::{ClipboardVector, Html, ReactTailwind};
-use op_editor_core::NodeId;
+use op_editor_core::{EditorState, NodeId};
 
 fn visible_node<'a>(nodes: &'a [SceneNode], id: &str) -> Option<&'a SceneNode> {
     nodes.iter().filter(|node| !node.hidden).find_map(|node| {
@@ -29,6 +29,14 @@ pub(super) fn serialize(scene: &LayoutScene, id: &NodeId, tailwind: bool) -> Opt
     } else {
         Html.generate_clipboard_layer(node, vector)
     }
+}
+
+pub(in crate::widgets) fn selected_markup(state: &EditorState, tailwind: bool) -> Option<String> {
+    if state.selection_count() != 1 {
+        return None;
+    }
+    let scene = op_pen_loader::editor_state_to_active_page_export_layout_scene(state);
+    serialize(&scene, &state.selection.anchor, tailwind)
 }
 
 fn vector(node: &SceneNode) -> Option<ClipboardVector> {

@@ -26,12 +26,13 @@ fn measured_wide_geometry_and_nonoverlap_at_narrow_widths() {
     assert_eq!(composer, Rect::xywh(8.0, 902.0, 378.0, 119.0));
     assert_eq!(wide.inspector.origin, Point2D::new(1069.0, 52.0));
     assert_eq!(wide.inspector.size.x, 221.0);
+    assert_eq!(wide.inspector.origin.y + wide.inspector.size.y, 1021.0);
     let rail = geometry::toolbar_rect_for(&state, 1298.0, 1029.0);
-    assert_eq!(rail, Rect::xywh(394.0, 312.5, 36.0, 404.0));
+    assert_eq!(rail, Rect::xywh(394.0, 296.5, 36.0, 436.0));
     assert_eq!(
         Toolbar::for_editor(&state).sidebar_button_rect(rail),
         if cfg!(target_arch = "wasm32") {
-            Rect::xywh(398.0, 316.5, 28.0, 28.0)
+            Rect::xywh(398.0, 300.5, 28.0, 28.0)
         } else {
             Rect::ZERO
         }

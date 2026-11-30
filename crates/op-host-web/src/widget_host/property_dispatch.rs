@@ -230,6 +230,14 @@ impl WidgetHost {
                 #[cfg(feature = "canvaskit")]
                 crate::codegen_web::download_generated(&self.editor_state, self.document_epoch());
             }
+            CodegenFollowUp::SaveDesignMarkup(_html) => {
+                #[cfg(feature = "canvaskit")]
+                let _ = crate::web_clipboard::download_bytes(
+                    "selection.html",
+                    "text/html",
+                    _html.as_bytes(),
+                );
+            }
             CodegenFollowUp::ExportBundle => {
                 // Live structure bundle (TS code-panel.tsx
                 // `handleDownloadStructureBundle` → `buildAIStructureBundle`):

@@ -244,13 +244,7 @@ impl EditorWorkspaceLayout {
                 state.editor_ui.effective_property_tab(),
                 op_editor_core::PropertyTab::Design
             )
-            && (matches!(
-                state.selected_node(),
-                Some(
-                    jian_ops_schema::node::PenNode::Rectangle(_)
-                        | jian_ops_schema::node::PenNode::Frame(_)
-                )
-            ) || state.focused_ascii_motion_effect().is_some()
+            && (state.focused_ascii_motion_effect().is_some()
                 || (state.tool == op_editor_core::Tool::Scale
                     && state.ui.scale_inspector.source(state).is_some()))
         {

@@ -203,6 +203,9 @@ impl WidgetHostNative {
             CodegenFollowUp::Download => {
                 self.editor_state.codegen.pending_download = true;
             }
+            CodegenFollowUp::SaveDesignMarkup(html) => {
+                self.editor_state.codegen.pending_markup_download = Some(html);
+            }
             CodegenFollowUp::ExportBundle => {
                 self.editor_state.codegen.pending_export_bundle = true;
             }

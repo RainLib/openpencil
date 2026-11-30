@@ -216,15 +216,7 @@ impl PropertyPanel {
         let profile = self.shape.expect("shape header");
         draw_icon(
             cx.backend,
-            if profile.frame {
-                Icon::Hash
-            } else if profile.text() {
-                Icon::Type
-            } else if profile.mixed() {
-                Icon::Layers
-            } else {
-                Icon::Square
-            },
+            profile.kind_icon,
             panel.origin + Point2D::new(16.0, 13.0),
             14.0,
             theme.foreground,
@@ -485,7 +477,12 @@ impl PropertyPanel {
             .zip(shape::three(l.layout_modes()))
             {
                 if self.flex_layout == mode {
-                    cx.backend.fill_round_rect(r, 6.0, t.accent);
+                    let selected = if t.background.r < 0.5 {
+                        gray(0x4b, 0x4b, 0x4e)
+                    } else {
+                        t.accent
+                    };
+                    cx.backend.fill_round_rect(r, 6.0, selected);
                 }
                 button_icon(cx, t, r, icon, true);
             }

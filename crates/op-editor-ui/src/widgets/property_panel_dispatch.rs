@@ -195,6 +195,18 @@ pub fn apply_property_action(
             state.editor_ui.set_property_tab(*tab);
             Handled
         }
+        A::OpenBrowserImport => {
+            if op_editor_core::browser_layer::can_toggle_sidebar(state)
+                && !state
+                    .editor_ui
+                    .editor_navigation
+                    .browser_presentation
+                    .sidebar_open
+            {
+                op_editor_core::browser_layer::request_sidebar_toggle(state);
+            }
+            Handled
+        }
         A::ToggleCompositingPicker(target) => {
             state
                 .editor_ui

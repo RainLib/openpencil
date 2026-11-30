@@ -691,9 +691,9 @@ pub fn action_button_rects_with_fill_picker(
         push_interaction_action_rects(&mut out, interactions, x0, y, w);
         y += interactions_section_height(interactions);
     }
-    if visible.shape.is_some_and(|profile| profile.code) {
-        shape_style::push_code_action(&mut out, panel_rect, y);
-        y += shape_style::CODE_H;
+    if let Some(profile) = visible.shape.filter(|profile| profile.code) {
+        shape_style::push_code_action(&mut out, panel_rect, y, profile);
+        y += shape_style::code_height(profile);
     }
     if visible.export {
         // Export section: header + a row of two dropdowns (scale on

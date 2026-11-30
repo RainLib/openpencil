@@ -190,6 +190,10 @@ pub type CompositingTarget = op_editor_core::CompositingPickerTarget;
 /// codegen session (P3) drains; Download/ExportBundle are host file IO.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum CodegenAction {
+    ToggleDesignMarkup,
+    SelectDesignMarkup(bool),
+    CopyDesignMarkup,
+    ExportDesignMarkup,
     SelectFramework(op_editor_core::codegen::Framework),
     Generate,
     Regenerate,
@@ -217,6 +221,7 @@ pub enum PropertyPanelAction {
     /// User clicked a tab in the pinned Design / Code strip — the host
     /// switches `editor_ui.property_tab`.
     SetPropertyTab(op_editor_core::PropertyTab),
+    OpenBrowserImport,
     SetFlexLayout(op_editor_core::FlexLayout),
     ToggleCornerExpand,
     SetFillRule(jian_ops_schema::node::path::PathFillRule),

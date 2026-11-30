@@ -78,6 +78,8 @@ pub enum CodegenFollowUp {
     /// Write the generated code out (native: pending flag drained by
     /// the desktop export pass; web: browser download).
     Download,
+    /// Save the current design selection as static HTML without a model.
+    SaveDesignMarkup(String),
     /// Build + save the live AI structure bundle.
     ExportBundle,
 }
@@ -93,6 +95,26 @@ pub fn apply_codegen_action(
     if !state.editor_ui.code_property_tab_available() {
         return CodegenFollowUp::None;
     }
+    if matches!(
+        action,
+        CodegenAction::CopyDesignMarkup | CodegenAction::ExportDesignMarkup
+    ) {
+        let tailwind = !state.codegen.design_markup_plain;
+        state.codegen.design_markup_open = false;
+        return match crate::widgets::editor_menus::selected_markup(state, tailwind) {
+            Some(html) if *action == CodegenAction::CopyDesignMarkup => CodegenFollowUp::Copy(html),
+            Some(html) => CodegenFollowUp::SaveDesignMarkup(html),
+            None => {
+                state.editor_ui.show_toast(
+                    "dialog.exportErrorTitle",
+                    Vec::new(),
+                    op_editor_core::editor_toast::EditorToastLevel::Warn,
+                    now_ms,
+                );
+                CodegenFollowUp::None
+            }
+        };
+    }
     use op_editor_core::codegen::CodegenPhase;
     let property_panel_width = state.editor_ui.property_panel_width;
     let density = PropertyPanel::for_selection(state);
@@ -101,6 +123,18 @@ pub fn apply_codegen_action(
     });
     let cg = &mut state.codegen;
     match action {
+        CodegenAction::ToggleDesignMarkup => {
+            cg.design_markup_open = !cg.design_markup_open;
+            CodegenFollowUp::None
+        }
+        CodegenAction::SelectDesignMarkup(plain) => {
+            cg.design_markup_plain = *plain;
+            cg.design_markup_open = false;
+            CodegenFollowUp::None
+        }
+        CodegenAction::CopyDesignMarkup | CodegenAction::ExportDesignMarkup => {
+            CodegenFollowUp::None
+        }
         CodegenAction::SelectFramework(fw) => {
             if cg.select_framework(*fw) {
                 return CodegenFollowUp::FrameworkChanged;

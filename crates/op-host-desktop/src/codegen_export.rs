@@ -19,6 +19,22 @@ use crate::codegen_session::CodegenResults;
 /// the caller repaints the button's reset state).
 pub fn drain_codegen_file_actions(host: &mut WidgetHostNative, results: &CodegenResults) -> bool {
     let mut ran = false;
+    if let Some(html) = host
+        .editor_state_mut()
+        .codegen
+        .pending_markup_download
+        .take()
+    {
+        ran = true;
+        save_artifact(
+            host,
+            CodegenArtifact {
+                file_name: "selection.html".into(),
+                mime_type: "text/html",
+                bytes: html.into_bytes(),
+            },
+        );
+    }
     if host.editor_state().codegen.pending_download {
         host.editor_state_mut().codegen.pending_download = false;
         ran = true;
