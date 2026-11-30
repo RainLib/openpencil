@@ -24,7 +24,7 @@ const address = 'input[aria-label="Browser sidebar address"]';
 const paths = new Set(['/index.html', '/detail.html', '/pulse', '/favicon.ico']);
 
 for (const [name, view] of [['wide', [1298, 900, 2]], ['narrow', [760, 760, 2]]]) {
-  report.lanes[name] = await withSite((origin, events, mount) =>
+  const lane = await withSite((origin, events, mount) =>
     withDaemon(bundle, false, (base, file) => withChrome(async b => {
       const delivered = localBoot(base);
       await guardNetwork(b, (u, m) => delivered(u, m) ||
@@ -117,6 +117,8 @@ for (const [name, view] of [['wide', [1298, 900, 2]], ['narrow', [760, 760, 2]]]
       assert.equal(sha(await readFile(file)), fileBefore);
       return {view, pane, empty, loaded, mounts: [first.mount, second.mount], loads: 5};
     })));
+  assert(lane?.view, `${name} did not return an acceptance receipt`);
+  report.lanes[name] = lane;
   console.log('PASS Web Browser sidebar', mode, name);
 }
 await writeFile(join(out, 'receipt.json'), JSON.stringify(report, null, 2) + '\n');

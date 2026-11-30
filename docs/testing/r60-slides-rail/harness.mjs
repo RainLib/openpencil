@@ -49,7 +49,7 @@ export async function withDaemon(bundlePath, longer, run, source = fixture, stag
       child.once('exit',code=>fail(Error('daemon exited '+code)));
     });
     assert(port);
-    await run('http://127.0.0.1:'+port,file,scratch,disconnect);
+    return await run('http://127.0.0.1:'+port,file,scratch,disconnect);
   } finally {
     await disconnect();
     await rm(scratch,{recursive:true,force:true});
