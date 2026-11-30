@@ -18,7 +18,13 @@ const linkedSvgCandidates = (globalThis.__openPencilLinkedSvg = new Map());
 
 function captureInlineSvg(root, computed, box) {
     const unsupported = () => { throw new Error("SVG paint requires a browser crop"); };
-    const viewport = root.getScreenCTM();
+    // WebKit can return the legacy SVGMatrix without DOMMatrix.is2D.
+    const screenMatrix = el => {
+        const screen = el.getScreenCTM();
+        if (!screen || screen.is2D === false) unsupported();
+        return new DOMMatrix([screen.a, screen.b, screen.c, screen.d, screen.e, screen.f]);
+    };
+    const viewport = screenMatrix(root);
     if (!viewport || viewport.a <= 0 || viewport.d <= 0 ||
         Math.abs(viewport.b) > 1e-6 || Math.abs(viewport.c) > 1e-6 ||
         computed.transform !== "none" || box.width > 16000 || box.height > 16000 ||
@@ -41,43 +47,51 @@ function captureInlineSvg(root, computed, box) {
         if (root.hasAttribute(key)) svg.setAttribute(key, root.getAttribute(key));
     }
     const inverse = viewport.inverse();
+    const viewBox = svgViewBox(root, unsupported);
+    const userSize = viewBox ? {w: viewBox.width, h: viewBox.height} :
+        {w: box.width / viewport.a, h: box.height / viewport.d};
     const gradients = new Map();
     const usedGradients = new Set();
+    const activeUses = new Set();
     let visited = 0;
+    let colorContext;
 
     const entry = (parent, tag) => {
         const child = doc.createElementNS(svgNamespace, tag);
         parent.append(child);
         return child;
     };
-    const flag = (el, style) => {
-        if (["clip-path", "mask", "filter", "marker-start", "marker-mid", "marker-end"]
+    const flag = (el, style, allowEffect) => {
+        if (["filter", "marker-start", "marker-mid", "marker-end"]
             .some(key => el.hasAttribute(key) && el.getAttribute(key) !== "none" ||
                 style.getPropertyValue(key) && style.getPropertyValue(key) !== "none") ||
-            ["mask-image", "-webkit-mask-image", "backdrop-filter"].some(key => {
+            ["backdrop-filter", "translate", "rotate", "scale"].some(key => {
                 const value = style.getPropertyValue(key);
                 return value && value !== "none";
-            }) || style.mixBlendMode !== "normal" || style.isolation === "isolate") {
+            }) || !["", "normal"].includes(style.getPropertyValue("mix-blend-mode")) ||
+            style.getPropertyValue("isolation") === "isolate" || (!allowEffect && effectOf(el, style))) {
             unsupported();
         }
     };
     const color = value => {
-        if (!/^(none|transparent|#[\da-f]+|rgba?\([\d.% ,/+-]+\))$/i.test(value)) unsupported();
-        return value;
+        if (/^(none|transparent|#[\da-f]+|rgba?\([\d.% ,/+-]+\))$/i.test(value)) return value;
+        if (!/^[a-z]+$/i.test(value) || /^currentcolor$/i.test(value) || !CSS.supports("color", value)) unsupported();
+        colorContext ||= document.createElement("canvas").getContext("2d");
+        if (!colorContext) unsupported();
+        colorContext.fillStyle = value;
+        return colorContext.fillStyle;
     };
-    const idReference = value => /^#([\w.:-]+)$/.exec(value)?.[1];
-    const paint = (value, allowGradient) => {
+    const paint = (value, el, allowGradient) => {
         if (!value.startsWith("url(")) return color(value);
-        const url = /^url\(["']?(#[\w.:-]+)["']?\)$/.exec(value)?.[1];
-        const id = url && idReference(url);
+        const id = localSvgPaintReference(value, el);
         if (!allowGradient || !id) unsupported();
         usedGradients.add(id);
         return `url(#${id})`;
     };
     const copyGradient = (el, parent) => {
-        if (!["linearGradient", "radialGradient"].includes(el.localName) ||
-            !el.id || gradients.has(el.id) || document.getElementById(el.id) !== el ||
-            !/^[\w.:-]+$/.test(el.id)) unsupported();
+        if (!el || !["linearGradient", "radialGradient"].includes(el.localName) ||
+            !el.id || gradients.has(el.id) || svgReferenceTarget(root, el.id) !== el ||
+            !/^[\w.:-]+$/.test(el.id) || el.getAnimations?.().some(a => a.playState !== "idle")) unsupported();
         // The vector renderer does not reproduce repeat / reflect or an
         // off-centre radial focus. Keep that paint in the browser instead.
         if (el.hasAttribute("spreadMethod") && el.getAttribute("spreadMethod") !== "pad" ||
@@ -88,10 +102,11 @@ function captureInlineSvg(root, computed, box) {
         for (const key of svgGradientKeys) {
             if (el.hasAttribute(key)) copy.setAttribute(key, el.getAttribute(key));
         }
-        const href = el.getAttribute("href") || el.getAttributeNS("http://www.w3.org/1999/xlink", "href");
+        const href = el.getAttribute("href") ?? el.getAttributeNS(svgRefXlink, "href");
         if (href) {
-            if (!idReference(href)) unsupported();
-            copy.setAttribute("href", href);
+            const id = localSvgReference(href, el);
+            if (!id) unsupported();
+            copy.setAttribute("href", `#${id}`);
         }
         for (const stop of el.children) {
             if (++visited > 2048 || stop.localName !== "stop" || stop.children.length) unsupported();
@@ -102,75 +117,96 @@ function captureInlineSvg(root, computed, box) {
             cloned.setAttribute("stop-opacity", style.stopOpacity);
         }
     };
-    const copyDefs = (el, parent) => {
-        const defs = entry(parent, "defs");
-        for (const child of el.children) {
-            if (++visited > 2048) unsupported();
-            if (["linearGradient", "radialGradient"].includes(child.localName)) {
-                copyGradient(child, defs);
-            }
-        }
+    const localMatrix = el => inverse.multiply(screenMatrix(el));
+    const matrixAttribute = (node, matrix) => {
+        const numbers = [matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f];
+        if (!matrix.is2D || !numbers.every(n => Number.isFinite(n) && Math.abs(n) <= 1e8)) unsupported();
+        node.setAttribute("transform", `matrix(${numbers.join(" ")})`);
     };
-    const walk = (el, parent, depth) => {
-        if (++visited > 2048 || depth > 32 || el.namespaceURI !== svgNamespace) unsupported();
+    const group = (parent, style) => {
+        const g = entry(parent, "g");
+        const opacity = style.getPropertyValue("opacity");
+        if (opacity && opacity !== "1") g.setAttribute("opacity", opacity);
+        return g;
+    };
+    const scope = (parent, mode) => {
+        const container = entry(parent, "g");
+        container.setAttribute("data-op-svg-mask", mode);
+        return {ink: entry(container, "g"), stencil: entry(container, "g")};
+    };
+    const clipRegion = (parent, region, matrix) => {
+        const {ink, stencil} = scope(parent, "clip");
+        const mask = entry(stencil, "rect");
+        matrixAttribute(mask, matrix);
+        mask.setAttribute("fill", "#fff");
+        for (const [key, value] of [["x", region.x], ["y", region.y], ["width", region.w], ["height", region.h]]) {
+            if (!Number.isFinite(value)) unsupported();
+            mask.setAttribute(key, value);
+        }
+        return ink;
+    };
+    const instanceStroke = (key, value, size) => {
+        const basis = Math.hypot(size.w, size.h) / Math.SQRT2;
+        if (key === "stroke-width" || key === "stroke-dashoffset") {
+            // Percent strokes belong to the instance viewport, not the
+            // outer SVG viewport that will hold the rebuilt path.
+            return svgRefLength(value, basis, key === "stroke-width" ? 1 : 0, unsupported);
+        }
+        if (key === "stroke-dasharray" && value !== "none") {
+            const lengths = value.trim().split(/\s*,\s*|\s+/);
+            if (lengths.length > 128 || lengths.some(length => !length)) unsupported();
+            return lengths.map(length => svgRefLength(length, basis, 0, unsupported)).join(" ");
+        }
+        return value;
+    };
+    const emit = (el, parent, style, matrix, reference, clipPaint, size) => {
         const tag = el.localName;
-        if (["title", "desc", "metadata", "style"].includes(tag)) return;
-        if (tag === "defs") { copyDefs(el, parent); return; }
-        if (["linearGradient", "radialGradient"].includes(tag)) {
-            copyGradient(el, entry(parent, "defs"));
-            return;
-        }
-        const style = getComputedStyle(el);
-        if (style.display === "none") return;
-        flag(el, style);
-        if (tag === "g") {
-            const group = entry(parent, tag);
-            if (style.opacity !== "1") group.setAttribute("opacity", style.opacity);
-            for (const child of el.children) walk(child, group, depth + 1);
-            return;
-        }
+        const read = key => style.getPropertyValue(key);
         const keys = Object.prototype.hasOwnProperty.call(svgLengths, tag) && svgLengths[tag];
         if (!keys || el.children.length) unsupported();
-        if (style.visibility !== "visible") return;
-        const fill = paint(style.fill, true);
-        const stroke = paint(style.stroke, false);
+        if (read("visibility") !== "visible") return;
+        const fill = clipPaint ? "#fff" : paint(read("fill"), el, true);
+        const stroke = clipPaint ? "none" : paint(read("stroke"), el, false);
         if (fill === "none" && stroke === "none") return;
-        const screen = el.getScreenCTM();
-        if (!screen) unsupported();
-        const local = inverse.multiply(screen);
-        const matrix = [local.a, local.b, local.c, local.d, local.e, local.f];
-        if (!matrix.every(Number.isFinite)) unsupported();
         if (stroke !== "none") {
+            const screen = viewport.multiply(matrix);
             // Editable stroke width is uniform. Non-uniform scaling and
             // vector-effect need a browser paint capture.
             const sx = Math.hypot(screen.a, screen.b);
             const sy = Math.hypot(screen.c, screen.d);
             if (Math.abs(sx - sy) > 1e-6 ||
                 Math.abs(screen.a * screen.c + screen.b * screen.d) > 1e-6 ||
-                style.getPropertyValue("vector-effect") !== "none" ||
-                !["", "normal"].includes(style.getPropertyValue("paint-order")) ||
-                !["miter", "round", "bevel"].includes(style.strokeLinejoin)) unsupported();
+                !["", "none"].includes(read("vector-effect")) ||
+                !["", "normal"].includes(read("paint-order")) ||
+                !["miter", "round", "bevel"].includes(read("stroke-linejoin"))) unsupported();
         }
         const copy = entry(parent, tag);
-        copy.setAttribute("transform", `matrix(${matrix.join(" ")})`);
+        matrixAttribute(copy, matrix);
         copy.setAttribute("fill", fill);
         if (stroke !== "none") {
             copy.setAttribute("stroke", stroke);
-            for (const key of svgStrokeKeys) copy.setAttribute(key, style.getPropertyValue(key));
+            for (const key of svgStrokeKeys) {
+                copy.setAttribute(key, reference ? instanceStroke(key, read(key), size) : read(key));
+            }
         }
-        for (const key of ["fill-opacity", "fill-rule", "opacity"]) {
-            copy.setAttribute(key, style.getPropertyValue(key));
+        if (clipPaint) {
+            copy.setAttribute("fill-rule", read("clip-rule"));
+        } else {
+            for (const key of ["fill-opacity", "fill-rule", "opacity"]) copy.setAttribute(key, read(key));
         }
         for (const key of keys) {
-            const css = style.getPropertyValue(key);
+            const css = read(key);
             if ((key === "rx" || key === "ry") && tag === "rect" &&
                 !el.hasAttribute(key) && (!css || css === "auto")) continue;
-            const value = css.endsWith("px") ? parseFloat(css) : el[key]?.animVal?.value;
+            const horizontal = /^(?:[cx]*x[12]?|width|rx)$/.test(key);
+            const basis = key === "r" ? Math.hypot(size.w, size.h) / Math.SQRT2 : horizontal ? size.w : size.h;
+            const value = reference ? svgRefLength(css || el.getAttribute(key), basis, 0, unsupported) :
+                css.endsWith("px") ? parseFloat(css) : el[key]?.animVal?.value;
             if (!Number.isFinite(value)) unsupported();
             copy.setAttribute(key, value);
         }
         if (tag === "path") {
-            const d = /^path\("([^"\\]+)"\)$/.exec(style.getPropertyValue("d"))?.[1] || el.getAttribute("d");
+            const d = /^path\("([^"\\]+)"\)$/.exec(read("d"))?.[1] || el.getAttribute("d");
             if (!d) unsupported();
             copy.setAttribute("d", d);
         } else if (tag === "polyline" || tag === "polygon") {
@@ -179,16 +215,153 @@ function captureInlineSvg(root, computed, box) {
             copy.setAttribute("points", points);
         }
     };
-    flag(root, computed);
-    for (const child of root.children) walk(child, svg, 0);
+    const effectOf = (el, style) => {
+        const raw = key => style.getPropertyValue(key) || el.getAttribute(key) || "none";
+        const clip = raw("clip-path");
+        const mask = raw("mask-image") === "none" ? raw("mask") : raw("mask-image");
+        if (clip === "none" && mask === "none") return null;
+        if (clip !== "none" && mask !== "none") unsupported();
+        const clipping = clip !== "none";
+        const target = svgReferenceTarget(el, localSvgPaintReference(clipping ? clip : mask, el));
+        if (!target || target.localName !== (clipping ? "clipPath" : "mask") ||
+            target.getAnimations?.({subtree: true}).some(a => a.playState !== "idle")) unsupported();
+        if (clipping) return {target, mode: "clip"};
+        const defaults = {"mask-position": ["0% 0%", "0px 0px"], "mask-size": ["auto", "auto auto"],
+            "mask-repeat": ["repeat"], "mask-origin": ["border-box"], "mask-clip": ["border-box"],
+            "mask-composite": ["add"]};
+        if (Object.entries(defaults).some(([key, allowed]) => {
+            const value = style.getPropertyValue(key);
+            return value && !allowed.includes(value);
+        })) unsupported();
+        const mode = raw("mask-mode");
+        const resolved = ["none", "match-source"].includes(mode) ?
+            getComputedStyle(target).getPropertyValue("mask-type") || "luminance" : mode;
+        if (!["alpha", "luminance"].includes(resolved)) unsupported();
+        return {target, mode: resolved};
+    };
+    const effectScope = (el, parent, effect, matrix, depth) => {
+        if (!effect) return parent;
+        const {target, mode} = effect;
+        const bbox = el.getBBox();
+        const {x, y, width: w, height: h} = bbox;
+        if (![x, y, w, h].every(Number.isFinite)) unsupported();
+        const objectBox = new DOMMatrix().translate(x, y).scale(w, h);
+        const modeUnits = target.getAttribute(mode === "clip" ? "clipPathUnits" : "maskContentUnits") || "userSpaceOnUse";
+        if (!["userSpaceOnUse", "objectBoundingBox"].includes(modeUnits)) unsupported();
+        const contentMatrix = modeUnits === "objectBoundingBox" ? matrix.multiply(objectBox) : matrix;
+        const size = modeUnits === "objectBoundingBox" ? {w: 1, h: 1} : userSize;
+        const slots = scope(parent, mode);
+        let stencil = slots.stencil;
+        if (mode !== "clip") {
+            const units = target.getAttribute("maskUnits") || "objectBoundingBox";
+            if (!["userSpaceOnUse", "objectBoundingBox"].includes(units)) unsupported();
+            const fromBox = units === "objectBoundingBox";
+            if ((fromBox || modeUnits === "objectBoundingBox") && (w <= 0 || h <= 0)) unsupported();
+            const basis = fromBox ? {w: 1, h: 1} : userSize;
+            const length = (key, axis, fallback) => svgRefLength(target.getAttribute(key) || fallback, basis[axis], 0, unsupported);
+            const rect = {x: length("x", "w", "-10%"), y: length("y", "h", "-10%"),
+                w: length("width", "w", "120%"), h: length("height", "h", "120%")};
+            if (rect.w <= 0 || rect.h <= 0) unsupported();
+            stencil = clipRegion(stencil, rect, fromBox ? matrix.multiply(objectBox) : matrix);
+        } else if (modeUnits === "objectBoundingBox" && (w <= 0 || h <= 0)) unsupported();
+        const style = getComputedStyle(target);
+        flag(target, style, false);
+        if (mode === "luminance" && !["", "auto", "srgb"].includes(
+            style.getPropertyValue("color-interpolation").toLowerCase())) unsupported();
+        const world = contentMatrix.multiply(svgReferenceTransform(target, style, unsupported));
+        for (const child of target.children) walkRef(child, stencil, world, size, depth + 1, null, mode === "clip");
+        return slots.ink;
+    };
+    const skip = tag => ["title", "desc", "metadata", "style", "defs", "symbol", "linearGradient", "radialGradient"].includes(tag);
+    const validate = (el, depth) => {
+        if (++visited > 2048 || depth > 32 || el.namespaceURI !== svgNamespace) unsupported();
+    };
+    const expandUse = (el, parent, matrix, size, depth, style, clipPaint) => {
+        const target = svgReferenceTarget(el, localSvgReference(
+            el.getAttribute("href") ?? el.getAttributeNS(svgRefXlink, "href"), el));
+        if (!target || activeUses.has(target) || !["g", "svg", "symbol", "use", ...Object.keys(svgLengths)].includes(target.localName) ||
+            activeUses.size >= 12 || el.children.length) unsupported();
+        activeUses.add(target);
+        try {
+            const styleOfTarget = svgInstanceStyle(target, style, unsupported);
+            let destination = clipPaint ? parent : group(parent, style);
+            if (["svg", "symbol"].includes(target.localName)) {
+                validate(target, depth + 1);
+                const projected = svgUseViewport(target, style, styleOfTarget, size, unsupported);
+                if (projected.box.w <= 0 || projected.box.h <= 0 || styleOfTarget.getPropertyValue("display") === "none") return;
+                flag(target, styleOfTarget, false);
+                const world = matrix.multiply(svgReferenceTransform(target, styleOfTarget, unsupported));
+                if (styleOfTarget.getPropertyValue("overflow") !== "visible") {
+                    destination = clipRegion(destination, projected.box, world);
+                }
+                if (!clipPaint) destination = group(destination, styleOfTarget);
+                for (const child of target.children) walkRef(child, destination, world.multiply(projected.viewport),
+                    projected.size, depth + 2, styleOfTarget, clipPaint);
+            } else {
+                walkRef(target, destination, matrix, size, depth + 1, style, clipPaint, styleOfTarget);
+            }
+        } finally { activeUses.delete(target); }
+    };
+    const walkRef = (el, parent, world, size, depth, inherited, clipPaint, resolved) => {
+        validate(el, depth);
+        const tag = el.localName;
+        if (skip(tag)) return;
+        const style = resolved || (inherited ? svgInstanceStyle(el, inherited, unsupported) : getComputedStyle(el));
+        if (style.getPropertyValue("display") === "none") return;
+        flag(el, style, false);
+        let matrix = world.multiply(svgReferenceTransform(el, style, unsupported));
+        if (tag === "use") {
+            matrix = matrix.translate(...svgUseLocation(style, size, unsupported));
+            expandUse(el, parent, matrix, size, depth, style, clipPaint);
+        } else if (tag === "g" && !clipPaint) {
+            const dest = group(parent, style);
+            for (const child of el.children) walkRef(child, dest, matrix, size, depth + 1, inherited ? style : null, false);
+        } else emit(el, parent, style, matrix, true, clipPaint, size);
+    };
+    const walk = (el, parent, depth) => {
+        validate(el, depth);
+        const tag = el.localName;
+        if (skip(tag)) return;
+        const style = getComputedStyle(el);
+        if (style.display === "none") return;
+        flag(el, style, true);
+        const effect = effectOf(el, style);
+        // WebKit's use CTM omits the SVG-specific x/y translation.
+        if (tag === "use") {
+            // The used box already includes x/y. Effects on the instance
+            // host need a separate coordinate space from its copied artwork.
+            if (effect) unsupported();
+            const matrix = localMatrix(el).translate(...svgUseLocation(style, userSize, unsupported));
+            expandUse(el, parent, matrix, userSize, depth, style, false);
+        } else if (tag === "g") {
+            const destination = effect ? effectScope(el, parent, effect, localMatrix(el), depth) : parent;
+            const transformed = group(destination, style);
+            for (const child of el.children) walk(child, transformed, depth + 1);
+        } else {
+            const matrix = localMatrix(el);
+            emit(el, effectScope(el, parent, effect, matrix, depth), style, matrix, false, false, userSize);
+        }
+    };
+    flag(root, computed, true);
+    const output = effectScope(root, svg, effectOf(root, computed), new DOMMatrix(), 0);
+    for (const child of root.children) walk(child, output, 0);
+    // If either lane has no geometry (for example a hidden clip's only
+    // shape), use the browser's paint rather than sending a broken scope.
+    const hasGeometry = node => Object.hasOwn(svgLengths, node.localName) ||
+        Array.from(node.children).some(hasGeometry);
+    for (const container of svg.querySelectorAll("[data-op-svg-mask]")) {
+        if (!Array.from(container.children).every(hasGeometry)) unsupported();
+    }
+    const defs = usedGradients.size ? entry(svg, "defs") : null;
     for (const id of usedGradients) {
         let next = id, depth = 0;
         while (next) {
+            if (!gradients.has(next)) copyGradient(svgReferenceTarget(root, next), defs);
             const gradient = gradients.get(next);
             if (!gradient || ++depth > 16) unsupported();
             const href = gradient.getAttribute("href");
             if (!href && !gradient.children.length) unsupported();
-            next = href && idReference(href);
+            next = href && href.slice(1);
         }
     }
     const markup = new XMLSerializer().serializeToString(svg);

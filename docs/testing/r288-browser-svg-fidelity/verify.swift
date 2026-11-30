@@ -43,7 +43,7 @@ private func script(picked: Bool, allowRefetch: Bool) throws -> String {
         value.replacingOccurrences(of: "{{", with: "{").replacingOccurrences(of: "}}", with: "}")
     }
     let rootStatement = picked ? "const root = \(root); if (!root?.isConnected) return null;" : "const root = null;"
-    let svg = try source("\(host)/capture_svg.js")
+    let svg = try source("\(host)/capture_svg_refs.js") + "\n" + source("\(host)/capture_svg.js")
     let backdrop = try source("\(host)/capture_backdrop.js")
     let marker = "  var target = requestedRoot || document.body;"
     try check(body.contains(marker), "Production SVG capture marker changed")
@@ -70,7 +70,7 @@ private final class Harness: NSObject, WKNavigationDelegate {
     override init() {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
-        let bounds = NSRect(x: 0, y: 0, width: 660, height: 620)
+        let bounds = NSRect(x: 0, y: 0, width: 660, height: 780)
         view = WKWebView(frame: bounds, configuration: config)
         window = NSWindow(contentRect: bounds, styleMask: .borderless, backing: .buffered, defer: false)
         super.init()
@@ -234,6 +234,8 @@ private final class Harness: NSObject, WKNavigationDelegate {
                     gradient:shape('#gradientArt','rect[fill]'), symbol:shape('#symbolArt','use'),
                     mask:shape('#maskArt','g'), external:shape('#externalArt'),
                     animated:shape('#animatedArt','circle'), cssfill:shape('#cssArt','path'),
+                    localref:shape('#localrefArt','use'), clip:shape('#clipArt','rect'),
+                    alpha:shape('#alphaArt','rect'), styledref:shape('#styledrefArt','use'),
                     runningAnimation:!!document.querySelector('#animatedArt animate'),
                     liveText:document.querySelector('#state').textContent,
                 });

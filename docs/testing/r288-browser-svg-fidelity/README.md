@@ -36,9 +36,10 @@ This does not verify every site, the native toolbar's progress timing, or
 the Web sidebar. Crop fallback can include its backdrop and does not preserve
 animation or editable mask/symbol internals. The real RainLib page is a separate
 acceptance case for full-page coverage, text flow, and a shader background.
-The replay follows current code, so after linked SVG promotion the external
-SVG also becomes a rectangle and ellipse. The checked-in R288 receipt and
-example remain evidence of the original milestone.
+The replay follows current code. Linked SVG art becomes a rectangle and
+ellipse, and tested local references, clips, and masks are editable in
+[R292](../r292-browser-svg-reference/README.md). The checked-in R288 receipt
+and example remain evidence of the original milestone.
 
 ## Replay
 

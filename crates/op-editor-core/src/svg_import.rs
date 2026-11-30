@@ -7,9 +7,11 @@
 //! fixed viewport frame. Generated SVGs and MCP inserts keep the group and anchor.
 //!
 //! This is a bounded vector importer, not an SVG browser. External assets,
-//! code, animation, filters, and local clip-path references are not executed.
+//! code, animation and filters are not executed. Only the normalized live
+//! Browser path can carry its measured mask geometry into editable layers.
 
 mod affine;
+mod captured_mask;
 mod gradients;
 mod lexer;
 mod nodes;
@@ -107,6 +109,13 @@ pub enum SvgLinearPlacement {
     PenEndpoints,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SvgLayout {
+    Group,
+    File,
+    Browser,
+}
+
 impl EditorState {
     /// Parse `svg` and insert the resulting nodes onto the active page,
     /// translated by `offset` doc-px. Returns the count of nodes
@@ -188,15 +197,18 @@ impl EditorState {
         group_name: Option<&str>,
         placement: SvgLinearPlacement,
     ) -> Result<usize, IdAllocError> {
-        let file_layout = group_name.is_some();
-        let local = if file_layout { (0.0, 0.0) } else { offset };
+        let (layout, local) = if group_name.is_some() {
+            (SvgLayout::File, (0.0, 0.0))
+        } else {
+            (SvgLayout::Group, offset)
+        };
         let mut taken = self.collect_node_ids();
         let Some(scene) = project_svg(
             svg,
             local,
             Some(SVG_MAX_DIM),
             placement,
-            file_layout,
+            layout,
             allocator,
             &mut taken,
         )?
@@ -211,7 +223,7 @@ impl EditorState {
         };
         set_opacity(&mut node, scene.opacity);
         let pre = self.snapshot_for_history();
-        if file_layout {
+        if layout == SvgLayout::File {
             // File drops follow the canvas creation order and must not land
             // underneath a pre-existing, opaque board.
             self.active_children_mut().insert(0, node);
@@ -235,7 +247,7 @@ fn project_svg(
     local: (f64, f64),
     viewport_limit: Option<f64>,
     placement: SvgLinearPlacement,
-    file_layout: bool,
+    layout: SvgLayout,
     allocator: &mut dyn IdAllocator,
     taken: &mut std::collections::HashSet<NodeId>,
 ) -> Result<Option<ProjectedSvg>, IdAllocError> {
@@ -260,18 +272,21 @@ fn project_svg(
     let world = origin * root * origin.inverse() * view.world;
     let mut builder = Builder {
         user_size: view.user_size,
-        file_layout,
+        layout,
         placement,
         gradients: gradients::Gradients::from_tree(&tree, placement),
         allocator,
         taken,
+        invalid_capture: false,
     };
     let children = builder.siblings(&tree, &style, world)?;
-    Ok((!children.is_empty()).then_some(ProjectedSvg {
-        children,
-        size: view.frame_size,
-        opacity: opacity(&root_attrs, "opacity"),
-    }))
+    Ok(
+        (!children.is_empty() && !builder.invalid_capture).then_some(ProjectedSvg {
+            children,
+            size: view.frame_size,
+            opacity: opacity(&root_attrs, "opacity"),
+        }),
+    )
 }
 
 /// Project a bounded, normalized SVG captured from a browser's live DOM. The
@@ -288,7 +303,7 @@ pub fn captured_svg_frame(svg: &str, clip: bool) -> Option<PenNode> {
         (0.0, 0.0),
         None,
         SvgLinearPlacement::SvgAppearance,
-        true,
+        SvgLayout::Browser,
         &mut allocator,
         &mut taken,
     )

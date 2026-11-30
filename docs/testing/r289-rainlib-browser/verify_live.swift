@@ -42,7 +42,7 @@ private func script(picked: Bool, allowRefetch: Bool, sweep: Bool = true) throws
         value.replacingOccurrences(of: "{{", with: "{").replacingOccurrences(of: "}}", with: "}")
     }
     let rootStatement = picked ? "const root = \(root); if (!root?.isConnected) return null;" : "const root = null;"
-    let svg = try source("\(host)/capture_svg.js")
+    let svg = try source("\(host)/capture_svg_refs.js") + "\n" + source("\(host)/capture_svg.js")
     let backdrop = try source("\(host)/capture_backdrop.js")
     let marker = "  var target = requestedRoot || document.body;"
     try check(body.contains(marker), "Production SVG capture marker changed")

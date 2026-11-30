@@ -10,11 +10,12 @@ use super::*;
 
 pub(super) struct Builder<'a> {
     pub user_size: DVec2,
-    pub file_layout: bool,
+    pub layout: SvgLayout,
     pub placement: SvgLinearPlacement,
     pub gradients: super::gradients::Gradients<'a>,
     pub allocator: &'a mut dyn IdAllocator,
     pub taken: &'a mut std::collections::HashSet<NodeId>,
+    pub invalid_capture: bool,
 }
 
 impl Builder<'_> {
@@ -29,7 +30,16 @@ impl Builder<'_> {
             let Some((style, world)) = context(el, style, world) else {
                 continue;
             };
-            if self.file_layout && el.tag == "g" && opacity(&el.attrs, "opacity").is_none() {
+            if self.layout == SvgLayout::Browser && el.attr("data-op-svg-mask").is_some() {
+                if let Some(node) = self.captured_mask(el, &style, world)? {
+                    nodes.push(node);
+                } else {
+                    self.invalid_capture = true;
+                }
+            } else if self.layout != SvgLayout::Group
+                && el.tag == "g"
+                && opacity(&el.attrs, "opacity").is_none()
+            {
                 // Pen's file import bakes geometry-only SVG groups into the
                 // frame's layer list. Preserve compositing isolation when a
                 // group has its own opacity.

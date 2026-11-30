@@ -2,7 +2,15 @@
 <style>
 *{box-sizing:border-box}body{margin:0;padding:20px;background:#edf2f7;font:16px system-ui,sans-serif;color:#18253c}
 main{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:620px}header{width:620px;margin-bottom:14px}h1{font-size:22px;margin:0 0 4px}p{margin:0}section{background:#fff;border:1px solid #c4cbd7;border-radius:8px;padding:10px;height:145px;overflow:hidden}section p{font-size:13px;margin-bottom:8px;line-height:18px}svg,img{display:block;width:116px;height:82px;background:transparent;color:#941760}
+.paint-by-rule{fill:#228866}
 </style></head><body>
+<svg id="sprite" xmlns:xlink="http://www.w3.org/1999/xlink" style="position:absolute;width:0;height:0;overflow:hidden" color="#e41e26">
+  <defs>
+    <symbol id="dye" viewBox="5 10 20 20"><path d="M5 10h20v20H5z" fill="currentColor" stroke="currentColor" stroke-width="10%"/></symbol>
+    <g id="pair" transform="translate(2 3)"><use xlink:href="#dye" x="6" y="9" width="20" height="20"/><path d="M30 9h16v20H30z" fill="url(#flagTint)"/></g>
+    <linearGradient id="flagTint"><stop stop-color="#eaa84b"/><stop offset="1" stop-color="#c33c2e"/></linearGradient>
+  </defs>
+</svg>
 <header><h1>SVG fidelity samples</h1><p id="state">Same live page. Each card has one artwork.</p></header>
 <main id="picked">
 <section id="flat"><p>Flat colors</p><svg id="flatArt" viewBox="0 0 116 82"><rect x="8" y="14" width="86" height="50" fill="#1463c7"/><circle cx="80" cy="40" r="21" fill="#f49527"/></svg></section>
@@ -13,4 +21,8 @@ main{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:6
 <section id="external"><p>External SVG img</p><img id="externalArt" src="/sign.svg" alt="External icon"></section>
 <section id="animated"><p>Animated SVG</p><svg id="animatedArt" viewBox="0 0 116 82"><circle cx="24" cy="41" r="13" fill="#14734c"><animate attributeName="cx" values="24;90;24" dur="2s" repeatCount="indefinite"/></circle></svg></section>
 <section id="cssfill"><p>Inherited CSS fill</p><svg id="cssArt" viewBox="0 0 116 82" fill="currentColor"><path d="M10 20h95v40H10z"/></svg></section>
+<section id="localref"><p>Nested local reference</p><svg id="localrefArt" viewBox="0 0 116 82"><use href="#pair" x="13" y="8" transform="scale(1.25)" style="color:#2b65b0"/><use href="#dye" x="69" y="40" width="27" height="27" style="color:#b32d65"/></svg></section>
+<section id="clip"><p>Object box clip</p><svg id="clipArt" viewBox="0 0 116 82"><defs><clipPath id="ring" clipPathUnits="objectBoundingBox"><path d="M0 0H1V1H0z M.35 .25h.3v.5h-.3z" clip-rule="evenodd"/></clipPath></defs><rect x="12" y="10" width="92" height="62" fill="#3683a0" clip-path="url(#ring)"/></svg></section>
+<section id="alpha"><p>Alpha mask and region</p><svg id="alphaArt" viewBox="0 0 116 82"><defs><mask id="alphaMask" maskUnits="userSpaceOnUse" maskContentUnits="objectBoundingBox" x="24" y="0" width="58" height="82" style="mask-type:alpha"><rect width="1" height="1" fill="black" opacity=".5"/></mask></defs><rect x="12" y="10" width="92" height="62" fill="#1959a5" mask="url(#alphaMask)"/></svg></section>
+<section id="styledref"><p>Stylesheet paint</p><svg id="styledrefArt" viewBox="0 0 116 82"><defs><path id="ruleShape" class="paint-by-rule" d="M8 8h75v57H8z"/></defs><use href="#ruleShape" x="14" y="8"/></svg></section>
 </main><script>document.querySelector('#state').textContent='Live witness updated at runtime';</script></body></html>
