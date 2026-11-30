@@ -30,12 +30,12 @@ use web_sys::{Document, Element, HtmlElement};
 use crate::ime_input::{SEARCH_COMPOSITION_ATTR, SEARCH_VALUE_ATTR};
 use op_editor_ui::accessibility_regions::{
     composer_context_a11y as context, composer_model_a11y as model, is_ascii_motion_focus,
-    is_ascii_motion_text_focus, is_effect_inspector_focus, is_file_menu_id,
-    is_gradient_picker_control, is_pinned_chat_header_control, is_rail_menu_root,
+    is_ascii_motion_text_focus, is_chat_mention_suggestion, is_effect_inspector_focus,
+    is_file_menu_id, is_gradient_picker_control, is_pinned_chat_header_control, is_rail_menu_root,
     is_team_roster_control, is_zoom_menu_id, left_assets_a11y_ids as assets,
     pinned_composer_footer_focus, scale_a11y_ids as scale, slides_a11y_ids as slides,
-    DASHBOARD_DIALOG_ID, DASHBOARD_TRIGGER_ID, EDITOR_NAV_INPUT_ID, EDITOR_NAV_PANEL_ID,
-    FILE_MENU_ID, FILE_MENU_TRIGGER_ID, GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID,
+    AI_CHAT_WIDGET_ID, DASHBOARD_DIALOG_ID, DASHBOARD_TRIGGER_ID, EDITOR_NAV_INPUT_ID,
+    EDITOR_NAV_PANEL_ID, FILE_MENU_ID, FILE_MENU_TRIGGER_ID, GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID,
     MOVE_TOOLS_TRIGGER_ID, RUN_SETTINGS_DIALOG_ID, RUN_SETTINGS_SEARCH_ID, ZOOM_MENU_ID,
     ZOOM_TRIGGER_ID,
 };
@@ -476,7 +476,7 @@ impl A11yDomMirror {
         ) || Self::node_id_for_target(el.as_ref()).is_some_and(|id| {
             (model::owns_id(id.0) && !model::sequential_focus(id.0))
                 || (context::owns_id(id.0) && node.role() == Role::Menu)
-                || op_editor_ui::accessibility_regions::is_chat_mention_suggestion(id.0)
+                || is_chat_mention_suggestion(id.0)
         }) {
             let _ = el.set_attribute("tabindex", "-1");
         }
@@ -551,6 +551,8 @@ impl A11yDomMirror {
         }
         if Self::node_id_for_target(el.as_ref()).is_some_and(|id| {
             is_team_roster_control(id.0)
+                || id.0 == AI_CHAT_WIDGET_ID
+                || is_chat_mention_suggestion(id.0)
                 || model::owns_id(id.0)
                 || context::owns_id(id.0)
                 || assets::owns_focus(id.0) && !asset_search
@@ -560,6 +562,16 @@ impl A11yDomMirror {
                 let _ = el.set_attribute("aria-description", description);
             } else {
                 let _ = el.remove_attribute("aria-description");
+            }
+        }
+        if node.role() == Role::ListBox
+            && Self::node_id_for_target(el.as_ref())
+                .is_some_and(|id| is_chat_mention_suggestion(id.0))
+        {
+            if let Some(active) = node.active_descendant() {
+                let _ = el.set_attribute("aria-activedescendant", &mirror_dom_id(active));
+            } else {
+                let _ = el.remove_attribute("aria-activedescendant");
             }
         }
         let label = if editor_search || stroke_edge || property_input || asset_search {
@@ -719,6 +731,8 @@ fn tree_signature(tree: &TreeUpdate) -> u64 {
         }
         if is_editor_navigation_node(id.0)
             || is_team_roster_control(id.0)
+            || id.0 == AI_CHAT_WIDGET_ID
+            || is_chat_mention_suggestion(id.0)
             || model::owns_id(id.0)
             || is_effect_inspector_focus(id.0)
             || assets::owns_focus(id.0)

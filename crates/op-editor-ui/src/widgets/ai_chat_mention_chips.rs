@@ -1,12 +1,12 @@
-//! A compact, separate row for the next turn's skill and font references.
+//! Legacy skill/font strip and the shared thumbnail-free chip painter.
 
 use super::ai_chat_panel_controls::{attachment_chip_rects, draw_label, ATTACHMENT_ROW_HEIGHT};
 use super::icons::{draw_icon, Icon};
 use super::{AIChatHit, AIChatPlaceholder, PaintCx};
-use crate::{Point2D, Rect};
+use crate::{theme::Theme, Point2D, Rect};
 
 impl AIChatPlaceholder<'_> {
-    /// Total height of the optional file and skill/font strips.
+    /// Total height of the legacy file and skill/font strips.
     pub(crate) fn attachment_row_h(&self) -> f32 {
         self.mention_row_h()
             + if self.state.pending_attachments.is_empty() {
@@ -18,7 +18,7 @@ impl AIChatPlaceholder<'_> {
 
     pub(super) fn mention_row_bounds(&self, rect: Rect) -> Option<Rect> {
         let h = self.mention_row_h();
-        if h == 0.0 || (self.is_minimized_panel() && !self.composer_only) {
+        if self.editor_column || h == 0.0 || (self.is_minimized_panel() && !self.composer_only) {
             return None;
         }
         if self.floating_draft() {
@@ -51,7 +51,7 @@ impl AIChatPlaceholder<'_> {
             rows.size.x,
             ATTACHMENT_ROW_HEIGHT,
         );
-        let count = if self.is_minimized_panel() && !self.composer_only {
+        let count = if self.editor_column || (self.is_minimized_panel() && !self.composer_only) {
             0
         } else {
             self.state.pending_attachments.len()
@@ -108,33 +108,40 @@ impl AIChatPlaceholder<'_> {
     }
 
     pub(super) fn paint_mention_chips(&self, cx: &mut PaintCx<'_>, row: Rect) {
-        let theme = &self.theme;
         for (rect, _, name) in self.mention_chips(row) {
-            cx.backend.fill_round_rect(rect, 6.0, theme.muted);
-            cx.backend.stroke_round_rect(rect, 6.0, theme.border, 1.0);
-            let cy = rect.origin.y + rect.size.y * 0.5;
-            let name = super::ai_chat_panel_footer::fit_footer_label(
-                cx.backend,
-                &name,
-                11.0,
-                (rect.size.x - 26.0).max(0.0),
-            );
-            draw_label(
-                cx,
-                &name,
-                11.0,
-                theme.foreground,
-                rect.origin.x + 7.0,
-                cy + 4.0,
-            );
-            draw_icon(
-                cx.backend,
-                Icon::Close,
-                Point2D::new(rect.origin.x + rect.size.x - 16.0, cy - 6.0),
-                12.0,
-                theme.muted_foreground,
-                1.4,
-            );
+            paint_context_chip(cx, &self.theme, rect, &name);
         }
+    }
+}
+
+pub(super) fn paint_context_chip(cx: &mut PaintCx<'_>, theme: &Theme, rect: Rect, name: &str) {
+    cx.backend.fill_round_rect(rect, 6.0, theme.muted);
+    cx.backend.stroke_round_rect(rect, 6.0, theme.border, 1.0);
+    let cy = rect.origin.y + rect.size.y * 0.5;
+    let name = super::ai_chat_panel_footer::fit_footer_label(
+        cx.backend,
+        name,
+        11.0,
+        (rect.size.x - 26.0).max(0.0),
+    );
+    if !name.is_empty() {
+        draw_label(
+            cx,
+            &name,
+            11.0,
+            theme.foreground,
+            rect.origin.x + 7.0,
+            cy + 4.0,
+        );
+    }
+    if rect.size.x >= 16.0 {
+        draw_icon(
+            cx.backend,
+            Icon::Close,
+            Point2D::new(rect.origin.x + rect.size.x - 16.0, cy - 6.0),
+            12.0,
+            theme.muted_foreground,
+            1.4,
+        );
     }
 }

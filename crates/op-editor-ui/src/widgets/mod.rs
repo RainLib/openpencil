@@ -379,6 +379,7 @@ mod ai_chat_panel_hit;
 mod ai_chat_panel_minimized;
 pub mod ai_chat_panel_paint;
 pub(crate) mod ai_chat_pinned_composer;
+mod ai_chat_pinned_context;
 pub mod ai_chat_run_settings;
 pub mod ai_chat_style_card;
 pub(crate) mod ai_chat_style_receipt;

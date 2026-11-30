@@ -513,7 +513,8 @@ impl<'a> AIChatPlaceholder<'a> {
             + self.chip_row_h()
             + self.input_area_height_for_width(panel_w, panel_h)
             + INPUT_TOOLBAR_HEIGHT
-            + self.attachment_row_h()
+            + self.pre_draft_context_h(panel_w)
+            + self.post_draft_context_h()
     }
 
     pub(crate) fn input_area_height_for_rect(&self, rect: Rect) -> f32 {
@@ -604,7 +605,8 @@ impl<'a> AIChatPlaceholder<'a> {
         let toolbar_top = input_rect.origin.y
             + self.chip_row_h()
             + self.input_area_height_for_rect(rect)
-            + self.attachment_row_h();
+            + self.pre_draft_context_h(rect.size.x)
+            + self.post_draft_context_h();
         let bottom = toolbar_top - 4.0;
         let card = Rect {
             origin: Point2D::new(rect.origin.x + PAD, bottom - height),
@@ -702,7 +704,7 @@ impl<'a> AIChatPlaceholder<'a> {
         self.composer_text_rect(Rect {
             origin: Point2D::new(
                 input_block.origin.x,
-                input_block.origin.y + self.chip_row_h(),
+                input_block.origin.y + self.chip_row_h() + self.pre_draft_context_h(rect.size.x),
             ),
             size: Point2D::new(input_block.size.x, self.input_area_height_for_rect(rect)),
         })

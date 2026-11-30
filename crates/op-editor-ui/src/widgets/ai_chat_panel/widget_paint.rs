@@ -335,6 +335,7 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
         // Above everything else in the input block: the chips describe the
         // next turn and what it is aimed at, not the turn's content.
         crate::widgets::ai_chat_chip_row::paint_chip_row(cx, &self.theme, self, rows_rect);
+        self.paint_pinned_context(cx, rect);
         let input_rect = self.input_text_rect(rect);
         let input_area_h = input_rect.size.y;
 
@@ -366,10 +367,13 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
             }
         }
 
-        // Staged-attachment strip — between the textarea and the
-        // controls row, present only when attachments are staged.
-        let attach_h = self.attachment_row_h();
-        let file_row_h = attach_h - self.mention_row_h();
+        // Legacy docks keep their staged attachments below the draft.
+        let attach_h = self.post_draft_context_h();
+        let file_row_h = if self.editor_column {
+            0.0
+        } else {
+            attach_h - self.mention_row_h()
+        };
         if file_row_h > 0.0 {
             let attach_rect = Rect {
                 origin: Point2D::new(
@@ -378,7 +382,7 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
                 ),
                 size: Point2D::new(input_block_rect.size.x, file_row_h),
             };
-            paint_attachment_row(cx, &self.theme, attach_rect, self.state, self.editor_column);
+            paint_attachment_row(cx, &self.theme, attach_rect, self.state, false);
         }
         if let Some(row) = self.mention_row_bounds(rect) {
             self.paint_mention_chips(cx, row);
@@ -515,6 +519,11 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
     fn access_node(&self) -> accesskit::Node {
         let mut node = accesskit::Node::new(accesskit::Role::Group);
         node.set_label(op_i18n::translate(self.locale, "a11y.aiChat"));
+        if self.state.input.effective_text().is_empty() {
+            if let Some([hint, ..]) = pinned::empty_draft_hint(self) {
+                node.set_description(hint);
+            }
+        }
         node
     }
 }

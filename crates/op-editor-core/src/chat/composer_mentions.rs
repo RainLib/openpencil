@@ -48,12 +48,33 @@ pub struct ChatDocumentFile {
     pub name: String,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ChatProjectFile {
+    /// Identity assigned by the Desktop host, never resolved as a path by a widget.
+    pub id: u32,
+    pub name: String,
+    /// Display and filter metadata only, relative to the granted project folder.
+    pub relative_path: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ChatProjectFiles {
+    NeedsSavedDesign,
+    Loading,
+    Unavailable,
+    Ready {
+        files: Arc<Vec<ChatProjectFile>>,
+        limited: bool,
+    },
+}
+
 /// Host-supplied metadata, shared across chat tabs without hoisting skill
-/// text or filesystem paths into the editor. `None` means unavailable.
+/// text or absolute paths into the editor. `None` means unavailable.
 #[derive(Clone, Debug, Default)]
 pub struct ChatMentionSources {
     pub attach_file: bool,
     pub documents: Option<Arc<Vec<ChatDocumentFile>>>,
+    pub project_files: Option<ChatProjectFiles>,
     pub bundled_skills: Option<Arc<Vec<BundledChatSkill>>>,
     pub installed_skills: Option<Arc<Vec<InstalledChatSkill>>>,
 }
@@ -86,6 +107,8 @@ pub enum MentionChoice {
     Skill(ChatSkillRef),
     FileChooser,
     DocumentFile(u32),
+    ProjectFile(u32),
+    ProjectFolderChooser,
     Font(String),
 }
 
@@ -154,7 +177,12 @@ impl ChatState {
         }
         let token = self.input.text().get(menu.start..self.input_caret())?;
         let q = token.strip_prefix(menu.kind.marker())?;
-        if q.contains(['\n', '\r', '@', '/']) || q.len() > 120 {
+        if q.contains(['\n', '\r', '@'])
+            || match menu.kind {
+                MentionKind::Skill => q.contains('/') || q.len() > 120,
+                MentionKind::Context => q.len() > 320,
+            }
+        {
             return None;
         }
         Some((menu, q))
@@ -162,6 +190,15 @@ impl ChatState {
 
     pub fn close_mention_menu(&mut self) -> bool {
         self.mention_menu.take().is_some()
+    }
+
+    /// Native indexing can stay in flight while the suggestion popup is
+    /// temporarily hidden by IME preedit.
+    pub fn context_mention_open(&self) -> bool {
+        self.focused
+            && self
+                .mention_menu
+                .is_some_and(|menu| menu.kind == MentionKind::Context)
     }
 
     pub fn set_mention_highlight(&mut self, active: usize, first_visible: usize) {
@@ -185,6 +222,15 @@ impl ChatState {
             }
             MentionChoice::DocumentFile(id) if menu.kind == MentionKind::Context => {
                 self.pending_chat_document_file = Some(id);
+            }
+            MentionChoice::ProjectFile(id) if menu.kind == MentionKind::Context => {
+                self.pending_chat_project_file = Some(id);
+            }
+            MentionChoice::ProjectFolderChooser if menu.kind == MentionKind::Context => {
+                self.pending_chat_project_folder_pick = true;
+                // A folder grant is not an attachment. Keep the query and caret
+                // in place while the host refreshes the available results.
+                return true;
             }
             MentionChoice::Font(family) if menu.kind == MentionKind::Context => {
                 if !self.draft_context.font_families.contains(&family) {

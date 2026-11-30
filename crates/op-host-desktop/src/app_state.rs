@@ -189,6 +189,7 @@ impl DesktopApp {
             shader_source_job: None,
             shader_image_job: None,
             document_tabs,
+            chat_project: Default::default(),
             save_session: save_session::SaveSession::new(),
             collab_fork_saves: Vec::new(),
             error: None,

@@ -5,6 +5,7 @@ use crate::accessibility_regions::{
     AI_CHAT_WIDGET_ID, PINNED_COMPOSER_ACTION_ID, RUN_SETTINGS_TRIGGER_ID,
 };
 use crate::widgets::{
+    ai_chat_mention_picker as mentions,
     ai_chat_model_picker::composer as model,
     ai_chat_pinned_composer as pinned, ai_chat_run_settings as run,
     composer_context_menu as context,
@@ -14,6 +15,7 @@ use crate::widgets::{
 };
 use crate::{Color, Rect};
 use accesskit::{Node, NodeId, Role, TreeUpdate};
+use op_editor_core::chat::composer_mentions::{BundledChatSkill, ChatSkillRef};
 use op_editor_core::{chat::ChatAttachment, ChatMessage, EditorState, Locale};
 
 fn tree(
@@ -27,7 +29,10 @@ fn tree(
     let mut parent = Node::new(Role::Window);
     parent.set_children([NodeId(AI_CHAT_WIDGET_ID)].to_vec());
     let mut tree = TreeUpdate {
-        nodes: vec![(root, parent)],
+        nodes: vec![
+            (root, parent),
+            (NodeId(AI_CHAT_WIDGET_ID), panel.access_node()),
+        ],
         tree: Some(accesskit::Tree::new(root)),
         tree_id: accesskit::TreeId::ROOT,
         focus: root,
@@ -35,6 +40,7 @@ fn tree(
     run::accessibility::extend(&mut tree, state, dock, (w, h), 0);
     model::extend(&mut tree, panel, state, dock, w);
     context::extend(&mut tree, panel, dock);
+    mentions::extend(&mut tree, panel, dock, h);
     pinned::input::extend(&mut tree, panel, dock);
     tree
 }
@@ -194,8 +200,9 @@ fn pinned_footer_paint_hit_and_ax_share_one_row_at_desktop_and_820() {
             } else if mode == 2 {
                 assert!(card.origin.y < top);
                 let text = panel.input_text_rect(dock);
-                let point =
-                    crate::Point2D::new(dock.origin.x + 25.0, text.origin.y + text.size.y + 12.0);
+                let chip = panel.pinned_context_chips(dock)[0].0;
+                assert!(chip.origin.y + chip.size.y < text.origin.y);
+                let point = chip.origin + chip.size * 0.5;
                 assert_eq!(
                     panel.hit_test(dock, point),
                     Some(AIChatHit::RemoveAttachment(0))
@@ -203,5 +210,151 @@ fn pinned_footer_paint_hit_and_ax_share_one_row_at_desktop_and_820() {
             }
             assert!(state.chat.pending_send.is_none());
         }
+    }
+}
+
+#[test]
+fn pinned_sources_show_a_complete_empty_hint_even_in_a_narrow_dock() {
+    let mut state = EditorState::new();
+    state.editor_ui.home.hide();
+    state.editor_ui.locale = Locale::EnUs;
+    state.editor_ui.enter_chat_tab();
+    state.editor_ui.chat_mention_sources.attach_file = true;
+    let dock = Rect::xywh(8.0, 70.0, 122.0, 730.0);
+    {
+        let panel = AIChatPlaceholder::from_editor(&state);
+        let [hint, ..] = pinned::empty_draft_hint(&panel).unwrap();
+        assert!(hint.contains('@') && !hint.contains('/'));
+    }
+    state.editor_ui.chat_mention_sources.bundled_skills =
+        Some(std::sync::Arc::new(vec![BundledChatSkill {
+            name: "synthetic".into(),
+            description: String::new(),
+        }]));
+    let panel = AIChatPlaceholder::from_editor(&state);
+    let mut paint = PanelPaintBackend::default();
+    pinned::paint_placeholder(
+        &panel,
+        &mut PaintCx {
+            backend: &mut paint,
+        },
+        panel.input_text_rect(dock),
+    );
+    assert!(paint
+        .texts
+        .iter()
+        .any(|(text, _, _, _)| text.contains('@') && text.contains('/')));
+    let accessible = panel.access_node();
+    assert!(accessible
+        .description()
+        .is_some_and(|text| text.contains('@') && text.contains('/')));
+    state.chat.set_input_text("Synthetic author text");
+    let panel = AIChatPlaceholder::from_editor(&state);
+    assert_eq!(panel.access_node().description(), None);
+}
+
+#[test]
+fn pinned_context_shares_rows_and_keeps_multibyte_caret_and_footer_anchored() {
+    let mut state = EditorState::new();
+    state.editor_ui.home.hide();
+    state.editor_ui.locale = Locale::EnUs;
+    state.editor_ui.enter_chat_tab();
+    state.editor_ui.comments.mode = true;
+    state.chat.set_input_text("Synthetic 文");
+    state.chat.focus_input_at_end(1);
+    state.chat.set_draft_preedit("字", 0, "字".len(), 2);
+    let dock = Rect::xywh(8.0, 70.0, 378.0, 730.0);
+    let before = AIChatPlaceholder::from_editor(&state);
+    let base_input = before.input_text_rect(dock);
+    let base_caret = before.input_caret_rect(dock);
+    let base_footer = pinned::footer(&before, dock).unwrap();
+    assert!(state.chat.add_attachment(ChatAttachment {
+        name: "brief.md".into(),
+        media_type: "text/markdown".into(),
+        data: b"# Synthetic".to_vec(),
+    }));
+    state.chat.draft_context.skill = Some(ChatSkillRef::Bundled("dashboard".into()));
+    state
+        .chat
+        .draft_context
+        .font_families
+        .push("Archivo".into());
+    let panel = AIChatPlaceholder::from_editor(&state);
+    let chips = panel.pinned_context_chips(dock);
+    assert_eq!(chips.len(), 3);
+    assert!(chips
+        .iter()
+        .all(|(chip, _, _)| chip.origin.y == chips[0].0.origin.y
+            && chip.origin.y + chip.size.y < base_input.origin.y));
+    assert_eq!(panel.input_text_rect(dock), base_input);
+    assert_eq!(panel.input_caret_rect(dock), base_caret);
+    let footer = pinned::footer(&panel, dock).unwrap();
+    assert_eq!(
+        [footer.add, footer.run, footer.model, footer.action],
+        [
+            base_footer.add,
+            base_footer.run,
+            base_footer.model,
+            base_footer.action
+        ]
+    );
+
+    for i in 1..4 {
+        assert!(state.chat.add_attachment(ChatAttachment {
+            name: format!("中文-Synthetic-long-filename-{i}.md"),
+            media_type: "text/plain".into(),
+            data: vec![1],
+        }));
+    }
+    state
+        .chat
+        .draft_context
+        .font_families
+        .extend(["Large fixture".into(), "Narrow fixture".into()]);
+    let panel = AIChatPlaceholder::from_editor(&state);
+    let dock = Rect::xywh(8.0, 70.0, 122.0, 730.0);
+    let tree = tree(&state, &panel, dock, 820.0, 900.0);
+    let chat_node = &tree
+        .nodes
+        .iter()
+        .find(|(id, _)| id.0 == AI_CHAT_WIDGET_ID)
+        .unwrap()
+        .1;
+    let chips = panel.pinned_context_chips(dock);
+    assert_eq!(chips.len(), 8);
+    assert_eq!(chat_node.children().len(), chips.len());
+    assert!(panel.pre_draft_context_h(dock.size.x) <= 4.0 * 28.0);
+    let input = panel.input_text_rect(dock);
+    let mut paint = PanelPaintBackend::default();
+    panel.paint(
+        &mut PaintCx {
+            backend: &mut paint,
+        },
+        dock,
+    );
+    for ((chip, hit, name), id) in chips.into_iter().zip(chat_node.children()) {
+        assert!(
+            chip.origin.x >= dock.origin.x
+                && chip.origin.x + chip.size.x <= dock.origin.x + dock.size.x
+        );
+        assert!(chip.origin.y + chip.size.y < input.origin.y);
+        assert_eq!(
+            panel.hit_test(dock, chip.origin + chip.size * 0.5),
+            Some(hit)
+        );
+        assert!(paint.round_rects.iter().any(|(rect, _, _)| *rect == chip));
+        let node = &tree.nodes.iter().find(|(node, _)| node == id).unwrap().1;
+        assert_eq!(node.label(), Some(format!("Remove {name}").as_str()));
+        let r = node.bounds().unwrap();
+        assert_eq!(
+            [r.x0, r.y0, r.x1, r.y1],
+            [
+                chip.origin.x,
+                chip.origin.y,
+                chip.origin.x + chip.size.x,
+                chip.origin.y + chip.size.y
+            ]
+            .map(f64::from)
+        );
     }
 }

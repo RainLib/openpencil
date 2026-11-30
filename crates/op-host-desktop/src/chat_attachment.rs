@@ -9,6 +9,7 @@ use std::{fs, io::Read, path::Path, sync::Arc};
 
 use op_editor_core::chat::composer_mentions::ChatDocumentFile;
 use op_editor_core::chat::{ChatAttachment, MAX_ATTACHMENTS, MAX_ATTACHMENT_BYTES};
+use op_editor_core::editor_toast::EditorToastLevel;
 use op_host_native::WidgetHostNative;
 use op_host_services::chat_attachment::media_type_for_path;
 
@@ -37,6 +38,7 @@ pub(crate) fn sync_mention_sources(app: &mut DesktopApp) {
     if sources.installed_skills.is_none() {
         sources.installed_skills = Some(crate::chat_mentions::installed_skill_metadata());
     }
+    crate::chat_project_context::sync_sources(app);
 }
 
 /// Drain `chat.pending_attachment_pick` (raised by the attach
@@ -45,6 +47,12 @@ pub(crate) fn sync_mention_sources(app: &mut DesktopApp) {
 /// added (the caller redraws).
 pub fn drain_attachment_pick(app: &mut DesktopApp) -> bool {
     let chat = &mut app.host.editor_state_mut().chat;
+    if std::mem::take(&mut chat.pending_chat_project_folder_pick) {
+        return crate::chat_project_context::choose_folder(app);
+    }
+    if let Some(id) = chat.pending_chat_project_file.take() {
+        return stage_project_attachment(app, id);
+    }
     if let Some(id) = chat.pending_chat_document_file.take() {
         let path = app
             .chat_document_bindings()
@@ -66,6 +74,30 @@ pub fn drain_attachment_pick(app: &mut DesktopApp) -> bool {
         return false;
     };
     stage_files(&mut app.host, paths.iter().map(|path| path.as_path()))
+}
+
+fn stage_project_attachment(app: &mut DesktopApp, id: u32) -> bool {
+    if app.host.editor_state().chat.pending_attachments.len() >= MAX_ATTACHMENTS {
+        return false;
+    }
+    let attachment = (|| {
+        let binding = crate::chat_project_context::Binding::active(app)?;
+        app.chat_project.read_selected(&binding, id, |name, file| {
+            Some(attachment_for_path(Path::new(name), read_attachment(file)?))
+        })
+    })();
+    if let Some(attachment) = attachment {
+        app.host.editor_state_mut().chat.add_attachment(attachment)
+    } else {
+        let now = app.host.now_ms();
+        app.host.editor_state_mut().editor_ui.show_toast(
+            "Project file changed or is no longer available. Type @ to refresh.",
+            Vec::new(),
+            EditorToastLevel::Warn,
+            now,
+        );
+        true
+    }
 }
 
 fn stage_files<'a>(host: &mut WidgetHostNative, paths: impl IntoIterator<Item = &'a Path>) -> bool {
@@ -90,27 +122,38 @@ fn stage_attachment(host: &mut WidgetHostNative, path: &Path) -> bool {
     let Ok(file) = fs::File::open(path) else {
         return false;
     };
-    let mut data = Vec::new();
-    if file
-        .take(MAX_ATTACHMENT_BYTES as u64 + 1)
-        .read_to_end(&mut data)
-        .is_err()
-        || data.len() > MAX_ATTACHMENT_BYTES
-    {
+    let Some(data) = read_attachment(&file) else {
         return false;
+    };
+    host.editor_state_mut()
+        .chat
+        .add_attachment(attachment_for_path(path, data))
+}
+
+pub(super) fn read_attachment(file: &fs::File) -> Option<Vec<u8>> {
+    let meta = file.metadata().ok()?;
+    if !meta.is_file() || meta.len() > MAX_ATTACHMENT_BYTES as u64 {
+        return None;
     }
+    let mut data = Vec::new();
+    file.take(MAX_ATTACHMENT_BYTES as u64 + 1)
+        .read_to_end(&mut data)
+        .ok()?;
+    (data.len() <= MAX_ATTACHMENT_BYTES).then_some(data)
+}
+
+pub(super) fn attachment_for_path(path: &Path, data: Vec<u8>) -> ChatAttachment {
     let name = path
         .file_name()
         .and_then(|n| n.to_str())
         .unwrap_or("attachment")
         .to_string();
     let media_type = media_type_for_path(path);
-    // `add_attachment` enforces the per-turn attachment-count cap.
-    host.editor_state_mut().chat.add_attachment(ChatAttachment {
+    ChatAttachment {
         name,
         media_type,
         data,
-    })
+    }
 }
 
 #[cfg(test)]

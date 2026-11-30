@@ -24,6 +24,7 @@ mod bundled_fonts;
 mod chat_acp;
 mod chat_attachment;
 mod chat_mentions;
+mod chat_project_context;
 mod chat_session;
 mod clipboard;
 mod codegen_export;
@@ -156,8 +157,8 @@ enum DesktopEvent {
     /// A bounded collaboration network worker queued typed input for the
     /// GUI-owned session/editor actor.
     CollabWake,
-    /// A background image decode completed and can be installed.
     ImageDecodeReady,
+    ChatProjectReady,
     /// A second launch forwarded a document to this instance (see
     /// `single_instance`). Wakes the loop to drain the forward queue + raise
     /// the window.
@@ -252,13 +253,13 @@ struct DesktopApp {
     /// reused for every CursorHint::Rotate to avoid re-decoding
     /// the bitmap every move. None until the event loop is ready.
     rotate_cursor: Option<winit::window::CustomCursor>,
-    /// Path of the currently-open .pen/.op document; None when unsaved.
-    current_path: Option<PathBuf>,
+    current_path: Option<PathBuf>, // Saved binding of the mounted design, if any.
     shader_catalog_job: Option<shader_catalog_host::Job>,
     shader_catalog_clipboard: Option<arboard::Clipboard>,
     shader_source_job: Option<shader_effect_source_host::Job>,
     shader_image_job: Option<shader_effect_image_host::Job>,
     document_tabs: document_tabs::DesktopDocumentTabs,
+    chat_project: chat_project_context::ProjectContext,
     /// At most one background document serialization / atomic write. Keeping
     /// saves serialized prevents an older snapshot from committing after a
     /// newer Save request to the same path.
