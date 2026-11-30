@@ -1,6 +1,7 @@
 // Read local SVG references without cloning into the live page. A use
 // instance inherits its paint from the use host, not the sprite's ancestors.
 const svgRefXlink = "http://www.w3.org/1999/xlink";
+const svgSpriteSources = typeof browserSvgSprites === "undefined" ? null : browserSvgSprites;
 let svgReferenceRules;
 const svgInstanceDefaults = {
     color: "rgb(0, 0, 0)", fill: "rgb(0, 0, 0)", "fill-opacity": "1", "fill-rule": "nonzero",
@@ -13,8 +14,9 @@ const svgInstanceDefaults = {
 function localSvgReference(value, el) {
     if (!value) return null;
     try {
-        const address = new URL(value.trim(), el.baseURI);
-        const page = new URL(el.ownerDocument.URL);
+        const sprite = svgSpriteSources?.owners.get(el.ownerDocument);
+        const address = new URL(value.trim(), sprite || el.baseURI);
+        const page = new URL(sprite || el.ownerDocument.URL);
         const match = /^#([\w.:-]+)$/.exec(address.hash);
         address.hash = page.hash = "";
         return match && address.href === page.href ? match[1] : null;
@@ -32,6 +34,11 @@ function svgReferenceTarget(el, id) {
     return target?.namespaceURI === svgNamespace ? target : null;
 }
 
+function svgUseTarget(el) {
+    const href = el.getAttribute("href") ?? el.getAttributeNS(svgRefXlink, "href");
+    return svgReferenceTarget(el, localSvgReference(href, el)) || svgSpriteSources?.lookup(el);
+}
+
 function svgRefLength(raw, basis, defaultValue, unsupported) {
     const value = raw?.trim();
     if (!value || value === "auto") return defaultValue;
@@ -44,7 +51,8 @@ function svgRefLength(raw, basis, defaultValue, unsupported) {
 function svgReferenceTransform(el, style, unsupported) {
     let matrix = new DOMMatrix();
     const css = style.getPropertyValue("transform");
-    if (css && css !== "none") {
+    if (css === "none") return matrix;
+    if (css) {
         // SVG uses its own user-space origin. CSS transforms are accepted
         // only when the browser resolved an ordinary 2D origin and matrix.
         const origin = style.getPropertyValue("transform-origin");
@@ -136,8 +144,9 @@ function referenceStylesheets() {
 }
 
 function svgInstanceStyle(el, inherited, unsupported) {
-    const selectors = referenceStylesheets();
-    if (!selectors || el.getRootNode() !== document ||
+    const fromSprite = svgSpriteSources?.owners.has(el.ownerDocument);
+    const selectors = fromSprite ? [] : referenceStylesheets();
+    if (!selectors || (!fromSprite && el.getRootNode() !== document) ||
         el.getAnimations?.().some(a => a.playState !== "idle") || el.style.getPropertyValue("all")) unsupported();
     for (const selector of selectors) {
         if (el.matches(selector)) unsupported();

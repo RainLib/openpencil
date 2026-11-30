@@ -61,10 +61,21 @@ function captureInlineSvg(root, computed, box) {
         parent.append(child);
         return child;
     };
+    // Whole-SVG CSS Gaussian filters are preserved on the authored outer
+    // layer, not in the normalized artwork. Filters inside the SVG, paint
+    // URLs, and other filter functions still require a compositor crop.
+    const rootFilter = value => {
+        if (!value || value === "none" || value.length > 512) return false;
+        const parts = [...value.matchAll(/([a-z-]+)\(((?:[^()]|\([^()]*\))*)\)/g)];
+        return parts.length > 0 && parts.length <= 8 &&
+            parts.map(match => match[0]).join(" ") === value &&
+            parts.every(match => match[1] === "blur" || match[1] === "drop-shadow");
+    };
     const flag = (el, style, allowEffect) => {
-        if (["filter", "marker-start", "marker-mid", "marker-end"]
-            .some(key => el.hasAttribute(key) && el.getAttribute(key) !== "none" ||
-                style.getPropertyValue(key) && style.getPropertyValue(key) !== "none") ||
+        const active = key => el.hasAttribute(key) && el.getAttribute(key) !== "none" ||
+            style.getPropertyValue(key) && style.getPropertyValue(key) !== "none";
+        if ((active("filter") && !(el === root && rootFilter(style.getPropertyValue("filter")))) ||
+            ["marker-start", "marker-mid", "marker-end"].some(active) ||
             ["backdrop-filter", "translate", "rotate", "scale"].some(key => {
                 const value = style.getPropertyValue(key);
                 return value && value !== "none";
@@ -83,6 +94,9 @@ function captureInlineSvg(root, computed, box) {
     };
     const paint = (value, el, allowGradient) => {
         if (!value.startsWith("url(")) return color(value);
+        // WebKit may resolve fragment paint from a remote use against the
+        // outer page rather than the sprite. Preserve the actual guest paint.
+        if (el.ownerDocument !== document) unsupported();
         const id = localSvgPaintReference(value, el);
         if (!allowGradient || !id) unsupported();
         usedGradients.add(id);
@@ -277,8 +291,7 @@ function captureInlineSvg(root, computed, box) {
         if (++visited > 2048 || depth > 32 || el.namespaceURI !== svgNamespace) unsupported();
     };
     const expandUse = (el, parent, matrix, size, depth, style, clipPaint) => {
-        const target = svgReferenceTarget(el, localSvgReference(
-            el.getAttribute("href") ?? el.getAttributeNS(svgRefXlink, "href"), el));
+        const target = svgUseTarget(el);
         if (!target || activeUses.has(target) || !["g", "svg", "symbol", "use", ...Object.keys(svgLengths)].includes(target.localName) ||
             activeUses.size >= 12 || el.children.length) unsupported();
         activeUses.add(target);

@@ -214,7 +214,12 @@ pub(crate) fn node_payload_to_scene(
     let local_opacity = node.opacity.clamp(0.0, 1.0);
     let blend_mode = blend_mode_to_scene(node.blend_mode.as_ref());
     let mut effect_stack = crate::shader_effects::project(&node.effect_stack);
-    if !effect_stack.iter().any(|stage| stage.shader().is_some()) {
+    if !effect_stack.iter().any(|stage| {
+        stage.shader().is_some()
+            || matches!(stage,
+                jian_scene::layout_scene::SceneEffectStage::Ordinary(Effect::DropShadow(shadow))
+                    if node.kind == "group" && !shadow.inner)
+    }) {
         effect_stack.clear();
     }
     // A translucent subtree must apply its local alpha after its own paint and

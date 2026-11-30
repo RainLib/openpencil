@@ -26,7 +26,8 @@ private func script(picked: Bool, allowRefetch: Bool, sweep: Bool = true) throws
     let adapter = try source("\(host)/capture_source.rs")
     let fontRust = try source("\(host)/macos/font_capture.rs")
     let fontJS = try source("\(host)/macos/capture_page_sweep.js")
-        + source("\(host)/macos/font_capture.js") + source("\(host)/macos/svg_asset_capture.js")
+        + source("\(host)/macos/font_capture.js") + source("\(host)/macos/svg_source_read.js")
+        + source("\(host)/macos/svg_sprite_capture.js") + source("\(host)/macos/svg_asset_capture.js")
     let extractor = try source("crates/op-html/assets/snapshot-extractor.js")
     guard let snapshot = adapter.components(separatedBy: "r#\"").dropFirst().first?
         .components(separatedBy: "\"#").first,
@@ -44,9 +45,10 @@ private func script(picked: Bool, allowRefetch: Bool, sweep: Bool = true) throws
     let rootStatement = picked ? "const root = \(root); if (!root?.isConnected) return null;" : "const root = null;"
     let svg = try source("\(host)/capture_svg_refs.js") + "\n" + source("\(host)/capture_svg.js")
     let backdrop = try source("\(host)/capture_backdrop.js")
+    let compact = try source("\(host)/capture_compact.js")
     let marker = "  var target = requestedRoot || document.body;"
     try check(body.contains(marker), "Production SVG capture marker changed")
-    let joined = body.replacingOccurrences(of: marker, with: "\n\(svg)\n\(backdrop)\n\(marker)")
+    let joined = body.replacingOccurrences(of: marker, with: "\n\(svg)\n\(backdrop)\n\(compact)\n\(marker)")
     let capture = unescape(snapshot).replacingOccurrences(of: "{target}", with: rootStatement)
         .replacingOccurrences(of: "{body}", with: joined)
     // Substitute placeholders before adding raw JS, which also contains braces.
@@ -69,8 +71,10 @@ private final class Harness: NSObject, WKNavigationDelegate {
     override init() {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
-        let bounds = NSRect(x: 0, y: 0, width: 480, height: 848)
+        let height = Double(ProcessInfo.processInfo.environment["OP_BROWSER_WITNESS_HEIGHT"] ?? "") ?? 848
+        let bounds = NSRect(x: 0, y: 0, width: 480, height: height)
         view = WKWebView(frame: bounds, configuration: config)
+        view.pageZoom = Double(ProcessInfo.processInfo.environment["OP_BROWSER_WITNESS_ZOOM"] ?? "") ?? 1
         window = NSWindow(contentRect: bounds, styleMask: .borderless, backing: .buffered, defer: false)
         super.init()
         window.contentView = view
@@ -251,24 +255,7 @@ private final class Harness: NSObject, WKNavigationDelegate {
     func captureBackdrop(_ source: [String:Any], into output: URL) async throws -> [String:Any] {
         var node = source
         if let slot = node.removeValue(forKey: "backdropCapture") as? Int {
-            let armed = try await call("return await globalThis.__openPencilBackdrop.prepare(\(slot));") as? String
-            guard let armed, let box = try JSONSerialization.jsonObject(with: Data(armed.utf8)) as? [Double],
-                  box.count == 4 else { throw CheckFailure(text: "Invalid live backdrop lease") }
-            let config = WKSnapshotConfiguration()
-            config.snapshotWidth = NSNumber(value: box[2])
-            config.rect = CGRect(x: box[0], y: box[1], width: box[2], height: box[3])
-            let image: NSImage = try await withCheckedThrowingContinuation { done in
-                view.takeSnapshot(with: config) { result, error in
-                    if let result { done.resume(returning: result) }
-                    else { done.resume(throwing: error ?? CheckFailure(text:"No composited backdrop")) }
-                }
-            }
-            let restored = try await call("return globalThis.__openPencilBackdrop.release(\(slot));") as? String
-            guard restored == "restored", let tiff = image.tiffRepresentation,
-                  let bitmap = NSBitmapImageRep(data: tiff),
-                  let png = bitmap.representation(using: .png, properties: [:]) else {
-                throw CheckFailure(text: "No composited backdrop pixels")
-            }
+            let png = try await captureBackdropTiles(slot, output: output)
             try png.write(to: output.appendingPathComponent("active-backdrop.png"))
             let styles = (node["styles"] as? [String:Any] ?? [:]).filter { ["position", "z-index", "display"].contains($0.key) }
             return ["kind":"image", "tag":"Web backdrop (snapshot)", "rect":node["rect"]!,
@@ -280,6 +267,75 @@ private final class Harness: NSObject, WKNavigationDelegate {
             node["children"] = result
         }
         return node
+    }
+
+    func captureBackdropTiles(_ slot: Int, output: URL) async throws -> Data {
+        let getState = "return JSON.stringify([scrollX,scrollY,document.documentElement.getAttribute('style'),document.body.getAttribute('style')]);"
+        let original = try await call(getState) as? String
+        let armed = try await call("return globalThis.__openPencilBackdrop.prepare(\(slot));") as? String
+        guard let armed, let grid = try JSONSerialization.jsonObject(with: Data(armed.utf8)) as? [Int],
+              grid.count == 4, grid.allSatisfy({ $0 > 0 }) else {
+            throw CheckFailure(text: "Invalid live backdrop lease")
+        }
+        let (width, height, stepX, stepY) = (grid[0], grid[1], grid[2], grid[3])
+        let columns = (width + stepX - 1) / stepX
+        let count = columns * ((height + stepY - 1) / stepY)
+        try armed.write(to: output.appendingPathComponent("backdrop-\(slot).plan.json"), atomically: true, encoding:.utf8)
+        let release = "return globalThis.__openPencilBackdrop.release(\(slot));"
+        var tiles = [(NSImage, CGRect)]()
+        do {
+            for index in 0..<count {
+                let wire = try await call("return await globalThis.__openPencilBackdrop.tile(\(slot),\(index));") as? String
+                guard let wire, let box = try JSONSerialization.jsonObject(with: Data(wire.utf8)) as? [Double],
+                      box.count == 4 else { throw CheckFailure(text: "No visible tile \(index)") }
+                let zoom = view.pageZoom
+                let config = WKSnapshotConfiguration()
+                config.rect = CGRect(x: max(box[0] * zoom, 0).rounded(.down), y: max(box[1] * zoom, 0).rounded(.down),
+                                     width: (box[2] * zoom).rounded(.up), height: (box[3] * zoom).rounded(.up))
+                config.snapshotWidth = NSNumber(value: config.rect.width)
+                let image: NSImage = try await withCheckedThrowingContinuation { done in
+                    view.takeSnapshot(with: config) { result, error in
+                        if let result, error == nil { done.resume(returning: result) }
+                        else { done.resume(throwing: error ?? CheckFailure(text:"No composited backdrop")) }
+                    }
+                }
+                let x = (index % columns) * stepX, y = (index / columns) * stepY
+                let w = min(stepX, width - x), h = min(stepY, height - y)
+                try check(Double(w) == box[2] && Double(h) == box[3], "Tile geometry changed during capture")
+                let png = try imagePng(image)
+                try png.write(to: output.appendingPathComponent("backdrop-\(slot)-\(index).png"))
+                tiles.append((image, CGRect(x:x, y:height-y-h, width:w, height:h)))
+            }
+        } catch {
+            _ = try? await call(release)
+            throw error
+        }
+        let restored = try await call(release) as? String
+        let after = try await call(getState) as? String
+        try check(restored == "restored" && after == original, "Backdrop capture must restore scroll and inline styles")
+        if count == 1 { return try imagePng(tiles[0].0) }
+        guard let bitmap = NSBitmapImageRep(bitmapDataPlanes:nil, pixelsWide:width, pixelsHigh:height,
+                                           bitsPerSample:8, samplesPerPixel:4, hasAlpha:true, isPlanar:false,
+                                           colorSpaceName:.deviceRGB, bytesPerRow:0, bitsPerPixel:0),
+              let graphics = NSGraphicsContext(bitmapImageRep:bitmap) else {
+            throw CheckFailure(text: "No tile composition surface")
+        }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = graphics
+        for (image, rect) in tiles { image.draw(in:rect, from:.zero, operation:.copy, fraction:1) }
+        NSGraphicsContext.restoreGraphicsState()
+        guard let result = bitmap.representation(using:.png, properties:[:]) else {
+            throw CheckFailure(text: "No composed backdrop image")
+        }
+        return result
+    }
+
+    func imagePng(_ image: NSImage) throws -> Data {
+        guard let tiff = image.tiffRepresentation, let bitmap = NSBitmapImageRep(data:tiff),
+              let png = bitmap.representation(using:.png, properties:[:]) else {
+            throw CheckFailure(text: "No composited backdrop pixels")
+        }
+        return png
     }
 
     // Exercise the same same-document WKPDFConfiguration path as the
@@ -341,15 +397,29 @@ private final class Harness: NSObject, WKNavigationDelegate {
             const canvases = [...document.querySelectorAll('canvas, video')].map(n=>({ancestry:ancestry(n), emptyPixels:n.tagName==='CANVAS' ? (function(){try{return n.toDataURL().length;}catch(_){return null}})() : null}));
             const lead = [...document.querySelectorAll('p')].find(n=>n.textContent.includes('聚焦分布式系统'));
             const lines = lead ? Array.from((() => {const r=document.createRange(); r.selectNodeContents(lead);return r.getClientRects();})(), r => r.toJSON()) : [];
-            return JSON.stringify({title:document.title, width:innerWidth,height:innerHeight, body:rect(document.body), scrollHeight:document.scrollingElement.scrollHeight, scrollY, caps, canvases, logos, lead:lead?nodeFacts(lead):null, lines});
+            const effects = [...document.querySelectorAll('button, [role=button]')].flatMap(el => {
+                const s=getComputedStyle(el), filter=s.backdropFilter || s.getPropertyValue('-webkit-backdrop-filter');
+                return filter && filter!=='none' ? [{label:el.getAttribute('aria-label'), box:rect(el), filter}] : [];
+            });
+            return JSON.stringify({title:document.title, width:innerWidth,height:innerHeight, body:rect(document.body), scrollHeight:document.scrollingElement.scrollHeight, scrollY, caps, canvases, logos, effects, lead:lead?nodeFacts(lead):null, lines});
             """) as! String
         try value.write(to: output.appendingPathComponent(name+".metrics.json"), atomically: true, encoding: .utf8)
     }
 
     func verify(_ output: URL) async throws {
         _ = try await call("await new Promise(resolve => setTimeout(resolve, 1300)); return true;")
+        if let value = ProcessInfo.processInfo.environment["OP_BROWSER_WITNESS_SCROLL"], let top = Int(value), top >= 0 {
+            _ = try await call("window.scrollTo({top:\(top),behavior:'instant'});await new Promise(r=>setTimeout(r,160));return true;")
+        }
         try await metrics(output, name: "initial")
         try await capture(picked:false, to:output.appendingPathComponent("initial.wire"))
+        if CommandLine.arguments.contains("--tree") {
+            _ = try await call("""
+                globalThis.__openPencilPick = { element: document.getElementById("fixture-pick") };
+                return true;
+                """)
+            try await capture(picked:true, to:output.appendingPathComponent("picked.wire"))
+        }
         let config = WKSnapshotConfiguration()
         config.snapshotWidth = 480
         let shot: NSImage = try await withCheckedThrowingContinuation { done in
@@ -362,6 +432,7 @@ private final class Harness: NSObject, WKNavigationDelegate {
            let png=bitmap.representation(using:.png,properties:[:]) {
             try png.write(to: output.appendingPathComponent("browser.png"))
         }
+        if CommandLine.arguments.contains("--single") { return }
         _ = try await call("""
             const height=document.scrollingElement.scrollHeight;
             for (let y=0;y<height;y+=Math.floor(innerHeight*0.78)) {

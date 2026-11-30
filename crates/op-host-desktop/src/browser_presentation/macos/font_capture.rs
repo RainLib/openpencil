@@ -69,6 +69,11 @@ pub(super) fn script(
                 }})]);
                 clearTimeout(timer);
             }}
+            let browserSvgSprites = null;
+            try {{
+                const scope = {whole_document} ? document.body : globalThis.__openPencilPick?.element;
+                browserSvgSprites = await collectBrowserSvgSprites(scope, {allow_refetch});
+            }} catch (_) {{ /* Unresolved instances keep their browser crop. */ }}
             let snapshot = {snapshot_script};
             if (typeof snapshot !== "string") return null;
             if (snapshot.length > {max_snapshot_bytes}) return "too large";
@@ -81,6 +86,8 @@ pub(super) fn script(
         concat!(
             include_str!("capture_page_sweep.js"),
             include_str!("font_capture.js"),
+            include_str!("svg_source_read.js"),
+            include_str!("svg_sprite_capture.js"),
             include_str!("svg_asset_capture.js")
         )
     )

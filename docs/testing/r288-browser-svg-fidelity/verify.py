@@ -29,6 +29,7 @@ ART = (
     ("Object box clip", "clip", ["group"]),
     ("Alpha mask and region", "alpha", ["group"]),
     ("Stylesheet paint", "styledref", ["image"]),
+    ("Linked SVG sprite", "sprite", ["ellipse", "group", "group"]),
 )
 
 
@@ -166,15 +167,23 @@ def validate(output, documents):
             assert design.getpixel((x + 18, y + 43)) == (255, 255, 255)
             actual = design.getpixel((x + 31, y + 43))
             assert max(abs(a - b) for a, b in zip(actual, (140, 172, 210))) <= 2, actual
+        if key == "sprite":
+            assert sum(node["type"] == "path" for node in descendants(art)) == 2
+            assert not any(node["type"] == "image" for node in descendants(art))
+            assert design.getpixel((x + 16, y + 30)) == (166, 113, 206)
+            assert design.getpixel((x + 85, y + 48)) == (35, 124, 177)
+            assert design.getpixel((x + 54, y + 32)) == (50, 138, 84)
+        if key == "external":
+            assert art["name"] == "img"
         result.append(entry)
 
-    assert documents["picked"][0]["children"][0]["name"] == "SVG"
+    assert documents["picked"][0]["children"][0]["name"] == "svg"
     picked, pixels, _ = documents["picked-strokeArt"]
     assert any(node.get("stroke") for node in descendants(picked) if node["type"] == "path")
     assert normalized(pixels).count((148, 23, 96)) > 500
     picked, pixels, _ = documents["picked-maskArt"]
     svg, = picked["children"]
-    assert svg["name"] == "SVG" and [node["type"] for node in svg["children"]] == ["group"]
+    assert svg["name"] == "svg" and [node["type"] for node in svg["children"]] == ["group"]
     assert any(node.get("maskType") == "luminance" for node in descendants(svg))
     assert pixels.getpixel((58, 41)) == (237, 242, 247)
     assert pixels.getpixel((18, 41)) == (236, 77, 69)

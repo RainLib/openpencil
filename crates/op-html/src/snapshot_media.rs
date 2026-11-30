@@ -2,8 +2,8 @@
 
 use jian_ops_schema::node::image::{ImageFitMode, ImageNode};
 use jian_ops_schema::node::path::{PathFillRule, PathNode};
-use jian_ops_schema::node::ImageSrc;
-use jian_ops_schema::style::BlendMode;
+use jian_ops_schema::node::{GroupNode, ImageSrc};
+use jian_ops_schema::style::{BlendMode, PenEffect};
 use op_editor_core::PenNodeExt;
 
 use super::*;
@@ -17,10 +17,10 @@ impl SnapshotCtx<'_> {
         rect: Rect,
         parent_rect: Rect,
     ) -> Option<PenNode> {
-        if object.get("tag").and_then(Value::as_str) == Some("svg") {
+        if let Some(tag @ ("svg" | "img")) = object.get("tag").and_then(Value::as_str) {
             match object.get("svgCapture").and_then(Value::as_str) {
                 Some("vector") => {
-                    let frame = self.map_captured_svg(object, rect, parent_rect);
+                    let frame = self.map_captured_svg(object, rect, parent_rect, tag);
                     if frame.is_some() {
                         return frame;
                     }
@@ -57,6 +57,7 @@ impl SnapshotCtx<'_> {
         object: &Map<String, Value>,
         rect: Rect,
         parent_rect: Rect,
+        tag: &str,
     ) -> Option<PenNode> {
         let svg = object.get("svgMarkup")?.as_str()?;
         let clip = object
@@ -80,13 +81,36 @@ impl SnapshotCtx<'_> {
         }
         let id = self.allocate_id()?;
         let styles = style_map(object);
-        frame.base = self.base(id, Some("SVG".into()), rect, Some(parent_rect));
+        frame.base = self.base(id, Some(tag.into()), rect, Some(parent_rect));
         self.apply_opacity(&mut frame.base, &styles);
         frame.container = self.container_from_styles(&styles, rect, false);
         frame.container.layout = Some(LayoutMode::None);
         frame.container.width = Some(SizingBehavior::Number(rect.w));
         frame.container.height = Some(SizingBehavior::Number(rect.h));
         frame.container.clip_content = Some(clip);
+        // Drop-shadow on a transparent SVG uses the rendered alpha rather
+        // than its viewport rectangle. A group with the same box and paths
+        // requests an alpha-cast shadow in the scene painter.
+        if !styles.contains_key("box-shadow")
+            && frame.container.effects.as_ref().is_some_and(|effects| {
+                effects
+                    .iter()
+                    .any(|effect| matches!(effect, PenEffect::Shadow(_)))
+            })
+        {
+            return Some(PenNode::Group(GroupNode {
+                base: frame.base,
+                container: frame.container,
+                children: frame.children,
+                state: None,
+                bindings: None,
+                events: None,
+                lifecycle: None,
+                semantics: None,
+                gestures: None,
+                route: None,
+            }));
+        }
         Some(PenNode::Frame(frame))
     }
 

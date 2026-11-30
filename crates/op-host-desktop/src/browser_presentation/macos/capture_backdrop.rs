@@ -9,6 +9,9 @@ use super::{
     RefCell, WKWebView, Weak, MAX_DATA,
 };
 
+#[path = "capture_backdrop_tiles.rs"]
+mod tiles;
+
 struct Job {
     slot: u64,
     path: Vec<usize>,
@@ -35,13 +38,13 @@ impl Pending {
         })
     }
 
-    fn replace(&mut self, job: &Job, result: &CaptureData) {
+    fn replace(&mut self, job: &Job, result: &CaptureData) -> bool {
         let CaptureData::Png { bytes, .. } = result else {
-            return;
+            return false;
         };
         let size = 128 + bytes.len().div_ceil(3) * 4;
         if size > self.budget {
-            return;
+            return false;
         }
         self.budget -= size;
         let mut layer = &mut self.value["root"];
@@ -64,6 +67,7 @@ impl Pending {
             "styles": styles,
             "src": format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)),
         });
+        true
     }
 }
 
@@ -157,12 +161,10 @@ fn next(
     let guest = web.clone();
     let owner = owner.clone();
     let done = done.clone();
-    let prepare = format!(
-        "return await globalThis.__openPencilBackdrop?.prepare({});",
-        job.slot
-    );
-    evaluate(web, &prepare, true, move |response| {
+    let prepare = format!("globalThis.__openPencilBackdrop?.prepare({})", job.slot);
+    evaluate(web, &prepare, false, move |response| {
         let job = job.clone();
+        let slot = job.slot;
         let weak = owner.clone();
         let view = guest.clone();
         let pending = pending.clone();
@@ -172,17 +174,23 @@ fn next(
                 done(Err(CaptureError::NoContent));
                 return;
             }
-            let release = format!("globalThis.__openPencilBackdrop?.release({})", job.slot);
+            let release = format!("globalThis.__openPencilBackdrop?.release({slot})");
             let view_next = view.clone();
             let weak = weak.clone();
             let job = job.clone();
             let pending = pending.clone();
             let done = done.clone();
             evaluate(&view, &release, false, move |restored| {
-                if restored.is_ok_and(|value| value == "restored") && live(&weak, epoch).is_some() {
-                    if let Ok(crop) = &result {
-                        pending.borrow_mut().replace(&job, crop);
-                    }
+                if live(&weak, epoch).is_none() {
+                    done(Err(CaptureError::NoContent));
+                    return;
+                }
+                let replaced = restored.is_ok_and(|value| value == "restored")
+                    && result
+                        .as_ref()
+                        .is_ok_and(|crop| pending.borrow_mut().replace(&job, crop));
+                if !replaced {
+                    pending.borrow_mut().value["truncated"] = true.into();
                 }
                 next(&weak, &view_next, epoch, pending.clone(), &done);
             });
@@ -190,10 +198,10 @@ fn next(
         if live(&owner, epoch).is_none() {
             finished(Err(CaptureError::NoContent));
         } else {
-            // SAFETY: sidebar capability checks this WebKit API.
-            let zoom = unsafe { guest.pageZoom() };
-            match response.and_then(|encoded| capture_rect(&encoded, zoom)) {
-                Ok(region) => composited_crop(&guest, region, finished),
+            match response.and_then(|encoded| tiles::Grid::from_wire(&encoded)) {
+                Ok(grid) => {
+                    tiles::capture(owner.clone(), guest.clone(), epoch, slot, grid, finished)
+                }
                 Err(error) => finished(Err(error)),
             }
         }

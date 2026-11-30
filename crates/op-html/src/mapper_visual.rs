@@ -547,9 +547,11 @@ fn map_filter(
     }
     for function in split_whitespace_top_level(value) {
         if let Some(body) = exact_function_body(function, "blur") {
-            if let Some(radius) = length_px(body, style, context) {
+            if let Some(sigma) = length_px(body, style, context) {
                 let blur = BlurBody {
-                    radius: radius.max(0.0) as f32,
+                    // CSS blur() is the Gaussian standard deviation, but
+                    // the editor's effect radius maps to sigma = radius / 2.
+                    radius: (sigma.max(0.0) * 2.0) as f32,
                     visible: None,
                 };
                 effects.push(if backdrop {
@@ -562,7 +564,10 @@ fn map_filter(
             }
         } else if !backdrop {
             if let Some(body) = exact_function_body(function, "drop-shadow") {
-                if let Some(shadow) = map_shadow(body, style, context, true) {
+                if let Some(mut shadow) = map_shadow(body, style, context, false) {
+                    // As with blur(), the filter length is sigma, not a
+                    // box-shadow radius.
+                    shadow.blur *= 2.0;
                     effects.push(PenEffect::Shadow(shadow));
                 } else {
                     context.warn_once(ImportWarning::FilterDropShadowUnsupported);

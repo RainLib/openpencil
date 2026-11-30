@@ -277,7 +277,7 @@ fn picked_card_keeps_its_style_spacing_and_independent_layers_after_reopening() 
         child_named(child_named(section, "div"), "svg"),
         PenNode::Path(_)
     ));
-    let text = child_named(child_named(section, "h2"), "Text");
+    let text = child_named(child_named(section, "h2"), "Harbor trail");
     let text_id = NodeId::new(text.id_str());
     let scene = op_pen_loader::editor_state_to_active_page_layout_scene(&state);
     let rendered_text = scene.active_page().unwrap().find(text.id_str()).unwrap();

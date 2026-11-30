@@ -119,6 +119,29 @@ fn multiple_outer_and_inset_shadows_are_preserved() {
 }
 
 #[test]
+fn css_blur_keeps_the_gaussian_sigma_of_each_effect_kind() {
+    let style = computed(&[("filter", "blur(3px)"), ("backdrop-filter", "blur(8px)")]);
+    let (effects, warnings) = run(|context| map_effects(&style, context).unwrap());
+    assert!(
+        matches!(effects.as_slice(), [PenEffect::Blur(layer), PenEffect::BackgroundBlur(backdrop)]
+            if layer.radius == 6.0 && backdrop.radius == 16.0)
+    );
+    assert!(warnings.is_empty(), "{warnings:?}");
+}
+
+#[test]
+fn css_drop_shadow_uses_sigma_without_box_spread() {
+    let style = computed(&[("filter", "drop-shadow(5px 6px 4px #1f243a)")]);
+    let (effects, warnings) = run(|context| map_effects(&style, context).unwrap());
+    assert!(matches!(
+        effects.as_slice(),
+        [PenEffect::Shadow(shadow)] if shadow.blur == 8.0 && shadow.spread == 0.0
+            && shadow.offset_x == 5.0 && shadow.offset_y == 6.0
+    ));
+    assert!(warnings.is_empty(), "{warnings:?}");
+}
+
+#[test]
 fn per_side_border_widths_survive_and_unrepresentable_differences_warn() {
     let style = computed(&[
         ("border-top-style", "dashed"),

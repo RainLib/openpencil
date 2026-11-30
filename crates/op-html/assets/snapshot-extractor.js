@@ -46,6 +46,8 @@
     "border-bottom-right-radius",
     "border-bottom-left-radius",
     "box-shadow",
+    "filter",
+    "backdrop-filter",
     "border",
     "opacity",
     "overflow",
@@ -108,6 +110,8 @@
     "border-bottom-right-radius": "0px",
     "border-bottom-left-radius": "0px",
     "box-shadow": "none",
+    filter: "none",
+    "backdrop-filter": "none",
     opacity: "1",
     overflow: "visible",
     transform: "none",
@@ -192,12 +196,23 @@
 
   var BORDER_SIDES = ["top", "right", "bottom", "left"];
 
+  function backdropFilter(computed) {
+    var value = computed.getPropertyValue("backdrop-filter");
+    if (value && value !== "none") return value;
+    value = computed.getPropertyValue("-webkit-backdrop-filter");
+    return value && value !== "none" ? value : "";
+  }
+
   // Element styles plus the per-side border longhands for the sides that
   // actually draw. The `border` shorthand serializes to "" whenever the four
   // sides differ, so a lone `border-bottom` divider (every table row on a
   // real page) reached the importer as "no border at all".
   function elementStyles(computed) {
     var result = copyStyles(computed, ELEMENT_STYLE_KEYS);
+    var backgroundEffect = backdropFilter(computed);
+    if (backgroundEffect) {
+      result["backdrop-filter"] = backgroundEffect;
+    }
     BORDER_SIDES.forEach(function (side) {
       var width = computed.getPropertyValue("border-" + side + "-width");
       if (!width || parseFloat(width) <= 0) return;
@@ -896,7 +911,9 @@
     if (computed.display !== "inline-block") return false;
     if (
       computed.backgroundColor !== "rgba(0, 0, 0, 0)" ||
-      computed.backgroundImage !== "none"
+      computed.backgroundImage !== "none" ||
+      backdropFilter(computed) ||
+      (computed.filter && computed.filter !== "none")
     ) {
       return false;
     }

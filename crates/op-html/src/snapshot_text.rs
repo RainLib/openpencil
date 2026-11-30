@@ -146,8 +146,14 @@ impl SnapshotCtx<'_> {
                 .map(|color| vec![solid_fill(color)]),
         };
         let sizing = text_box(rect, lines, nowrap);
+        let label = text
+            .trim()
+            .chars()
+            .take(64)
+            .map(|ch| if ch.is_whitespace() { ' ' } else { ch })
+            .collect();
         Some(PenNode::Text(TextNode {
-            base: self.base(id, Some("Text".into()), rect, Some(parent_rect)),
+            base: self.base(id, Some(label), rect, Some(parent_rect)),
             limits: sizing.limits,
             width: sizing.width,
             height: sizing.height,
