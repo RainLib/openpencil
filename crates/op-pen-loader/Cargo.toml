@@ -36,6 +36,9 @@ serde = { workspace = true }
 serde_json = { workspace = true, features = ["float_roundtrip"] }
 serde_stacker = { workspace = true }
 
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = { version = "=0.2.117", optional = true }
+
 [dev-dependencies]
 op-html = { path = "../op-html" }
 
@@ -44,3 +47,5 @@ op-html = { path = "../op-html" }
 # backend, so the CanvasKit web build links no skia-safe.
 default = ["skia-measure"]
 skia-measure = ["dep:jian-skia"]
+# Only the staged Web editor imports these same static preset strings.
+browser-text-assets = ["dep:wasm-bindgen"]

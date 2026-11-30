@@ -193,7 +193,7 @@ canvaskit = [
   "op-i18n/runtime-zh-cn-catalog",
   "op-editor-ui/runtime-style-guides",
   "op-editor-core/browser-text-assets",
-  "dep:op-pen-loader",
+  "op-pen-loader/browser-text-assets",
   "dep:op-motion-export",
   "dep:jian-ops-schema",
   "dep:serde",

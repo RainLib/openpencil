@@ -236,14 +236,23 @@ pub fn selection_handle_at_point(
     }
     // Move only paints handles on single selection.
     let node = selected_scene_node(scene, state)?;
-    handle_at_point(
+    let handle = handle_at_point(
         canvas_rect,
         state,
         point,
         node.aggregate_bounds(),
         node.rotation,
         false,
-    )
+    )?;
+    let midpoint = matches!(
+        handle,
+        SelectionHandle::Top
+            | SelectionHandle::Right
+            | SelectionHandle::Bottom
+            | SelectionHandle::Left
+    );
+    (!midpoint || super::super::canvas_variant_controls::selection(state).is_none())
+        .then_some(handle)
 }
 
 pub(in crate::widgets) fn scale_handle_at_point(

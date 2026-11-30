@@ -5005,6 +5005,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_stacker",
+ "wasm-bindgen",
 ]
 
 [[package]]

@@ -26,6 +26,10 @@ op_editor_ui::impl_prototype_link_host!(WidgetHostNative);
 #[path = "prototype_link_input_tests.rs"]
 mod prototype_link_input_tests;
 
+#[cfg(test)]
+#[path = "canvas_variant_input_tests.rs"]
+mod canvas_variant_input_tests;
+
 impl WidgetHostNative {
     /// `None` — the press was not over the canvas at all.
     pub(in crate::widget_host) fn press_canvas_tier(&mut self, ctx: &PressCtx) -> Option<bool> {
@@ -78,8 +82,11 @@ impl WidgetHostNative {
         if self.press_comment_canvas(x, y, viewport_width, viewport_height) {
             return Some(true);
         }
+        let point = Point2D::new(x, y);
+        let view = (viewport_width, viewport_height);
         if self.move_layout_is_stable()
-            && self.press_ascii_effect_badge(Point2D::new(x, y), (viewport_width, viewport_height))
+            && (op_editor_ui::widgets::canvas_variant_controls::press(self, point, view)
+                || self.press_ascii_effect_badge(point, view))
         {
             return Some(true);
         }

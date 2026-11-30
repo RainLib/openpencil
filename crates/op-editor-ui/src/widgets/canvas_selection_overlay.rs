@@ -25,6 +25,7 @@ pub(super) struct SelectionPaintInput<'a> {
     pub(super) viewport: &'a Viewport,
     pub(super) selection_label: Option<&'a str>,
     pub(super) corners_only: bool,
+    pub(super) variant: Option<bool>,
 }
 
 pub(super) fn paint_selected_node(
@@ -49,7 +50,10 @@ pub(super) fn paint_selected_node(
         input.theme,
         is_container,
         show_handles,
-        input.corners_only,
+        input.corners_only || input.variant.is_some(),
+        input
+            .variant
+            .map(|_| super::canvas_variant_controls::ACCENT),
     );
     if let (true, true, Some(label)) = (show_handles, input.corners_only, input.selection_label) {
         paint_selection_label(cx, input, world_rect, label);
@@ -58,7 +62,11 @@ pub(super) fn paint_selected_node(
         cx.backend.restore();
     }
     if let (true, false, Some(label)) = (show_handles, input.corners_only, input.selection_label) {
-        paint_selection_label(cx, input, world_rect, label);
+        if let Some(add) = input.variant {
+            super::canvas_variant_controls::paint(cx, world_rect, label, add && !transformed);
+        } else {
+            paint_selection_label(cx, input, world_rect, label);
+        }
     }
 }
 
@@ -110,6 +118,7 @@ pub(super) fn paint_multi_selection_overlays(
             false,
             true,
             true,
+            None,
         );
         union_rect = Some(r);
     }

@@ -1,0 +1,79 @@
+{
+  "editorSha256": "e486cb2a8aa44d4164297b7630bec5abd55bca31ed2bbda613f4a8395dc42b2a",
+  "view": {
+    "w": 1298,
+    "h": 1029,
+    "dark": true,
+    "scale": 1,
+    "dpr": 2
+  },
+  "sampledSeconds": [
+    0.1,
+    0.9
+  ],
+  "presets": {
+    "candlesticks_3d": {
+      "uniqueRgb": [
+        263,
+        309
+      ],
+      "pixelsChangedByMoreThan12": 172,
+      "samples": [
+        [
+          470,
+          256,
+          590,
+          376
+        ],
+        [
+          470,
+          446,
+          590,
+          566
+        ]
+      ]
+    },
+    "spark_burst": {
+      "uniqueRgb": [
+        416,
+        179
+      ],
+      "pixelsChangedByMoreThan12": 2163,
+      "samples": [
+        [
+          660,
+          256,
+          780,
+          376
+        ],
+        [
+          660,
+          446,
+          780,
+          566
+        ]
+      ]
+    },
+    "iridescent_glass": {
+      "uniqueRgb": [
+        7550,
+        7440
+      ],
+      "pixelsChangedByMoreThan12": 8027,
+      "samples": [
+        [
+          850,
+          256,
+          970,
+          376
+        ],
+        [
+          850,
+          446,
+          970,
+          566
+        ]
+      ]
+    }
+  }
+}

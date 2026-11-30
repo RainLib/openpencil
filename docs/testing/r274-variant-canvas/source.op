@@ -1,0 +1,15 @@
+{
+  "version": "1.0.0",
+  "name": "Variant canvas",
+  "children": [
+    {
+      "type": "frame", "id": "source", "name": "Frame 1",
+      "x": 170, "y": 285, "width": 137, "height": 72, "layout": "none",
+      "fill": [{"type": "solid", "color": "#FFFFFF"}],
+      "children": [
+        {"type": "rectangle", "id": "source-mark", "name": "Registration",
+         "x": 12, "y": 10, "width": 9, "height": 7, "fill": [{"type": "solid", "color": "#DEE3ED"}]}
+      ]
+    }
+  ]
+}

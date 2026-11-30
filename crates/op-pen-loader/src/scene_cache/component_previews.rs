@@ -1,7 +1,5 @@
 //! Retain only thumbnails in the currently visible Components grid.
 
-use std::collections::{HashMap, HashSet};
-
 use jian_ops_schema::node::PenNode;
 use jian_scene::layout_scene::{LayoutScene, SceneNode};
 use op_editor_core::{canvas_line_box::CanvasLineBoxes, EditorState, PenNodeExt};
@@ -10,14 +8,16 @@ use super::SceneBuildCache;
 
 #[derive(Default)]
 pub struct ComponentPreviews {
-    nodes: HashMap<String, Option<SceneNode>>,
+    // Two columns for a single visible screen. A short list avoids
+    // allocating hash tables for a handful of references every frame.
+    nodes: Vec<(String, Option<SceneNode>)>,
     #[cfg(test)]
     built: usize,
 }
 
 impl ComponentPreviews {
     pub fn find(&self, id: &str) -> Option<&SceneNode> {
-        self.nodes.get(id)?.as_ref()
+        self.nodes.iter().find(|(key, _)| key == id)?.1.as_ref()
     }
 
     pub(super) fn clear(&mut self) {
@@ -36,24 +36,30 @@ impl SceneBuildCache {
         visible: impl Iterator<Item = &'a str>,
     ) -> &ComponentPreviews {
         let active = scene.active_page();
-        let wanted: HashSet<_> = visible
-            .filter(|id| active.and_then(|page| page.find(id)).is_none())
-            .collect();
+        let mut wanted = Vec::new();
+        for id in visible {
+            if !wanted.contains(&id) && active.and_then(|page| page.find(id)).is_none() {
+                wanted.push(id);
+            }
+        }
         let previews = &mut self.component_previews.nodes;
-        previews.retain(|id, _| wanted.contains(id.as_str()));
-        let mut pending: HashMap<&str, (&PenNode, Vec<&str>)> = HashMap::new();
+        previews.retain(|(id, _)| wanted.contains(&id.as_str()));
+        let mut pending: Vec<(&PenNode, Vec<&str>)> = Vec::new();
         for id in wanted {
-            if previews.contains_key(id) {
+            if previews.iter().any(|(key, _)| key == id) {
                 continue;
             }
             if let Some(root) = state.components.document_layout_root(&state.doc, id) {
-                pending
-                    .entry(root.id_str())
-                    .or_insert_with(|| (root, Vec::new()))
-                    .1
-                    .push(id);
+                if let Some((_, ids)) = pending
+                    .iter_mut()
+                    .find(|(r, _)| r.id_str() == root.id_str())
+                {
+                    ids.push(id);
+                } else {
+                    pending.push((root, vec![id]));
+                }
             } else {
-                previews.insert(id.to_owned(), None);
+                previews.push((id.to_owned(), None));
             }
         }
 
@@ -62,7 +68,7 @@ impl SceneBuildCache {
             .as_deref()
             .filter(|_| !state.editor_ui.preserve_authored_geometry);
         let mut line_boxes = CanvasLineBoxes::new();
-        for (root, ids) in pending.into_values() {
+        for (root, ids) in pending {
             #[cfg(test)]
             {
                 self.component_previews.built += 1;
@@ -78,7 +84,7 @@ impl SceneBuildCache {
             );
             for id in ids {
                 let node = detached.active_page().and_then(|page| page.find(id));
-                previews.insert(id.to_owned(), node.cloned());
+                previews.push((id.to_owned(), node.cloned()));
             }
             line_boxes.clear();
         }

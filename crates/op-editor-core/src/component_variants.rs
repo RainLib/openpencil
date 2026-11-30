@@ -63,6 +63,12 @@ fn is_false(value: &bool) -> bool {
 }
 
 impl ComponentVariantSet {
+    /// Identify the authored wrapper without decoding the matrix on paint.
+    pub fn has_marker(node: &PenNode) -> bool {
+        matches!(node, PenNode::Group(group)
+            if group.base.explain.as_deref().is_some_and(|value| value.starts_with(PREFIX)))
+    }
+
     /// Pen files use authored rule order, including an earlier wildcard
     /// beating a later exact match. Do not change existing `.op` sets.
     pub fn from_native_axes(

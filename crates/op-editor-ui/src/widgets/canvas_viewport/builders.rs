@@ -112,6 +112,7 @@ impl<'a> CanvasViewport<'a> {
                 state, scene,
             ),
             ascii_effect_badge: super::super::ascii_effect_badge::Badge::from_editor(state, scene),
+            variant_selection: super::super::canvas_variant_controls::selection(state),
             pen_in_progress: state
                 .ui
                 .pen_in_progress
@@ -208,6 +209,7 @@ impl<'a> CanvasViewport<'a> {
             selection_move_bounds: None,
             gradient_stops: None,
             ascii_effect_badge: None,
+            variant_selection: None,
             pen_in_progress: None,
             starter_ghost: None,
             pencil_cursor_style: Default::default(),
@@ -263,6 +265,7 @@ impl<'a> CanvasViewport<'a> {
             self.selection_move_bounds = None;
             self.gradient_stops = None;
             self.ascii_effect_badge = None;
+            self.variant_selection = self.variant_selection.map(|_| false);
         }
     }
 
@@ -324,7 +327,10 @@ fn collect_frame_labels(state: &EditorState) -> Vec<FrameLabel> {
             let id = op_editor_core::NodeId::new(node.base().id.clone());
             let generating = matches!(node, PenNode::Frame(_))
                 && op_editor_core::agent_indicators::is_frame_generating(node.base().id.as_str());
-            let color = if generating || state.selection.contains(&id) {
+            let variant = op_editor_core::component_variants::ComponentVariantSet::has_marker(node);
+            let color = if variant {
+                super::super::canvas_variant_controls::ACCENT
+            } else if generating || state.selection.contains(&id) {
                 theme.primary
             } else {
                 match node {
@@ -334,12 +340,14 @@ fn collect_frame_labels(state: &EditorState) -> Vec<FrameLabel> {
                     _ => return None,
                 }
             };
-            Some(FrameLabel::new(
+            let mut label = FrameLabel::new(
                 node.base().id.clone(),
                 generating_label_text(&name, generating),
                 color,
                 generating,
-            ))
+            );
+            label.variant = variant;
+            Some(label)
         })
         .collect()
 }
@@ -381,7 +389,7 @@ fn selection_size_label(state: &EditorState, scene: &LayoutScene) -> Option<Stri
     ))
 }
 
-fn format_dimension_label(width: f32, height: f32, scale: bool) -> String {
+pub(in crate::widgets) fn format_dimension_label(width: f32, height: f32, scale: bool) -> String {
     let separator = if scale { 'x' } else { '×' };
     format!(
         "{} {separator} {}",

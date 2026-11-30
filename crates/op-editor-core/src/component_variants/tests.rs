@@ -245,6 +245,50 @@ fn one_origin_adds_a_second_and_matrix_expansion_inserts_a_real_editable_ref() {
 }
 
 #[test]
+fn canvas_add_clones_the_member_under_selection_and_is_one_atomic_edit() {
+    let mut state = buttons();
+    let source = NodeId::new("small-default");
+    state.set_single_selection(source.clone());
+    let wrapper = state.create_component_variant_set().unwrap();
+    let second = state.selection.anchor.clone();
+    let current = state.selected_node().unwrap();
+    assert_eq!(current.base().name.as_deref(), Some("Small / Default"));
+    assert!(current.base().x.is_none());
+    assert_eq!(state.canvas_variant_selection(), Some(true));
+    walkers::find_node_mut(state.active_children_mut(), &second)
+        .unwrap()
+        .set_width_px(141.0);
+    let before = state.doc.clone();
+    let third = state.append_component_variant().unwrap();
+    assert_eq!(state.selection.anchor, third);
+    let new = state.selected_node().unwrap();
+    assert_eq!(new.width_px(), Some(141.0));
+    assert_eq!(new.base().name.as_deref(), Some("Small / Default"));
+    let group = walkers::find_node(state.active_children(), &wrapper).unwrap();
+    let spec = ComponentVariantSet::from_group(group).unwrap();
+    assert_eq!(spec.axes[0].values[2], "Small / Default-2-2");
+    let link = &spec.member(third.as_str()).unwrap().links["sd-label"];
+    assert_ne!(
+        link,
+        &spec.member(second.as_str()).unwrap().links["sd-label"]
+    );
+    assert!(descendant_by_id(new, link).is_some());
+    assert_eq!(reference(&state, "checkout-button").target, source.as_str());
+    assert!(state.components.find_by_id(&third).is_some());
+    let after = state.doc.clone();
+    assert!(state.undo());
+    assert_eq!(state.selection.anchor, second);
+    assert_eq!(state.doc, before);
+    assert!(state.redo());
+    assert_eq!(state.selection.anchor, third);
+    assert_eq!(state.doc, after);
+    state.set_single_selection(wrapper);
+    assert!(state.append_component_variant().is_some());
+    assert_eq!(state.selected_node().unwrap().width_px(), Some(126.0));
+    assert!(state.validate().is_ok());
+}
+
+#[test]
 fn invalid_axes_and_missing_member_are_non_mutating() {
     let mut state = buttons();
     configure(&mut state);

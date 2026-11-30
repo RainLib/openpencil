@@ -49,8 +49,11 @@ impl WidgetHost {
         if self.press_comment_canvas(x, y, viewport_width, viewport_height) {
             return Some(true);
         }
+        let point = Point2D::new(x, y);
+        let view = (viewport_width, viewport_height);
         if self.move_layout_is_stable()
-            && self.press_ascii_effect_badge(Point2D::new(x, y), (viewport_width, viewport_height))
+            && (op_editor_ui::widgets::canvas_variant_controls::press(self, point, view)
+                || self.press_ascii_effect_badge(point, view))
         {
             return Some(true);
         }

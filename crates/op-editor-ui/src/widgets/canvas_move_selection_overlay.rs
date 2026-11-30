@@ -40,11 +40,11 @@ impl MoveOverlay<'_> {
             if matches!(root.kind, NodeKind::Text) {
                 self.paint_text_baselines(cx, root, rect);
             } else {
-                paint_selection_overlay(cx, rect, self.theme, false, false, true);
+                paint_selection_overlay(cx, rect, self.theme, false, false, true, None);
             }
         }
         let union = project(bounds, self.canvas, self.viewport);
-        paint_selection_overlay(cx, union, self.theme, false, true, true);
+        paint_selection_overlay(cx, union, self.theme, false, true, true, None);
         paint_chip(cx, self.canvas, union, bounds);
     }
 

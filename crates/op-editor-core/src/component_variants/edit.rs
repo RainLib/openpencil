@@ -2,9 +2,12 @@ use super::*;
 use crate::id_allocator::{IdAllocator, SequentialIdAllocator};
 use crate::pen_node_ext::make_group;
 use crate::EditorState;
-use jian_ops_schema::node::{LayoutMode, PenNodeBase};
+use jian_ops_schema::node::{CornerRadius, LayoutMode, NumberOrExpression, Padding, PenNodeBase};
+use jian_ops_schema::sizing::{SizingBehavior, SizingKeyword};
+use jian_ops_schema::style::{PenFill, PenStroke, SolidFillBody, StrokeAlign, StrokeThickness};
 
 const GAP: f64 = 24.0;
+const VARIANT_SPACING: f64 = 20.0;
 
 impl EditorState {
     /// Find a common parent for reusable, editable Frames, in layer
@@ -101,11 +104,11 @@ impl EditorState {
                 })
                 .collect(),
         };
-        let flow = parent
+        let parent_flow = parent
             .as_ref()
             .and_then(|id| walkers::find_node(children, id))
             .is_some_and(PenNodeExt::is_auto_layout_container);
-        let (x, y) = if flow {
+        let (x, y) = if parent_flow {
             (0.0, 0.0)
         } else {
             let min = |read: fn(&PenNodeBase) -> Option<f64>| {
@@ -117,8 +120,9 @@ impl EditorState {
             };
             (min(|base| base.x), min(|base| base.y))
         };
+        let wrapper_flow = single || parent_flow;
         for origin in &mut origins {
-            if flow {
+            if wrapper_flow {
                 origin.base_mut().x = None;
                 origin.base_mut().y = None;
             } else {
@@ -131,9 +135,9 @@ impl EditorState {
                 &origins[0],
                 &mut set.members[0],
                 vec![1],
-                set.axes[0].values[1].clone(),
-                !flow,
-                extent(&origins[0]) + 20.0,
+                label.clone(),
+                false,
+                0.0,
                 &mut allocator,
                 &mut taken,
             )?;
@@ -147,18 +151,43 @@ impl EditorState {
             unreachable!("make_group returns Group")
         };
         group.base.explain = Some(marker);
-        group.container.layout = Some(if flow {
+        group.container.layout = Some(if wrapper_flow {
             LayoutMode::Horizontal
         } else {
             LayoutMode::None
         });
-        if flow {
-            group.container.gap = Some(jian_ops_schema::node::NumberOrExpression::Number(
-                if single { 20.0 } else { GAP },
-            ));
-        } else {
-            group.base.x = Some(x);
-            group.base.y = Some(y);
+        if wrapper_flow {
+            group.container.gap = Some(NumberOrExpression::Number(if single {
+                VARIANT_SPACING
+            } else {
+                GAP
+            }));
+        }
+        if !parent_flow {
+            let inset = if single { VARIANT_SPACING } else { 0.0 };
+            group.base.x = Some(x - inset);
+            group.base.y = Some(y - inset);
+        }
+        group.container.corner_radius = Some(CornerRadius::Uniform(5.0));
+        group.container.stroke = Some(PenStroke {
+            thickness: StrokeThickness::Uniform(1.0),
+            align: Some(StrokeAlign::Center),
+            join: None,
+            cap: None,
+            dash_pattern: Some(vec![4.0, 2.0]),
+            dash_offset: None,
+            dash_placement: None,
+            fill: Some(vec![PenFill::Solid(SolidFillBody {
+                color: "#D480FF".into(),
+                explain: None,
+                opacity: None,
+                blend_mode: None,
+            })]),
+        });
+        if single {
+            group.container.padding = Some(Padding::Uniform(VARIANT_SPACING));
+            group.container.width = Some(SizingBehavior::Keyword(SizingKeyword::FitContent));
+            group.container.height = group.container.width.clone();
         }
         let before = self.snapshot_for_history();
         let siblings = siblings_mut(self.active_children_mut(), parent.as_ref())?;
@@ -170,6 +199,108 @@ impl EditorState {
         self.set_single_selection(focus);
         self.history_push_past(before);
         Some(group_id)
+    }
+
+    fn canvas_variant_context(&self) -> Option<(&PenNode, ComponentVariantSet, Option<&str>)> {
+        if self.selection_count() != 1 {
+            return None;
+        }
+        let selected = self.selected_node()?;
+        if let Some(set) = ComponentVariantSet::from_group(selected) {
+            return Some((selected, set, None));
+        }
+        let children = self.active_children();
+        let (parent, _) = walkers::find_parent_and_index(children, &self.selection.anchor)?;
+        let group = walkers::find_node(children, &parent?)?;
+        let set = ComponentVariantSet::from_group(group)?;
+        set.member(selected.id_str())?;
+        Some((group, set, Some(selected.id_str())))
+    }
+
+    /// `None` for an ordinary selection, otherwise whether the selected
+    /// variant or set has a working Add Variant control.
+    pub fn canvas_variant_selection(&self) -> Option<bool> {
+        let (group, set, member) = self.canvas_variant_context()?;
+        Some(self.variant_add_axis(group, &set, member).is_some())
+    }
+
+    fn variant_add_axis(
+        &self,
+        group: &PenNode,
+        set: &ComponentVariantSet,
+        selected_member: Option<&str>,
+    ) -> Option<usize> {
+        // The linked Pen writer can update rule values, but cannot yet
+        // insert new native children. Do not advertise an unwritable edit.
+        if set.native_order
+            || set.members.len() >= MAX_VARIANTS
+            || !self.is_editable(&NodeId::new_opt(group.id_str())?)
+            || selected_member.is_some_and(|id| !self.is_editable(&NodeId::new(id)))
+        {
+            return None;
+        }
+        set.axes
+            .iter()
+            .position(|axis| axis.values.len() < MAX_AXIS_VALUES)
+    }
+
+    /// Add an editable source from the selected member (or the set's
+    /// default). The existing sources and their live references stay put.
+    pub fn append_component_variant(&mut self) -> Option<NodeId> {
+        let (group, mut set, member) = self.canvas_variant_context()?;
+        let axis = self.variant_add_axis(group, &set, member)?;
+        let source_id = member.or_else(|| set.default_member().map(|m| m.component_id.as_str()))?;
+        let index = set
+            .members
+            .iter()
+            .position(|m| m.component_id == source_id)?;
+        let children = group.children()?;
+        let source = direct_origin(children, source_id)?;
+        let name = source.base().name.as_deref().unwrap_or("Variant");
+        let mut choices = set.members[index].choices.clone();
+        let values = &mut set.axes[axis].values;
+        let stem = values
+            .get(choices[axis])
+            .map(String::as_str)
+            .unwrap_or(name.trim());
+        let value = (2..=MAX_AXIS_VALUES + 1).find_map(|serial| {
+            let candidate = format!("{stem}-{serial}");
+            let candidate = if is_label(&candidate) {
+                candidate
+            } else {
+                format!("Variant {serial}")
+            };
+            let lower = candidate.to_lowercase();
+            (!values.iter().any(|value| value.to_lowercase() == lower)).then_some(candidate)
+        })?;
+        choices[axis] = values.len();
+        values.push(value);
+        let mut allocator = SequentialIdAllocator::for_document(&self.doc, 1).ok()?;
+        let (addition, copy) = clone_origin(
+            source,
+            &mut set.members[index],
+            choices,
+            name.to_owned(),
+            !group.is_auto_layout_container(),
+            right_edge(children) - GAP + VARIANT_SPACING,
+            &mut allocator,
+            &mut self.collect_node_ids(),
+        )?;
+        let selected = NodeId::new_opt(&addition.component_id)?;
+        let group_id = NodeId::new_opt(group.id_str())?;
+        set.members.push(addition);
+        let marker = set.marker()?;
+        let before = self.snapshot_for_history();
+        let PenNode::Group(group) = walkers::find_node_mut(self.active_children_mut(), &group_id)?
+        else {
+            return None;
+        };
+        group.base.explain = Some(marker);
+        group.children.as_mut()?.push(copy);
+        self.register_variant_origins(&set);
+        self.set_single_selection(selected.clone());
+        self.history_push_past(before);
+        Some(selected)
     }
 
     /// Edit named axes as `Size: Small, Large | State: Default, Disabled`.

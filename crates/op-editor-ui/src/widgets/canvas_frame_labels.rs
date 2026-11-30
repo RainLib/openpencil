@@ -58,6 +58,7 @@ pub(super) struct FrameLabel {
     pub(super) text: String,
     pub(super) color: Color,
     pub(super) generating: bool,
+    pub(super) variant: bool,
 }
 
 impl FrameLabel {
@@ -72,6 +73,7 @@ impl FrameLabel {
             text: text.into(),
             color,
             generating,
+            variant: false,
         }
     }
 }
@@ -103,7 +105,7 @@ fn label_id_matches(node_id: &str, label_id: &str) -> bool {
 
 fn label_width(label: &FrameLabel) -> f32 {
     let text_width = (label.text.chars().count() as f32 * 7.0).max(1.0);
-    if label.generating {
+    if label.generating || label.variant {
         GENERATING_ICON_SIZE + GENERATING_ICON_GAP + text_width
     } else {
         text_width
@@ -198,16 +200,20 @@ pub(super) fn paint_frame_labels(
             Point2D::ZERO,
         )
         .with_font_weight(500);
-        let text_baseline_y = sy - LABEL_BASELINE_OFFSET;
+        let text_baseline_y = sy - LABEL_BASELINE_OFFSET - if label.variant { 2.0 } else { 0.0 };
         let mut text_x = hit_rect.origin.x + LABEL_SIDE_PADDING;
-        if label.generating {
+        if label.variant || label.generating {
             draw_icon(
                 cx.backend,
-                Icon::Sparkles,
+                if label.variant {
+                    Icon::Component
+                } else {
+                    Icon::Sparkles
+                },
                 Point2D::new(text_x, generating_icon_top(text_baseline_y)),
                 GENERATING_ICON_SIZE,
                 label.color,
-                1.5,
+                if label.variant { 1.0 } else { 1.5 },
             );
             text_x += GENERATING_ICON_SIZE + GENERATING_ICON_GAP;
         }

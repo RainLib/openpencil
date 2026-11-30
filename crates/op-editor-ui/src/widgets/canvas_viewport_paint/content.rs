@@ -45,13 +45,16 @@ pub(super) fn paint_contents_with_effects<'a>(
         .and_then(|effects| ShadowPass::visible(effects, zoom, cx.backend.dpi_scale()));
     let inset = inset.as_ref();
     match &node.kind {
-        NodeKind::Frame => {
+        NodeKind::Frame | NodeKind::Group => {
             let has_children = !node.children.is_empty();
             paint_box(cx, node, world_rect, options, inset);
             // `tabs` degrades to a `frame`; retain its tab bar while only
             // the authored/live active panel participates in paint + hits.
             paint_widget_visual(cx, node, world_rect, zoom);
-            if let Some(accent) = options.generation_accent.filter(|_| !options.clean_scene) {
+            if let Some(accent) = options
+                .generation_accent
+                .filter(|_| node.kind == NodeKind::Frame && !options.clean_scene)
+            {
                 let visually_empty =
                     super::super::canvas_generation_scan::is_placeholder_section(node)
                         || options.reveals.is_some_and(|schedule| {
@@ -104,7 +107,7 @@ pub(super) fn paint_contents_with_effects<'a>(
             world_rect,
             node.fill,
         ),
-        NodeKind::Group | NodeKind::Other(_) => {
+        NodeKind::Other(_) => {
             // `clipContent` is container-level in the canonical schema
             // (Frame / Group / Rectangle all carry it) — honour it on
             // every recursing container branch, not just Frame.

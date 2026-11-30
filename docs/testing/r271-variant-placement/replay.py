@@ -71,7 +71,7 @@ class CatalogReplay(Replay):
         assert group["name"] == "Variants" and meta["axes"] == [{"name":"variant", "values":[SOURCE, SOURCE + "-2"]}]
         alt = group["children"][1]
         self.left_click("Layers")
-        until(lambda: self.selected_layer(alt["name"]), bool, "Create Variants must focus the new member")
+        until(self.selected_ids, lambda ids: ids == [alt["id"]], "Create Variants must focus the new member")
         self.shot("01-created-member", WIDE)
         self.left_click("Components")
         areas = {name:self.control(name, True)[1] for name in TARGETS}
@@ -95,7 +95,7 @@ class CatalogReplay(Replay):
         picked = next(iter(one.values()))
         assert picked["ref"] == FIRST and picked["name"] == SOURCE
         self.left_click("Layers")
-        until(lambda: self.selected_layer(alt["name"]), bool, "tap keeps the origin selected")
+        until(self.selected_ids, lambda ids: ids == [alt["id"]], "tap keeps the origin selected")
         self.left_click("Components")
         self.query("vArIaNtS")
         until(lambda: self.named(TARGETS[0], True), lambda row: row is None, "case-insensitive search filters the other cards")
@@ -122,7 +122,7 @@ class CatalogReplay(Replay):
         # the descendant text, and confirm using the mounted layer tree.
         self.click(DROP[0]+48, DROP[1]+12)
         self.left_click("Layers")
-        until(lambda: self.selected_layer(SOURCE), bool, "the dropped Ref is hit near its right edge")
+        until(self.selected_ids, lambda ids: ids == [drag_id], "the dropped Ref is hit near its right edge")
         self.shot("04-dropped-selected", WIDE)
         self.inspector(148, 224)
         self.shot("04-variant-menu", WIDE)

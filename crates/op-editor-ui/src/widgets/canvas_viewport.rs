@@ -38,7 +38,7 @@ use jian_core::text_input::TextInputState;
 use op_editor_core::Viewport as DocViewport;
 
 #[path = "canvas_viewport/builders.rs"]
-mod builders;
+pub(super) mod builders;
 #[path = "canvas_viewport/hit_test.rs"]
 mod hit_test;
 #[path = "canvas_viewport/overlays.rs"]
@@ -95,6 +95,7 @@ pub struct CanvasViewport<'a> {
     pub(super) selection_move_bounds: Option<op_editor_core::DocRect>,
     pub(super) gradient_stops: Option<super::primary_gradient::canvas::Overlay>,
     pub(super) ascii_effect_badge: Option<super::ascii_effect_badge::Badge>,
+    pub(super) variant_selection: Option<bool>,
     /// Pen-tool draft: the in-progress path id + last cursor doc
     /// coord, used to paint the rubber-band preview.
     pub(super) pen_in_progress: Option<String>,
@@ -242,7 +243,7 @@ impl<'a> Widget for CanvasViewport<'a> {
                 .iter()
                 .map(|label| {
                     let mut label = label.clone();
-                    if label.id == hovered {
+                    if label.id == hovered && !label.variant {
                         label.color = self.theme.primary;
                     }
                     label
@@ -560,6 +561,7 @@ impl<'a> Widget for CanvasViewport<'a> {
                     viewport,
                     selection_label: self.selection_label.as_deref(),
                     corners_only: self.tool == op_editor_core::Tool::Scale,
+                    variant: self.variant_selection,
                 };
                 if let Some(node) = single_selected_node {
                     super::canvas_selection_overlay::paint_selected_node(

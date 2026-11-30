@@ -33,6 +33,7 @@ pub fn paint_selection_overlay(
     is_container: bool,
     show_handles: bool,
     corners_only: bool,
+    accent: Option<Color>,
 ) {
     // Outline — draw as 4 individual stroke_line calls so the
     // skia AA path runs (stroke_rect goes through jian which
@@ -41,13 +42,13 @@ pub fn paint_selection_overlay(
     let right = world_rect.origin.x + world_rect.size.x;
     let top = world_rect.origin.y;
     let bottom = world_rect.origin.y + world_rect.size.y;
-    let stroke_w = 1.0;
-    let primary = if corners_only {
+    let stroke_w = if accent.is_some() { 1.5 } else { 1.0 };
+    let primary = accent.unwrap_or(if corners_only {
         SCALE_ACCENT
     } else {
         theme.primary
-    };
-    let outline_color = if is_container {
+    });
+    let outline_color = if is_container && accent.is_none() {
         crate::Color {
             a: primary.a * 0.55,
             ..primary

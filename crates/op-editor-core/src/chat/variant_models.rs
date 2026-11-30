@@ -290,7 +290,7 @@ mod tests {
         assert!(!crate::agent_team::pin_composer_team_route(&mut state));
         state.chat.team_build_separate = true;
         assert!(crate::agent_team::pin_composer_team_route(&mut state));
-        assert_eq!(state.chat.launch_route, LaunchRoute::Variants(4));
+        assert_eq!(state.chat.launch_route, LaunchRoute::Variants(6));
         assert!(!crate::agent_team::pin_composer_team_route(&mut state));
         state.chat.new_tab();
         assert!(state.chat.version_models(4)[3].is_none());

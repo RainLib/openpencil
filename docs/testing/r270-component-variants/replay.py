@@ -45,10 +45,14 @@ def is_link(node, target, override_key):
 
 
 class Replay(SequentialReplay):
-    def pick(self, label):
+    def selected_ids(self):
+        with urlopen(self.url + "api/mcp/selection", timeout=5) as response:
+            return json.load(response)["selectedIds"]
+
+    def pick(self, label, occurrence=0):
         encoded = json.dumps(label)
         item = f"""[...document.querySelectorAll('[role=treeitem]')]
-          .find(e=>e.ariaLabel==={encoded} && e.dataset.opBounds)"""
+          .filter(e=>e.ariaLabel==={encoded} && e.dataset.opBounds)[{occurrence}]"""
         bounds = until(lambda: self.js(f"({item})?.dataset.opBounds || null"), bool, f"live layer {label}")
         x, y, x1, y1 = map(float, bounds.split(","))
         self.click(x + min(127, (x1 - x) * .47), (y + y1) * .5)
@@ -116,7 +120,8 @@ class Replay(SequentialReplay):
         assert [n["id"] for n in group["children"]] == initial_members
         self.shot("02-visual-properties-wide", WIDE)
 
-        self.pick(alternate_label)
+        self.pick(alternate_label, occurrence=int(alternate_label == group["children"][0]["name"]))
+        until(self.selected_ids, lambda ids: ids == [alternate], "the second source, not its same-named sibling")
         baseline = self.document()
         self.inspector(148, 164)  # Size on a member origin.
         self.shot("03-origin-any-wide", WIDE)
@@ -133,6 +138,7 @@ class Replay(SequentialReplay):
         self.choose(134, "Home")  # Match Any on the original Variant axis.
         self.wait_set(lambda _,m: rule(m, alternate) == [ANY,1], "alternate wildcard rule")
         self.pick("Small / Default")
+        until(self.selected_ids, lambda ids: ids == [FIRST], "the original source")
         self.choose(134, "Home")
         self.wait_set(lambda _,m: rule(m, FIRST) == [ANY,ANY], "all-values fallback rule")
 

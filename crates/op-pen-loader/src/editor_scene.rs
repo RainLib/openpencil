@@ -15,6 +15,10 @@ use op_editor_core::scene_vars::VariableTable;
 use crate::editor_state_var_table;
 use crate::payload::DocPayload;
 
+#[cfg(test)]
+#[path = "editor_scene_variants_tests.rs"]
+mod variants_tests;
+
 /// Build a paint-only [`LayoutScene`] from every page in an editor state.
 pub fn editor_state_to_layout_scene(state: &op_editor_core::EditorState) -> LayoutScene {
     full_scene(

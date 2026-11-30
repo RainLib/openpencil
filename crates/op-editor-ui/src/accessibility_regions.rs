@@ -329,6 +329,12 @@ pub fn editor_tree_update(
         );
     }
     if !ui.preview.mode {
+        crate::widgets::canvas_variant_controls::extend(
+            &mut tree,
+            state,
+            scene,
+            (viewport_width, viewport_height),
+        );
         crate::widgets::ascii_effect_badge::extend(
             &mut tree,
             state,
@@ -461,6 +467,9 @@ pub fn apply_region_action(
     target: u64,
     is_focus: bool,
 ) -> bool {
+    if target == crate::widgets::canvas_variant_controls::ID && !is_focus {
+        return crate::widgets::canvas_variant_controls::action(host);
+    }
     if target == crate::widgets::ascii_effect_badge::ID && !is_focus {
         return crate::widgets::ascii_effect_badge::action(host);
     }
