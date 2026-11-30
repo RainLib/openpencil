@@ -8,6 +8,17 @@ private struct CheckError: LocalizedError {
     var errorDescription: String? { message }
 }
 
+private struct PickContext: Decodable {
+    struct Element: Decodable, Equatable {
+        let selectors: [String]
+        let tag: String
+        let label: String
+    }
+    let revision: Int
+    let ended: Bool
+    let element: Element?
+}
+
 private func check(_ condition: Bool, _ message: String) throws {
     if !condition { throw CheckError(message: message) }
 }
@@ -251,6 +262,8 @@ private final class Harness: NSObject, WKNavigationDelegate {
         try check(labels == ["24px", "28px", "32px", "36px", "4px", "6px", "8px", "10px", "16px", "18px", "20px", "22px"], "Expected all 12 positive spacing labels: \(labels)")
         let layoutDuringHover = try await json(layoutMetrics, as: [Double].self)
         try check(layoutDuringHover == layoutBefore, "Inspector changed site layout or scroll extents")
+        let hoverContext = try await json("JSON.stringify(__openPencilPick.context())", as: PickContext.self)
+        try check(hoverContext.revision == 0 && hoverContext.element == nil, "Hover published a context reference")
         try await screenshot("hover-480.png")
         print("PASS trusted hover, exact geometry and colors, 12 labels, computed styles, unchanged layout, closed/private world")
 
@@ -262,8 +275,19 @@ private final class Harness: NSObject, WKNavigationDelegate {
         try check(siteClicks == 1, "Picker click escaped to the page")
         try await screenshot("selected-480.png")
 
+        _ = try await eval("document.querySelector('#target').setAttribute('data-component','FixtureCard')")
+        let article = try await json("JSON.stringify(__openPencilPick.context())", as: PickContext.self)
+        try check(article.element == .init(selectors: ["#target"], tag: "article", label: "FixtureCard · article"),
+                  "Committed context did not identify the selected DOM element")
+        _ = try await eval("globalThis.retargetedContext = null; __openPencilPick.waitForContext(\(article.revision)).then(v => { retargetedContext = v }); true")
+        let unchanged = try await eval("retargetedContext === null") as? Bool
+        try check(unchanged == true, "No-op waiting produced another context event")
         click(try await crumb("section#frame"))
         try await until("__openPencilPick.element.id === 'frame'", "Ancestor click did not retarget the live selection")
+        try await until("retargetedContext !== null", "Committed breadcrumb did not notify context")
+        let ancestor = try await json("JSON.stringify(retargetedContext)", as: PickContext.self)
+        try check(ancestor.revision == article.revision + 1 && ancestor.element?.selectors == ["#frame"]
+                  && ancestor.element?.label == "section", "Context kept a stale article after switching its breadcrumb")
         click(try await crumb("article#target"))
         try await until("__openPencilPick.element === document.querySelector('#target')", "Breadcrumb could not return to descendant")
 
@@ -316,12 +340,33 @@ private final class Harness: NSObject, WKNavigationDelegate {
             """) as? Bool
         try check(narrow == true, "Narrow inspector or page overflows horizontally")
         try await screenshot("selected-320.png")
+        let sameNode = try await eval("""
+            (() => {
+              const other = document.createElement('span');
+              other.id = 'target';
+              other.hidden = true;
+              document.body.append(other);
+              const selectors = __openPencilPick.context().element?.selectors;
+              other.remove();
+              return selectors?.length === 1 && selectors[0] !== '#target' &&
+                document.querySelector(selectors[0]) === __openPencilPick.element;
+            })()
+            """) as? Bool
+        try check(sameNode == true, "Ambiguous IDs did not fall back to exact ancestry")
+        let beforeRemoval = try await json("JSON.stringify(__openPencilPick.context())", as: PickContext.self)
+        _ = try await eval("globalThis.missingContext = null; __openPencilPick.waitForContext(\(beforeRemoval.revision)).then(v => { missingContext = v }); true")
         _ = try await eval("document.querySelector('#target').remove()")
         try await until("!fixtureRoot.querySelector('.missing').hidden", "Removed element did not clear canvas decoration")
+        try await until("missingContext !== null", "Removal did not notify the pending context observer")
+        let afterRemoval = try await json("JSON.stringify(missingContext)", as: PickContext.self)
+        try check(afterRemoval.revision == beforeRemoval.revision + 1 && afterRemoval.element == nil,
+                  "Disconnected element kept a context chip")
         let missing = try await eval(editableScript())
         try check(missing == nil || missing is NSNull, "Disconnected selection fell through to full-page import")
+        _ = try await eval("globalThis.endedContext = null; __openPencilPick.waitForContext(\(afterRemoval.revision)).then(v => { endedContext = v }); true")
         escape()
         try await until("typeof __openPencilPick === 'undefined' && !document.querySelector('\(marker)')", "Escape failed to clear a selected element")
+        try await until("endedContext?.ended && endedContext.element === null", "Escape did not release the context observer")
 
         start("two")
         try await until("__openPencilPick?.generation === 'two'", "Second picker did not start")
@@ -336,6 +381,7 @@ private final class Harness: NSObject, WKNavigationDelegate {
         let cleared = try await eval("typeof __openPencilPick === 'undefined' && !document.querySelector('\(marker)')") as? Bool
         try check(cleared == true, "Picker crossed document navigation")
         print("PASS live mutation and removal, 320-point layout, Escape, generation replacement, new document")
+        print("PASS private Browser context: exact selectors, no hover, breadcrumb revision, disconnected clearance and end")
     }
 
     private let layoutMetrics = """

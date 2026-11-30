@@ -8,6 +8,9 @@ const options = { capture: true, signal: lifetime.signal };
 let finishPicking, finishSession;
 const firstPick = new Promise((resolve) => { finishPicking = resolve; });
 const ended = new Promise((resolve) => { finishSession = resolve; });
+let publishSelectionChange;
+const nextSelectionChange = () => new Promise((resolve) => { publishSelectionChange = resolve; });
+let selectionChanged = nextSelectionChange();
 let pointer = null;
 let hover = null;
 let frame = 0;
@@ -125,13 +128,28 @@ function mount() {
 }
 
 const pick = (globalThis.__openPencilPick = {
-  generation, element: null, ended,
+  generation, element: null, ended, contextRevision: 0, contextAttached: false,
+  context() {
+    const context = this.contextAttached && this.element?.isConnected
+      ? describeContext(this.element) : null;
+    return { revision: this.contextRevision, ended: lifetime.signal.aborted, element: context };
+  },
+  async waitForContext(revision) {
+    // The host supplies the last revision it consumed. Never poll a guest
+    // or publish a hover to the composer. Cancellation releases this wait.
+    if (this.contextRevision === revision && !lifetime.signal.aborted) {
+      await selectionChanged;
+    }
+    return this.context();
+  },
   cancel() {
     lifetime.abort();
     cancelAnimationFrame(frame);
     host.remove();
     captureLeases.clear();
     this.element = null;
+    this.contextAttached = false;
+    publishContext();
     if (globalThis.__openPencilPick === this) delete globalThis.__openPencilPick;
     finishPicking("cancelled");
     finishSession();
@@ -153,6 +171,59 @@ const pick = (globalThis.__openPencilPick = {
     }
   },
 });
+
+function publishContext() {
+  pick.contextRevision++;
+  const resolve = publishSelectionChange;
+  selectionChanged = nextSelectionChange();
+  resolve();
+}
+
+function isRendered(element) {
+  return element.isConnected && element.ownerDocument === document && element.getClientRects().length > 0;
+}
+
+function describeContext(element) {
+  // One exact selector per tree, outer document first. Never serialize
+  // the entire subtree, form values or text from the inspected page.
+  const selectors = [];
+  let target = element;
+  let steps = 0;
+  while (target && selectors.length < 4) {
+    const root = target.getRootNode();
+    const path = [];
+    for (let node = target; node; node = node.parentElement) {
+      if (++steps > 32) return null;
+      if (node.id && node.id.length <= 64) {
+        const id = `#${CSS.escape(node.id)}`;
+        if (root.querySelectorAll(id).length === 1) {
+          path.push(id);
+          break;
+        }
+      }
+      const tag = CSS.escape(node.localName);
+      if (!tag || tag.length > 64) return null;
+      let index = 1;
+      for (let sibling = node.previousElementSibling; sibling; sibling = sibling.previousElementSibling) {
+        if (++index > 4096) return null;
+      }
+      path.push(`${tag}:nth-child(${index})`);
+    }
+    const selector = path.reverse().join(" > ");
+    // Validate the selector in its own tree, including ambiguous IDs and
+    // namespaces. Don't return a label that could refer to a different node.
+    if (!selector || selector.length > 800 || root.querySelector(selector) !== target) return null;
+    selectors.unshift(selector);
+    if (root === document) break;
+    target = root.host;
+    if (!target || selectors.length === 4) return null;
+  }
+  const tag = element.localName;
+  if (!/^[a-zA-Z][\w:-]{0,63}$/.test(tag)) return null;
+  const name = element.getAttribute("data-component")?.trim();
+  const component = /^[a-zA-Z][\w.-]{0,63}$/.test(name || "") ? name : null;
+  return { selectors, tag, label: component ? `${component} · ${tag}` : tag };
+}
 
 function describe(element, brief = false) {
   const id = element.id ? `#${element.id}` : "";
@@ -320,7 +391,11 @@ function render(element) {
   text(mode, selected ? "Selected" : "Hover");
   drawTrail(element);
   const rect = element.getBoundingClientRect();
-  const rendered = element.isConnected && element.ownerDocument === document && element.getClientRects().length > 0;
+  const rendered = isRendered(element);
+  if (selected && pick.contextAttached !== rendered) {
+    pick.contextAttached = rendered;
+    publishContext();
+  }
   missing.hidden = rendered;
   facts.hidden = edges.hidden = !rendered;
   if (!rendered) {
@@ -381,7 +456,11 @@ function queue() {
 
 function select(element) {
   const first = !pick.element;
+  const attached = isRendered(element);
+  const changed = pick.element !== element || pick.contextAttached !== attached;
   pick.element = element;
+  pick.contextAttached = attached;
+  if (changed) publishContext();
   queue();
   if (first) finishPicking("picked");
 }
