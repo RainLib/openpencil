@@ -155,9 +155,10 @@ trap 'rm -f -- "$WASM_OPT" "$EDITOR_OPT_JS" "$FIGMA_OPT"' EXIT
 wasm-opt ${WASM_OPT_FEATURES[@]+"${WASM_OPT_FEATURES[@]}"} -Oz --converge "${FIGMA_RAW}" -o "${FIGMA_OPT}" >/dev/null
 mv -f "${FIGMA_OPT}" "${FIGMA_RAW}"
 node tools/figma-codec-package.mjs stamp "${PKG_DIR}"
-# Share similar editor functions before optimizing to a fixed point. This
-# leaves the Rust release profile and the separately pinned codec unchanged.
+# Share similar editor functions and avoid duplicating small wrappers at every
+# call site. Leave the Rust release profile and the separate codec unchanged.
 wasm-opt ${WASM_OPT_FEATURES[@]+"${WASM_OPT_FEATURES[@]}"} --merge-similar-functions \
+  --always-inline-max-function-size=1 --one-caller-inline-max-function-size=30 \
   -Oz --converge "${WASM_RAW}" -o "${WASM_OPT}" >/dev/null
 node tools/compact-web-wasm-imports.mjs "${WASM_OPT}" "${EDITOR_JS}" "${EDITOR_OPT_JS}"
 gz_bytes="$(gzip -c "${WASM_OPT}" | wc -c | tr -d ' ')"
