@@ -18,9 +18,8 @@ use objc2_app_kit::{NSButton, NSMenuItem, NSView};
 use objc2_foundation::{
     MainThreadMarker, NSArray, NSError, NSHTTPURLResponse, NSKeyValueObservingOptions, NSObject,
     NSObjectNSKeyValueObserverRegistration, NSObjectProtocol, NSRect, NSString,
-    NSURLAuthenticationChallenge, NSURLAuthenticationMethodServerTrust, NSURLCredential,
-    NSURLErrorCancelled, NSURLErrorDomain, NSURLRequest,
-    NSURLSessionAuthChallengeDisposition as AuthDisposition, NSURL,
+    NSURLAuthenticationChallenge, NSURLCredential, NSURLErrorCancelled, NSURLErrorDomain,
+    NSURLRequest, NSURLSessionAuthChallengeDisposition as AuthDisposition, NSURL,
 };
 use objc2_web_kit::{
     WKContentRuleList, WKDownload, WKFrameInfo, WKMediaCaptureType, WKNavigation,
@@ -371,16 +370,13 @@ declare_class!(
         fn authenticate(
             &self,
             _web: &WKWebView,
-            challenge: &NSURLAuthenticationChallenge,
+            _challenge: &NSURLAuthenticationChallenge,
             reply: &Block<dyn Fn(AuthDisposition, *mut NSURLCredential)>,
         ) {
-            // SAFETY: inspect the supplied challenge. Never provide a stored
-            // credential or override WebKit's normal certificate validation.
-            let server_trust = unsafe {
-                challenge.protectionSpace().authenticationMethod().as_ref()
-                    == NSURLAuthenticationMethodServerTrust
-            };
-            let disposition = if self.accepting_navigation() && server_trust {
+            // Some WebKit versions deliver a forwarded challenge object.
+            // Let WebKit validate the server instead of messaging that object
+            // through the Foundation bindings. Supply no app credentials.
+            let disposition = if self.accepting_navigation() {
                 AuthDisposition::NSURLSessionAuthChallengePerformDefaultHandling
             } else {
                 AuthDisposition::NSURLSessionAuthChallengeCancelAuthenticationChallenge
