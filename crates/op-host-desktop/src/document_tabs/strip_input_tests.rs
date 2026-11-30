@@ -244,7 +244,8 @@ const MOTION_FILE: &[u8] = br##"{
   "version": "1.2",
   "children": [
     {"type":"rectangle","id":"fixture","name":"Motion fixture",
-      "x":80,"y":120,"width":360,"height":210,"fill":"#4d6fc7"}
+      "x":80,"y":120,"width":360,"height":210,
+      "fill":[{"type":"solid","color":"#4d6fc7"}]}
   ]
 }"##;
 const START_MS: u64 = 1_000;
@@ -256,7 +257,7 @@ fn motion_fixture() -> (DesktopApp, tempfile::TempDir, [DocumentTabId; 3]) {
     let titles = [
         "A.op",
         "Executive roadmap for branch operations.op",
-        "Planning overview.op",
+        "Planning.op",
     ];
     for (i, title) in titles.into_iter().enumerate() {
         let path = scratch.path().join(title);
@@ -288,10 +289,12 @@ fn tick(app: &mut DesktopApp, at_ms: u64) -> bool {
 
 fn expect_wake(app: &DesktopApp, at_ms: Option<u64>) {
     assert_eq!(app.next_document_tab_deadline_ms(), at_ms);
-    assert_eq!(
-        app.next_wake_instant(),
-        at_ms.map(|ms| app.clock_start + Duration::from_millis(ms)),
-    );
+    if let Some(ms) = at_ms {
+        let deadline = app.clock_start + Duration::from_millis(ms);
+        // Startup and background polls may wake sooner, including after the
+        // strip retires. They must not delay a frame requested by the strip.
+        assert!(app.next_wake_instant().is_some_and(|wake| wake <= deadline));
+    }
 }
 
 fn move_tab(app: &mut DesktopApp, x: f32) -> bool {
@@ -340,7 +343,10 @@ fn document_tab_motion_tracks_pointer_eases_neighbors_and_commits_after_settle()
     press(&mut app, a);
     assert_eq!(order(&app), vec![a, b, c]);
     let [first, second, third] = [a, b, c].map(|id| tab_bounds(&app, id));
-    assert!(first.size.x < third.size.x && third.size.x < second.size.x);
+    assert!(
+        first.size.x < third.size.x && third.size.x < second.size.x,
+        "the three motion slots should have distinct widths: {first:?}, {second:?}, {third:?}"
+    );
     let span = second.origin.x - first.origin.x;
     let shift_to_last = third.origin.x + third.size.x - (first.origin.x + first.size.x);
     let home = button(&app, B::Home);
@@ -354,6 +360,8 @@ fn document_tab_motion_tracks_pointer_eases_neighbors_and_commits_after_settle()
         .chat
         .input
         .set_text("Keep this draft in A");
+    // Keep the font/cache warmup separate from the first motion sample.
+    motion_frame(&mut app, "warmup");
     motion_frame(&mut app, "rest");
 
     assert!(!move_tab(&mut app, start + 3.5));

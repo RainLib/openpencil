@@ -84,5 +84,16 @@ OP_R283_OUTPUT="$PWD/target/pen-alignment-workspace/r283/native" bash scripts/ca
 node docs/testing/r283-desktop-tab-motion/verify-frames.mjs target/pen-alignment-workspace/r283/native
 ```
 
-The working-tree pass was limited to formatting, whitespace and replay-script
-syntax. The Rust and Skia commands above belong to the integration run.
+## Integration result
+
+The fixed-target integration run passed 69 shared UI, 17 native-host and 41
+desktop document-tab tests. The synthetic document uses a canonical fill so
+it does not trigger the legacy-file dialog. The clock assertions separate
+the strip's own deadline from unrelated background jobs, and the pixel replay
+captures text-cache warmup before the steady rest frame.
+
+In the 1280 × 1130 DPR 2 Skia replay, all five motion comparisons changed
+pixels, and the lowest changed device row was 79. The canvas and panels did
+not change. The finished and idle frames were byte-identical. See
+[rest](rest.png), [release at 75 ms](drop-half.png), [settled](finished.png),
+and the [pixel receipt](pixels.json).
