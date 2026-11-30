@@ -37,6 +37,7 @@ const near = (actual, expected, tolerance, label) => {
 
 for (const [lane,w,h] of viewports) await withDaemon(bundle,false,(base,file)=>withChrome(async b=>{
   const result = {lane,w,h,dpr,digest,mode,stages:{}};
+  const mod = await b.js('navigator.platform.includes("Mac") ? 4 : 2');
   const write = () => writeFile(join(out,lane+'.json'),JSON.stringify(result,null,2)+'\n');
   const list = () => b.js(`[...document.querySelectorAll('[data-op-a11y-id]')].map(e=>{
     const [x,y,r,b]=(e.dataset.opBounds??'').split(',').map(Number);
@@ -65,17 +66,18 @@ for (const [lane,w,h] of viewports) await withDaemon(bundle,false,(base,file)=>w
   };
   const fit = async () => {
     await b.key('1','Digit1',8);
+    if (mode !== 'baseline') await b.key('0','Digit0',mod);
     await until(async()=> (await find('43510'))?.name?.includes('100%'),'100% zoom');
     await b.stable();
   };
-  const undo = () => b.key('z','KeyZ',2);
+  const undo = () => b.key('z','KeyZ',mode === 'baseline' ? 2 : mod);
   const fileChoice = async name => {
     await hit('43540');
     const item=await until(async()=> (await list()).find(e=>e.role==='menuitem'&&name.test(e.name??'')),String(name));
     await b.click(center(item.box));
   };
   const canUndo = async () => {
-    await b.key('p','KeyP',4);
+    await b.key('p','KeyP',mod);
     await until(()=>find('43201'),'command palette IME');
     await b.cdp('Input.insertText',{text:'Undo'});
     const item=await until(()=>find('Undo','option'),'visible Undo availability');
@@ -146,7 +148,8 @@ for (const [lane,w,h] of viewports) await withDaemon(bundle,false,(base,file)=>w
     }
 
     const disclosure = await find('Move Tools','button');
-    assert.deepEqual(disclosure.box,[12,(h-404)/2+76,28,12]);
+    const [railX,railY] = (await find('3000')).box;
+    assert.deepEqual(disclosure.box,[railX+4,railY+76,28,12]);
     const open = async () => {
       await hit('Move Tools','button');
       const popup = await until(()=>find('Move Tools','menu'),'Move Tools menu');

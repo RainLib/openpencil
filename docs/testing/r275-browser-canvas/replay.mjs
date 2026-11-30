@@ -216,6 +216,19 @@ try {
       },'selected layer sidebar');
       assert(side.same&&!side.modal);
       receipt.sidebar={...side,png:await shot('04-sidebar')};
+      await click(1021);
+      const exit = await find('Exit preview', 'button');
+      await until(() => b.js(`(() => {
+        const root=document.querySelector('${browserRoot}');
+        return root?.hidden && root.querySelector('iframe') === window.r275Frame;
+      })()`), 'ordinary Play hides, but does not reload, the dock');
+      assert(!(await lookup('div', 'button')), 'no raw authored layer names in Play chrome');
+      receipt.playOverDock = await shot('04b-play-over-dock');
+      await b.click(center(exit.box));
+      await until(async()=>{
+        const g=await geometry();
+        return g?.same && g.toolbar==='Browser sidebar controls';
+      },'exiting ordinary Play restores the same docked iframe');
       await button('Close sidebar');
       await b.key('p','KeyP',mod);
       await ime();

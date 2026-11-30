@@ -92,13 +92,21 @@ await withDaemon(bundle, false, async base => {
         && event.params.response.status === 200), 'Chromium loaded candidate Wasm');
       // The pinned input starts at the top of the separate 91 px card.
       const {box:[x,,right,bottom]} = await by(7000);
+      const footprint = async () => Promise.all([7000, 'Add to context', 43000, 'Choose model']
+        .map(async id => (await by(id)).box));
+      let stableFocus;
       if (layout === 'pinned') {
         const hint = (await by(7000)).description;
         assert(hint?.includes('@ context') && hint.includes('/ skills'), 'both available shortcuts announced');
         await shot('empty-hint');
+        stableFocus = {before:await footprint()};
       }
       await b.click([Math.min(x + 48, right - 10), bottom - 66]);
       await until(isDraftFocused, 'real chat text input');
+      if (stableFocus) {
+        stableFocus.after = await footprint();
+        assert.deepEqual(stableFocus.after, stableFocus.before, 'focus keeps the draft and controls in place');
+      }
 
       await insert('Synthetic draft ');
       await insert('/');
@@ -167,7 +175,8 @@ await withDaemon(bundle, false, async base => {
       assert.deepEqual(Buffer.from(body.attachments[0].data_base64, 'base64'), bytes);
       assert.deepEqual((await get(base, '/api/mcp/document')).document, before);
       await writeFile(join(out, `receipt-${lane}.json`), JSON.stringify({wasmSha256, user:body.user, skills:body.skills,
-        fontFamilies:body.fontFamilies, attachments:body.attachments, providerCalls:0, contextAboveDraft}, null, 2)+'\n');
+        fontFamilies:body.fontFamilies, attachments:body.attachments, providerCalls:0, contextAboveDraft,
+        stableFocus}, null, 2)+'\n');
     } catch (error) {
       await shot('failure');
       await writeFile(join(out, `failure-${lane}.json`), JSON.stringify({nodes:await nodes(), unexpected,

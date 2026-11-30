@@ -72,6 +72,21 @@ try {
     const playing=()=>b.js('Boolean(document.querySelector("[aria-label=\\"Exit preview\\"]"))');
     await b.key('Enter','Enter',2);
     await until(playing,'actual Play shell');
+    const chrome = () => b.js(`Array.from(document.querySelectorAll('[data-op-a11y-id]')).map(e=>({
+      label:e.getAttribute('aria-label'), role:e.getAttribute('role'),
+      box:(e.dataset.opBounds??'').split(',').map(Number),
+    }))`);
+    if (process.env.OPENPENCIL_REQUIRE_R291_PLAY==='1') {
+      const controls = await until(async()=>{
+        const rows=await chrome();
+        return rows.some(n=>n.label==='Previous screen') && rows;
+      }, 'routed Play controls without a screen-name strip');
+      const full=controls.find(n=>n.label==='Fullscreen' && n.role==='button');
+      assert.equal(full?.box[2],width-12,'Play reaches the right edge of the editor');
+      assert(controls.some(n=>n.label==='Next screen'));
+      assert(!controls.some(n=>/^(A · outgoing|B · entering|div|section)$/.test(n.label??'')));
+      report.stageControls={fullscreen:full.box};
+    }
     await b.click([width/2+72,22]);
     const capture=async color=>{
       await b.stable();const png=await b.shot(),z=raster(png),pose=board(z,color);
@@ -128,6 +143,16 @@ try {
     assert(overlapping.length>=1,'must observe the outgoing and entering cuts overlapping');
     assert(end.pixels.a36[1]>170&&end.pixels.backdrop[0]>180,
       'settled B must prove its cut and lower-scene shader independently');
+    if (report.stageControls) {
+      const previous=(await chrome()).find(n=>n.label==='Previous screen'&&n.role==='button');
+      const [l,t,r,bottom]=previous.box;
+      await b.click([(l+r)/2,(t+bottom)/2]);
+      await until(async()=>{
+        const first=await capture(fillA);
+        return first && close(first.pixels.a6,inkA,12);
+      },'Previous screen returns to the original rendered route');
+      report.stageControls.backAction=true;
+    }
     await b.key('Escape');
     await until(async()=>!(await playing()),'actual exit to editor');
     report.exitedPlay=true;
