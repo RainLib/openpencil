@@ -107,6 +107,7 @@ pub enum EffectAddMenuHit {
 pub struct PropertyPanel {
     pub id: WidgetId,
     pub snapshot: NodeSnapshot,
+    pub(crate) browser: Option<super::browser_layer_ui::Inspector>,
     shape: Option<shape::ShapeProfile>,
     scale: Option<scale::ScaleView>,
     ascii_motion: Option<ascii_motion::Values>,
@@ -344,7 +345,7 @@ impl PropertyPanel {
         Rect {
             origin: Point2D::new(
                 panel_rect.origin.x,
-                panel_rect.origin.y - self.effective_scroll(panel_rect),
+                panel_rect.origin.y + self.browser_height() - self.effective_scroll(panel_rect),
             ),
             size: panel_rect.size,
         }
@@ -359,11 +360,34 @@ impl PropertyPanel {
     }
 
     pub(crate) fn pinned_height(&self) -> f32 {
+        self.base_pinned_height() + self.browser_height()
+    }
+
+    pub(super) fn base_pinned_height(&self) -> f32 {
         if self.content_sized() || self.aggregate_move_alignment() {
             shape::HEADER_H
         } else {
             crate::widgets::property_panel_inputs::TAB_HEIGHT
         }
+    }
+
+    fn browser_height(&self) -> f32 {
+        self.browser
+            .as_ref()
+            .map_or(0.0, super::browser_layer_ui::Inspector::height)
+    }
+
+    pub(crate) fn browser_rect(&self, panel: Rect) -> Option<Rect> {
+        let height = self.browser_height();
+        let header = self.base_pinned_height();
+        (height > 0.0 && panel.size.x >= 80.0 && panel.size.y >= header + height).then(|| {
+            Rect::xywh(
+                panel.origin.x,
+                panel.origin.y + header,
+                panel.size.x,
+                height,
+            )
+        })
     }
 
     pub(crate) fn scrolling_viewport(&self, panel: Rect) -> Rect {
@@ -405,13 +429,14 @@ impl PropertyPanel {
         if self.page_only {
             return crate::widgets::property_panel_page::content_height();
         }
-        sections::property_panel_content_height(
-            panel_rect,
-            self.visible_sections(),
-            &self.snapshot.effects,
-            &self.snapshot.fills,
-            &self.snapshot.interactions,
-        )
+        self.browser_height()
+            + sections::property_panel_content_height(
+                panel_rect,
+                self.visible_sections(),
+                &self.snapshot.effects,
+                &self.snapshot.fills,
+                &self.snapshot.interactions,
+            )
     }
 
     /// Section-visibility mask for the current selection, threaded

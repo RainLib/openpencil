@@ -169,7 +169,13 @@ enum DesktopEvent {
     /// any native error dialog.
     SaveReady,
     #[cfg(target_os = "macos")]
-    BrowserPresentationExit(u64),
+    BrowserUi(
+        u64,
+        browser_presentation::Mode,
+        browser_presentation::BrowserAction,
+    ),
+    #[cfg(target_os = "macos")]
+    BrowserCaptureReady,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -191,6 +197,8 @@ struct DesktopApp {
     ctx: Option<SharedSkiaContext>,
     backend: Option<Rc<NativeFrameResources>>,
     host: WidgetHostNative,
+    /// The OS window width before reserving a desktop Browser dock.
+    window_content_width: f32,
     /// Cached LOGICAL viewport size (refreshed on Resumed + Resized).
     viewport_width: f32,
     viewport_height: f32,

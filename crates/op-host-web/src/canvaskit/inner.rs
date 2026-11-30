@@ -90,12 +90,12 @@ impl CkInner {
             }
         }
         let (w, h) = self.backend.logical_size();
-        let browser_presentation_available = self
-            .live_browser
-            .as_ref()
-            .is_some_and(|browser| browser.presentation_available(self.host.editor_state()));
+        let native_pen_save = self.host.linked_pen_requires_native_save();
+        if let Some(browser) = &self.live_browser {
+            browser.sync_capabilities(self.host.editor_state_mut());
+        }
         let ui = &mut self.host.editor_state_mut().editor_ui;
-        ui.editor_navigation.browser_presentation.available = browser_presentation_available;
+        ui.editor_navigation.browser_presentation.native_pen_save = native_pen_save;
         ui.editor_chrome_motion.web_mac_shortcuts = self.mac_shortcuts;
         ui.reduced_motion = web_sys::window()
             .and_then(|window| {

@@ -22,6 +22,10 @@ extern "C" {
     fn sync(overlay: &JsValue, payload: &str);
     #[wasm_bindgen(js_name = supportsLiveBrowserPresentation)]
     fn supports_presentation(overlay: &JsValue) -> bool;
+    #[wasm_bindgen(js_name = supportsLiveBrowserSidebar)]
+    fn supports_sidebar(overlay: &JsValue) -> bool;
+    #[wasm_bindgen(js_name = isLiveBrowserSidebarOpen)]
+    fn sidebar_open(overlay: &JsValue) -> bool;
     #[wasm_bindgen(js_name = disposeLiveBrowserOverlay)]
     fn dispose(overlay: &JsValue);
 }
@@ -29,8 +33,8 @@ extern "C" {
 pub(super) struct LiveBrowserOverlay {
     object: JsValue,
     presentation_supported: bool,
-    editor_origin: url::Origin,
-    daemon_origin: Option<url::Origin>,
+    sidebar_supported: bool,
+    denied_origins: Vec<url::Origin>,
     _edit: Closure<dyn FnMut(String, String, String) -> String>,
 }
 
@@ -60,6 +64,10 @@ impl LiveBrowserOverlay {
         let inner = Rc::downgrade(inner);
         let edit = Closure::new(
             move |key: String, command: String, value: String| -> String {
+                if command == "ui" {
+                    crate::repaint_coalescer::request();
+                    return String::new();
+                }
                 let Some(inner) = inner.upgrade() else {
                     return "The editor is closed.".into();
                 };
@@ -81,9 +89,9 @@ impl LiveBrowserOverlay {
                 };
                 if !inner
                     .host
-                    .apply_live_browser_edit(&key, &command, parsed.as_ref())
+                    .apply_live_browser_edit(&key, &command, parsed.as_ref(), &value)
                 {
-                    return "Select a supported top-level rectangle first.".into();
+                    return "Browser layer changed. Select it again to continue.".into();
                 }
                 crate::repaint_coalescer::request();
                 String::new()
@@ -92,27 +100,38 @@ impl LiveBrowserOverlay {
         let object = create(canvas, edit.as_ref().unchecked_ref(), &denied);
         Some(Self {
             presentation_supported: supports_presentation(&object),
+            sidebar_supported: supports_sidebar(&object),
             object,
-            editor_origin,
-            daemon_origin,
+            denied_origins: std::iter::once(editor_origin)
+                .chain(daemon_origin)
+                .collect(),
             _edit: edit,
         })
     }
 
-    pub(super) fn presentation_available(&self, state: &EditorState) -> bool {
-        self.presentation_supported
-            && browser_layer::selected_slot(state)
-                .and_then(browser_layer::source)
-                .is_some_and(|source| {
-                    let origin = source.origin();
-                    origin != self.editor_origin && self.daemon_origin.as_ref() != Some(&origin)
-                })
+    pub(super) fn sync_capabilities(&self, state: &mut EditorState) {
+        browser_layer::set_authoring_denied_origins(state, &self.denied_origins);
+        state
+            .editor_ui
+            .editor_navigation
+            .browser_presentation
+            .available = self.presentation_supported;
+        browser_layer::set_sidebar_capability(
+            state,
+            self.sidebar_supported,
+            sidebar_open(&self.object),
+        );
     }
 
     pub(super) fn sync(&self, host: &mut crate::widget_host::WidgetHost, w: f32, h: f32) {
         let view = host.take_live_browser_view(w, h);
         let payload = serde_json::to_string(&view).unwrap_or_else(|_| "null".to_owned());
         sync(&self.object, &payload);
+        browser_layer::set_sidebar_capability(
+            host.editor_state_mut(),
+            self.sidebar_supported,
+            sidebar_open(&self.object),
+        );
     }
 }
 

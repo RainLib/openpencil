@@ -127,8 +127,8 @@ pub enum TopBarHit {
     ToggleFullscreen,
     /// Play / Stop icon — enter / exit canvas Preview (Play) mode.
     TogglePreview,
-    /// Present the selected Browser layer when the host supports it.
-    PresentBrowser,
+    /// Toggle a host Browser sidebar, even without a selected layer.
+    BrowserSidebar,
     /// Replay the current screen's authored motion.
     ReplayMotion,
     /// User-avatar button — open the sign-in modal (signed out) or the
@@ -312,7 +312,7 @@ impl TopBar {
             git_branch: ui.git_panel.branch.clone(),
             preview_active: ui.preview.mode,
             browser_available: ui.embed == op_editor_core::EmbedHost::None
-                && ui.editor_navigation.browser_presentation.available,
+                && ui.editor_navigation.browser_presentation.sidebar_available,
             browser_enabled: false,
             // Keep the quick action out of a live collaboration session and
             // do not add an unguarded replacement shortcut for dirty Web files.
@@ -333,7 +333,7 @@ impl TopBar {
 
     pub fn for_editor(state: &EditorState) -> Self {
         let mut bar = Self::for_editor_ui(&state.editor_ui);
-        bar.browser_enabled = op_editor_core::browser_layer::can_present_selected(state);
+        bar.browser_enabled = op_editor_core::browser_layer::can_toggle_sidebar(state);
         bar
     }
 
@@ -463,7 +463,7 @@ impl TopBar {
             return None;
         };
         for &button in candidates {
-            if button == B::PresentBrowser && !self.browser_enabled {
+            if button == B::BrowserSidebar && !self.browser_enabled {
                 continue;
             }
             if self
@@ -483,7 +483,7 @@ impl TopBar {
                     B::NewFile => TopBarHit::NewFile,
                     B::ToggleGitPanel => TopBarHit::ToggleGitPanel,
                     B::TogglePreview => TopBarHit::TogglePreview,
-                    B::PresentBrowser => TopBarHit::PresentBrowser,
+                    B::BrowserSidebar => TopBarHit::BrowserSidebar,
                     B::ReplayMotion => TopBarHit::ReplayMotion,
                     B::ToggleFullscreen => TopBarHit::ToggleFullscreen,
                     B::OpenExportMenu => TopBarHit::OpenExportMenu,
@@ -511,7 +511,7 @@ impl TopBar {
             && self.show_traffic_controls
             && (self.left_inset() == 0.0 || point.x >= self.sidebar_button_rect(rect).origin.x)
             && !self
-                .button_rect(rect, TopBarButton::PresentBrowser)
+                .button_rect(rect, TopBarButton::BrowserSidebar)
                 .is_some_and(|r| r.contains(point))
             && self.hit_test_with_measure(rect, point, measure).is_none()
     }

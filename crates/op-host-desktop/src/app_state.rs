@@ -165,6 +165,7 @@ impl DesktopApp {
             ctx: None,
             backend: None,
             host,
+            window_content_width: INITIAL_VIEWPORT_W,
             viewport_width: INITIAL_VIEWPORT_W,
             viewport_height: INITIAL_VIEWPORT_H,
             pending_initial_blank_frame_fit: fit_blank_frame,

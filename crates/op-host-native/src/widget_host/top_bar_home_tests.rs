@@ -70,36 +70,23 @@ fn workspace_new_file_pointer_and_focus_paths_use_the_existing_host_action() {
 }
 
 #[test]
-fn workspace_browser_button_uses_the_same_one_shot_request_as_the_palette() {
-    use op_editor_core::{browser_layer, EditorState, NodeId};
-
-    let doc = jian_ops_schema::load_str(
-        r#"{"version":"1.0.0","children":[{"type":"rectangle","id":"slot","width":280,"height":180}]}"#,
-    )
-    .unwrap()
-    .value;
+fn workspace_browser_globe_toggles_without_selecting_or_presenting_a_layer() {
+    use op_editor_core::browser_layer::{self, BrowserSidebarRequest};
     let mut host = WidgetHostNative::new();
-    host.editor_state = EditorState::from_document(doc);
     host.editor_state.editor_ui.home.hide();
-    host.editor_state.set_single_selection(NodeId::new("slot"));
-    let source = browser_layer::BrowserSource::parse("https://example.com/").unwrap();
-    assert!(host.editor_state.configure_selected_browser(Some(&source)));
-    host.editor_state
-        .editor_ui
-        .editor_navigation
-        .browser_presentation
-        .available = true;
+    assert!(host.editor_state.selection.is_empty());
+    browser_layer::set_sidebar_capability(&mut host.editor_state, true, false);
 
     let before = host.editor_state.document_revision();
     let bar = TopBar::for_editor(host.editor_state());
     let button = bar
-        .button_rect(top_bar_rect(), TopBarButton::PresentBrowser)
+        .button_rect(top_bar_rect(), TopBarButton::BrowserSidebar)
         .unwrap();
     let p = button.origin + button.size * 0.5;
     assert!(host.apply_press(p.x, p.y, VIEWPORT_W, VIEWPORT_H));
     assert_eq!(
-        browser_layer::take_presentation_request(&mut host.editor_state),
-        Some(source)
+        browser_layer::take_sidebar_request(&mut host.editor_state),
+        Some(BrowserSidebarRequest::Toggle)
     );
     assert_eq!(
         browser_layer::take_presentation_request(&mut host.editor_state),

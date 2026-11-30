@@ -73,6 +73,14 @@ impl WidgetHost {
             }));
         }
         let doc_point = canvas_geometry::canvas_doc_point_unclamped(&self.editor_state, x, y);
+        if self
+            .editor_state
+            .begin_browser_creation(doc_point, self.now_ms)
+        {
+            self.blur_text_inputs_on_blank_press();
+            self.mark_dirty();
+            return Some(true);
+        }
         if self.start_create_drag_at(doc_point) {
             return Some(true);
         }

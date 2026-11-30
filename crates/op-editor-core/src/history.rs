@@ -188,6 +188,7 @@ impl EditorState {
 
     /// Materialize and restore all undoable editor state from a snapshot.
     pub(crate) fn restore(&mut self, snapshot: EditorSnapshot) {
+        self.browser_selection_changed();
         self.editor_ui.prototype_link.cancel();
         self.dismiss_ascii_effect_inspector();
         crate::inner_shadow::discard(self);

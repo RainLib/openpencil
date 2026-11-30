@@ -1,5 +1,5 @@
-//! Host-owned Browser presentation. Only explicit, validated requests reach
-//! WebKit, and everything below this boundary is outside the document.
+//! Host-owned WebKit sidebar and presentation. Only explicit, validated
+//! requests create native sessions, separate from authored Browser layers.
 
 use op_editor_core::browser_layer;
 #[cfg(target_os = "macos")]
@@ -9,16 +9,48 @@ use winit::{event::WindowEvent, window::Window};
 use crate::DesktopApp;
 
 #[cfg(target_os = "macos")]
+mod capture_source;
+#[cfg(target_os = "macos")]
 mod macos;
 #[cfg(target_os = "macos")]
 mod policy;
+#[cfg(target_os = "macos")]
+mod sidebar;
+#[cfg(target_os = "macos")]
+mod sidebar_capture;
+#[cfg(any(target_os = "macos", test))]
+mod sidebar_layout;
+
+#[cfg(target_os = "macos")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Mode {
+    Present,
+    Sidebar,
+}
+
+#[cfg(target_os = "macos")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum CaptureKind {
+    Editable,
+    Visible,
+    Page,
+}
+
+#[cfg(target_os = "macos")]
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum BrowserAction {
+    Close,
+    OpenSidebar,
+    Resize(u16),
+    Capture(CaptureKind),
+}
 
 #[cfg(target_os = "macos")]
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum BrowserPresentationError {
-    #[error("Present Browser needs a supported macOS WebKit version.")]
+    #[error("Browser needs a supported macOS WebKit version.")]
     UnsupportedWebKit,
-    #[error("The editor's AppKit window is not ready for Browser presentation.")]
+    #[error("The editor's AppKit window is not ready for Browser.")]
     WindowUnavailable,
     #[error("Exit the current Browser presentation first.")]
     AlreadyPresenting,
@@ -39,15 +71,25 @@ pub(crate) struct BrowserPresentation {
     active: Option<(u64, ActiveBrowser)>,
     #[cfg(target_os = "macos")]
     next_id: u64,
+    #[cfg(target_os = "macos")]
+    sidebar: sidebar::Sidebar,
+    #[cfg(target_os = "macos")]
+    parked: Vec<(u64, ActiveBrowser)>,
 }
 
 #[cfg(target_os = "macos")]
 struct ActiveBrowser {
     native: macos::Session,
+    binding: Option<LayerBinding>,
+    policy: policy::NavigationPolicy,
+}
+
+#[cfg(target_os = "macos")]
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct LayerBinding {
     page: crate::PaintedPageIdentity,
     selection: op_editor_core::NodeId,
     source: BrowserSource,
-    policy: policy::NavigationPolicy,
 }
 
 impl BrowserPresentation {
@@ -71,27 +113,43 @@ impl BrowserPresentation {
     }
 
     #[cfg(target_os = "macos")]
-    fn close(&mut self, expected: Option<u64>, restore_focus: bool) -> bool {
-        if let Some(active) = take_matching(&mut self.active, expected) {
-            active.native.close(restore_focus);
-            return true;
+    fn park(&mut self, id: u64, mut browser: ActiveBrowser, restore_focus: bool) {
+        browser.native.unmount(restore_focus);
+        self.parked.push((id, browser));
+        const MAX_PARKED: usize = 4;
+        if self.parked.len() > MAX_PARKED {
+            self.parked.remove(0);
         }
-        false
     }
 
     pub(crate) fn shutdown(&mut self) {
         self.available = false;
         #[cfg(target_os = "macos")]
-        self.close(None, false);
+        {
+            self.active.take();
+            self.parked.clear();
+            self.sidebar = Default::default();
+        }
+    }
+
+    pub(crate) fn owns_native_focus(&self) -> bool {
+        if self.active() {
+            return true;
+        }
+        #[cfg(target_os = "macos")]
+        if let Some((_, browser)) = self.sidebar.session.as_ref() {
+            return browser.native.owns_focus();
+        }
+        false
     }
 }
 
 #[cfg(target_os = "macos")]
-fn take_matching<T>(slot: &mut Option<(u64, T)>, expected: Option<u64>) -> Option<T> {
+fn take_matching_entry<T>(slot: &mut Option<(u64, T)>, expected: Option<u64>) -> Option<(u64, T)> {
     if expected.is_some_and(|id| slot.as_ref().is_none_or(|(active, _)| *active != id)) {
         return None;
     }
-    slot.take().map(|(_, session)| session)
+    slot.take()
 }
 
 impl DesktopApp {
@@ -101,6 +159,11 @@ impl DesktopApp {
             .window
             .as_ref()
             .is_some_and(BrowserPresentation::available);
+        #[cfg(target_os = "macos")]
+        {
+            self.browser_presentation.sidebar.available =
+                self.window.as_ref().is_some_and(macos::sidebar_available);
+        }
         self.maintain_browser_presentation();
     }
 
@@ -113,56 +176,184 @@ impl DesktopApp {
         if self.browser_presentation.active() {
             return Err(Error::AlreadyPresenting);
         }
-        let window = self.window.as_ref().ok_or(Error::WindowUnavailable)?;
-        let state = self.host.editor_state();
-        let slot = selected_slot(state).ok_or(Error::IneligibleSelection)?;
-        if op_editor_core::browser_layer::source(slot).as_ref() != Some(&source) {
-            return Err(Error::IneligibleSelection);
-        }
-        let selection = state.selection.anchor.clone();
-        let page = self.active_page_paint_identity();
+        let binding = self
+            .browser_layer_binding(&source)
+            .ok_or(Error::IneligibleSelection)?;
         let policy = self.browser_navigation_policy();
-        let proxy = self
-            .mcp_wake_proxy
-            .clone()
-            .ok_or(Error::WindowUnavailable)?;
-        let id = self.browser_presentation.next_id;
-        self.browser_presentation.next_id = id.wrapping_add(1);
-        let native = macos::Session::open(window, &source, policy.clone(), move || {
-            let _ = proxy.send_event(crate::DesktopEvent::BrowserPresentationExit(id));
-        })?;
-        // AccessKit replaces the canvas NSView's accessibility children.
-        // Let AppKit expose the real Browser controls while mounted.
+        let return_to_sidebar = self
+            .browser_presentation
+            .sidebar
+            .session
+            .as_ref()
+            .is_some_and(|(_, browser)| {
+                browser.binding.as_ref() == Some(&binding) && browser.policy == policy
+            });
+        let (id, mut browser) = if return_to_sidebar {
+            self.browser_presentation
+                .sidebar
+                .session
+                .take()
+                .expect("matching sidebar")
+        } else {
+            self.acquire_browser(Some(binding), policy)?
+        };
+        if let Some((_, sidebar)) = self.browser_presentation.sidebar.session.as_mut() {
+            sidebar.native.unmount(false);
+        }
+        let handoff = self.browser_presentation.sidebar.available;
+        if let Err(error) = browser.native.mount(Mode::Present, None, handoff) {
+            if return_to_sidebar {
+                self.browser_presentation.sidebar.session = Some((id, browser));
+            }
+            return Err(error);
+        }
+        self.browser_presentation.sidebar.return_after_present = return_to_sidebar;
+        // AccessKit replaces the editor NSView's accessibility children.
+        // Let AppKit expose fullscreen Browser controls while mounted.
         self.a11y.take();
-        native.focus();
+        browser.native.focus(false);
         self.pending_cursor_move = None;
-        self.browser_presentation.active = Some((
-            id,
-            ActiveBrowser {
-                native,
-                page,
-                selection,
-                source,
-                policy,
-            },
-        ));
+        self.browser_presentation.active = Some((id, browser));
         self.sync_native_ime();
+        self.request_redraw(true);
         Ok(())
     }
 
     #[cfg(target_os = "macos")]
+    fn acquire_browser(
+        &mut self,
+        binding: Option<LayerBinding>,
+        policy: policy::NavigationPolicy,
+    ) -> Result<(u64, ActiveBrowser), BrowserPresentationError> {
+        use BrowserPresentationError as Error;
+        let browser = &mut self.browser_presentation;
+        if browser
+            .sidebar
+            .session
+            .as_ref()
+            .is_some_and(|(_, session)| session.binding == binding && session.policy == policy)
+        {
+            return Ok(browser.sidebar.session.take().expect("matching sidebar"));
+        }
+        if let Some(index) = browser
+            .parked
+            .iter()
+            .rposition(|(_, session)| session.binding == binding && session.policy == policy)
+        {
+            return Ok(browser.parked.remove(index));
+        }
+        let window = self.window.as_ref().ok_or(Error::WindowUnavailable)?;
+        let proxy = self
+            .mcp_wake_proxy
+            .clone()
+            .ok_or(Error::WindowUnavailable)?;
+        let id = browser.next_id;
+        browser.next_id = id.wrapping_add(1);
+        let source = binding.as_ref().map(|binding| binding.source.url());
+        let preview = binding.as_ref().map_or(Default::default(), |_| {
+            use sidebar_layout::{Device, Preview};
+            browser_layer::selected_browser(self.host.editor_state())
+                .and_then(browser_layer::properties)
+                .map_or_else(Preview::default, |properties| Preview {
+                    device: match properties.device_id.as_deref() {
+                        Some("phone") => Device::Phone,
+                        Some("tablet-landscape") => Device::Tablet,
+                        _ => Device::Responsive,
+                    },
+                    zoom: properties.page_zoom(),
+                    scroll: (properties.scroll_x.is_some() || properties.scroll_y.is_some()).then(
+                        || {
+                            (
+                                properties.scroll_x.unwrap_or(0.0),
+                                properties.scroll_y.unwrap_or(0.0),
+                            )
+                        },
+                    ),
+                })
+        });
+        let native = macos::Session::new(
+            window,
+            source,
+            policy.clone(),
+            preview,
+            move |mode, action| {
+                let _ = proxy.send_event(crate::DesktopEvent::BrowserUi(id, mode, action));
+            },
+        )?;
+        Ok((
+            id,
+            ActiveBrowser {
+                native,
+                binding,
+                policy,
+            },
+        ))
+    }
+
+    #[cfg(target_os = "macos")]
+    fn browser_layer_binding(&self, source: &BrowserSource) -> Option<LayerBinding> {
+        let state = self.host.editor_state();
+        let selected = browser_layer::selected_browser(state).and_then(browser_layer::source)?;
+        (selected == *source).then(|| LayerBinding {
+            page: self.active_page_paint_identity(),
+            selection: state.selection.anchor.clone(),
+            source: source.clone(),
+        })
+    }
+
+    #[cfg(target_os = "macos")]
     pub(crate) fn exit_browser_presentation(&mut self, expected: Option<u64>) {
-        if self.browser_presentation.close(expected, true) {
-            if let Some((x, y)) = self
-                .window
-                .as_ref()
-                .and_then(crate::drag_cursor::window_cursor_position)
-            {
-                (self.cursor_x, self.cursor_y) = (x, y);
+        if let Some((id, mut active)) =
+            take_matching_entry(&mut self.browser_presentation.active, expected)
+        {
+            let sidebar = &mut self.browser_presentation.sidebar;
+            if std::mem::take(&mut sidebar.return_after_present) {
+                active.native.unmount(true);
+                sidebar.session = Some((id, active));
+            } else {
+                self.browser_presentation.park(id, active, true);
             }
-            self.install_editor_a11y();
-            self.sync_native_ime();
-            self.request_redraw(true);
+            self.restore_design_after_browser();
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    fn restore_design_after_browser(&mut self) {
+        self.refresh_design_cursor();
+        self.install_editor_a11y();
+        self.sync_native_ime();
+        self.request_redraw(true);
+    }
+
+    #[cfg(target_os = "macos")]
+    fn refresh_design_cursor(&mut self) {
+        if let Some((x, y)) = self
+            .window
+            .as_ref()
+            .and_then(crate::drag_cursor::window_cursor_position)
+        {
+            (self.cursor_x, self.cursor_y) = (x, y);
+        }
+    }
+
+    pub(crate) fn update_browser_viewport(&mut self) -> bool {
+        #[cfg(target_os = "macos")]
+        let width = self
+            .browser_sidebar_partition()
+            .map_or(self.window_content_width, |split| split.editor);
+        #[cfg(not(target_os = "macos"))]
+        let width = self.window_content_width;
+        let changed = self.viewport_width != width;
+        self.viewport_width = width;
+        changed
+    }
+
+    pub(crate) fn layout_browser_after_paint(&mut self) {
+        #[cfg(target_os = "macos")]
+        if let Some((_, browser)) = self.browser_presentation.active.as_ref() {
+            browser.native.layout(None);
+        } else {
+            self.mount_browser_sidebar();
         }
     }
 
@@ -176,23 +367,40 @@ impl DesktopApp {
             .browser_presentation
             .available = self.browser_presentation.available;
         let source = browser_layer::take_presentation_request(state);
+        let sidebar_request = browser_layer::take_sidebar_request(state);
         #[cfg(target_os = "macos")]
-        self.sync_active_browser(source);
+        {
+            self.sync_active_browser(source);
+            self.consume_sidebar_request(sidebar_request);
+            if self.update_browser_viewport() {
+                self.request_redraw(true);
+            }
+            let sidebar = &self.browser_presentation.sidebar;
+            browser_layer::set_sidebar_capability(
+                self.host.editor_state_mut(),
+                sidebar.available,
+                sidebar.open,
+            );
+        }
         #[cfg(not(target_os = "macos"))]
-        let _ = source;
+        {
+            let _ = (source, sidebar_request);
+            browser_layer::set_sidebar_capability(state, false, false);
+        }
     }
 
     #[cfg(target_os = "macos")]
     fn sync_active_browser(&mut self, source: Option<BrowserSource>) {
         if let Some((_, active)) = self.browser_presentation.active.as_ref() {
             let state = self.host.editor_state();
-            if state.selection.anchor != active.selection
-                || self.active_page_paint_identity() != active.page
-                || selected_slot(state)
-                    .and_then(browser_layer::source)
-                    .as_ref()
-                    != Some(&active.source)
-                || self.browser_navigation_policy() != active.policy
+            if !active.binding.as_ref().is_some_and(|binding| {
+                state.selection.anchor == binding.selection
+                    && self.active_page_paint_identity() == binding.page
+                    && selected_slot(state)
+                        .and_then(browser_layer::source)
+                        .as_ref()
+                        == Some(&binding.source)
+            }) || self.browser_navigation_policy() != active.policy
             {
                 self.exit_browser_presentation(None);
             }
@@ -217,6 +425,9 @@ impl DesktopApp {
     /// Suppress any corresponding canvas delivery (including file drops).
     pub(crate) fn browser_presentation_filters(&mut self, event: &WindowEvent) -> bool {
         if !self.browser_presentation.active() {
+            #[cfg(target_os = "macos")]
+            return self.browser_sidebar_filters(event);
+            #[cfg(not(target_os = "macos"))]
             return false;
         }
         #[cfg(target_os = "macos")]
@@ -288,7 +499,7 @@ fn selected_slot(
     state: &op_editor_core::EditorState,
 ) -> Option<&jian_ops_schema::node::frame::RectangleNode> {
     if browser_layer::interactive_canvas_available(state) {
-        browser_layer::selected_slot(state)
+        browser_layer::selected_browser(state)
     } else {
         None
     }
@@ -320,15 +531,17 @@ mod tests {
 
     #[test]
     fn stale_exit_and_repeated_close_never_take_a_different_session() {
+        let take_matching =
+            |slot: &mut Option<(u64, &'static str)>, expected| take_matching_entry(slot, expected);
         let mut slot = None;
-        assert_eq!(take_matching::<&str>(&mut slot, None), None);
+        assert_eq!(take_matching(&mut slot, None), None);
         slot = Some((4, "owner"));
         assert_eq!(take_matching(&mut slot, Some(3)), None);
-        assert_eq!(take_matching(&mut slot, Some(4)), Some("owner"));
+        assert_eq!(take_matching(&mut slot, Some(4)), Some((4, "owner")));
         assert_eq!(take_matching(&mut slot, Some(4)), None);
         slot = Some((5, "replacement"));
         assert_eq!(take_matching(&mut slot, Some(4)), None);
-        assert_eq!(take_matching(&mut slot, None), Some("replacement"));
+        assert_eq!(take_matching(&mut slot, None), Some((5, "replacement")));
         assert_eq!(take_matching(&mut slot, None), None);
     }
 }

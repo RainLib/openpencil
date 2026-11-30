@@ -79,6 +79,14 @@ impl DesktopApp {
         if self.browser_presentation.active() && !matches!(action, A::ToggleFullscreen | A::Quit) {
             return;
         }
+        if self.browser_presentation.owns_native_focus()
+            && matches!(
+                action,
+                A::Cut | A::Copy | A::Paste | A::SelectAll | A::Undo | A::Redo | A::Duplicate
+            )
+        {
+            return;
+        }
         // Native menu accelerators can bypass winit's Play key routing.
         if self.host.preview_active() && !matches!(action, A::ToggleFullscreen | A::Quit) {
             if action == A::Paste && !self.host.preview_slideshow_active() {

@@ -81,6 +81,7 @@ pub(super) fn paint(
             let icon = match hit {
                 Tool(CanvasTool::Select) => Icon::Cursor,
                 Tool(CanvasTool::Hand) => Icon::Hand,
+                Tool(CanvasTool::Browser) => Icon::Globe,
                 Tool(tool) => icon_for_shape(tool),
                 ToggleShapePicker | ToggleMoveTools => Icon::ChevronDown,
                 // This slot remains a real comment tool, not a sticky note.

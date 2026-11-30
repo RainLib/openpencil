@@ -108,7 +108,7 @@ fn real_actions_keep_their_own_non_overlapping_targets_in_compact_and_embed() {
                     B::FileTitle,
                     B::NewFile,
                     B::OpenImportMenu,
-                    B::PresentBrowser,
+                    B::BrowserSidebar,
                 ] {
                     assert!(
                         bar.button_rect(top, control).is_some(),
@@ -126,18 +126,18 @@ fn real_actions_keep_their_own_non_overlapping_targets_in_compact_and_embed() {
 fn browser_host_capability_is_not_an_invented_command() {
     let top = super::editor_workspace::top_bar_rect(820.0);
     let mut bar = TopBar::new("fixture.op");
-    assert!(bar.button_rect(top, B::PresentBrowser).is_none());
+    assert!(bar.button_rect(top, B::BrowserSidebar).is_none());
     bar.browser_available = true;
-    let bounds = bar.button_rect(top, B::PresentBrowser).unwrap();
+    let bounds = bar.button_rect(top, B::BrowserSidebar).unwrap();
     let center = bounds.origin + bounds.size / 2.0;
     assert_eq!(
         bar.hit_test(top, center),
         None,
-        "no eligible Browser selection"
+        "host capability alone doesn't enable the Globe in a hidden editor"
     );
     assert!(!bar.window_drag_at(top, center, super::top_bar_geometry::estimated_text_width));
     bar.browser_enabled = true;
-    assert_eq!(bar.hit_test(top, center), Some(TopBarHit::PresentBrowser));
+    assert_eq!(bar.hit_test(top, center), Some(TopBarHit::BrowserSidebar));
 }
 
 #[test]

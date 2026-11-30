@@ -1,0 +1,272 @@
+//! Window-scoped Browser sidebar. The editor requests it, but WebKit and the
+//! space reserved beside the editor belong to this desktop window.
+
+use op_editor_core::browser_layer::BrowserSidebarRequest;
+use winit::event::{ElementState, WindowEvent};
+
+use super::{
+    sidebar_capture::CaptureJob,
+    sidebar_layout::{Partition, DEFAULT_WIDTH},
+    ActiveBrowser, BrowserAction, BrowserPresentationError as Error, DesktopApp, LayerBinding,
+    Mode,
+};
+
+pub(super) struct Sidebar {
+    pub(super) available: bool,
+    pub(super) open: bool,
+    pub(super) return_after_present: bool,
+    pub(super) session: Option<(u64, ActiveBrowser)>,
+    pub(super) capture: Option<CaptureJob>,
+    split: Option<Partition>,
+    preferred_width: f32,
+    focus_address: Option<bool>,
+}
+
+impl Default for Sidebar {
+    fn default() -> Self {
+        Self {
+            available: false,
+            open: false,
+            return_after_present: false,
+            session: None,
+            capture: None,
+            split: None,
+            preferred_width: DEFAULT_WIDTH,
+            focus_address: None,
+        }
+    }
+}
+
+impl DesktopApp {
+    pub(super) fn consume_sidebar_request(&mut self, request: Option<BrowserSidebarRequest>) {
+        use BrowserSidebarRequest::{Show, Toggle};
+        if !self.browser_presentation.sidebar.available || self.browser_presentation.active() {
+            return;
+        }
+        if self.browser_presentation.sidebar.session.is_some()
+            || !self.browser_presentation.parked.is_empty()
+        {
+            let policy = self.browser_navigation_policy();
+            let state = &mut self.browser_presentation;
+            state.parked.retain(|(_, browser)| browser.policy == policy);
+            if state
+                .sidebar
+                .session
+                .as_ref()
+                .is_some_and(|(_, browser)| browser.policy != policy)
+            {
+                self.close_sidebar();
+                self.browser_presentation.sidebar.session.take();
+            }
+        }
+        match request {
+            Some(Toggle) if self.browser_presentation.sidebar.open => self.close_sidebar(),
+            Some(Toggle) => {
+                if self.browser_presentation.sidebar.session.is_some() {
+                    let sidebar = &mut self.browser_presentation.sidebar;
+                    sidebar.open = true;
+                    sidebar.focus_address = Some(false);
+                    self.request_redraw(true);
+                } else {
+                    self.show_sidebar(None);
+                }
+            }
+            Some(Show(source)) => {
+                if let Some(binding) = self.browser_layer_binding(&source) {
+                    self.show_sidebar(Some(binding));
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn show_sidebar(&mut self, binding: Option<LayerBinding>) {
+        let blank = binding.is_none();
+        let policy = self.browser_navigation_policy();
+        let entry = match self.acquire_browser(binding, policy.clone()) {
+            Ok(entry) => entry,
+            Err(Error::Navigation(denial)) => {
+                // Report why this layer had no safe native page instead of
+                // opening an external tab or quietly accepting a service URL.
+                let error = denial.to_string();
+                if let Some((_, session)) = self.browser_presentation.sidebar.session.as_ref() {
+                    session.native.status(&error);
+                    self.browser_presentation.sidebar.open = true;
+                } else if let Ok(entry) = self.acquire_browser(None, policy) {
+                    self.set_sidebar_session(entry, true);
+                    if let Some((_, session)) = self.browser_presentation.sidebar.session.as_ref() {
+                        session.native.status(&error);
+                    }
+                }
+                self.request_redraw(true);
+                return;
+            }
+            Err(error) => {
+                tracing::warn!(%error, "could not open the Browser sidebar");
+                return;
+            }
+        };
+        self.set_sidebar_session(entry, blank);
+    }
+
+    fn set_sidebar_session(&mut self, entry: (u64, ActiveBrowser), focus_address: bool) {
+        let state = &mut self.browser_presentation;
+        if let Some((id, old)) = state.sidebar.session.replace(entry) {
+            state.park(id, old, true);
+        }
+        state.sidebar.capture.take();
+        state.sidebar.open = true;
+        state.sidebar.focus_address = Some(focus_address);
+        self.pending_cursor_move = None;
+        self.request_redraw(true);
+    }
+
+    fn close_sidebar(&mut self) {
+        let sidebar = &mut self.browser_presentation.sidebar;
+        if !std::mem::take(&mut sidebar.open) {
+            return;
+        }
+        sidebar.capture.take();
+        sidebar.focus_address = None;
+        if let Some((_, browser)) = sidebar.session.as_mut() {
+            browser.native.unmount(true);
+        }
+        self.update_browser_viewport();
+        self.refresh_design_cursor();
+        self.sync_native_ime();
+        self.request_redraw(true);
+    }
+
+    fn sidebar_eligible(&self) -> bool {
+        let state = self.host.editor_state();
+        let ui = &state.editor_ui;
+        ui.professional_canvas_visible()
+            && !state.read_only_canvas()
+            && ui.collab.phase == op_editor_core::CollabConnectionPhase::Idle
+            && ui.embed == op_editor_core::EmbedHost::None
+            && !ui.agent_settings_open
+            && !ui.figma_import_open
+            && !ui.figma_import_in_progress
+            && ui.figma_import_pages.is_empty()
+            && !ui.export_dialog_open
+            && !ui.missing_fonts_modal_open
+            && !ui.login_modal_open
+            && !ui.scene_template_center.open
+            && ui.editor_navigation.view.is_none()
+            && !self.host.linked_library_locate_owns_input()
+    }
+
+    pub(super) fn browser_sidebar_partition(&mut self) -> Option<Partition> {
+        let eligible = self.sidebar_eligible() && !self.browser_presentation.active();
+        let sidebar = &mut self.browser_presentation.sidebar;
+        let split = (sidebar.open && eligible)
+            .then(|| Partition::new(self.window_content_width, sidebar.preferred_width))
+            .filter(|split| split.browser >= 270.0)
+            .filter(|_| {
+                sidebar
+                    .session
+                    .as_ref()
+                    .is_some_and(|(_, browser)| !browser.native.modal_is_open())
+            });
+        if split.is_none() {
+            if let Some((_, browser)) = sidebar.session.as_mut() {
+                browser.native.unmount(true);
+            }
+            sidebar.capture.take();
+        }
+        sidebar.split = split;
+        split
+    }
+
+    pub(super) fn mount_browser_sidebar(&mut self) {
+        let sidebar = &mut self.browser_presentation.sidebar;
+        let (Some(split), Some((_, browser))) = (sidebar.split, sidebar.session.as_mut()) else {
+            return;
+        };
+        if let Err(error) = browser.native.mount(Mode::Sidebar, Some(split), false) {
+            tracing::warn!(%error, "could not attach the Browser sidebar");
+            self.close_sidebar();
+            return;
+        }
+        if let Some(address) = sidebar.focus_address.take() {
+            browser.native.focus(address);
+        }
+    }
+
+    pub(crate) fn browser_ui_event(&mut self, id: u64, mode: Mode, action: BrowserAction) {
+        match mode {
+            Mode::Present => {
+                if self
+                    .browser_presentation
+                    .active
+                    .as_ref()
+                    .is_none_or(|(current, _)| *current != id)
+                {
+                    return;
+                }
+                match action {
+                    BrowserAction::Close => self.exit_browser_presentation(Some(id)),
+                    BrowserAction::OpenSidebar if self.browser_presentation.sidebar.available => {
+                        if let Some((id, mut browser)) = self.browser_presentation.active.take() {
+                            browser.native.unmount(true);
+                            self.browser_presentation.sidebar.return_after_present = false;
+                            self.set_sidebar_session((id, browser), false);
+                            self.restore_design_after_browser();
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            Mode::Sidebar => {
+                let sidebar = &self.browser_presentation.sidebar;
+                if !sidebar.open
+                    || !sidebar.session.as_ref().is_some_and(|(current, browser)| {
+                        *current == id && browser.native.mounted()
+                    })
+                {
+                    return;
+                }
+                match action {
+                    BrowserAction::Close => self.close_sidebar(),
+                    BrowserAction::Resize(width) => {
+                        self.browser_presentation.sidebar.preferred_width = f32::from(width);
+                        self.request_redraw(true);
+                    }
+                    BrowserAction::Capture(kind) => self.begin_browser_capture(id, kind),
+                    BrowserAction::OpenSidebar => {}
+                }
+            }
+        }
+    }
+
+    pub(super) fn browser_sidebar_filters(&mut self, event: &WindowEvent) -> bool {
+        let Some((_, browser)) = self.browser_presentation.sidebar.session.as_ref() else {
+            return false;
+        };
+        if !browser.native.mounted() {
+            return false;
+        }
+        match event {
+            WindowEvent::KeyboardInput { .. } | WindowEvent::Ime(_) => browser.native.owns_focus(),
+            WindowEvent::CursorMoved { position, .. } => {
+                let x = position.x as f32 / self.dpi;
+                if x < self.viewport_width {
+                    return false;
+                }
+                // No underlying content/chrome owns a mouse move inside the
+                // dock. Leave any pending editor release route intact.
+                self.pending_cursor_move = None;
+                true
+            }
+            WindowEvent::MouseInput {
+                state: ElementState::Pressed,
+                ..
+            }
+            | WindowEvent::MouseWheel { .. }
+            | WindowEvent::PinchGesture { .. }
+            | WindowEvent::HoveredFile(_)
+            | WindowEvent::DroppedFile(_) => browser.native.contains_pointer(),
+            _ => false,
+        }
+    }
+}

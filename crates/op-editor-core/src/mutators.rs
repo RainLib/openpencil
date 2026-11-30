@@ -210,8 +210,7 @@ impl EditorState {
 
     // --- Selection ---------------------------------------------------
 
-    /// Replace the selection with `id` + anchor on it. A NONE id
-    /// clears the selection. Idempotent.
+    /// Replace the selection with `id`. A NONE id clears it. Idempotent.
     pub fn set_single_selection(&mut self, id: NodeId) {
         let next = if id.is_real() {
             SelectionState {
@@ -222,6 +221,7 @@ impl EditorState {
             SelectionState::empty()
         };
         if self.selection != next {
+            self.browser_selection_changed();
             self.editor_ui.prototype_link.cancel();
             self.editor_ui.image_panel.close_popovers();
             self.editor_ui.image_crop_editing = None;
@@ -234,12 +234,12 @@ impl EditorState {
         }
     }
 
-    /// Shift-click semantics: toggle `id` in / out of the set,
-    /// keeping the anchor invariant (anchor == last entry).
+    /// Shift-click toggles `id` while keeping the anchor at the last entry.
     pub fn toggle_selection(&mut self, id: NodeId) {
         if !id.is_real() {
             return;
         }
+        self.browser_selection_changed();
         self.editor_ui.prototype_link.cancel();
         self.editor_ui.image_panel.close_popovers();
         self.editor_ui.image_crop_editing = None;
@@ -259,6 +259,7 @@ impl EditorState {
 
     /// Clear both anchor + set. Idempotent.
     pub fn clear_selection(&mut self) {
+        self.browser_selection_changed();
         self.editor_ui.prototype_link.cancel();
         if !self.selection.is_empty() {
             self.editor_ui.image_panel.close_popovers();
@@ -291,6 +292,7 @@ impl EditorState {
         }
         let next_anchor = ids.last().cloned().unwrap_or(NodeId::NONE);
         if self.selection.anchor != next_anchor || self.selection.set != ids {
+            self.browser_selection_changed();
             self.editor_ui.image_panel.close_popovers();
             self.dismiss_ascii_effect_inspector();
             crate::inner_shadow::close(self);

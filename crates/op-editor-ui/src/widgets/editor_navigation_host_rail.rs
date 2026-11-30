@@ -3,8 +3,57 @@
 
 use super::super::host_overlay_geometry::{status_bar_zoom, zoom_to_fit};
 use super::super::{press_flow::PropertyOverlayPress, property_panel_inner_shadow as shader};
-use super::{nav, NavigationHost, View};
+use super::{nav, Action, NavigationHost, Outcome, View};
 use crate::{Point2D, Rect};
+
+pub(super) fn finish_navigation(
+    host: &mut (impl NavigationHost + ?Sized),
+    outcome: Outcome,
+    w: f32,
+    h: f32,
+) -> Option<bool> {
+    use op_editor_core::browser_layer as browser;
+    let (_, _, now) = host.navigation_metrics();
+    match outcome {
+        Outcome::Ignored => return None,
+        Outcome::DeferText => return Some(false),
+        Outcome::Handled => {}
+        Outcome::Run(action) => match action {
+            Action::Toolbar(button) => host.navigation_toolbar(button),
+            Action::Tool(tool) => host.navigation_tool(tool),
+            Action::Dashboard => {
+                super::super::dashboard::open(host.navigation_state(), now);
+            }
+            Action::Duplicate => host.navigation_duplicate(),
+            Action::Delete => host.navigation_delete(),
+            Action::MotionTimeline => host.navigation_state().toggle_motion_timeline(),
+            Action::PresentBrowser => browser::request_presentation(host.navigation_state()),
+            Action::OpenBrowserSidebar => {
+                host.navigation_blur();
+                browser::request_sidebar_for_selected(host.navigation_state());
+            }
+            Action::EditBrowser(field) => {
+                host.navigation_blur();
+                host.navigation_state().begin_browser_edit(field, now);
+            }
+            Action::ZoomPercent(percent) => {
+                nav::zoom_percent(host.navigation_state(), percent, w, h)
+            }
+            Action::ZoomStep(increase) => status_bar_zoom(host.navigation_state(), increase, w, h),
+            Action::ZoomFit | Action::ZoomSelection | Action::SelectLayer(_) => {
+                let (state, scene) = host.navigation_scene();
+                match action {
+                    Action::ZoomFit => nav::zoom_fit(state, scene, w, h),
+                    Action::ZoomSelection => nav::zoom_selection(state, scene, w, h),
+                    Action::SelectLayer(id) => nav::select_result(state, scene, id, w, h),
+                    _ => unreachable!(),
+                }
+            }
+        },
+    }
+    host.navigation_invalidate();
+    Some(true)
+}
 
 pub(super) fn press(
     host: &mut (impl NavigationHost + ?Sized),

@@ -51,6 +51,9 @@ impl EditorState {
     }
 
     pub fn allows_canvas_tool(&self, tool: Tool) -> bool {
+        if tool == Tool::Browser {
+            return crate::browser_layer::authoring_available(self);
+        }
         matches!(tool, Tool::Select | Tool::Hand) || !self.read_only_canvas()
     }
 

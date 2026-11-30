@@ -44,8 +44,9 @@ impl DesktopApp {
         } else {
             self.try_init_render_context(event_loop);
         }
-        self.viewport_width = size.width as f32 / self.dpi;
+        self.window_content_width = size.width as f32 / self.dpi;
         self.viewport_height = size.height as f32 / self.dpi;
+        self.update_browser_viewport();
         // Re-lay-out the preview runtime (if active) against the
         // new canvas region so the live scene tracks the resize.
         self.host
@@ -180,9 +181,10 @@ impl DesktopApp {
         // Logical = physical / dpi; refresh to keep input + paint coords in sync after a DPI flip.
         if let Some(window) = self.window.as_ref() {
             let size = window.inner_size();
-            self.viewport_width = size.width as f32 / self.dpi;
+            self.window_content_width = size.width as f32 / self.dpi;
             self.viewport_height = size.height as f32 / self.dpi;
         }
+        self.update_browser_viewport();
         self.request_redraw(true);
     }
 }

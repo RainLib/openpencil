@@ -622,6 +622,7 @@ impl EditorUiState {
     /// Settings, theme/locale, panel sizes, recent files, the Git panel, and
     /// agent/MCP config are PRESERVED — they are not document-derived.
     pub fn clear_document_derived(&mut self) {
+        self.editor_navigation.browser_presentation.clear_request();
         self.left_assets.cancel_component_placement();
         self.prototype_link.cancel();
         #[cfg(not(target_arch = "wasm32"))]

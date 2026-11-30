@@ -110,7 +110,7 @@ impl DesktopApp {
         let Some(window) = self.window.as_ref() else {
             return;
         };
-        if self.browser_presentation.active() {
+        if self.browser_presentation.owns_native_focus() {
             if self.ime_window_sync.allowed {
                 window.set_ime_allowed(false);
                 self.ime_window_sync.allowed = false;

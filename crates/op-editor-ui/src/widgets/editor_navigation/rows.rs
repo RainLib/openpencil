@@ -195,11 +195,32 @@ fn command_rows(state: &EditorState, view: View) -> Vec<Row> {
     } else {
         Vec::new()
     };
-    if view == View::Commands && op_editor_core::browser_layer::can_present_selected(state) {
+    use op_editor_core::browser_layer;
+    if view == View::Commands && browser_layer::authoring_available(state) {
+        rows.push(row(
+            Tool(op_editor_core::Tool::Browser),
+            "editorRail.browser",
+            "",
+            None,
+            Icon::Globe,
+            Tools,
+        ));
+    }
+    if view == View::Commands && browser_layer::can_present_selected(state) {
         rows.push(row(
             PresentBrowser,
             "editorRail.presentBrowser",
             "",
+            None,
+            Icon::Globe,
+            ViewGroup,
+        ));
+    }
+    if view == View::Commands && browser_layer::can_open_selected_in_sidebar(state) {
+        rows.push(row(
+            OpenBrowserSidebar,
+            "editorRail.openBrowserSidebar",
+            "Shift+Enter",
             None,
             Icon::Globe,
             ViewGroup,

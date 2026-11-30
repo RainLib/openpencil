@@ -49,8 +49,8 @@ pub enum TopBarButton {
     ToggleFullscreen,
     /// Play / Stop icon — enters / exits canvas Preview (Play) mode.
     TogglePreview,
-    /// Present the selected Browser layer in the host's real browser surface.
-    PresentBrowser,
+    /// Toggle the host Browser sidebar.
+    BrowserSidebar,
     /// Replay the current screen's authored motion.
     ReplayMotion,
     /// User-avatar button — opens the sign-in modal (signed out) or the

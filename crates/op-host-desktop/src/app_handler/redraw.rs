@@ -612,7 +612,9 @@ impl DesktopApp {
         }
         self.sync_document_tab_view();
         let should_paint = self.prepare_redraw();
-        if should_paint {
+        // A queued action may have opened a modal while preparing this frame.
+        // Unmount the dock before painting the modal over the full editor.
+        if self.update_browser_viewport() || should_paint {
             self.refresh_host_clock();
             let mut painted = false;
             // `OP_SLOW_FRAME_LOG=1` prints every paint slower
@@ -648,6 +650,9 @@ impl DesktopApp {
                 }
             }
             if painted {
+                // Reserve and paint the editor first, then attach or resize a
+                // native sibling surface so it cannot cover old editor chrome.
+                self.layout_browser_after_paint();
                 let page = self.active_page_paint_identity();
                 if self.last_painted_page.as_ref() != Some(&page) {
                     self.last_painted_page = Some(page);

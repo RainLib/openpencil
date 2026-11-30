@@ -1,6 +1,6 @@
-//! A Browser slot is a freeform top-level Rectangle plus an inert, versioned
-//! text child. Legacy .op readers and unsupported hosts paint that ordinary
-//! child. A capable platform host can interpret its role and authored source.
+//! Browser layers use a versioned role on a canonical Rectangle so unsupported
+//! renderers still have static geometry to paint. Keep reading R9's older text
+//! marker without promoting ordinary rectangles to Browser layers.
 
 use crate::viewport::ZoomRange;
 use crate::{
@@ -15,7 +15,14 @@ use jian_ops_schema::node::{
 };
 use jian_ops_schema::sizing::SizingBehavior;
 
+mod authoring;
+pub use authoring::{draft, BrowserDraft, BrowserField};
+#[cfg(test)]
+#[path = "browser_layer/authoring_tests.rs"]
+mod authoring_tests;
+
 const ROLE: &str = "openpencil:live-browser:v1";
+pub const BROWSER_LAYER_ROLE: &str = "openpencil:browser-layer:v1";
 const MAX_URL_BYTES: usize = 2048;
 const MIN_SIZE: f64 = 80.0;
 const MAX_SIZE: f64 = 8192.0;
@@ -108,27 +115,140 @@ fn marker(node: &PenNode) -> bool {
 }
 
 pub fn has_source(rect: &RectangleNode) -> bool {
-    rect.children
-        .as_deref()
-        .is_some_and(|children| children.iter().any(marker))
+    if is_authored(rect) {
+        return properties(rect)
+            .and_then(|props| props.url)
+            .is_some_and(|url| !url.trim().is_empty());
+    }
+    legacy_marker(rect).is_some()
 }
 
 pub fn source(rect: &RectangleNode) -> Option<BrowserSource> {
-    let child = rect.children.as_deref()?.iter().find(|n| marker(n))?;
-    BrowserSource::parse(child.base().explain.as_deref()?)
+    BrowserSource::parse(properties(rect)?.url.as_deref()?)
 }
 
-/// Per-host capability and a one-shot presentation intent. Neither is part
-/// of the authored layer, history, or in-page browsing data.
+fn legacy_marker(rect: &RectangleNode) -> Option<&PenNode> {
+    rect.children.as_deref()?.iter().find(|n| marker(n))
+}
+
+pub fn is_authored(rect: &RectangleNode) -> bool {
+    rect.base.role.as_deref() == Some(BROWSER_LAYER_ROLE)
+}
+
+#[derive(Debug, Clone, Default, PartialEq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BrowserProperties {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub device_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub zoom: Option<f64>,
+    // pen.dev can persist initial scroll. Opaque Web frames cannot restore
+    // it, but it must survive an import/save and edits of the other fields.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scroll_x: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scroll_y: Option<f64>,
+    /// Native mixed per-corner expressions have no canonical Rectangle equivalent.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pen_corner_radius: Option<String>,
+}
+
+impl BrowserProperties {
+    pub fn to_explain(&self) -> String {
+        // The struct only contains JSON primitive fields.
+        serde_json::to_string(self).expect("Browser properties serialize")
+    }
+
+    pub fn device(&self) -> Option<BrowserDevice> {
+        let id = self.device_id.as_deref()?;
+        BrowserDevice::PRESETS.iter().copied().find(|d| d.id == id)
+    }
+
+    pub fn page_zoom(&self) -> f64 {
+        let (min, max) = self.zoom_range();
+        self.zoom.unwrap_or(1.0).clamp(min, max)
+    }
+
+    pub fn zoom_range(&self) -> (f64, f64) {
+        (if self.device().is_some() { 0.10 } else { 0.25 }, 1.50)
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct BrowserDevice {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub width: u16,
+    pub height: u16,
+}
+
+impl BrowserDevice {
+    // These are viewport presets, not UA, DPR or touch emulation. Unknown Pen
+    // preset IDs keep their exact spelling and show as unsupported.
+    pub const PRESETS: [Self; 2] = [
+        Self {
+            id: "phone",
+            name: "Phone",
+            width: 390,
+            height: 844,
+        },
+        Self {
+            id: "tablet-landscape",
+            name: "Tablet landscape",
+            width: 1180,
+            height: 820,
+        },
+    ];
+}
+
+pub fn properties(rect: &RectangleNode) -> Option<BrowserProperties> {
+    if is_authored(rect) {
+        return Some(
+            rect.base
+                .explain
+                .as_deref()
+                .and_then(|raw| serde_json::from_str(raw).ok())
+                .unwrap_or_default(),
+        );
+    }
+    Some(BrowserProperties {
+        url: legacy_marker(rect)?.base().explain.clone(),
+        ..BrowserProperties::default()
+    })
+}
+
+/// Shell-local Browser UI. Neither capabilities nor one-shot requests/drafts
+/// are part of the authored layer, history, or in-page browsing data.
 #[derive(Debug, Clone, Default)]
 pub struct BrowserPresentation {
     pub available: bool,
-    pending: Option<PresentationTarget>,
+    pending: Option<BrowserTarget>,
+    pub sidebar_available: bool,
+    pub sidebar_open: bool,
+    pub native_pen_save: bool,
+    sidebar_pending: Option<SidebarTarget>,
+    pub(super) denied_authoring_origins: Vec<url::Origin>,
+    pub(super) draft: Option<BrowserDraft>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum BrowserSidebarRequest {
+    Toggle,
+    Show(BrowserSource),
 }
 
 #[derive(Debug, Clone)]
-struct PresentationTarget {
+enum SidebarTarget {
+    Toggle,
+    Show(BrowserTarget),
+}
+
+#[derive(Debug, Clone)]
+struct BrowserTarget {
     generation: u64,
+    revision: u64,
     page: usize,
     node: String,
     source: BrowserSource,
@@ -138,29 +258,129 @@ impl BrowserPresentation {
     /// Whole-state installs may reuse generation numbers and node ids.
     pub fn clear_request(&mut self) {
         self.pending = None;
+        self.sidebar_pending = None;
+        self.draft = None;
+    }
+
+    /// A layer request does not survive even a temporary selection change.
+    pub(crate) fn selection_changed(&mut self) {
+        self.pending = None;
+        self.draft = None;
+        if matches!(self.sidebar_pending, Some(SidebarTarget::Show(_))) {
+            self.sidebar_pending = None;
+        }
     }
 }
 
-pub fn interactive_canvas_available(state: &EditorState) -> bool {
+pub fn design_available(state: &EditorState) -> bool {
     let ui = &state.editor_ui;
     ui.embed == EmbedHost::None
         && ui.collab.phase == CollabConnectionPhase::Idle
         && ui.professional_canvas_visible()
-        && matches!(state.tool, Tool::Select | Tool::Hand)
+        && !state.read_only_canvas()
 }
 
-fn presentation_target(state: &EditorState) -> Option<(&RectangleNode, BrowserSource)> {
-    if !state
-        .editor_ui
-        .editor_navigation
-        .browser_presentation
-        .available
-        || !interactive_canvas_available(state)
-    {
+pub fn interactive_canvas_available(state: &EditorState) -> bool {
+    design_available(state) && matches!(state.tool, Tool::Select | Tool::Hand)
+}
+
+pub fn authoring_available(state: &EditorState) -> bool {
+    design_available(state)
+        && !browser_ui(state).native_pen_save
+        && !state
+            .editor_ui
+            .left_assets
+            .has_linked_projection(state.document_generation())
+}
+
+fn browser_ui(state: &EditorState) -> &BrowserPresentation {
+    &state.editor_ui.editor_navigation.browser_presentation
+}
+
+fn browser_ui_mut(state: &mut EditorState) -> &mut BrowserPresentation {
+    &mut state.editor_ui.editor_navigation.browser_presentation
+}
+
+pub fn set_authoring_denied_origins(state: &mut EditorState, origins: &[url::Origin]) {
+    let stored = &mut browser_ui_mut(state).denied_authoring_origins;
+    if stored.as_slice() != origins {
+        *stored = origins.to_owned();
+    }
+}
+
+pub fn set_sidebar_capability(state: &mut EditorState, available: bool, open: bool) {
+    let ui = browser_ui_mut(state);
+    ui.sidebar_available = available;
+    ui.sidebar_open = available && open;
+    if !available {
+        ui.sidebar_pending = None;
+    }
+}
+
+pub fn can_toggle_sidebar(state: &EditorState) -> bool {
+    design_available(state) && browser_ui(state).sidebar_available
+}
+
+pub fn can_open_selected_in_sidebar(state: &EditorState) -> bool {
+    can_toggle_sidebar(state) && selected_target(state).is_some()
+}
+
+pub fn request_sidebar_toggle(state: &mut EditorState) {
+    if can_toggle_sidebar(state) {
+        browser_ui_mut(state).sidebar_pending = Some(SidebarTarget::Toggle);
+    }
+}
+
+pub fn request_sidebar_for_selected(state: &mut EditorState) {
+    let target = can_toggle_sidebar(state)
+        .then(|| selected_target(state))
+        .flatten();
+    browser_ui_mut(state).sidebar_pending = target.map(SidebarTarget::Show);
+}
+
+pub fn take_sidebar_request(state: &mut EditorState) -> Option<BrowserSidebarRequest> {
+    let request = browser_ui_mut(state).sidebar_pending.take()?;
+    if !can_toggle_sidebar(state) || state.editor_ui.editor_navigation.view.is_some() {
         return None;
     }
-    let slot = selected_slot(state)?;
-    Some((slot, source(slot)?))
+    match request {
+        SidebarTarget::Toggle => Some(BrowserSidebarRequest::Toggle),
+        SidebarTarget::Show(target) => target.resolve(state).map(BrowserSidebarRequest::Show),
+    }
+}
+
+fn selected_target(state: &EditorState) -> Option<BrowserTarget> {
+    let rect = selected_browser(state)?;
+    let source = source(rect)?;
+    (!browser_ui(state)
+        .denied_authoring_origins
+        .contains(&source.origin()))
+    .then(|| BrowserTarget {
+        generation: state.document_generation(),
+        revision: state.document_revision(),
+        page: state.ui.active_page_index,
+        node: rect.base.id.clone(),
+        source,
+    })
+}
+
+impl BrowserTarget {
+    fn resolve(self, state: &EditorState) -> Option<BrowserSource> {
+        if self.generation != state.document_generation()
+            || self.revision != state.document_revision()
+            || self.page != state.ui.active_page_index
+        {
+            return None;
+        }
+        let current = selected_target(state)?;
+        (self.node == current.node && self.source == current.source).then_some(current.source)
+    }
+}
+
+fn presentation_target(state: &EditorState) -> Option<BrowserTarget> {
+    (browser_ui(state).available && interactive_canvas_available(state))
+        .then(|| selected_target(state))
+        .flatten()
 }
 
 pub fn can_present_selected(state: &EditorState) -> bool {
@@ -168,36 +388,35 @@ pub fn can_present_selected(state: &EditorState) -> bool {
 }
 
 pub fn request_presentation(state: &mut EditorState) {
-    let target = presentation_target(state).map(|(slot, source)| PresentationTarget {
-        generation: state.document_generation(),
-        page: state.ui.active_page_index,
-        node: slot.base.id.clone(),
-        source,
-    });
-    state
-        .editor_ui
-        .editor_navigation
-        .browser_presentation
-        .pending = target;
+    let target = presentation_target(state);
+    browser_ui_mut(state).pending = target;
 }
 
 /// Consume the command only for the same eligible document, page, slot and
 /// source. A selection or document replacement cannot retarget the request.
 pub fn take_presentation_request(state: &mut EditorState) -> Option<BrowserSource> {
-    let request = state
-        .editor_ui
-        .editor_navigation
-        .browser_presentation
-        .pending
-        .take()?;
-    if request.generation != state.document_generation()
-        || request.page != state.ui.active_page_index
+    let request = browser_ui_mut(state).pending.take()?;
+    if !browser_ui(state).available
+        || !interactive_canvas_available(state)
         || state.editor_ui.editor_navigation.view.is_some()
     {
         return None;
     }
-    let (slot, source) = presentation_target(state)?;
-    (slot.base.id == request.node && source == request.source).then_some(source)
+    request.resolve(state)
+}
+
+/// Browser inspector/remote surfaces may use an authored layer that cannot be
+/// composited inline (for example, a nested or a rotated imported layer).
+pub fn selected_browser(state: &EditorState) -> Option<&RectangleNode> {
+    if let Some(PenNode::Rectangle(rect)) = state.selected_node() {
+        if state.selection_count() == 1
+            && state.is_editable(&state.selection.anchor)
+            && is_authored(rect)
+        {
+            return Some(rect);
+        }
+    }
+    selected_slot(state).filter(|rect| legacy_marker(rect).is_some())
 }
 
 pub fn selected_slot(state: &EditorState) -> Option<&RectangleNode> {
@@ -262,12 +481,22 @@ fn make_marker(id: NodeId, source: &BrowserSource) -> Option<PenNode> {
 }
 
 impl EditorState {
+    pub(crate) fn browser_selection_changed(&mut self) {
+        browser_ui_mut(self).selection_changed();
+    }
+
     /// Attach, update, or remove the canonical placeholder in one undo step.
     /// The host separately decides whether the configured source can be mounted.
     pub fn configure_selected_browser(&mut self, next: Option<&BrowserSource>) -> bool {
+        if !authoring_available(self) {
+            return false;
+        }
         let Some(rect) = selected_slot(self) else {
             return false;
         };
+        if is_authored(rect) {
+            return self.set_browser_url(next);
+        }
         if match next {
             None => !has_source(rect),
             Some(next) => source(rect).as_ref() == Some(next),

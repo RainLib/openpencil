@@ -435,6 +435,7 @@ impl PropertyPanel {
         let inert = is_multi && scale.is_none();
         Self {
             id: WidgetId::new(2000),
+            browser: super::super::browser_layer_ui::Inspector::for_state(state),
             density_scale,
             shape: None,
             scale,

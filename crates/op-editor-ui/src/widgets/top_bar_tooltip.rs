@@ -125,7 +125,7 @@ pub fn tooltip_for(ui: &EditorUiState, button: TopBarButton) -> TopBarTooltip {
             }),
         ),
         TopBarButton::ReplayMotion => (translate(ui, "tooltip.topbar.replayMotion"), None),
-        TopBarButton::PresentBrowser => (translate(ui, "editorRail.presentBrowser"), None),
+        TopBarButton::BrowserSidebar => (translate(ui, "editorRail.browserSidebar"), None),
         TopBarButton::OpenAccount => (translate(ui, "tooltip.topbar.account"), None),
     };
     TopBarTooltip { label, shortcut }
@@ -159,7 +159,7 @@ pub fn suppressed(ui: &EditorUiState, button: TopBarButton) -> bool {
         | TopBarButton::Home
         | TopBarButton::FileTitle
         | TopBarButton::NewFile
-        | TopBarButton::PresentBrowser
+        | TopBarButton::BrowserSidebar
         | TopBarButton::ToggleTheme
         | TopBarButton::ToggleFullscreen
         | TopBarButton::TogglePreview
@@ -308,7 +308,7 @@ pub const ALL_TOP_BAR_BUTTONS: [TopBarButton; 18] = [
     TopBarButton::ToggleGitPanel,
     TopBarButton::ToggleFullscreen,
     TopBarButton::TogglePreview,
-    TopBarButton::PresentBrowser,
+    TopBarButton::BrowserSidebar,
     TopBarButton::ReplayMotion,
     TopBarButton::OpenAccount,
 ];

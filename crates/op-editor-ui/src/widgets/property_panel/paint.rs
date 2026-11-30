@@ -69,7 +69,7 @@ impl Widget for PropertyPanel {
         }
         let tab_bottom = if self.content_sized() || self.aggregate_move_alignment() {
             self.paint_shape_header(cx, rect, &edit_ctx);
-            rect.origin.y + self.pinned_height()
+            rect.origin.y + self.base_pinned_height()
         } else {
             sections::paint_tab_strip(
                 cx,
@@ -125,10 +125,13 @@ impl Widget for PropertyPanel {
             self.end_card(cx, rect, floating);
             return;
         }
+        if let (Some(browser), Some(area)) = (&self.browser, self.browser_rect(rect)) {
+            browser.paint(cx, &self.theme, area);
+        }
+        let tab_bottom = tab_bottom + self.browser_height();
         // Section content scrolls below the pinned tab strip; clip it
         // so a scrolled-up section can't paint over the tabs or bleed
-        // onto the neighbouring rail. Overlays (fill / export pickers)
-        // anchor to `scrolled` — the same shifted rect the layout
+        // onto the neighbouring rail. Overlays anchor to `scrolled`,
         // walker uses (it adds `TAB_HEIGHT`), so paint + hit-test of
         // the sections agree.
         cx.backend.save();
@@ -137,10 +140,7 @@ impl Widget for PropertyPanel {
             size: Point2D::new(w, (rect.origin.y + rect.size.y - tab_bottom).max(0.0)),
         });
         let scroll = self.effective_scroll(rect);
-        let scrolled = Rect {
-            origin: Point2D::new(rect.origin.x, rect.origin.y - scroll),
-            size: rect.size,
-        };
+        let scrolled = self.scrolled_rect(rect);
         // Paint and hit testing share the scrolled origin, including when
         // Move alignment replaces the ordinary aggregate header.
         let shape_layout = ShapeLayout::new(scrolled, self.visible_sections());

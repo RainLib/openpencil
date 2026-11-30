@@ -22,6 +22,11 @@ pub fn paint(
     h: f32,
     now: u64,
 ) {
+    if super::search_available(state)
+        && crate::widgets::browser_layer_ui::paint_prompt(backend, state, w, h, now)
+    {
+        return;
+    }
     let ui = &mut state.editor_ui;
     ui.editor_navigation
         .begin_palette_frame(now, ui.reduced_motion);

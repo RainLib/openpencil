@@ -19,6 +19,7 @@ mod fast_load;
 mod legacy_normalize;
 pub mod linked_pen;
 mod paint_payloads;
+mod pen_dev_browser;
 mod pen_dev_compat;
 mod pen_dev_diagnostics;
 mod pen_dev_structure;

@@ -461,8 +461,8 @@ pub fn apply_shared_top_bar_hit(
             state.editor_ui.pending_file_action = Some(op_editor_core::FileAction::New);
             TopBarPress::Handled
         }
-        TopBarHit::PresentBrowser => {
-            op_editor_core::browser_layer::request_presentation(state);
+        TopBarHit::BrowserSidebar => {
+            op_editor_core::browser_layer::request_sidebar_toggle(state);
             TopBarPress::Handled
         }
         TopBarHit::ToggleFileMenu => {

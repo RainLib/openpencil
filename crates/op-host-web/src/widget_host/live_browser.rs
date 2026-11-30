@@ -3,7 +3,7 @@
 
 use super::WidgetHost;
 use op_editor_core::{
-    browser_layer::{self, BrowserSource},
+    browser_layer::{self, BrowserField, BrowserSidebarRequest, BrowserSource},
     EditorState,
 };
 use op_editor_ui::widgets::{editor_workspace, host_canvas_geometry as geometry};
@@ -34,6 +34,10 @@ pub(crate) struct LiveBrowserView {
     pub(crate) key: String,
     url: Option<String>,
     configured: bool,
+    authored: bool,
+    authorable: bool,
+    device: Option<[u16; 2]>,
+    page_zoom: f64,
     rect: BrowserPlacement,
     clip: Option<BrowserPlacement>,
     // Layout the page at document-pixel size. Zoom only changes its display
@@ -44,6 +48,15 @@ pub(crate) struct LiveBrowserView {
     logical_height: f32,
     toolbar_top_limit: f32,
     presentation_requested: bool,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct LiveBrowserSync {
+    view: Option<LiveBrowserView>,
+    sidebar_request: Option<&'static str>,
+    sidebar_allowed: bool,
+    covered: bool,
 }
 
 fn editor_overlay_open(state: &EditorState) -> bool {
@@ -67,6 +80,11 @@ fn editor_overlay_open(state: &EditorState) -> bool {
         || ui.editor_navigation.view.is_some()
         || ui.layer_context_menu.is_some()
         || ui.variables_panel_open
+        || ui.save_name_dialog.open
+        || ui.missing_fonts_modal_open
+        || ui.image_panel.search_open
+        || ui.image_panel.generate_open
+        || browser_layer::draft(state).is_some()
 }
 
 fn rendered_rect(scene: Rect, origin: Point2D, zoom: f32) -> Rect {
@@ -110,11 +128,18 @@ fn browser_clear_area(state: &EditorState, w: f32, h: f32) -> Rect {
 impl WidgetHost {
     pub(crate) fn live_browser_view(&self, w: f32, h: f32) -> Option<LiveBrowserView> {
         let state = self.editor_state();
-        if !browser_layer::interactive_canvas_available(state) || w <= 0.0 || h <= 0.0 {
+        if !browser_layer::design_available(state) || w <= 0.0 || h <= 0.0 {
             return None;
         }
-        let rect = browser_layer::selected_slot(state)?;
-        let scene = self.layout_scene.active_page()?.find(&rect.base.id)?.bounds;
+        let slot = browser_layer::selected_slot(state);
+        let rect = browser_layer::selected_browser(state).or(slot)?;
+        let props = browser_layer::properties(rect).unwrap_or_default();
+        let authored = browser_layer::is_authored(rect);
+        let scene = self
+            .layout_scene
+            .active_page()
+            .and_then(|page| page.find(&rect.base.id))
+            .map_or(Rect::ZERO, |node| node.bounds);
         let (x, y, _, _) = geometry::canvas_region(state, w, h);
         let viewport = state.viewport;
         let projected = rendered_rect(
@@ -123,20 +148,34 @@ impl WidgetHost {
             viewport.zoom,
         );
         let area = browser_clear_area(state, w, h);
-        let clip = if editor_overlay_open(state) {
+        let clip = if editor_overlay_open(state)
+            || slot.is_none()
+            || !browser_layer::interactive_canvas_available(state)
+        {
             None
         } else {
-            intersection(projected, area).filter(|r| r.size.x >= 176.0 && r.size.y >= 76.0)
+            intersection(projected, area).filter(|r| {
+                if authored {
+                    r.size.x >= 36.0 && r.size.y >= 36.0
+                } else {
+                    r.size.x >= 176.0 && r.size.y >= 76.0
+                }
+            })
         };
         Some(LiveBrowserView {
             key: format!(
-                "{}:{}:{}",
+                "{}:{}:{}:{}",
                 self.document_epoch(),
+                state.document_generation(),
                 state.ui.active_page_index,
                 rect.base.id
             ),
             configured: browser_layer::has_source(rect),
             url: browser_layer::source(rect).map(|parsed| parsed.url().to_owned()),
+            authored,
+            authorable: browser_layer::authoring_available(state),
+            device: props.device().map(|device| [device.width, device.height]),
+            page_zoom: props.page_zoom(),
             document_width: scene.size.x,
             document_height: scene.size.y,
             logical_width: w,
@@ -148,11 +187,37 @@ impl WidgetHost {
         })
     }
 
-    pub(crate) fn take_live_browser_view(&mut self, w: f32, h: f32) -> Option<LiveBrowserView> {
-        let requested = browser_layer::take_presentation_request(self.editor_state_mut()).is_some();
-        let mut view = self.live_browser_view(w, h)?;
-        view.presentation_requested = requested && !editor_overlay_open(self.editor_state());
-        Some(view)
+    pub(crate) fn take_live_browser_view(&mut self, w: f32, h: f32) -> LiveBrowserSync {
+        let state = self.editor_state_mut();
+        let present = browser_layer::take_presentation_request(state);
+        let sidebar = browser_layer::take_sidebar_request(state);
+        let sidebar_allowed = browser_layer::can_toggle_sidebar(state);
+        let covered = editor_overlay_open(state);
+        let mut view = self.live_browser_view(w, h);
+        if let Some(view) = view.as_mut() {
+            view.presentation_requested = !covered
+                && present
+                    .as_ref()
+                    .is_some_and(|source| Some(source.url()) == view.url.as_deref());
+        }
+        let sidebar_request = match sidebar {
+            Some(BrowserSidebarRequest::Toggle) if !covered => Some("toggle"),
+            Some(BrowserSidebarRequest::Show(source))
+                if !covered
+                    && view
+                        .as_ref()
+                        .is_some_and(|view| view.url.as_deref() == Some(source.url())) =>
+            {
+                Some("show")
+            }
+            _ => None,
+        };
+        LiveBrowserSync {
+            view,
+            sidebar_request,
+            sidebar_allowed,
+            covered,
+        }
     }
 
     pub(crate) fn apply_live_browser_edit(
@@ -160,6 +225,7 @@ impl WidgetHost {
         key: &str,
         command: &str,
         source: Option<&BrowserSource>,
+        value: &str,
     ) -> bool {
         let Some(view) = self.live_browser_view(self.last_viewport_w, self.last_viewport_h) else {
             return false;
@@ -170,9 +236,19 @@ impl WidgetHost {
         self.blur_text_inputs_on_blank_press();
         match command {
             "focus" => true,
-            "activate" if view.url.is_some() => {
+            "activate" if view.url.as_deref() == Some(value) => {
                 self.fit_live_browser_camera();
                 true
+            }
+            "edit" if view.authored && view.authorable => {
+                let now = self.now_ms;
+                let applied = self
+                    .editor_state_mut()
+                    .begin_browser_edit(BrowserField::Url, now);
+                if applied {
+                    self.mark_dirty();
+                }
+                applied
             }
             "configure" if source.is_some() => {
                 let applied = self.editor_state_mut().configure_selected_browser(source);

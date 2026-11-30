@@ -80,8 +80,8 @@ impl DesktopApp {
                 // only when the pointer is outside the LayerPanel and a
                 // canvas/overlay hint could need scene geometry.
                 let _ = self.host.layout_scene();
-                let viewport_w = window.inner_size().width as f32 / self.dpi;
-                let viewport_h = window.inner_size().height as f32 / self.dpi;
+                let viewport_w = self.viewport_width;
+                let viewport_h = self.viewport_height;
                 let hint =
                     self.host
                         .cursor_hint(self.cursor_x, self.cursor_y, viewport_w, viewport_h);

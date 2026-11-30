@@ -21,17 +21,26 @@ pub fn paint(
     ctx.with_surface_frame(|surface, _glow| {
         let canvas = surface.canvas();
         canvas.clear(skia_safe::Color::BLACK);
+        let save = canvas.save();
         canvas.reset_matrix();
         canvas.scale((dpi, dpi));
-        let mut frame = NativeFrameBackend::from_surface(backend, surface);
-        frame.fill_rect(
-            Rect {
-                origin: Point2D::new(0.0, 0.0),
-                size: Point2D::new(viewport_width, viewport_height),
-            },
-            Color::BLACK,
+        canvas.clip_rect(
+            skia_safe::Rect::from_wh(viewport_width, viewport_height),
+            None,
+            Some(false),
         );
-        host.paint(&mut frame, viewport_width, viewport_height);
+        {
+            let mut frame = NativeFrameBackend::from_surface(backend, surface);
+            frame.fill_rect(
+                Rect {
+                    origin: Point2D::new(0.0, 0.0),
+                    size: Point2D::new(viewport_width, viewport_height),
+                },
+                Color::BLACK,
+            );
+            host.paint(&mut frame, viewport_width, viewport_height);
+        }
+        surface.canvas().restore_to_count(save);
     });
     ctx.present();
 }

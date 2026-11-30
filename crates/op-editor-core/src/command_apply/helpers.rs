@@ -55,6 +55,7 @@ pub(super) fn parse_tool(s: &str) -> Option<Tool> {
         "pen" => Some(Tool::Pen),
         "text" => Some(Tool::Text),
         "frame" => Some(Tool::Frame),
+        "browser" => Some(Tool::Browser),
         "hand" => Some(Tool::Hand),
         "text_input" => Some(Tool::TextInput),
         "text_area" => Some(Tool::TextArea),

@@ -210,9 +210,10 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
 
         if let Some(window) = self.window.as_ref() {
             let size = window.inner_size();
-            self.viewport_width = size.width as f32 / self.dpi;
+            self.window_content_width = size.width as f32 / self.dpi;
             self.viewport_height = size.height as f32 / self.dpi;
         }
+        self.update_browser_viewport();
         self.fit_initial_blank_frame_to_actual_viewport();
 
         // Build + attach the native menu bar now that the NSApp /
@@ -399,7 +400,9 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
                 }
             }
             #[cfg(target_os = "macos")]
-            DesktopEvent::BrowserPresentationExit(id) => self.exit_browser_presentation(Some(id)),
+            DesktopEvent::BrowserUi(id, mode, action) => self.browser_ui_event(id, mode, action),
+            #[cfg(target_os = "macos")]
+            DesktopEvent::BrowserCaptureReady => self.finish_browser_capture(),
         }
         self.maintain_browser_presentation();
     }
