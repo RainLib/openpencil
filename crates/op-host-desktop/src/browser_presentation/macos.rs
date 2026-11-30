@@ -232,6 +232,12 @@ impl Session {
         }
     }
 
+    pub(super) fn focus_design(&self) {
+        self.attachment
+            .window
+            .makeFirstResponder(Some(&self.attachment.stage));
+    }
+
     pub(super) fn owns_focus(&self) -> bool {
         self.native.as_ref().is_some_and(|native| {
             owns_focus(&self.attachment.window, &native.panel, &self.delegate)

@@ -204,6 +204,11 @@ impl DesktopApp {
             self.viewport_width,
             self.viewport_height,
         );
+        // Import selects a design object. End any native address-field edit
+        // so keyboard actions such as Undo apply to the selected artwork.
+        if let Some((_, browser)) = self.browser_presentation.sidebar.session.as_ref() {
+            browser.native.focus_design();
+        }
     }
 
     fn browser_capture_center(&self) -> (f64, f64) {
