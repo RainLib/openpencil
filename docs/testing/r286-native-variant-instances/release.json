@@ -1,0 +1,27 @@
+{
+  "editorSha256": "cd231bd807368e79d234b0e257c0a4728048ae90ebf9b1676b171e9c72b017bb",
+  "gzipBytes": 6284689,
+  "gzipLimit": 6291456,
+  "remaining": 6767,
+  "envImports": {
+    "editor": 0,
+    "figma": 0
+  },
+  "figmaPreparedFingerprint": "e0b08455f29dba23a6b89259fe9b3679f4b583a81ef67f18c32c695df9f14010",
+  "checks": {
+    "linkedServices": 27,
+    "desktopDocumentTabs": 42,
+    "loaderLibrary": 309,
+    "loaderLinkedFile": 22,
+    "localeRust": 32,
+    "localeExporter": 8,
+    "webBridge": 13
+  },
+  "sameBundle": [
+    "R286 native insertion and caption round trip",
+    "R271 canonical placement",
+    "R273 existing native rules"
+  ],
+  "fixedCargoTarget": "target",
+  "fixedStage": "target/web-package-build"
+}

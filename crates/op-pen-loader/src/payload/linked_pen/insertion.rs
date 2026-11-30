@@ -127,37 +127,83 @@ pub(super) fn splice_insertions<'a>(
             .push(insertion);
     }
 
-    let root: RawTree<'a> = serde_json::from_slice(document.authored)?;
-    let root_rows = array(root.children)?;
-    let explicit_pages = array(root.pages)?;
-    let lifted_pages: Vec<_> = root_rows
-        .iter()
-        .copied()
-        .zip(
-            document
-                .body
-                .get("children")
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten(),
-        )
-        .filter_map(|(raw, value)| {
-            (value.get("type").and_then(Value::as_str) == Some("page")).then_some(raw)
-        })
-        .collect();
+    let roots = RawRootLists::read(document)?;
     for (list, gaps) in groups {
-        let children = match list {
-            LinkedPenRootList::Document if root.pages.is_none() && lifted_pages.is_empty() => {
-                root.children
+        let children = roots.children(list)?;
+        let rows = array(Some(children))?;
+        for (before, group) in gaps {
+            let native_before = rows
+                .len()
+                .checked_sub(before)
+                .ok_or(Error::InvalidInsertionGap { list, before })?;
+            splice_gap(
+                output,
+                children,
+                &rows,
+                native_before,
+                group.into_iter().rev().map(|insertion| {
+                    serde_json::to_vec(&PlainRef {
+                        kind: "ref",
+                        id: insertion.instance_id,
+                        target: insertion.target,
+                        name: insertion.name,
+                        x: insertion.position.0,
+                        y: insertion.position.1,
+                    })
+                }),
+            )?;
+        }
+    }
+    Ok(())
+}
+
+pub(super) struct RawRootLists<'a> {
+    root: RawTree<'a>,
+    explicit: Vec<&'a serde_json::value::RawValue>,
+    lifted: Vec<&'a serde_json::value::RawValue>,
+}
+
+impl<'a> RawRootLists<'a> {
+    pub(super) fn read(document: &LinkedPenDocument<'a>) -> Result<Self, Error> {
+        let root: RawTree<'a> = serde_json::from_slice(document.authored)?;
+        let explicit = array(root.pages)?;
+        let lifted = array(root.children)?
+            .into_iter()
+            .zip(
+                document
+                    .body
+                    .get("children")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten(),
+            )
+            .filter_map(|(raw, value)| {
+                (value.get("type").and_then(Value::as_str) == Some("page")).then_some(raw)
+            })
+            .collect();
+        Ok(Self {
+            root,
+            explicit,
+            lifted,
+        })
+    }
+
+    pub(super) fn children(
+        &self,
+        list: LinkedPenRootList,
+    ) -> Result<&'a serde_json::value::RawValue, Error> {
+        match list {
+            LinkedPenRootList::Document if self.root.pages.is_none() && self.lifted.is_empty() => {
+                self.root.children
             }
             LinkedPenRootList::Document => None,
             LinkedPenRootList::Page(index) => {
                 // A synthetic "Imported Layers" page in a hybrid has no
                 // contiguous native list. Never guess placement among pages.
-                let page = if index < explicit_pages.len() {
-                    explicit_pages.get(index)
+                let page = if index < self.explicit.len() {
+                    self.explicit.get(index)
                 } else {
-                    lifted_pages.get(index - explicit_pages.len())
+                    self.lifted.get(index - self.explicit.len())
                 }
                 .copied()
                 .ok_or(Error::UnsupportedRootList { list })?;
@@ -165,47 +211,38 @@ pub(super) fn splice_insertions<'a>(
             }
         }
         .filter(|children| children.get().starts_with('['))
-        .ok_or(Error::UnsupportedRootList { list })?;
-        let rows = array(Some(children))?;
-        for (before, group) in gaps {
-            let native_before = rows
-                .len()
-                .checked_sub(before)
-                .ok_or(Error::InvalidInsertionGap { list, before })?;
-            let (offset, prefix_comma, suffix_comma) = match rows.get(native_before).copied() {
-                Some(next) => (output.span(next).start, false, true),
-                None => match rows.last().copied() {
-                    Some(last) => (output.span(last).end, true, false),
-                    None => (output.span(children).start + 1, false, false),
-                },
-            };
-            for (index, insertion) in group.into_iter().rev().enumerate() {
-                let mut token = Vec::new();
-                if prefix_comma || (rows.is_empty() && index != 0) {
-                    token.push(b',');
-                }
-                serde_json::to_writer(
-                    &mut token,
-                    &PlainRef {
-                        kind: "ref",
-                        id: insertion.instance_id,
-                        target: insertion.target,
-                        name: insertion.name,
-                        x: insertion.position.0,
-                        y: insertion.position.1,
-                    },
-                )?;
-                if suffix_comma {
-                    token.push(b',');
-                }
-                output.push(offset..offset, token)?;
-            }
+        .ok_or(Error::UnsupportedRootList { list })
+    }
+}
+
+pub(super) fn splice_gap<'a>(
+    output: &mut EditOutput<'a>,
+    children: &'a serde_json::value::RawValue,
+    rows: &[&'a serde_json::value::RawValue],
+    before: usize,
+    tokens: impl Iterator<Item = Result<Vec<u8>, serde_json::Error>>,
+) -> Result<(), Error> {
+    let (offset, prefix, suffix) = match rows.get(before).copied() {
+        Some(next) => (output.span(next).start, false, true),
+        None => match rows.last().copied() {
+            Some(last) => (output.span(last).end, true, false),
+            None => (output.span(children).start + 1, false, false),
+        },
+    };
+    for (index, token) in tokens.enumerate() {
+        let mut token = token?;
+        if prefix || (rows.is_empty() && index != 0) {
+            token.insert(0, b',');
         }
+        if suffix {
+            token.push(b',');
+        }
+        output.push(offset..offset, token)?;
     }
     Ok(())
 }
 
-fn valid_allocator_id(id: &str) -> bool {
+pub(super) fn valid_allocator_id(id: &str) -> bool {
     id.strip_prefix('n').is_some_and(|number| {
         // The standalone allocator cannot mint zero, a padded number,
         // an ID in the virtual/namespace grammar, or the exhausted value.
@@ -215,7 +252,7 @@ fn valid_allocator_id(id: &str) -> bool {
     })
 }
 
-fn occupied_ids<'a>(document: &'a LinkedPenDocument<'_>) -> BTreeSet<&'a str> {
+pub(super) fn occupied_ids<'a>(document: &'a LinkedPenDocument<'_>) -> BTreeSet<&'a str> {
     let mut ids = BTreeSet::new();
     let mut pending: Vec<_> = ["children", "pages"]
         .into_iter()

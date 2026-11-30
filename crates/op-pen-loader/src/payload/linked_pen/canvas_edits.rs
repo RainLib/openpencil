@@ -1,4 +1,5 @@
-//! Reconcile only supported fields and new plain refs in active root lists.
+//! Reconcile supported fields and placed refs without moving original rows.
+//! Standalone variant refs may also occupy existing nested lists.
 //! Everything else must still equal the opening canonical shadow.
 
 use std::collections::{HashMap, HashSet};
@@ -17,6 +18,19 @@ pub(super) struct Patch<'a> {
     pub(super) insertions: Vec<LinkedPenReferenceInsertion<'a>>,
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) variant_edits: Vec<super::authoring::variant_authoring::NativeVariantEdit<'a>>,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) variant_insertions:
+        Vec<super::authoring::variant_insertions::NativeVariantInsertion<'a>>,
+    #[cfg(not(target_arch = "wasm32"))]
+    native_doc: Option<&'a PenDocument>,
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum EditList<'a> {
+    Root(LinkedPenRootList),
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    Children(&'a str),
+    InactiveRoot,
 }
 
 pub(super) fn authored_diff<'a>(
@@ -28,28 +42,30 @@ pub(super) fn authored_diff<'a>(
     let mut patch = Patch::default();
     #[cfg(not(target_arch = "wasm32"))]
     if standalone_variants {
+        patch.native_doc = Some(live);
         patch.variant_edits = super::authoring::variant_authoring::reconcile(&mut expected, live);
     }
     let mut taken = collect_document_ids(baseline);
-    if baseline.pages.as_ref().is_none_or(Vec::is_empty) {
-        reconcile_root_list(
-            LinkedPenRootList::Document,
-            &mut expected.children,
-            &live.children,
-            &mut patch,
-            &mut taken,
-        )?;
+    // With explicit pages document children are not the active root lane.
+    let root = if baseline.pages.as_ref().is_none_or(Vec::is_empty) {
+        EditList::Root(LinkedPenRootList::Document)
     } else {
-        // With explicit pages this is not the editor's root insertion lane.
-        reconcile_layers(&mut expected.children, &live.children, &mut patch.fields)?;
-    }
+        EditList::InactiveRoot
+    };
+    reconcile_list(
+        root,
+        &mut expected.children,
+        &live.children,
+        &mut patch,
+        &mut taken,
+    )?;
     if let (Some(expected), Some(live)) = (&mut expected.pages, &live.pages) {
         if expected.len() != live.len() {
             return Err(Error::UnsupportedEdit);
         }
         for (index, (expected, live)) in expected.iter_mut().zip(live).enumerate() {
-            reconcile_root_list(
-                LinkedPenRootList::Page(index),
+            reconcile_list(
+                EditList::Root(LinkedPenRootList::Page(index)),
                 &mut expected.children,
                 &live.children,
                 &mut patch,
@@ -63,22 +79,33 @@ pub(super) fn authored_diff<'a>(
     Ok(patch)
 }
 
-fn reconcile_root_list<'a>(
-    list: LinkedPenRootList,
+fn reconcile_list<'a>(
+    list: EditList<'a>,
     expected: &mut Vec<PenNode>,
     live: &'a [PenNode],
     patch: &mut Patch<'a>,
     taken: &mut HashSet<NodeId>,
 ) -> Result<(), Error> {
+    if expected.len() == live.len() {
+        for (original, node) in expected.iter_mut().zip(live) {
+            reconcile_layer(original, node, patch, taken)?;
+        }
+        return Ok(());
+    }
+    if expected.len() > live.len() || matches!(list, EditList::InactiveRoot) {
+        return Err(Error::UnsupportedEdit);
+    }
     let mut originals = std::mem::take(expected).into_iter().peekable();
     let mut before = 0;
+    #[cfg(not(target_arch = "wasm32"))]
+    let mut plain_inserts = 0;
     for node in live {
         if originals
             .peek()
             .is_some_and(|original| original.id_str() == node.id_str())
         {
             let mut original = originals.next().expect("peeked original row");
-            reconcile_layer(&mut original, node, &mut patch.fields)?;
+            reconcile_layer(&mut original, node, patch, taken)?;
             expected.push(original);
             before += 1;
         } else {
@@ -88,12 +115,31 @@ fn reconcile_root_list<'a>(
             if !taken.insert(id) {
                 return Err(Error::UnsupportedEdit);
             }
+            #[cfg(not(target_arch = "wasm32"))]
+            if let Some(doc) = patch.native_doc {
+                use super::authoring::variant_insertions::NativeVariantInsertion;
+                // The native phase runs after the ordinary root insertions.
+                if let Some(insert) =
+                    NativeVariantInsertion::from_node(doc, node, list, before + plain_inserts)?
+                {
+                    patch.variant_insertions.push(insert);
+                    expected.push(node.clone());
+                    continue;
+                }
+            }
+            let EditList::Root(root) = list else {
+                return Err(Error::UnsupportedEdit);
+            };
             expected.push(plain_ref_insertion(
-                list,
+                root,
                 before,
                 node,
                 &mut patch.insertions,
             )?);
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                plain_inserts += 1;
+            }
         }
     }
     if originals.peek().is_some() {
@@ -147,26 +193,14 @@ fn plain_ref_insertion<'a>(
     Ok(plain)
 }
 
-fn reconcile_layers<'a>(
-    expected: &mut [PenNode],
-    live: &'a [PenNode],
-    edits: &mut Vec<LinkedPenEdit<'a>>,
-) -> Result<(), Error> {
-    if expected.len() != live.len() {
-        return Err(Error::UnsupportedEdit);
-    }
-    for (expected, live) in expected.iter_mut().zip(live) {
-        reconcile_layer(expected, live, edits)?;
-    }
-    Ok(())
-}
-
 fn reconcile_layer<'a>(
     expected: &mut PenNode,
     live: &'a PenNode,
-    edits: &mut Vec<LinkedPenEdit<'a>>,
+    patch: &mut Patch<'a>,
+    taken: &mut HashSet<NodeId>,
 ) -> Result<(), Error> {
-    if expected.id_str() != live.id_str() {
+    let node_id = live.id_str();
+    if expected.id_str() != node_id {
         return Err(Error::UnsupportedEdit);
     }
     match (&mut *expected, live) {
@@ -187,7 +221,7 @@ fn reconcile_layer<'a>(
                 was.base.x = now.base.x;
                 was.base.y = now.base.y;
                 was.base.name.clone_from(&now.base.name);
-                edits.push(LinkedPenEdit::UpdateReference {
+                patch.fields.push(LinkedPenEdit::UpdateReference {
                     instance_id: &now.base.id,
                     expected_target: &now.target,
                     position,
@@ -201,7 +235,7 @@ fn reconcile_layer<'a>(
                 return Err(Error::UnsupportedEdit);
             };
             was.content.clone_from(&now.content);
-            edits.push(LinkedPenEdit::SetLocalText {
+            patch.fields.push(LinkedPenEdit::SetLocalText {
                 node_id: &now.base.id,
                 content,
             });
@@ -211,7 +245,7 @@ fn reconcile_layer<'a>(
     // Inline children of refs are override content, not edit targets.
     if !matches!(live, PenNode::Ref(_)) && expected.children().is_some() {
         if let (Some(expected), Some(live)) = (expected.children_mut(), live.children()) {
-            reconcile_layers(expected, live, edits)?;
+            reconcile_list(EditList::Children(node_id), expected, live, patch, taken)?;
         }
     }
     Ok(())

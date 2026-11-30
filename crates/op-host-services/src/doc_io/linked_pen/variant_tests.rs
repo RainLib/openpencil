@@ -4,6 +4,9 @@ use op_editor_core::component_variants::{set_for_component, VariantProperty};
 const NATIVE: &str =
     include_str!("../../../../../docs/testing/r273-pen-variant-files/variants.pen");
 
+#[path = "variant_instance_tests.rs"]
+mod instances;
+
 #[test]
 fn standalone_variants_save_as_native_without_touching_rules_or_overrides() {
     let fixture = Fixture::new(NATIVE.as_bytes());

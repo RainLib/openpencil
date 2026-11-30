@@ -133,6 +133,11 @@ The workers' patches were verified in the integration branch. Both agent
 terminals were released and their clean Orca worktrees removed, with the
 branches retained. The build reused one fixed Rust target.
 
+The later production package check caught catalog drift for the new live
+Share label. The other 13 locales and the two key counts are synchronized in
+`a2b65dec4`. The full staged package passed the original gate during
+[R286](../r286-native-variant-instances/README.md#integration-result).
+
 Still unverified here are macOS WindowServer and VoiceOver delivery,
 actual Pen account/share runtime, OpenPencil sign-in, real relay/LAN
 creation and invitation delivery, and any Pen-style snapshot lifecycle.

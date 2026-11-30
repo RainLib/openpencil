@@ -168,6 +168,16 @@ impl LinkedPenCanvas {
                 true,
             )
         };
+        #[cfg(not(target_arch = "wasm32"))]
+        let (bytes, edited_variants) = if patch.variant_insertions.is_empty() {
+            (bytes, edited_variants)
+        } else {
+            let raw = LinkedPenDocument::parse(bytes.as_ref())?;
+            (
+                Cow::Owned(raw.apply_native_variant_insertions(&patch.variant_insertions)?),
+                true,
+            )
+        };
         #[cfg(target_arch = "wasm32")]
         let edited_variants = false;
         if edited_variants || !patch.insertions.is_empty() {

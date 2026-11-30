@@ -6,9 +6,9 @@ use jian_ops_schema::node::PenNode;
 use jian_ops_schema::PenDocument;
 use op_editor_core::component_variants::{set_for_component, ComponentVariantSet};
 use op_editor_core::PenNodeExt;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
-use super::{string, EditOutput, LinkedPenDocument, LinkedPenEditError};
+use super::{string, variant_text, EditOutput, LinkedPenDocument, LinkedPenEditError};
 
 pub(in crate::payload::linked_pen) enum NativeVariantEdit<'a> {
     Instance(NativeReference<'a>),
@@ -27,6 +27,7 @@ pub(in crate::payload::linked_pen) struct NativeReference<'a> {
     normalize_choice_only: bool,
     position: Option<(f64, f64)>,
     name: Option<&'a str>,
+    text: variant_text::TextEdits<'a>,
 }
 
 impl<'a> NativeVariantEdit<'a> {
@@ -48,18 +49,24 @@ fn axes(set: &ComponentVariantSet) -> Value {
 }
 
 fn selection(set: &ComponentVariantSet, choices: &[usize], use_defaults: bool) -> Value {
-    Value::Object(
-        set.axes
-            .iter()
-            .zip(choices)
-            .filter_map(|(axis, &index)| {
-                if !use_defaults && index == 0 {
-                    return None;
-                }
-                Some((axis.name.clone(), axis.values.get(index)?.clone().into()))
-            })
-            .collect(),
-    )
+    Value::Object(selected_axes(set, choices, use_defaults))
+}
+
+pub(super) fn selected_axes(
+    set: &ComponentVariantSet,
+    choices: &[usize],
+    use_defaults: bool,
+) -> Map<String, Value> {
+    set.axes
+        .iter()
+        .zip(choices)
+        .filter_map(|(axis, &index)| {
+            if !use_defaults && index == 0 {
+                return None;
+            }
+            Some((axis.name.clone(), axis.values.get(index)?.clone().into()))
+        })
+        .collect()
 }
 
 fn forests(doc: &PenDocument) -> impl Iterator<Item = &PenNode> {
@@ -212,7 +219,8 @@ pub(in crate::payload::linked_pen) fn reconcile<'a>(
                 let choice = was.target != now.target || was.base.explain != now.base.explain;
                 let move_ref = (was.base.x, was.base.y) != (now.base.x, now.base.y);
                 let rename = was.base.name != now.base.name;
-                if !choice && !move_ref && !rename && rule_changes.is_empty() {
+                let edit_text = was.descendants != now.descendants;
+                if !choice && !move_ref && !rename && !edit_text && rule_changes.is_empty() {
                     continue;
                 }
                 let Some((group, set)) = set_for_component(live, &now.target) else {
@@ -221,6 +229,14 @@ pub(in crate::payload::linked_pen) fn reconcile<'a>(
                 if !set.native_order() {
                     continue;
                 }
+                let Some(text) = variant_text::changes(
+                    was.descendants.as_ref(),
+                    now.descendants.as_ref(),
+                    group,
+                    &set,
+                ) else {
+                    continue;
+                };
                 let Some(selected) = set.instance_values(now) else {
                     continue;
                 };
@@ -240,7 +256,7 @@ pub(in crate::payload::linked_pen) fn reconcile<'a>(
                                     .map(|chosen| selection(old, &chosen, false))
                             })
                             .is_some_and(|before| before != selection(&set, &selected, false));
-                if !choice && !move_ref && !rename && !changed_schema {
+                if !choice && !move_ref && !rename && !edit_text && !changed_schema {
                     continue;
                 }
                 let position = if move_ref {
@@ -272,12 +288,14 @@ pub(in crate::payload::linked_pen) fn reconcile<'a>(
                     normalize_choice_only: !choice,
                     position,
                     name,
+                    text,
                 }));
                 was.target.clone_from(&now.target);
                 was.base.explain.clone_from(&now.base.explain);
                 was.base.x = now.base.x;
                 was.base.y = now.base.y;
                 was.base.name.clone_from(&now.base.name);
+                was.descendants.clone_from(&now.descendants);
             } else {
                 let id = layer.id_str();
                 if rule_changes.contains(id) {
@@ -384,7 +402,11 @@ impl LinkedPenDocument<'_> {
                             .collect(),
                     ))
                 });
-            if choice.is_none() && edit.position.is_none() && edit.name.is_none() {
+            if choice.is_none()
+                && edit.position.is_none()
+                && edit.name.is_none()
+                && edit.text.is_empty()
+            {
                 continue;
             }
             let actual = string(layer.target).unwrap_or_default();
@@ -408,6 +430,7 @@ impl LinkedPenDocument<'_> {
             if let Some(name) = edit.name {
                 output.set_text(edit.id, anchor, "name", layer.name, name)?;
             }
+            variant_text::splice(&mut output, edit.id, layer, &edit.text)?;
         }
         Ok(output.finish()?.into_owned())
     }

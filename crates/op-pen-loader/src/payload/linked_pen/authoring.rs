@@ -18,6 +18,12 @@ use super::{
 #[cfg(not(target_arch = "wasm32"))]
 #[path = "variant_authoring.rs"]
 pub(super) mod variant_authoring;
+#[cfg(not(target_arch = "wasm32"))]
+#[path = "variant_insertions.rs"]
+pub(super) mod variant_insertions;
+#[cfg(not(target_arch = "wasm32"))]
+#[path = "variant_text.rs"]
+mod variant_text;
 
 /// A staged declaration and the original native bytes with only that
 /// declaration inserted. No source file is opened or written here.
@@ -357,6 +363,12 @@ struct RawLayer<'a> {
     #[cfg(not(target_arch = "wasm32"))]
     #[serde(borrow, default, deserialize_with = "present")]
     reusable: Option<&'a RawValue>,
+    #[cfg(not(target_arch = "wasm32"))]
+    #[serde(borrow, default, deserialize_with = "present")]
+    descendants: Option<&'a RawValue>,
+    #[cfg(not(target_arch = "wasm32"))]
+    #[serde(borrow)]
+    layout: Option<&'a RawValue>,
     #[serde(borrow)]
     children: Option<&'a RawValue>,
     #[serde(borrow, default, deserialize_with = "present")]

@@ -8,6 +8,9 @@ use serde_json::{json, Value};
 
 use super::*;
 
+#[path = "variant_instance_tests.rs"]
+mod variant_instances;
+
 const CONSUMER: &[u8] = include_bytes!("../../../op-pen-loader/fixtures/linked-pen/consumer.pen");
 const V: &[u8] = include_bytes!("../../../op-pen-loader/fixtures/linked-pen/v.lib.pen");
 const ALT: &[u8] = include_bytes!("../../../op-pen-loader/fixtures/linked-pen/kits/alt.lib.pen");

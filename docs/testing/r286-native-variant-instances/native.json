@@ -1,0 +1,46 @@
+{
+  "nativeVersion": "2.26",
+  "savedPenSha256": "0ef117c869d4c5878c8869e3dddb2c990f99674197c60010ba53aba151c771b7",
+  "processes": "independent openpencil-desktop cold render",
+  "nodes": [
+    {
+      "id": "n1",
+      "ref": "buttons",
+      "variant": null,
+      "textOverride": null,
+      "w": 148,
+      "h": 52,
+      "probe": [
+        118,
+        37
+      ],
+      "rgb": [
+        22,
+        78,
+        180
+      ],
+      "pngSha256": "653266fabd01347be50c9798fff500741a8d275bd8d73262854cc73b44aaec40"
+    },
+    {
+      "id": "n2",
+      "ref": "buttons",
+      "variant": {
+        "Tone": "Accent",
+        "Size": "Large"
+      },
+      "textOverride": "Confirm and pay",
+      "w": 202,
+      "h": 64,
+      "probe": [
+        172,
+        49
+      ],
+      "rgb": [
+        23,
+        128,
+        81
+      ],
+      "pngSha256": "010b3db3842e9bf808bc67cd1b5f65b85413daeec1749e19e323345bc16eba92"
+    }
+  ]
+}
