@@ -196,24 +196,19 @@ fn layer_context_menu_hover_owns_cursor_over_left_rail() {
     // leaves its footprint for another point in the layer rail. That move
     // must clear the menu-owned hover instead of being swallowed by the
     // runner's layer-panel shortcut.
-    let menu_exit_point = [
-        Point2D::new(rail.origin.x + 1.0, rail.origin.y + 1.0),
-        Point2D::new(
-            rail.origin.x + rail.size.x - 1.0,
-            rail.origin.y + rail.size.y - 1.0,
-        ),
-    ]
-    .into_iter()
-    .find(|point| {
-        !menu_rect.contains(*point)
-            && app.host.cursor_over_layer_panel(
-                point.x,
-                point.y,
-                app.viewport_width,
-                app.viewport_height,
-            )
-    })
-    .expect("layer rail point outside the context menu");
+    let menu_exit_point = (0..layers.size.y.ceil() as usize)
+        .step_by(4)
+        .map(|y| Point2D::new(layers.origin.x + 1.0, layers.origin.y + y as f32 + 1.0))
+        .find(|point| {
+            !menu_rect.contains(*point)
+                && app.host.cursor_over_layer_panel(
+                    point.x,
+                    point.y,
+                    app.viewport_width,
+                    app.viewport_height,
+                )
+        })
+        .expect("layer rail point outside the context menu");
     app.pending_cursor_move = Some((menu_exit_point.x, menu_exit_point.y));
     assert!(app.drain_pending_cursor_move());
     assert_eq!(

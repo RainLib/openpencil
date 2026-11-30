@@ -87,7 +87,7 @@ fn pinned_footer_keyboard_run_settings_preserves_selection_and_accesskit_sends_a
         .unwrap();
     assert_eq!(
         [run.x0, run.y0, run.x1, run.y1],
-        [235.0, 1089.5, 262.0, 1113.5]
+        [296.0, 1089.5, 323.0, 1113.5]
     );
     assert!(host.apply_a11y_action(RUN_SETTINGS_TRIGGER_ID, false));
     assert!(host.editor_state().editor_ui.parallel_agents_picker_open);

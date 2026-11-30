@@ -61,7 +61,11 @@ impl WidgetHostNative {
         }
         use op_editor_core::Tool;
         if let Some(gesture) = &self.scale_gesture {
-            return cursor_for_handle(gesture.handle);
+            return cursor_for_handle(selection_resize_cursor_handle(
+                &self.layout_scene,
+                &self.editor_state,
+                gesture.handle,
+            ));
         }
         if let Some(handle) = self
             .move_selection
@@ -161,7 +165,20 @@ impl WidgetHostNative {
             )
         });
         if let Some((rect, panel)) = chat_panel.as_ref() {
-            if let Some(edge) = panel.resize_edge_at(*rect, Point2D::new(x, y)) {
+            if op_editor_ui::widgets::editor_workspace::active(&self.editor_state)
+                && rect.contains(point)
+                && matches!(
+                    self.panel_resize_hover(x, y, viewport_w),
+                    Some(super::PanelResizeKind::LayerRight)
+                )
+                && !self.over_dropdown_overlay(x, y, viewport_w, viewport_h)
+                && !self
+                    .git_panel_outer_rect(viewport_w, viewport_h)
+                    .is_some_and(|r| r.contains(point))
+            {
+                return CursorHint::ResizeEw;
+            }
+            if let Some(edge) = panel.resize_edge_at(*rect, point) {
                 return Self::chat_resize_cursor(edge);
             }
         }
@@ -235,12 +252,7 @@ impl WidgetHostNative {
         if self.rotate_drag.is_some() {
             return CursorHint::Rotate;
         }
-        if let Some(handle) = self
-            .scale_gesture
-            .as_ref()
-            .map(|drag| drag.handle)
-            .or(self.handle_drag.map(|drag| drag.handle))
-        {
+        if let Some(handle) = self.handle_drag.map(|drag| drag.handle) {
             return cursor_for_handle(selection_resize_cursor_handle(
                 &self.layout_scene,
                 &self.editor_state,

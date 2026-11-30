@@ -527,12 +527,22 @@ fn component_drag_cancellation_preserves_document_history_selection_and_camera()
     let camera = state.viewport;
     let canvas = Point2D::new(510.0, 321.5);
     let toolbar = geometry::toolbar_rect_for(state, W, H);
+    let commands = op_editor_ui::widgets::Toolbar::for_editor(state);
+    let tool = (0..toolbar.size.y.ceil() as usize)
+        .map(|y| {
+            Point2D::new(
+                toolbar.origin.x + toolbar.size.x / 2.0,
+                toolbar.origin.y + y as f32,
+            )
+        })
+        .find(|point| commands.owns_surface(toolbar, *point))
+        .expect("visible toolbar, excluding its transparent spacer");
     let inspector = geometry::property_panel_rect(state, W, H);
     let status = geometry::status_bar_rect(state, W, H).map(|r| r.origin + r.size * 0.5);
     for point in [
         origin,
         Point2D::new(W * 0.5, 5.0),
-        toolbar.origin + Point2D::splat(14.0),
+        tool,
         inspector.origin + Point2D::splat(14.0),
         Point2D::new(W + 25.0, canvas.y),
     ]

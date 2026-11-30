@@ -166,14 +166,20 @@ fn chat_input_drag_selects_partial_text_and_replaces_it() {
     let rect = host.ai_chat_rect(viewport_w, viewport_h).unwrap();
     host.editor_state_mut().chat.set_input_text("abcdef");
     host.editor_state_mut().chat.focused = true;
-    // Offsets are measured from the live text rect's own inner inset
-    // (the old constants were offsets from the floating panel's edge).
-    let text = op_editor_ui::widgets::AIChatPlaceholder::from_editor(host.editor_state())
-        .input_text_rect(rect);
-    let text_x = text.origin.x + 8.0;
-    let text_y = text.origin.y + text.size.y / 2.0;
-
-    assert!(host.apply_press(text_x + 6.6, text_y, viewport_w, viewport_h));
+    // Use the glyph positions of the painted composer, not the retired
+    // floating panel's extra text inset or fixed-width glyph assumptions.
+    let caret_at = |host: &mut WidgetHostNative, offset| {
+        host.editor_state_mut()
+            .chat
+            .move_draft_caret_to(offset, false, 0);
+        let caret = op_editor_ui::widgets::AIChatPlaceholder::from_editor(host.editor_state())
+            .input_caret_rect(rect);
+        caret.origin + caret.size * 0.5
+    };
+    let start = caret_at(&mut host, 1);
+    let end = caret_at(&mut host, 3);
+    caret_at(&mut host, 6);
+    assert!(host.apply_press(start.x, start.y, viewport_w, viewport_h));
     assert_eq!(
         host.editor_state().chat.input.selection(),
         jian_core::text_input::Selection {
@@ -181,7 +187,7 @@ fn chat_input_drag_selects_partial_text_and_replaces_it() {
             focus: 1
         }
     );
-    assert!(host.apply_cursor_move(text_x + 19.8, text_y));
+    assert!(host.apply_cursor_move(end.x, end.y));
     assert_eq!(
         host.editor_state().chat.input.selection(),
         jian_core::text_input::Selection {

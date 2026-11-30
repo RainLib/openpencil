@@ -299,7 +299,10 @@ fn chat_input_text_uses_text_cursor() {
 
 #[test]
 fn ai_chat_east_edge_shows_resize_cursor() {
-    let host = WidgetHostNative::new();
+    let mut host = WidgetHostNative::new();
+    host.last_viewport_w = 1200.0;
+    host.last_viewport_h = 800.0;
+    host.editor_state_mut().editor_ui.enter_chat_tab();
     let rect = host
         .ai_chat_rect(1200.0, 800.0)
         .expect("chat panel visible");

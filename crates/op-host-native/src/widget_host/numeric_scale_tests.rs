@@ -120,6 +120,11 @@ fn scale_inspector_and_union_handle_edit_the_same_native_multi_selection() {
     assert!(host.apply_undo());
     assert_eq!(host.editor_state().doc, original);
     host.apply_set_tool(Tool::Scale);
+    // This compares the two ways of applying exactly 1.5x. A separate
+    // Scale gesture case checks grid snapping on fractional pointer deltas.
+    let settings = &mut host.editor_state_mut().editor_ui.agent_settings;
+    settings.snap_to_pixel_grid = false;
+    settings.snap_to_objects = false;
     let (w, h) = (1200.0, 800.0);
     let (left, top, _, _) = host.canvas_region(w, h);
     let (x, y) = (left + 619.0, top + 220.0);

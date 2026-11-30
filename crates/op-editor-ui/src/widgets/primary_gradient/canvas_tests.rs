@@ -111,7 +111,15 @@ fn canvas_stop_hit_preview_move_and_escape_are_owned_by_the_real_path() {
         Hit::Grip(0)
     );
     assert!(hit(&state, &layout, SIZE, Point2D::new(532.0, 309.0), 20).is_none());
-    assert!(hit(&state, &layout, SIZE, Point2D::new(554.0, 282.0), 20).is_none());
+    assert!(hit(&state, &layout, SIZE, Point2D::new(554.0, 280.0), 20).is_none());
+    // Move reserves small selection interiors for the current edit, not
+    // the invisible resize strip previously covering this painted area.
+    assert_eq!(
+        hit(&state, &layout, SIZE, Point2D::new(554.0, 282.0), 20)
+            .unwrap()
+            .0,
+        Hit::Insert(0.5)
+    );
     hover(&mut state, &layout, SIZE, MID_INSIDE, 21);
     assert_eq!(
         Overlay::from_editor(&state, &layout).unwrap().preview,
