@@ -1,6 +1,6 @@
 //! Native persistence for user-imported fonts.
 //!
-//! User-imported `.ttf` / `.otf` faces live under `<config>/fonts/` next to a
+//! User-imported faces live under `<config>/fonts/` next to a
 //! small `index.json`. On startup [`FontStore::rescan_and_register`]
 //! re-registers every stored face with `jian-skia` so an imported family
 //! survives a restart; [`FontStore::import`] validates + copies a new file in
@@ -126,16 +126,84 @@ impl FontStore {
         // family/style/weight/hash the on-disk entry is keyed on.
         let meta =
             jian_skia::parse_imported_font_meta(&bytes).ok_or(FontStoreError::NotAFontFile)?;
+        self.persist_import(bytes, &meta, "ttf", self.load_index())
+    }
 
+    /// Browser callers already validated the bounded format and parsed these
+    /// bytes with Skia. A site is not allowed to replace an existing face
+    /// through the manual import path's last-import-wins behavior.
+    #[cfg(target_os = "macos")]
+    pub(crate) fn import_browser(
+        &self,
+        bytes: Vec<u8>,
+        extension: &'static str,
+        meta: &jian_skia::ImportedFontMeta,
+    ) -> Result<jian_skia::FontBlob, FontStoreError> {
+        if meta.family.trim().is_empty()
+            || meta.family.len() > 512
+            || meta.family.chars().any(char::is_control)
+        {
+            return Err(FontStoreError::NotAFontFile);
+        }
+        let index: FontIndex = op_config_store::read_json_path(&self.index_path)
+            .map_err(|error| FontStoreError::ReadIndex(error.to_string()))?
+            .unwrap_or_default();
+        let italic = meta.style == FontStyleKind::Italic;
+        let bundled = jian_skia::list_bundled_families()
+            .iter()
+            .any(|family| family.eq_ignore_ascii_case(&meta.family));
+        let system = jian_skia::with_font_lock(|| {
+            skia_safe::FontMgr::new()
+                .match_family_style(&meta.family, skia_safe::FontStyle::normal())
+                .is_some_and(|face| face.family_name().eq_ignore_ascii_case(&meta.family))
+        });
+        if bundled || system {
+            return Err(FontStoreError::BrowserFaceConflict);
+        }
+        if let Some(entry) = index.fonts.iter().find(|entry| {
+            entry.family.eq_ignore_ascii_case(&meta.family)
+                && entry.italic == italic
+                && entry.weight == meta.weight
+        }) {
+            let same = entry.hash == meta.hash
+                && Path::new(&entry.file)
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    == Some(entry.file.as_str())
+                && {
+                    let path = self.dir.join(&entry.file);
+                    std::fs::symlink_metadata(&path)
+                        .is_ok_and(|info| info.is_file() && info.len() == bytes.len() as u64)
+                        && std::fs::read(path).is_ok_and(|old| old == bytes)
+                };
+            if !same {
+                return Err(FontStoreError::BrowserFaceConflict);
+            }
+            return register(bytes);
+        }
+        // Protect even an orphaned file from a content-key collision.
+        let filename = format!("{:016x}.{extension}", meta.hash);
+        if self.dir.join(filename).symlink_metadata().is_ok() {
+            return Err(FontStoreError::BrowserFaceConflict);
+        }
+        self.persist_import(bytes, meta, extension, index)
+    }
+
+    fn persist_import(
+        &self,
+        bytes: Vec<u8>,
+        meta: &jian_skia::ImportedFontMeta,
+        extension: &str,
+        mut index: FontIndex,
+    ) -> Result<jian_skia::FontBlob, FontStoreError> {
         // `std::io::Error` and `jian-skia`'s error belong to code this pass
         // does not own, so their messages ride along as text.
-        let file = format!("{:016x}.ttf", meta.hash);
+        let file = format!("{:016x}.{extension}", meta.hash);
         std::fs::create_dir_all(&self.dir).map_err(|e| FontStoreError::CreateDir(e.to_string()))?;
         std::fs::write(self.dir.join(&file), &bytes)
             .map_err(|e| FontStoreError::WriteFile(e.to_string()))?;
 
         let italic = matches!(meta.style, FontStyleKind::Italic);
-        let mut index = self.load_index();
         // Replace any prior entry for the same face (last-import-wins, matching
         // the in-memory registry). COLLECT the superseded files but do NOT
         // delete them yet: deleting before the new index is durably saved
@@ -168,8 +236,7 @@ impl FontStore {
         // Persistence is durable — now commit the live registration. This
         // re-parses the same bytes, so it cannot fail after `parse_*` above
         // succeeded, but propagate any error rather than unwrap.
-        jian_skia::register_imported_font(bytes)
-            .map_err(|e| FontStoreError::Register(e.to_string()))
+        register(bytes)
     }
 
     /// Remove every imported face of `family` from the live registry and disk.
@@ -192,6 +259,10 @@ impl FontStore {
         }
         removed_live || removed_disk
     }
+}
+
+fn register(bytes: Vec<u8>) -> Result<jian_skia::FontBlob, FontStoreError> {
+    jian_skia::register_imported_font(bytes).map_err(|e| FontStoreError::Register(e.to_string()))
 }
 
 // Gated off Windows: these register fonts through skia's `FontMgr`

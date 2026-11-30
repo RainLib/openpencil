@@ -13,13 +13,160 @@ use crate::browser_presentation::sidebar_layout::{Partition, DEFAULT_WIDTH};
 const SNAPSHOT: &str = include_str!("../../tests/fixtures/browser_editable_capture.json");
 
 fn editable(snapshot: &str) -> PenNode {
-    let Converted::Editable { frame, incomplete } =
-        convert_capture(CaptureData::Editable(snapshot.into())).unwrap()
+    let Converted::Editable {
+        frame, incomplete, ..
+    } = convert_capture(capture(snapshot)).unwrap()
     else {
         panic!("an import must be a frame")
     };
     assert!(!incomplete, "all synthetic media and styles are supported");
     frame
+}
+
+fn capture(snapshot: &str) -> CaptureData {
+    CaptureData::Editable {
+        snapshot: snapshot.to_owned(),
+        fonts: String::new(),
+    }
+}
+
+#[test]
+fn browser_font_capture_reopens_editable_text_with_real_regular_and_bold_faces() {
+    use jian_ops_schema::node::text::FontWeight;
+    use op_host_services::doc_io::{load_editor_state, save_to_path};
+
+    const FAMILY: &str = "OP R279 Fixture";
+    const OUTSIDE: &str = "OP R279 Outside";
+    const ENCODED: &str = "OP R279 Encoded";
+    const PACKED: &str = "OP R279 Packed";
+    const PICKED: &str = include_str!("../../../../docs/testing/r279-browser-fonts/picked.wire");
+    const FULL: &str = include_str!("../../../../docs/testing/r279-browser-fonts/full.wire");
+
+    struct Scratch(std::path::PathBuf);
+    impl Drop for Scratch {
+        fn drop(&mut self) {
+            for family in [FAMILY, OUTSIDE, ENCODED, PACKED] {
+                jian_skia::remove_imported_font(family);
+            }
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let scratch =
+        Scratch(std::env::temp_dir().join(format!("op-r279-fonts-{}-{stamp}", std::process::id())));
+    std::fs::create_dir(&scratch.0).unwrap();
+    let index_path = scratch.0.join("fonts/index.json");
+    let store = FontStore::at(&scratch.0);
+    let import = |wire: &str| {
+        let (fonts, snapshot) = wire.split_once('\n').unwrap();
+        let Converted::Editable {
+            mut frame, fonts, ..
+        } = convert_capture(CaptureData::Editable {
+            snapshot: snapshot.to_owned(),
+            fonts: fonts.to_owned(),
+        })
+        .unwrap()
+        else {
+            panic!("Browser capture must yield editable layers");
+        };
+        let outcome = fonts.install(&mut frame, Some(&store));
+        (frame, outcome)
+    };
+
+    // Warm a real resolver's fallback cache before registration.
+    let resolver = jian_skia::FontResolver::new(skia_safe::FontMgr::new());
+    let resolve = |stack: &str, weight| {
+        resolver
+            .typeface_for_char(Some(stack), 'A', weight, false)
+            .unwrap()
+            .typeface
+    };
+    assert_ne!(resolve(FAMILY, 400).family_name(), FAMILY);
+    let (frame, outcome) = import(PICKED);
+    assert!(!outcome.incomplete);
+    assert_eq!(
+        outcome.installed, 2,
+        "two aliases share the same regular asset"
+    );
+    let index = std::fs::read(&index_path).unwrap();
+    assert_eq!(
+        std::fs::read_dir(scratch.0.join("fonts")).unwrap().count(),
+        3
+    );
+    let (_, repeat) = import(PICKED);
+    assert_eq!(repeat.installed, 2, "existing identical faces are reusable");
+    assert_eq!(std::fs::read(&index_path).unwrap(), index);
+    assert_eq!(
+        std::fs::read_dir(scratch.0.join("fonts")).unwrap().count(),
+        3
+    );
+
+    let mut state = EditorState::new();
+    land(&mut state, frame);
+    let path = scratch.0.join("editable.op");
+    save_to_path(&state, &path).unwrap();
+    let saved = std::fs::read_to_string(&path).unwrap();
+    assert!(!saved.contains("__op_browser_font_"));
+    jian_skia::remove_imported_font(FAMILY);
+    assert_ne!(resolve(FAMILY, 400).family_name(), FAMILY);
+    FontStore::at(&scratch.0).rescan_and_register();
+    let mut reopened = load_editor_state(&path, Locale::EnUs).unwrap();
+
+    let mut regular = None;
+    let mut bold = false;
+    let mut pending: Vec<_> = reopened.active_children().iter().collect();
+    while let Some(node) = pending.pop() {
+        if let PenNode::Text(text) = node {
+            match &text.content {
+                TextContent::Plain(s) if s == "ABBA" => {
+                    assert_eq!(text.font_weight, Some(FontWeight::Number(400)));
+                    let stack = text.font_family.as_deref().unwrap();
+                    assert!(stack.contains(r#""R279 Display Alias", sans-serif"#));
+                    let face = resolve(stack, 400);
+                    assert_eq!(face.family_name(), FAMILY);
+                    assert_eq!(*face.font_style().weight(), 400);
+                    regular = Some(NodeId::new(node.id_str()));
+                }
+                TextContent::Styled(segments) => {
+                    for run in segments.iter().filter(|run| run.font_weight == Some(700)) {
+                        let stack = run.font_family.as_deref().unwrap();
+                        let face = resolve(stack, 700);
+                        assert_eq!(face.family_name(), FAMILY);
+                        assert_eq!(*face.font_style().weight(), 700, "not synthesized bold");
+                        bold = true;
+                    }
+                }
+                _ => {}
+            }
+        }
+        if let Some(children) = node.children() {
+            pending.extend(children);
+        }
+    }
+    assert!(bold);
+    assert!(reopened.apply(EditorCommand::SetNodeText {
+        node_id: regular.unwrap(),
+        text: "BABA".into(),
+    }));
+
+    let (whole_page, outcome) = import(FULL);
+    assert_eq!(
+        outcome.installed, 5,
+        "includes the sibling TTF, WOFF and WOFF2"
+    );
+    assert!(outcome.incomplete, "opaque/CORS cases are not installed");
+    assert_eq!(resolve(OUTSIDE, 400).family_name(), OUTSIDE);
+    assert_eq!(resolve(ENCODED, 400).family_name(), ENCODED);
+    assert_eq!(resolve(PACKED, 400).family_name(), PACKED);
+    let value = serde_json::to_string(&whole_page).unwrap();
+    assert!(
+        value.contains("OP R279 Packed"),
+        "honor the embedded WOFF2 family"
+    );
+    assert!(!value.contains("__op_browser_font_"));
 }
 
 fn child_named<'a>(node: &'a PenNode, name: &str) -> &'a PenNode {
@@ -46,7 +193,7 @@ fn land(state: &mut EditorState, frame: PenNode) -> DocRect {
 
 #[test]
 fn full_capture_selects_a_new_frame_and_reveals_its_layers_with_one_undo() {
-    assert!(convert_capture(CaptureData::Editable("not a snapshot".into())).is_err());
+    assert!(convert_capture(capture("not a snapshot")).is_err());
     let mut state = EditorState::starter();
     let original = state.doc.clone();
     let anchor = NodeId::new(state.active_children()[0].id_str());
@@ -204,11 +351,10 @@ fn duplicate_capture_is_ignored_during_snapshot_and_conversion() {
         panic!();
     };
     assert!(poll(receive, CaptureError::WebKit).is_none());
-    send.send(Ok(CaptureData::Editable(SNAPSHOT.into())))
-        .unwrap();
+    send.send(Ok(capture(SNAPSHOT))).unwrap();
     assert!(matches!(
         poll(receive, CaptureError::WebKit),
-        Some(Ok(CaptureData::Editable(_)))
+        Some(Ok(CaptureData::Editable { .. }))
     ));
     let (send, receive) = mpsc::channel();
     job.phase = CapturePhase::Conversion(receive);

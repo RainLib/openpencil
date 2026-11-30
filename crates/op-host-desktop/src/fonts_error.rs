@@ -31,6 +31,10 @@ pub(crate) enum FontStoreError {
     /// `jian-skia` could not parse the bytes as a font, so no family / style /
     /// weight key exists to store the file under.
     NotAFontFile,
+    #[cfg(target_os = "macos")]
+    BrowserFaceConflict,
+    #[cfg(target_os = "macos")]
+    ReadIndex(String),
     /// The `<config>/fonts/` directory could not be created.
     CreateDir(String),
     /// Copying the font bytes into the store failed.
@@ -54,6 +58,12 @@ impl fmt::Display for FontStoreError {
                 MAX_FONT_BYTES / (1024 * 1024)
             ),
             FontStoreError::NotAFontFile => f.write_str("not a valid ttf/otf font file"),
+            #[cfg(target_os = "macos")]
+            FontStoreError::BrowserFaceConflict => {
+                f.write_str("a different font already has this family and face")
+            }
+            #[cfg(target_os = "macos")]
+            FontStoreError::ReadIndex(message) => write!(f, "read font index: {message}"),
             FontStoreError::CreateDir(message) => write!(f, "create fonts dir: {message}"),
             FontStoreError::WriteFile(message) => write!(f, "write font file: {message}"),
             FontStoreError::WriteIndex(message) => write!(f, "write font index: {message}"),

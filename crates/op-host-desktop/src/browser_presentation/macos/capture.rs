@@ -15,6 +15,7 @@ use super::{
     super::{capture_source, CaptureKind},
     controls::rect,
     delegate::Delegate,
+    font_capture,
     picker::{self, PickState},
 };
 
@@ -23,7 +24,10 @@ const MAX_EDGE: f64 = 16_000.0;
 const MAX_PIXELS: f64 = 16_000_000.0;
 
 pub(in crate::browser_presentation) enum CaptureData {
-    Editable(String),
+    Editable {
+        snapshot: String,
+        fonts: String,
+    },
     Png {
         bytes: Vec<u8>,
         width: u32,
@@ -99,21 +103,16 @@ fn dispatch(
                 done(Err(CaptureError::WebKit));
                 return;
             };
-            evaluate(web, &script, move |out| {
-                done(out.and_then(|json| {
-                    if json.len() <= MAX_DATA {
-                        Ok(CaptureData::Editable(json))
-                    } else {
-                        Err(CaptureError::TooLarge)
-                    }
-                }));
+            let script = font_capture::script(&script, MAX_DATA, delegate.font_refetch_allowed());
+            evaluate(web, &script, true, move |out| {
+                done(out.and_then(editable_data));
             });
         }
         CaptureKind::Visible if !selection => visible(web, done),
         _ => {
             let weak = Weak::new(delegate);
             let script = capture_rect_script(selection);
-            evaluate(web, &script, move |out| {
+            evaluate(web, &script, false, move |out| {
                 let Some(delegate) = weak
                     .load()
                     .filter(|delegate| delegate.page_epoch() == epoch)
@@ -136,7 +135,28 @@ fn dispatch(
     }
 }
 
-fn evaluate(web: &WKWebView, script: &str, done: impl Fn(Result<String, CaptureError>) + 'static) {
+fn editable_data(wire: String) -> Result<CaptureData, CaptureError> {
+    if wire == "too large" || wire.len() > MAX_DATA + font_capture::MAX_MANIFEST_BYTES + 1 {
+        return Err(CaptureError::TooLarge);
+    }
+    let Some((fonts, snapshot)) = wire.split_once('\n') else {
+        return Err(CaptureError::WebKit);
+    };
+    if snapshot.len() > MAX_DATA || fonts.len() > font_capture::MAX_MANIFEST_BYTES {
+        return Err(CaptureError::TooLarge);
+    }
+    Ok(CaptureData::Editable {
+        snapshot: snapshot.to_owned(),
+        fonts: fonts.to_owned(),
+    })
+}
+
+fn evaluate(
+    web: &WKWebView,
+    script: &str,
+    asynchronous: bool,
+    done: impl Fn(Result<String, CaptureError>) + 'static,
+) {
     let completed = RcBlock::new(move |value: *mut AnyObject, error: *mut NSError| {
         if MainThreadMarker::new().is_none() {
             return;
@@ -150,12 +170,24 @@ fn evaluate(web: &WKWebView, script: &str, done: impl Fn(Result<String, CaptureE
     });
     // SAFETY: constant host scripts only, no page data interpolated into code.
     unsafe {
-        web.evaluateJavaScript_inFrame_inContentWorld_completionHandler(
-            &NSString::from_str(script),
-            None,
-            &picker::world(),
-            Some(&completed),
-        );
+        let script = NSString::from_str(script);
+        let world = picker::world();
+        if asynchronous {
+            web.callAsyncJavaScript_arguments_inFrame_inContentWorld_completionHandler(
+                &script,
+                None,
+                None,
+                &world,
+                Some(&completed),
+            );
+        } else {
+            web.evaluateJavaScript_inFrame_inContentWorld_completionHandler(
+                &script,
+                None,
+                &world,
+                Some(&completed),
+            );
+        }
     }
 }
 
