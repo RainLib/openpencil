@@ -72,9 +72,8 @@ fn save_rescue_copy(
 ) -> Result<PathBuf, String> {
     std::fs::create_dir_all(dir).map_err(|error| error.to_string())?;
     let path = dir.join(rescue_file_name(&replaced.title, unix_seconds));
-    op_host_services::doc_io::save_document_with_thumbnails_to_path(
-        &replaced.state.doc,
-        op_pen_loader::EditorMeta::from_state(&replaced.state),
+    op_host_services::doc_io::save_editor_state_with_thumbnails_to_path(
+        &replaced.state,
         &replaced.thumbnails,
         &path,
     )

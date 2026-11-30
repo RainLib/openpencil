@@ -19,7 +19,6 @@ use super::{
     macos::{CaptureData, CaptureError, CaptureFonts},
     BrowserAction, CaptureKind, DesktopApp, Mode,
 };
-use crate::fonts::FontStore;
 use crate::{DesktopEvent, PaintedPageIdentity};
 
 pub(super) struct CaptureJob {
@@ -54,7 +53,8 @@ enum Converted {
 impl DesktopApp {
     pub(super) fn begin_browser_capture(&mut self, id: u64, kind: CaptureKind) {
         let page = self.active_page_paint_identity();
-        let writable = writable(self.host.editor_state());
+        let writable = writable(self.host.editor_state())
+            && (kind != CaptureKind::Editable || !self.host.has_linked_pen_projection());
         let (Some(proxy), Some((_, browser))) = (
             self.mcp_wake_proxy.as_ref(),
             self.browser_presentation.sidebar.session.as_ref(),
@@ -149,33 +149,33 @@ impl DesktopApp {
                 mut frame,
                 incomplete,
                 fonts,
-            }) => {
-                let store = fonts
-                    .needs_store()
-                    .then(FontStore::user)
-                    .and_then(Result::ok);
-                let fonts = fonts.install(&mut frame, store.as_ref());
-                if fonts.installed != 0 {
-                    self.host.refresh_imported_fonts();
-                }
+            }) if !self.host.has_linked_pen_projection() => {
                 let (state, scene) = self.host.editor_state_mut_and_layout_scene();
+                let mut assets = state.browser_fonts.clone();
+                let fonts = fonts.stage(&mut frame, &mut assets);
                 if let Some(bounds) = insert_editable(state, scene, frame) {
+                    state.browser_fonts = assets;
                     self.reveal_browser_import(job.id, bounds);
                     self.host.mark_editor_state_dirty();
                     self.request_redraw(true);
-                    match (incomplete, fonts.incomplete, fonts.installed != 0) {
+                    match (incomplete, fonts.incomplete, fonts.staged != 0) {
                         (true, true, _) => "Layers added. Some content and fonts were unavailable.",
                         (_, true, _) => "Editable layers added. Some web fonts were unavailable.",
                         (true, false, _) => {
                             "Editable layers added. Some web content could not be reproduced."
                         }
-                        (_, _, true) => "Editable layers added. Web fonts saved to this profile.",
+                        (_, _, true) => {
+                            "Editable layers added. Save this .op file to keep its web fonts."
+                        }
                         _ => "Editable layers added to the canvas.",
                     }
                     .into()
                 } else {
                     CaptureError::NoLayers.to_string()
                 }
+            }
+            Ok(Converted::Editable { .. }) => {
+                "Open a writable local .op design to add editable layers.".into()
             }
             Ok(Converted::Screenshot(node)) => {
                 let center = self.browser_capture_center();
@@ -442,3 +442,7 @@ fn reveal_frame(state: &mut EditorState, bounds: DocRect, width: f32, height: f3
 #[cfg(test)]
 #[path = "sidebar_capture_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "sidebar_capture_portability_tests.rs"]
+mod portability_tests;

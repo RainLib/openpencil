@@ -63,10 +63,10 @@ impl SceneBuildCache {
             }
         }
 
-        let measure = self
-            .canvas_text_measure
-            .as_deref()
-            .filter(|_| !state.editor_ui.preserve_authored_geometry);
+        let measure = self.canvas_text_measure.as_deref();
+        #[cfg(target_os = "macos")]
+        let measure = self.browser_font_measure.canvas.as_deref().or(measure);
+        let measure = measure.filter(|_| !state.editor_ui.preserve_authored_geometry);
         let mut line_boxes = CanvasLineBoxes::new();
         for (root, ids) in pending {
             #[cfg(test)]
@@ -81,6 +81,8 @@ impl SceneBuildCache {
                 measure,
                 &mut line_boxes,
                 Some(std::slice::from_ref(root)),
+                #[cfg(target_os = "macos")]
+                self.browser_font_measure.layout.as_ref(),
             );
             for id in ids {
                 let node = detached.active_page().and_then(|page| page.find(id));

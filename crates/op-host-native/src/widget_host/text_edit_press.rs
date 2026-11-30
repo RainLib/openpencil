@@ -83,6 +83,8 @@ impl WidgetHostNative {
             .borrow_mut()
             .take()
             .unwrap_or_else(|| crate::NativeBackend::with_dpi(1.0));
+        #[cfg(target_os = "macos")]
+        measure.set_browser_fonts(&self.editor_state.browser_fonts);
         let out = f(&mut MeasureOnly {
             inner: &mut measure,
         });

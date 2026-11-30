@@ -1,0 +1,38 @@
+//! Mount a document's private aliases in a renderer-local Skia manager.
+//! Never add them to the process-wide imported/user font registry.
+
+use op_editor_core::browser_fonts::{BrowserFonts, ALIAS_PREFIX};
+use skia_safe::{textlayout::TypefaceFontProvider, utils::OrderedFontMgr, FontMgr};
+
+use super::NativeBackend;
+
+pub(crate) fn browser_font_manager(fonts: &BrowserFonts) -> Option<FontMgr> {
+    if fonts.is_empty() {
+        return None;
+    }
+    jian_skia::with_font_lock(|| {
+        let system = FontMgr::new();
+        let mut provider = TypefaceFontProvider::new();
+        for (id, bytes) in fonts.iter() {
+            if let Some(face) = system.new_from_data(bytes, None) {
+                provider.register_typeface(face, Some(&format!("{ALIAS_PREFIX}{id}")));
+            }
+        }
+        let mut ordered = OrderedFontMgr::new();
+        ordered.append(provider);
+        ordered.append(system);
+        Some(ordered.into())
+    })
+}
+
+impl NativeBackend {
+    pub(crate) fn set_browser_fonts(&mut self, fonts: &BrowserFonts) {
+        if !self.browser_fonts.same_snapshot(fonts) {
+            let resolver = super::canvas_font_resolver_with_manager(browser_font_manager(fonts));
+            self.paragraph_baseline = jian_skia::ParagraphBaseline::new(&resolver);
+            self.shaped_text = super::shaped_text::ShapedText::new(&resolver);
+            self.font_resolver = resolver;
+            self.browser_fonts = fonts.clone();
+        }
+    }
+}

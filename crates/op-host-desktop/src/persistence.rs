@@ -12,8 +12,8 @@ use op_host_services::doc_io::linked_pen::{
     guard_canonical_target, LinkedPenSession, LinkedPenSessionError,
 };
 use op_host_services::doc_io::{
-    load_editor_state_with_report, preserve_app_preferences, save_to_path, set_file_name_display,
-    ActionOutcome, DocIoError, ErrorKind,
+    load_desktop_editor_state_with_report, preserve_app_preferences, save_to_path,
+    set_file_name_display, ActionOutcome, DocIoError, ErrorKind,
 };
 
 use crate::persistence_error::DocumentOpenError;
@@ -26,12 +26,6 @@ pub(crate) const DOCUMENT_EXTENSIONS: &[&str] = &["op", "pen"];
 /// Pop a Save dialog (rfd native) and write a standalone document to the
 /// chosen path. `Ok(Some(path))` on success, `Ok(None)` on user cancel, `Err`
 /// on IO / encode failure.
-///
-/// Reports `doc_io::DocIoError` — the serializer's own reason — rather than
-/// wrapping it: cancellation is already modelled by `Ok(None)`, so the only
-/// thing that can fail here is the write, and a one-variant wrapper would add
-/// no distinction. (Open is different and does get a wrapper; see
-/// [`crate::persistence_error::DocumentOpenError`].)
 fn save_as_dialog(state: &EditorState) -> Result<Option<PathBuf>, DocIoError> {
     let Some(path) = pick_save_as_path(state) else {
         return Ok(None);
@@ -278,7 +272,7 @@ pub(crate) fn prepare_document_open(
         Some((state, session)) => (state, Some(session), None),
         None => {
             let loaded_source_state = crate::figma_import_session::capture_output_state(path)?;
-            let loaded = load_editor_state_with_report(path, locale);
+            let loaded = load_desktop_editor_state_with_report(path, locale);
             crate::heap_pressure::schedule_relief("document load parse");
             let loaded = loaded?;
             (
@@ -328,6 +322,8 @@ pub(crate) fn finish_document_open(
     host.force_rotate_layer_panel_owner();
     host.mark_editor_state_dirty();
     host.arm_missing_fonts_detection();
+    #[cfg(target_os = "macos")]
+    crate::browser_presentation::note_unavailable_browser_fonts(host);
 }
 
 /// Reopen existing work without inventing a generation or carrying the

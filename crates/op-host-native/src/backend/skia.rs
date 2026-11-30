@@ -68,8 +68,12 @@ pub(super) fn jian_color_to_color4f(c: Color) -> skia_safe::Color4f {
 // `gradient.rs` so this spine stays under the 800-line cap. The
 // methods are added to `NativeBackend` via a sibling `impl` block.
 mod adaptive_contrast;
+#[cfg(target_os = "macos")]
+mod browser_fonts;
 mod caches;
 mod generated_fill;
+#[cfg(target_os = "macos")]
+pub(crate) use browser_fonts::browser_font_manager;
 mod gradient;
 mod image;
 mod image_diagnostics;
@@ -99,6 +103,8 @@ pub struct NativeBackend {
     /// jian-skia's `SkiaMeasure`, so geometry sees the same typeface
     /// and synthetic-bold branch the painter uses.
     font_resolver: jian_skia::FontResolver,
+    #[cfg(target_os = "macos")]
+    browser_fonts: op_editor_core::browser_fonts::BrowserFonts,
     /// Cached Paragraph shaper used only for authored line-box baselines.
     paragraph_baseline: jian_skia::ParagraphBaseline,
     /// Cached Paragraph shaper for complex scripts (Arabic and friends),
@@ -199,11 +205,17 @@ pub fn decode_raster_capped(encoded: &[u8], max_edge_px: u32) -> Option<(skia_sa
 const ROBOTO_TTF: &[u8] = include_bytes!("../../assets/Roboto-Regular.ttf");
 
 pub(crate) fn canvas_font_resolver() -> jian_skia::FontResolver {
+    canvas_font_resolver_with_manager(None)
+}
+
+pub(crate) fn canvas_font_resolver_with_manager(
+    manager: Option<skia_safe::FontMgr>,
+) -> jian_skia::FontResolver {
     // DirectWrite on Windows. Serialize with all other font work.
     jian_skia::with_font_lock(|| {
-        let manager = skia_safe::FontMgr::new();
-        let fallback = manager.new_from_data(ROBOTO_TTF, None);
-        jian_skia::FontResolver::with_default_typeface(manager, fallback)
+        let system = skia_safe::FontMgr::new();
+        let fallback = system.new_from_data(ROBOTO_TTF, None);
+        jian_skia::FontResolver::with_default_typeface(manager.unwrap_or(system), fallback)
     })
 }
 
@@ -253,6 +265,8 @@ impl NativeBackend {
             skia,
             dpi,
             font_resolver,
+            #[cfg(target_os = "macos")]
+            browser_fonts: Default::default(),
             paragraph_baseline,
             shaped_text,
             image_cache: std::collections::HashMap::new(),

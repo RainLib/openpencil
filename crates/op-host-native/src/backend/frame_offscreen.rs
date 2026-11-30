@@ -11,6 +11,14 @@ use super::NativeBackend;
 use op_editor_ui::{Point2D, Rect};
 
 impl<'a> NativeFrameBackend<'a> {
+    #[cfg(target_os = "macos")]
+    pub(crate) fn set_browser_fonts(
+        &mut self,
+        fonts: &op_editor_core::browser_fonts::BrowserFonts,
+    ) {
+        self.be.rw().set_browser_fonts(fonts);
+    }
+
     pub fn new(inner: &'a mut NativeBackend, canvas: &'a skia_safe::Canvas) -> Self {
         Self {
             be: FrameRenderer::Borrowed(inner),

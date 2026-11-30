@@ -139,6 +139,8 @@ fn build_font_picker_entries(
 /// `ACME`. Follow the same quote and escape boundaries as the canonical
 /// stack parser while keeping the borrowed return value used by paint code.
 pub fn display_font_family(value: &str) -> &str {
+    #[cfg(target_os = "macos")]
+    let value = op_editor_core::browser_fonts::reference(value).map_or(value, |(_, stack)| stack);
     let mut quote = None;
     let mut escaped = false;
     let mut end = value.len();

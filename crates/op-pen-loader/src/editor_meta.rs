@@ -408,6 +408,12 @@ struct TopLevelScan<'a> {
     has_members: bool,
 }
 
+/// Borrow an additive extension without allocating a second document tree.
+#[cfg(target_os = "macos")]
+pub fn top_level_source_field<'a>(src: &'a str, wanted: &str) -> Option<&'a str> {
+    scan_top_level(src, wanted)?.value
+}
+
 fn scan_top_level<'a>(src: &'a str, wanted: &str) -> Option<TopLevelScan<'a>> {
     let bytes = src.as_bytes();
     let mut cursor = skip_ws(bytes, 0);

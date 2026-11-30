@@ -20,6 +20,19 @@ mod policy;
 mod sidebar;
 #[cfg(target_os = "macos")]
 mod sidebar_capture;
+
+#[cfg(target_os = "macos")]
+pub(crate) fn note_unavailable_browser_fonts(host: &mut op_host_native::WidgetHostNative) {
+    if op_host_services::doc_io::browser_fonts::has_missing_assets(host.editor_state()) {
+        let now = host.now_ms();
+        host.editor_state_mut().editor_ui.show_toast(
+            "Some Browser font assets are missing or invalid. Text may use fallback fonts.",
+            Vec::new(),
+            op_editor_core::editor_toast::EditorToastLevel::Warn,
+            now,
+        );
+    }
+}
 #[cfg(any(target_os = "macos", test))]
 mod sidebar_layout;
 #[cfg(any(target_os = "macos", test))]
