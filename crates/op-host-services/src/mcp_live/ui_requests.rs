@@ -37,12 +37,14 @@ pub(super) fn request_apply(
     req_tx: &Sender<UiRequest>,
     wake_ui: &UiWake,
     tool_name: String,
+    client_name: Option<Arc<str>>,
     cmd: EditorCommand,
 ) -> Result<ApplyAck, McpLiveError> {
     let (ack_tx, ack_rx) = mpsc::sync_channel(1);
     req_tx
         .send(UiRequest::Apply {
             tool_name,
+            client_name,
             cmd,
             ack: ack_tx,
         })

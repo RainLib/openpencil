@@ -3,6 +3,7 @@
 //! fast path that needs no full `EditorState` snapshot. Split out of
 //! `mcp_live.rs` to keep the spine under the 800-line cap.
 
+use super::client_sessions::ClientSessions;
 use super::*;
 use crate::mcp_serve::tool_catalog::McpToolCatalog;
 use crate::mcp_serve::tool_profile::McpAccessProfile;
@@ -25,7 +26,6 @@ pub(super) fn server_loop(
     admission: Arc<LiveAdmission>,
     quit_flag: Arc<AtomicBool>,
     wake_ui: UiWake,
-    client_identity: Arc<Mutex<Option<(String, String)>>>,
 ) {
     // Serializes only *stateful* requests so a concurrent multi-apply batch
     // can't interleave. Stateless probes (`ping`/`initialize`) bypass it, so
@@ -33,6 +33,7 @@ pub(super) fn server_loop(
     let stateful_lock = Arc::new(Mutex::new(()));
     // Bounds the number of in-flight connection threads.
     let conn_count = Arc::new(AtomicUsize::new(0));
+    let sessions = Arc::new(Mutex::new(ClientSessions::default()));
     loop {
         match stop_rx.try_recv() {
             Ok(()) | Err(TryRecvError::Disconnected) => break,
@@ -64,7 +65,7 @@ pub(super) fn server_loop(
                 let quit = Arc::clone(&quit_flag);
                 let conns = Arc::clone(&conn_count);
                 let wake = Arc::clone(&wake_ui);
-                let identity = Arc::clone(&client_identity);
+                let sessions = Arc::clone(&sessions);
                 let spawned = thread::Builder::new()
                     .name("op-mcp-live-conn".into())
                     .stack_size(LIVE_CONN_STACK_SIZE)
@@ -84,7 +85,7 @@ pub(super) fn server_loop(
                             &lock,
                             &quit,
                             &wake,
-                            &identity,
+                            &sessions,
                         ) {
                             eprintln!("openpencil-desktop mcp: {e}");
                             let _ = crate::mcp_serve::write_mcp_http_response(
@@ -119,7 +120,7 @@ pub(super) fn serve_connection<S: std::io::Read + std::io::Write>(
     stateful_lock: &Mutex<()>,
     quit_flag: &AtomicBool,
     wake_ui: &UiWake,
-    client_identity: &Mutex<Option<(String, String)>>,
+    sessions: &Mutex<ClientSessions>,
 ) -> Result<(), McpLiveError> {
     // A refused body FRAMING (over a route's declared cap, or missing the
     // `Content-Length` a route requires) is a client fault detected before a
@@ -202,7 +203,41 @@ pub(super) fn serve_connection<S: std::io::Read + std::io::Write>(
     };
     let profile = McpAccessProfile::UNRESTRICTED.with_catalog(catalog);
     let full_catalog = catalog == McpToolCatalog::Full;
+    let given_session = req
+        .mcp_session_id
+        .as_deref()
+        .filter(|id| *id != "openpencil");
+    let with_session = |stream: &mut S, status: &str, body: &str, id: &str| {
+        Ok(crate::mcp_serve::write_mcp_http_response_with_session(
+            stream,
+            status,
+            body,
+            cors_origin,
+            id,
+        )?)
+    };
+    if req.method == "DELETE" {
+        let removed = given_session.is_some_and(|id| {
+            sessions
+                .lock()
+                .unwrap_or_else(|err| err.into_inner())
+                .remove(id)
+        });
+        if removed {
+            return write_http_with_origin(stream, "204 No Content", "", cors_origin);
+        }
+    }
     if req.method != "POST" {
+        if req.method == "GET"
+            && given_session.is_some_and(|id| {
+                sessions
+                    .lock()
+                    .unwrap_or_else(|err| err.into_inner())
+                    .contains(id)
+            })
+        {
+            return write_http_with_origin(stream, "405 Method Not Allowed", "", cors_origin);
+        }
         return write_http(
             stream,
             "400 Bad Request",
@@ -217,30 +252,55 @@ pub(super) fn serve_connection<S: std::io::Read + std::io::Write>(
         wake_ui();
         return Ok(());
     }
+    let is_initialize = crate::mcp_serve::is_initialize(&req.body);
+    let name = if let Some(id) = given_session.filter(|_| !is_initialize) {
+        let sessions = sessions.lock().unwrap_or_else(|err| err.into_inner());
+        if !sessions.contains(id) {
+            drop(sessions);
+            return write_http_with_origin(
+                stream,
+                "404 Not Found",
+                r#"{"jsonrpc":"2.0","error":{"code":-32001,"message":"MCP session not found; initialize again"},"id":null}"#,
+                cors_origin,
+            );
+        }
+        sessions.name(id)
+    } else {
+        None
+    };
+    let reply = |stream: &mut S, response: &str| {
+        let status = if response.is_empty() {
+            "202 Accepted"
+        } else {
+            "200 OK"
+        };
+        with_session(
+            stream,
+            status,
+            response,
+            given_session.unwrap_or("openpencil"),
+        )
+    };
     // Stateless handshake/liveness methods must NOT block on the UI thread or
     // take the stateful lock, so `op`'s `ping` probe stays fast and never
     // false-negatives a busy editor. The live `ping` reply carries our
     // identity token so the CLI can confirm THIS server published the file.
     match crate::mcp_serve::classify_stateless(&req.body) {
         crate::mcp_serve::Stateless::Respond(resp) => {
-            // Capture the client's declared identity off the SAME
-            // `initialize` request `classify_stateless` just answered —
-            // the ONLY message this wire protocol carries a name in.
-            // Always overwrite (not "first wins"): a later `initialize`
-            // means a different tool connected, and the badge should
-            // say who is ACTUALLY driving now.
-            if let Some(name) = crate::mcp_serve::parse_client_info_name(&req.body) {
-                if let Ok(mut identity) = client_identity.lock() {
-                    *identity = Some((name, MCP_CLIENT_COLOR.to_string()));
-                }
+            if is_initialize {
+                let id = sessions
+                    .lock()
+                    .unwrap_or_else(|err| err.into_inner())
+                    .insert(crate::mcp_serve::parse_client_info_name(&req.body));
+                return with_session(stream, "200 OK", &resp, &id);
             }
-            return write_json_rpc_response(stream, &resp);
+            return reply(stream, &resp);
         }
         crate::mcp_serve::Stateless::Swallow => {
-            return write_json_rpc_response(stream, "");
+            return reply(stream, "");
         }
         crate::mcp_serve::Stateless::Ping(id) => {
-            return write_json_rpc_response(stream, &live_ping_response(&id, token));
+            return reply(stream, &live_ping_response(&id, token));
         }
         crate::mcp_serve::Stateless::NeedsState => {}
     }
@@ -264,7 +324,7 @@ pub(super) fn serve_connection<S: std::io::Read + std::io::Write>(
     if let Some(response) =
         crate::mcp_serve::file_path::process_message_for_file_path_arg(None, &req.body, profile)?
     {
-        return write_json_rpc_response(stream, &response);
+        return reply(stream, &response);
     }
     // `debug_screenshot` against the LIVE canvas: route through the
     // raster export pipeline on the UI thread instead of the generic
@@ -281,7 +341,7 @@ pub(super) fn serve_connection<S: std::io::Read + std::io::Write>(
         })
         .flatten()
     {
-        return write_json_rpc_response(stream, &response);
+        return reply(stream, &response);
     }
     // These tools need either no editor snapshot (`set_active_page`) or only
     // page metadata (`list_pages`). Keep them on the normal MCP
@@ -290,7 +350,7 @@ pub(super) fn serve_connection<S: std::io::Read + std::io::Write>(
     // path and gets the profiled refusal below.
     if full_catalog {
         if let Some(response) = process_lightweight_live_tool(&req.body, req_tx, wake_ui)? {
-            return write_json_rpc_response(stream, &response);
+            return reply(stream, &response);
         }
     }
     let mut state = request_snapshot(req_tx, wake_ui)?;
@@ -302,6 +362,7 @@ pub(super) fn serve_connection<S: std::io::Read + std::io::Write>(
             req_tx,
             wake_ui,
             tool_name.to_string(),
+            name.clone(),
             cmd.clone(),
         ) {
             Ok(ack) => {
@@ -317,7 +378,7 @@ pub(super) fn serve_connection<S: std::io::Read + std::io::Write>(
         },
     )?
     .unwrap_or_default();
-    write_json_rpc_response(stream, &response)
+    reply(stream, &response)
 }
 
 /// Dispatch live tools whose registry snapshot is independent of the full
@@ -349,7 +410,7 @@ pub(super) fn process_lightweight_live_tool(
             if !is_write {
                 return false;
             }
-            match request_apply(req_tx, wake_ui, tool_name.to_string(), cmd.clone()) {
+            match request_apply(req_tx, wake_ui, tool_name.to_string(), None, cmd.clone()) {
                 Ok(ack) => ack.applied,
                 Err(e) => {
                     eprintln!("openpencil-desktop mcp: apply failed: {e}");

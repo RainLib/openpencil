@@ -110,6 +110,7 @@ mod tests {
             content_type: Some("application/json".into()),
             authorization: None,
             cookie: None,
+            mcp_session_id: None,
             query: None,
         }
     }

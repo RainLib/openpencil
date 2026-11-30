@@ -17,6 +17,7 @@ use jian_ops_schema::node::PenNode;
 use op_editor_core::pen_node_ext::PenNodeExt;
 use op_editor_core::{CollabEditSource, CollabGateAction, EditorCommand, EditorState};
 
+mod client_sessions;
 pub mod error;
 #[cfg(feature = "mcp-debug-tools")]
 pub mod screenshot;
@@ -65,14 +66,6 @@ pub struct McpLiveServer {
     quit_flag: Arc<AtomicBool>,
     req_rx: Receiver<UiRequest>,
     stop_tx: Sender<()>,
-    /// The connected MCP client's declared identity — `(name, color)`,
-    /// captured from `initialize`'s `params.clientInfo.name` the first
-    /// time a connection thread sees it (`Arc<Mutex<_>>`: written from
-    /// whichever connection thread handles that request, read from the
-    /// UI thread in `pump` when tagging a `batch_design` root). A fixed
-    /// neutral colour, not the in-app persona pool — an external MCP
-    /// client is not one of the app's own named agents.
-    client_identity: Arc<Mutex<Option<(String, String)>>>,
     /// The last epoch this server minted for a `batch_design` write, or
     /// `0` before the first one. `pump`'s indicator hook reuses it
     /// (rather than starting a fresh epoch) while its reveal queue is
@@ -122,6 +115,7 @@ enum UiRequest {
         /// in-app design-agent loop only animates that one tool
         /// (`design_agent_tools.rs::should_register_batch_reveals`).
         tool_name: String,
+        client_name: Option<Arc<str>>,
         cmd: EditorCommand,
         ack: SyncSender<ApplyAck>,
     },
@@ -189,21 +183,9 @@ impl McpLiveServer {
         let quit_flag = Arc::new(AtomicBool::new(false));
         let server_quit = Arc::clone(&quit_flag);
         let wake_ui: UiWake = Arc::new(wake_ui);
-        let client_identity = Arc::new(Mutex::new(None));
-        let server_identity = Arc::clone(&client_identity);
         thread::Builder::new()
             .name("op-mcp-live-http".into())
-            .spawn(move || {
-                server_loop(
-                    listener,
-                    req_tx,
-                    stop_rx,
-                    admission,
-                    server_quit,
-                    wake_ui,
-                    server_identity,
-                )
-            })
+            .spawn(move || server_loop(listener, req_tx, stop_rx, admission, server_quit, wake_ui))
             .map_err(|e| McpLiveError::Startup(format!("spawn MCP live server: {e}")))?;
         eprintln!("openpencil-desktop mcp: listening on 127.0.0.1:{bound_port}/mcp");
         Ok(Self {
@@ -212,7 +194,6 @@ impl McpLiveServer {
             quit_flag,
             req_rx,
             stop_tx,
-            client_identity,
             last_mcp_epoch: 0,
             pending_design_md: VecDeque::new(),
         })
@@ -255,6 +236,7 @@ impl McpLiveServer {
                 }
                 Ok(UiRequest::Apply {
                     tool_name,
+                    client_name,
                     cmd,
                     ack,
                 }) => {
@@ -284,7 +266,11 @@ impl McpLiveServer {
                         let write_repairs =
                             crate::mcp_serve::run_write_repairs_after_apply(state, &repair_scope);
                         if let Some(ids_before) = ids_before {
-                            self.register_mcp_generation(&ids_before, state);
+                            self.register_mcp_generation(
+                                &ids_before,
+                                state,
+                                client_name.as_deref(),
+                            );
                         }
                         outcome.layout_dirty |= write_repairs;
                     }
@@ -366,7 +352,12 @@ impl McpLiveServer {
     /// way they already do for the in-app design-agent loop. A no-op
     /// when nothing new landed (a `batch_design` Direct-op call that
     /// only tweaked an existing node's properties, say).
-    fn register_mcp_generation(&mut self, ids_before: &HashSet<String>, state: &EditorState) {
+    fn register_mcp_generation(
+        &mut self,
+        ids_before: &HashSet<String>,
+        state: &EditorState,
+        client_name: Option<&str>,
+    ) {
         let now_ms = crate::design_agent_tools::reveal_now_millis();
         let mut saw_new_content = false;
         for node in state.active_children() {
@@ -389,18 +380,17 @@ impl McpLiveServer {
         if !saw_new_content {
             return;
         }
+        // The external write has already committed, but its visual cue must
+        // not retire an in-app Agent's still-running indicator epoch.
+        if op_editor_core::agent_indicators::active_epoch()
+            .is_some_and(|epoch| epoch != self.last_mcp_epoch)
+        {
+            return;
+        }
         let epoch = self.resolve_mcp_epoch(now_ms);
-        let (name, color) = self
-            .client_identity
-            .lock()
-            .ok()
-            .and_then(|guard| guard.clone())
-            .unwrap_or_else(|| {
-                (
-                    MCP_CLIENT_FALLBACK_NAME.to_string(),
-                    MCP_CLIENT_COLOR.to_string(),
-                )
-            });
+        let name = client_name.unwrap_or(MCP_CLIENT_FALLBACK_NAME);
+        let color = MCP_CLIENT_COLOR;
+        op_editor_core::agent_indicators::confirm_cursor_agent(epoch, color, name);
         // Only a genuinely NEW top-level Frame is a fresh generation
         // root — mirrors `design_loop_indicator.rs::register_new_frames`
         // (Frame-only) and `run_screen_groups.rs::insert_screen_group_roots`
@@ -408,8 +398,13 @@ impl McpLiveServer {
         // this codebase already tags a root frame.
         for node in state.active_children() {
             if matches!(node, PenNode::Frame(_)) && !ids_before.contains(node.id_str()) {
-                op_editor_core::agent_indicators::add_frame(epoch, node.id_str(), &color, &name);
+                op_editor_core::agent_indicators::add_frame(epoch, node.id_str(), color, name);
             }
+        }
+        // Cursor waypoints can land inside an existing screen that has no new
+        // root badge. Tag those new nodes as well as the new top-level frames.
+        for id in crate::design_agent_tools::collect_active_node_ids(state).difference(ids_before) {
+            op_editor_core::agent_indicators::add_node(epoch, id, color, name);
         }
         crate::design_agent_tools::register_new_node_reveals(
             ids_before,

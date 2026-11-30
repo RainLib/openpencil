@@ -96,6 +96,7 @@ fn set_active_page_fast_path_sends_apply_without_full_snapshot() {
         tool_name,
         cmd: EditorCommand::SetActivePage { index },
         ack,
+        ..
     } = request
     else {
         panic!("set_active_page must not request a full EditorState snapshot");
@@ -157,7 +158,7 @@ fn pump_yields_after_ui_request_budget() {
         quit_flag: Arc::new(AtomicBool::new(false)),
         req_rx,
         stop_tx,
-        client_identity: Arc::new(Mutex::new(None)),
+
         last_mcp_epoch: 0,
         pending_design_md: VecDeque::new(),
     };
@@ -169,6 +170,7 @@ fn pump_yields_after_ui_request_budget() {
         req_tx
             .send(UiRequest::Apply {
                 tool_name: "set_viewport".to_string(),
+                client_name: None,
                 cmd: EditorCommand::SetViewport {
                     pan_x: Some(index as i32),
                     pan_y: None,
@@ -201,7 +203,7 @@ fn pump_fulfills_screenshot_requests_off_the_live_state() {
         quit_flag: Arc::new(AtomicBool::new(false)),
         req_rx,
         stop_tx,
-        client_identity: Arc::new(Mutex::new(None)),
+
         last_mcp_epoch: 0,
         pending_design_md: VecDeque::new(),
     };
@@ -248,7 +250,7 @@ fn pump_marks_layout_dirty_only_for_layout_affecting_commands() {
         quit_flag: Arc::new(AtomicBool::new(false)),
         req_rx,
         stop_tx,
-        client_identity: Arc::new(Mutex::new(None)),
+
         last_mcp_epoch: 0,
         pending_design_md: VecDeque::new(),
     };
@@ -260,6 +262,7 @@ fn pump_marks_layout_dirty_only_for_layout_affecting_commands() {
     req_tx
         .send(UiRequest::Apply {
             tool_name: "clear_selection".to_string(),
+            client_name: None,
             cmd: EditorCommand::ClearSelection,
             ack: selection_ack_tx,
         })
@@ -275,6 +278,7 @@ fn pump_marks_layout_dirty_only_for_layout_affecting_commands() {
     req_tx
         .send(UiRequest::Apply {
             tool_name: "insert_node".to_string(),
+            client_name: None,
             cmd: EditorCommand::InsertNode {
                 kind: "rect".to_string(),
                 name: "Box".to_string(),
@@ -311,7 +315,7 @@ fn bundled_desktop_mcp_pump_allows_navigation_but_rejects_document_writes() {
         quit_flag: Arc::new(AtomicBool::new(false)),
         req_rx,
         stop_tx,
-        client_identity: Arc::new(Mutex::new(None)),
+
         last_mcp_epoch: 0,
         pending_design_md: VecDeque::new(),
     };
@@ -321,6 +325,7 @@ fn bundled_desktop_mcp_pump_allows_navigation_but_rejects_document_writes() {
     req_tx
         .send(UiRequest::Apply {
             tool_name: "set_viewport".into(),
+            client_name: None,
             cmd: EditorCommand::SetViewport {
                 pan_x: Some(42),
                 pan_y: None,
@@ -333,6 +338,7 @@ fn bundled_desktop_mcp_pump_allows_navigation_but_rejects_document_writes() {
     req_tx
         .send(UiRequest::Apply {
             tool_name: "insert_node".into(),
+            client_name: None,
             cmd: EditorCommand::InsertNode {
                 kind: "rect".into(),
                 name: "Denied".into(),
@@ -396,7 +402,7 @@ fn pump_flags_document_replaced_only_for_replace_document_requests() {
         quit_flag: Arc::new(AtomicBool::new(false)),
         req_rx,
         stop_tx,
-        client_identity: Arc::new(Mutex::new(None)),
+
         last_mcp_epoch: 0,
         pending_design_md: VecDeque::new(),
     };
@@ -481,6 +487,7 @@ fn pump_rejects_mcp_document_writes_during_active_collaboration() {
     req_tx
         .send(UiRequest::Apply {
             tool_name: "insert_node".to_string(),
+            client_name: None,
             cmd: EditorCommand::InsertNode {
                 kind: "rect".to_string(),
                 name: "Blocked".to_string(),
@@ -561,7 +568,7 @@ fn fresh_mcp_server(req_rx: Receiver<UiRequest>, stop_tx: Sender<()>) -> McpLive
         quit_flag: Arc::new(AtomicBool::new(false)),
         req_rx,
         stop_tx,
-        client_identity: Arc::new(Mutex::new(None)),
+
         last_mcp_epoch: 0,
         pending_design_md: VecDeque::new(),
     }
@@ -585,6 +592,7 @@ fn send_batch_design_insert(req_tx: &Sender<UiRequest>, node: PenNode) -> mpsc::
     req_tx
         .send(UiRequest::Apply {
             tool_name: "batch_design".to_string(),
+            client_name: None,
             // `InsertAuthoredSubtree`, not `InsertSubtree` — the
             // latter remaps every incoming id to a fresh editor id
             // (`command.rs`'s own doc: "the caller's ids are
@@ -654,6 +662,7 @@ fn batch_design_apply_is_a_noop_when_nothing_new_landed() {
     req_tx
         .send(UiRequest::Apply {
             tool_name: "batch_design".to_string(),
+            client_name: None,
             cmd: EditorCommand::InsertSubtree {
                 nodes: vec![],
                 parent_id: op_editor_core::NodeId::NONE,

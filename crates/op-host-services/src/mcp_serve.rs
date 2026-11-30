@@ -366,6 +366,8 @@ pub struct HttpRequest {
     /// `Cookie` header value, verbatim, when present. The online daemon
     /// extracts its session cookie from it; every other mode ignores it.
     pub cookie: Option<String>,
+    /// Streamable HTTP session metadata, never an authorization credential.
+    pub mcp_session_id: Option<String>,
     /// The raw query string (no leading `?`), when the target had one.
     ///
     /// `path` keeps its query stripped so exact-path routing is unaffected;
@@ -552,6 +554,7 @@ pub fn read_http_request<S: std::io::Read>(stream: &mut S) -> Result<HttpRequest
     }
     let authorization = header_value("authorization");
     let cookie = header_value("cookie");
+    let mcp_session_id = header_value("mcp-session-id");
     if content_length > MAX_BODY {
         return Err(McpServeError::Protocol(format!(
             "request body exceeds {} MiB",
@@ -594,6 +597,7 @@ pub fn read_http_request<S: std::io::Read>(stream: &mut S) -> Result<HttpRequest
         content_type,
         authorization,
         cookie,
+        mcp_session_id,
         query,
     })
 }
@@ -630,6 +634,16 @@ pub(crate) fn write_mcp_http_response_with_origin<S: std::io::Write>(
     body: &str,
     cors_origin: Option<&str>,
 ) -> Result<(), McpServeError> {
+    write_mcp_http_response_with_session(stream, status, body, cors_origin, "openpencil")
+}
+
+pub(crate) fn write_mcp_http_response_with_session<S: std::io::Write>(
+    stream: &mut S,
+    status: &str,
+    body: &str,
+    cors_origin: Option<&str>,
+    session: &str,
+) -> Result<(), McpServeError> {
     let cors_line = cors_origin
         .map(|origin| format!("Access-Control-Allow-Origin: {origin}\r\n"))
         .unwrap_or_default();
@@ -639,7 +653,7 @@ pub(crate) fn write_mcp_http_response_with_origin<S: std::io::Write>(
          Access-Control-Allow-Methods: GET, POST, DELETE, OPTIONS\r\n\
          Access-Control-Allow-Headers: Content-Type, mcp-session-id, X-OpenPencil-Token, Authorization\r\n\
          Access-Control-Expose-Headers: mcp-session-id\r\n\
-         mcp-session-id: openpencil\r\n\
+         mcp-session-id: {session}\r\n\
          Cache-Control: no-store\r\n\
          Content-Type: application/json\r\n\
          Content-Length: {}\r\nConnection: close\r\n\r\n{}",
