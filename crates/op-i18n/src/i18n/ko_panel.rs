@@ -622,6 +622,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "tooltip.topbar.import" => "가져오기",
         "tooltip.topbar.language" => "언어",
         "tooltip.topbar.collaboration" => "협업",
+        "tooltip.topbar.shareLive" => "실시간 세션 공유",
         "tooltip.topbar.preview" => "미리보기",
         "tooltip.topbar.startPresentation" => "프레젠테이션 시작",
         "tooltip.topbar.exitPreview" => "미리보기 종료",

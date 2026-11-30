@@ -740,6 +740,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "tooltip.topbar.import" => "İçe aktar",
         "tooltip.topbar.language" => "Dil",
         "tooltip.topbar.collaboration" => "İş birliği",
+        "tooltip.topbar.shareLive" => "Canlı oturumu paylaş",
         "tooltip.topbar.preview" => "Önizleme",
         "tooltip.topbar.startPresentation" => "Sunumu başlat",
         "tooltip.topbar.exitPreview" => "Önizlemeden çık",

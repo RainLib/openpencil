@@ -756,6 +756,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "tooltip.topbar.import" => "นำเข้า",
         "tooltip.topbar.language" => "ภาษา",
         "tooltip.topbar.collaboration" => "การทำงานร่วมกัน",
+        "tooltip.topbar.shareLive" => "แชร์เซสชันสด",
         "tooltip.topbar.preview" => "ตัวอย่าง",
         "tooltip.topbar.startPresentation" => "เริ่มการนำเสนอ",
         "tooltip.topbar.exitPreview" => "ออกจากตัวอย่าง",

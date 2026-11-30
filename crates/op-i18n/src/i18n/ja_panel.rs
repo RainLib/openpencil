@@ -600,6 +600,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "tooltip.topbar.import" => "インポート",
         "tooltip.topbar.language" => "言語",
         "tooltip.topbar.collaboration" => "コラボレーション",
+        "tooltip.topbar.shareLive" => "ライブセッションを共有",
         "tooltip.topbar.preview" => "プレビュー",
         "tooltip.topbar.startPresentation" => "プレゼンテーションを開始",
         "tooltip.topbar.exitPreview" => "プレビューを終了",

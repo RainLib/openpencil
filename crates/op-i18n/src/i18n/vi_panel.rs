@@ -760,6 +760,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "tooltip.topbar.import" => "Nhập",
         "tooltip.topbar.language" => "Ngôn ngữ",
         "tooltip.topbar.collaboration" => "Cộng tác",
+        "tooltip.topbar.shareLive" => "Chia sẻ phiên trực tiếp",
         "tooltip.topbar.preview" => "Xem trước",
         "tooltip.topbar.startPresentation" => "Bắt đầu trình chiếu",
         "tooltip.topbar.exitPreview" => "Thoát xem trước",

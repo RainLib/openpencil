@@ -764,6 +764,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "tooltip.topbar.import" => "Importar",
         "tooltip.topbar.language" => "Idioma",
         "tooltip.topbar.collaboration" => "Colaboração",
+        "tooltip.topbar.shareLive" => "Compartilhar sessão ao vivo",
         "tooltip.topbar.preview" => "Visualização",
         "tooltip.topbar.startPresentation" => "Iniciar apresentação",
         "tooltip.topbar.exitPreview" => "Sair da visualização",

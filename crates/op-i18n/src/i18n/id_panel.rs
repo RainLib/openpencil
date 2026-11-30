@@ -738,6 +738,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "tooltip.topbar.import" => "Impor",
         "tooltip.topbar.language" => "Bahasa",
         "tooltip.topbar.collaboration" => "Kolaborasi",
+        "tooltip.topbar.shareLive" => "Bagikan sesi langsung",
         "tooltip.topbar.preview" => "Pratinjau",
         "tooltip.topbar.startPresentation" => "Mulai presentasi",
         "tooltip.topbar.exitPreview" => "Keluar dari pratinjau",

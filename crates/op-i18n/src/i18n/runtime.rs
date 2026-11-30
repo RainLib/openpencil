@@ -13,7 +13,7 @@ type Catalog = HashMap<&'static str, &'static str>;
 
 // Shared with the Rust integrity tests. The exporter checks the same count
 // before packaging (tools/export-i18n-catalogs.py).
-pub(super) const CANONICAL_KEY_COUNT: usize = 2388;
+pub(super) const CANONICAL_KEY_COUNT: usize = 2389;
 
 const ACCEPT_RUNTIME_ZH_CN: bool = cfg!(any(
     all(target_arch = "wasm32", feature = "runtime-zh-cn-catalog"),
