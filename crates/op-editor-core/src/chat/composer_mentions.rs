@@ -1,0 +1,207 @@
+//! Structured references in the chat draft. The trigger is ordinary UTF-8
+//! while the user types. Only confirming a result turns it into context.
+
+use std::sync::Arc;
+
+use serde::{Deserialize, Serialize};
+
+use super::ChatState;
+
+pub const MAX_CHAT_FONT_REFERENCES: usize = 3;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ChatSkillRef {
+    Bundled(String),
+    Installed { id: String, name: String },
+}
+
+impl ChatSkillRef {
+    pub fn name(&self) -> &str {
+        match self {
+            Self::Bundled(name) | Self::Installed { name, .. } => name,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ChatTurnContext {
+    pub skill: Option<ChatSkillRef>,
+    pub font_families: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BundledChatSkill {
+    pub name: String,
+    pub description: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct InstalledChatSkill {
+    pub reference: ChatSkillRef,
+    pub description: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ChatDocumentFile {
+    /// Opaque desktop tab binding. A widget or Web request never supplies a path.
+    pub id: u32,
+    pub name: String,
+}
+
+/// Host-supplied metadata, shared across chat tabs without hoisting skill
+/// text or filesystem paths into the editor. `None` means unavailable.
+#[derive(Clone, Debug, Default)]
+pub struct ChatMentionSources {
+    pub attach_file: bool,
+    pub documents: Option<Arc<Vec<ChatDocumentFile>>>,
+    pub bundled_skills: Option<Arc<Vec<BundledChatSkill>>>,
+    pub installed_skills: Option<Arc<Vec<InstalledChatSkill>>>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MentionKind {
+    Skill,
+    Context,
+}
+
+impl MentionKind {
+    pub fn marker(self) -> char {
+        match self {
+            Self::Skill => '/',
+            Self::Context => '@',
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MentionMenu {
+    pub kind: MentionKind,
+    start: usize,
+    pub active: usize,
+    pub first_visible: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum MentionChoice {
+    Skill(ChatSkillRef),
+    FileChooser,
+    DocumentFile(u32),
+    Font(String),
+}
+
+impl ChatState {
+    /// Called only after a text insertion/IME commit, never from paint or a
+    /// keydown that will also deliver a platform text event.
+    pub(super) fn update_mention_after_insert(&mut self, inserted: &str) {
+        if !self.focused {
+            return;
+        }
+        let text = self.input.text();
+        let caret = self.input_caret();
+        if let Some(kind) = match inserted {
+            "/" => Some(MentionKind::Skill),
+            "@" => Some(MentionKind::Context),
+            _ => None,
+        } {
+            if let Some(start) = caret.checked_sub(1) {
+                let left = text.get(..start).and_then(|s| s.chars().next_back());
+                if left.is_none_or(|c| c.is_whitespace() || matches!(c, '(' | '[' | '{')) {
+                    self.mention_menu = Some(MentionMenu {
+                        kind,
+                        start,
+                        active: 0,
+                        first_visible: 0,
+                    });
+                    return;
+                }
+            }
+        }
+        self.reset_mention_highlight();
+    }
+
+    pub(super) fn reset_mention_highlight(&mut self) {
+        if self.mention_query().is_none() {
+            self.mention_menu = None;
+        } else if let Some(menu) = self.mention_menu.as_mut() {
+            menu.active = 0;
+            menu.first_visible = 0;
+        }
+    }
+
+    /// The Plus menu is an explicit intent, even at an interior caret.
+    pub fn open_skill_menu(&mut self, now: u64) {
+        if self.input.composition().is_some() {
+            return;
+        }
+        self.move_draft_caret_to(self.draft_selection().focus, false, now);
+        if self.insert_input_text("/", now) {
+            self.mention_menu = Some(MentionMenu {
+                kind: MentionKind::Skill,
+                start: self.input_caret() - 1,
+                active: 0,
+                first_visible: 0,
+            });
+        }
+    }
+
+    pub fn mention_query(&self) -> Option<(MentionMenu, &str)> {
+        let menu = self.mention_menu?;
+        if !self.focused
+            || self.input.composition().is_some()
+            || !self.draft_selection().is_collapsed()
+        {
+            return None;
+        }
+        let token = self.input.text().get(menu.start..self.input_caret())?;
+        let q = token.strip_prefix(menu.kind.marker())?;
+        if q.contains(['\n', '\r', '@', '/']) || q.len() > 120 {
+            return None;
+        }
+        Some((menu, q))
+    }
+
+    pub fn close_mention_menu(&mut self) -> bool {
+        self.mention_menu.take().is_some()
+    }
+
+    pub fn set_mention_highlight(&mut self, active: usize, first_visible: usize) {
+        if let Some(menu) = self.mention_menu.as_mut() {
+            menu.active = active;
+            menu.first_visible = first_visible;
+        }
+    }
+
+    pub fn accept_mention(&mut self, choice: MentionChoice, now: u64) -> bool {
+        let Some((menu, _)) = self.mention_query() else {
+            return false;
+        };
+        match choice {
+            MentionChoice::Skill(skill) if menu.kind == MentionKind::Skill => {
+                self.draft_context.skill = Some(skill);
+            }
+            MentionChoice::FileChooser if menu.kind == MentionKind::Context => {
+                self.pending_attachment_pick = true;
+                self.pending_any_attachment_pick = true;
+            }
+            MentionChoice::DocumentFile(id) if menu.kind == MentionKind::Context => {
+                self.pending_chat_document_file = Some(id);
+            }
+            MentionChoice::Font(family) if menu.kind == MentionKind::Context => {
+                if !self.draft_context.font_families.contains(&family) {
+                    if self.draft_context.font_families.len() >= MAX_CHAT_FONT_REFERENCES {
+                        return false;
+                    }
+                    self.draft_context.font_families.push(family);
+                }
+            }
+            _ => return false,
+        }
+        self.close_mention_menu();
+        self.delete_mention_text(menu.start, self.input_caret(), now);
+        true
+    }
+}
+
+#[cfg(test)]
+#[path = "composer_mentions_tests.rs"]
+mod tests;

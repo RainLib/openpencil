@@ -7,6 +7,7 @@ pub(super) fn launch_direct_modify_turn(
     user_text: &str,
     route: op_editor_core::LaunchRoute,
     planning: Option<&EditorState>,
+    context: &ResolvedChatContext,
     current_chat: &mut Option<ChatSession>,
     current_design: &mut Option<DesignSession>,
 ) -> bool {
@@ -14,6 +15,7 @@ pub(super) fn launch_direct_modify_turn(
         return false;
     };
     let hosted_session_epoch = provider.hosted_session_epoch();
+    let provider = context.wrap(provider);
     let Some(plan) = op_host_services::chat_intent::build_modify_plan_for_route(
         planning.unwrap_or(host.editor_state()),
         user_text,
@@ -26,6 +28,7 @@ pub(super) fn launch_direct_modify_turn(
         system_prompt: plan.system_prompt,
         user_message: plan.user_message,
         max_output_tokens: 8192,
+        attachments: host.editor_state().chat.pending_attachments.clone(),
         model: selected_cli_model_id(host),
         // Structured-JSON turn: reasoning models (MiniMax-M3, GLM-5.x)
         // burn the whole output budget inside <think> and emit zero
@@ -62,5 +65,6 @@ pub(super) fn launch_direct_modify_turn(
         *current_chat = None;
         return false;
     }
+    host.editor_state_mut().chat.pending_attachments.clear();
     true
 }

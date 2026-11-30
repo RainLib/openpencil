@@ -1,0 +1,107 @@
+use std::sync::Mutex;
+
+use super::*;
+
+#[derive(Default)]
+struct RecordingProvider(Mutex<Vec<ChatRequest>>);
+
+impl ChatProvider for RecordingProvider {
+    fn provider_label(&self) -> &str {
+        "fixture provider"
+    }
+    fn send(&self, request: ChatRequest) -> Deltas {
+        self.0.lock().unwrap().push(request);
+        Box::new(std::iter::empty())
+    }
+}
+
+#[test]
+fn user_selected_skill_body_and_font_reach_runtime_and_file_bytes_survive() {
+    let context = ChatTurnContext {
+        skill: Some(ChatSkillRef::Installed {
+            id: "test-id".into(),
+            name: "test-skill".into(),
+        }),
+        font_families: vec!["Fixture Sans".into()],
+    };
+    let file = ChatAttachment {
+        name: "fixture.md".into(),
+        media_type: "text/markdown".into(),
+        data: b"fixture bytes".to_vec(),
+    };
+    let context = ResolvedChatContext::resolve(&context, |id, name| {
+        assert_eq!((id, name), ("test-id", "test-skill"));
+        Some("Actual synthetic skill instructions".into())
+    })
+    .unwrap()
+    .with_files(vec![file.clone()]);
+    let capture = Arc::new(RecordingProvider::default());
+    let provider = context.wrap_shared(capture.clone());
+    let _ = provider
+        .send_cancellable(
+            ChatRequest {
+                user_message: "Draft text only".into(),
+                system_prompt: "Existing contract".into(),
+                ..Default::default()
+            },
+            Arc::new(AtomicBool::new(false)),
+        )
+        .count();
+    let requests = capture.0.lock().unwrap();
+    let request = &requests[0];
+    assert_eq!(request.user_message, "Draft text only");
+    assert!(request.system_prompt.starts_with("Existing contract"));
+    assert!(request
+        .system_prompt
+        .contains("Actual synthetic skill instructions"));
+    assert!(request.system_prompt.contains(r#"["Fixture Sans"]"#));
+    assert_eq!(request.attachments, [file]);
+}
+
+#[test]
+fn web_catalog_names_resolve_body_without_installed_or_path_fallback() {
+    let entry = op_ai_skills::loader::get_skill_registry()
+        .first()
+        .expect("native skill corpus");
+    let context = ChatTurnContext {
+        skill: Some(ChatSkillRef::Bundled(entry.meta.name.clone())),
+        font_families: Vec::new(),
+    };
+    let resolved = ResolvedChatContext::resolve(&context, |_, _| {
+        panic!("built-in lookup must not read local files")
+    })
+    .unwrap();
+    let mut request = ChatRequest::default();
+    resolved.apply(&mut request);
+    assert!(request.system_prompt.contains(entry.content.trim()));
+    assert!(bundled_catalog()
+        .iter()
+        .any(|row| row.name == entry.meta.name));
+    let missing = ChatTurnContext {
+        skill: Some(ChatSkillRef::Bundled("../SKILL.md".into())),
+        ..Default::default()
+    };
+    assert!(ResolvedChatContext::resolve(&missing, |_, _| panic!(
+        "Web skill id must never be a path"
+    ))
+    .is_err());
+}
+
+#[test]
+fn remote_text_attachment_uses_actual_utf8_data_and_rejects_binary() {
+    let mut prompt = "Draft".to_string();
+    let file = ChatAttachment {
+        name: "fixture.md".into(),
+        media_type: "text/markdown".into(),
+        data: "# 字体\nTest".as_bytes().to_vec(),
+    };
+    assert!(crate::chat_attachment::append_text_file(&mut prompt, &file));
+    assert!(prompt.contains("# 字体\nTest"));
+    assert!(!crate::chat_attachment::append_text_file(
+        &mut prompt,
+        &ChatAttachment {
+            data: vec![0, 255],
+            ..file
+        }
+    ));
+}

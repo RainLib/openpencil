@@ -5,10 +5,12 @@ use op_editor_host_core::chat::ChatSession;
 use op_editor_host_core::design::DesignSession;
 use op_host_native::WidgetHostNative;
 use op_host_services::chat_intent::workspace_edit::{self, WorkspaceEditScope};
+use op_host_services::chat_turn_context::ResolvedChatContext;
 
 pub(super) fn launch_workspace_edit(
     host: &mut WidgetHostNative,
     user_text: &str,
+    context: &ResolvedChatContext,
     current_chat: &mut Option<ChatSession>,
     current_design: &mut Option<DesignSession>,
 ) -> bool {
@@ -24,6 +26,7 @@ pub(super) fn launch_workspace_edit(
                     user_text,
                     op_editor_core::LaunchRoute::Auto,
                     None,
+                    context,
                     current_chat,
                     current_design,
                 ) {

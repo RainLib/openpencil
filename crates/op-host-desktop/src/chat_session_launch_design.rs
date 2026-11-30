@@ -18,6 +18,7 @@ use op_host_services::chat_builtin_http::{
 };
 use op_host_services::chat_canvas_tools::{chat_tool_channel, ChatToolRequest};
 use op_host_services::chat_system_prompt::chat_history_from_transcript;
+use op_host_services::chat_turn_context::ResolvedChatContext;
 use op_host_services::design_agent_tools::{
     design_tool_defs, root_seed_prompt_is_continuation, root_seed_prompt_is_mobile,
 };
@@ -261,6 +262,7 @@ fn resolve_design_thinking(model: Option<&str>, chat_default: ThinkingMode) -> T
 pub(super) fn launch_design_loop_turn(
     host: &mut WidgetHostNative,
     user_text: String,
+    context: &ResolvedChatContext,
     current_chat: &mut Option<ChatSession>,
     current_design: &mut Option<DesignSession>,
 ) -> bool {
@@ -338,8 +340,10 @@ pub(super) fn launch_design_loop_turn(
         root_seed_mobile,
         root_seed_continuation,
     );
-    *current_chat =
-        Some(ChatSession::start_with_tools(provider, req, Some(tool_rx)).into_design_loop());
+    *current_chat = Some(
+        ChatSession::start_with_tools(context.wrap(provider), req, Some(tool_rx))
+            .into_design_loop(),
+    );
     // Signal one agent running so the chat header shows "1/1 designing…"
     // and the canvas indicator pump registers frame glows.
     host.editor_state_mut().chat.agents_running = (1, 1);

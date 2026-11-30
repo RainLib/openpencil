@@ -409,7 +409,7 @@ impl WidgetHost {
             let mut cx = PaintCx {
                 backend: &mut *backend,
             };
-            chat.paint_with_model_child(&mut cx, chat_rect, viewport_width);
+            chat.paint_with_model_child(&mut cx, chat_rect, viewport_width, viewport_height);
         }
 
         // Motion timeline, docked under the canvas region (native §7.9).

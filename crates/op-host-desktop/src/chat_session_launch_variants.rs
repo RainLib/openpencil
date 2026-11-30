@@ -16,6 +16,7 @@ use op_editor_core::LaunchRoute;
 use op_host_native::WidgetHostNative;
 use op_host_services::chat_builtin_http::ConfiguredBuiltinProvider;
 use op_host_services::chat_provider_llm::ChatProviderLlmClient;
+use op_host_services::chat_turn_context::ResolvedChatContext;
 use op_host_services::design_variants::{localize_variant_plans, VariantModelBackend};
 use op_orchestrator::variants::choose_variant_style_guides;
 use op_orchestrator::variants_run::VariantSchedule;
@@ -38,6 +39,7 @@ pub(super) fn launch_variants_turn(
     user_text: &str,
     route: LaunchRoute,
     composer_versions: bool,
+    context: &ResolvedChatContext,
     current_chat: &mut Option<ChatSession>,
     current_design: &mut Option<DesignSession>,
 ) -> bool {
@@ -71,7 +73,7 @@ pub(super) fn launch_variants_turn(
     let hosted_session_epoch = provider.hosted_session_epoch();
     // Resolve every explicit slot before any document preparation or
     // worker dispatch. A removed route must never run on the main model.
-    let Some(models) =
+    let Some(mut models) =
         resolve_version_models(host.editor_state(), choices, hosted_session_epoch, serial)
     else {
         return reject_turn(host, current_chat, current_design, serial);
@@ -80,8 +82,14 @@ pub(super) fn launch_variants_turn(
     crate::chat_session::finalize_design_session_if_needed(host, current_chat, "teardown-backstop");
     *current_chat = None;
     let provider_arc: Arc<dyn ChatProvider> = Arc::from(provider);
-    let llm =
-        ChatProviderLlmClient::new(provider_arc.clone()).with_model(selected_cli_model_id(host));
+    let context = context.clone().with_files(std::mem::take(
+        &mut host.editor_state_mut().chat.pending_attachments,
+    ));
+    for slot in models.iter_mut().flatten() {
+        slot.provider = context.wrap_shared(Arc::clone(&slot.provider));
+    }
+    let llm = ChatProviderLlmClient::new(context.wrap_shared(provider_arc.clone()))
+        .with_model(selected_cli_model_id(host));
     let (llm, schedule) = if serial {
         (
             llm.with_joined_calls(),
@@ -102,10 +110,6 @@ pub(super) fn launch_variants_turn(
     if !serial && !models.iter().any(Option::is_some) {
         stash_design_request_for_retry(host, &request);
     }
-    // Reference screenshots feed one design's skeleton extraction; a
-    // variants run has no single skeleton to feed, so the staged
-    // attachments are consumed here rather than leaking into the next send.
-    host.editor_state_mut().chat.pending_attachments.clear();
 
     let locale = host.editor_state().editor_ui.locale;
     let mut plans = choose_variant_style_guides(

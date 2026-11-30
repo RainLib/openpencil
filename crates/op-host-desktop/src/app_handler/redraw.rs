@@ -171,7 +171,7 @@ impl DesktopApp {
             self.redraw_dirty = true;
         }
         self.pump_bundled_comments();
-        if crate::chat_attachment::drain_attachment_pick(&mut self.host) {
+        if crate::chat_attachment::drain_attachment_pick(self) {
             self.redraw_dirty = true;
         }
         self.drain_fullscreen_toggle(event_loop);

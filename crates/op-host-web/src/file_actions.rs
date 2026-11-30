@@ -420,6 +420,7 @@ fn ingest_html_project(
 /// duplicated rather than shared — the desktop crate doesn't compile
 /// for wasm32).
 pub fn preserve_app_preferences(previous: &EditorState, next: &mut EditorState) {
+    next.editor_ui.chat_mention_sources = previous.editor_ui.chat_mention_sources.clone();
     let previous_selected_model = previous.chat.selected_model_entry().cloned();
     next.editor_ui.theme_mode = previous.editor_ui.theme_mode;
     next.editor_ui.entry_surface = previous.editor_ui.entry_surface;
@@ -475,16 +476,7 @@ pub fn file_stem(name: &str) -> &str {
 /// Best-effort MIME type for a chat attachment picked in the browser.
 /// Mirrors the desktop attachment helper's extension table.
 pub fn attachment_media_type_for_name(name: &str) -> String {
-    let lower = name.to_ascii_lowercase();
-    match lower.rsplit('.').next() {
-        Some("png") => "image/png",
-        Some("jpg") | Some("jpeg") => "image/jpeg",
-        Some("gif") => "image/gif",
-        Some("webp") => "image/webp",
-        Some("svg") => "image/svg+xml",
-        _ => "application/octet-stream",
-    }
-    .to_string()
+    op_editor_core::chat::ChatAttachment::media_type_for_name(name).to_owned()
 }
 
 /// Browser `File.name` is already pathless in normal cases, but keep

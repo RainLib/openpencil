@@ -1,0 +1,140 @@
+//! A compact, separate row for the next turn's skill and font references.
+
+use super::ai_chat_panel_controls::{attachment_chip_rects, draw_label, ATTACHMENT_ROW_HEIGHT};
+use super::icons::{draw_icon, Icon};
+use super::{AIChatHit, AIChatPlaceholder, PaintCx};
+use crate::{Point2D, Rect};
+
+impl AIChatPlaceholder<'_> {
+    /// Total height of the optional file and skill/font strips.
+    pub(crate) fn attachment_row_h(&self) -> f32 {
+        self.mention_row_h()
+            + if self.state.pending_attachments.is_empty() {
+                0.0
+            } else {
+                ATTACHMENT_ROW_HEIGHT
+            }
+    }
+
+    pub(super) fn mention_row_bounds(&self, rect: Rect) -> Option<Rect> {
+        let h = self.mention_row_h();
+        if h == 0.0 || (self.is_minimized_panel() && !self.composer_only) {
+            return None;
+        }
+        if self.floating_draft() {
+            return Some(Rect::xywh(
+                rect.origin.x + 11.0,
+                rect.origin.y + 5.0,
+                rect.size.x - 22.0,
+                h,
+            ));
+        }
+        let rows = self.input_rows_rect(rect);
+        let input = self.input_text_rect(rect);
+        Some(Rect::xywh(
+            rows.origin.x,
+            input.origin.y + input.size.y + self.attachment_row_h() - h,
+            rows.size.x,
+            h,
+        ))
+    }
+
+    pub(super) fn attachment_chip_targets(
+        &self,
+        rect: Rect,
+    ) -> impl Iterator<Item = (Rect, AIChatHit, String)> + '_ {
+        let rows = self.input_rows_rect(rect);
+        let input = self.input_text_rect(rect);
+        let row = Rect::xywh(
+            rows.origin.x,
+            input.origin.y + input.size.y,
+            rows.size.x,
+            ATTACHMENT_ROW_HEIGHT,
+        );
+        let count = if self.is_minimized_panel() && !self.composer_only {
+            0
+        } else {
+            self.state.pending_attachments.len()
+        };
+        attachment_chip_rects(row, count, self.editor_column)
+            .into_iter()
+            .zip(&self.state.pending_attachments)
+            .enumerate()
+            .map(|(index, (rect, att))| {
+                (rect, AIChatHit::RemoveAttachment(index), att.name.clone())
+            })
+    }
+
+    pub(super) fn mention_row_h(&self) -> f32 {
+        let context = &self.state.draft_context;
+        if context.skill.is_some() || !context.font_families.is_empty() {
+            ATTACHMENT_ROW_HEIGHT
+        } else {
+            0.0
+        }
+    }
+
+    pub(super) fn mention_chips(
+        &self,
+        row: Rect,
+    ) -> impl Iterator<Item = (Rect, AIChatHit, String)> + '_ {
+        let context = &self.state.draft_context;
+        let names = context
+            .skill
+            .iter()
+            .map(|skill| (AIChatHit::RemoveMentionSkill, format!("/{}", skill.name())))
+            .chain(
+                context
+                    .font_families
+                    .iter()
+                    .enumerate()
+                    .map(|(index, name)| (AIChatHit::RemoveMentionFont(index), name.clone())),
+            );
+        let count = usize::from(context.skill.is_some()) + context.font_families.len();
+        let gap = 5.0;
+        let width = ((row.size.x - gap * count.saturating_sub(1) as f32) / count.max(1) as f32)
+            .clamp(0.0, 128.0);
+        (0..count)
+            .map(move |i| {
+                Rect::xywh(
+                    row.origin.x + i as f32 * (width + gap),
+                    row.origin.y + 3.0,
+                    width,
+                    22.0,
+                )
+            })
+            .zip(names)
+            .map(|(rect, (hit, name))| (rect, hit, name))
+    }
+
+    pub(super) fn paint_mention_chips(&self, cx: &mut PaintCx<'_>, row: Rect) {
+        let theme = &self.theme;
+        for (rect, _, name) in self.mention_chips(row) {
+            cx.backend.fill_round_rect(rect, 6.0, theme.muted);
+            cx.backend.stroke_round_rect(rect, 6.0, theme.border, 1.0);
+            let cy = rect.origin.y + rect.size.y * 0.5;
+            let name = super::ai_chat_panel_footer::fit_footer_label(
+                cx.backend,
+                &name,
+                11.0,
+                (rect.size.x - 26.0).max(0.0),
+            );
+            draw_label(
+                cx,
+                &name,
+                11.0,
+                theme.foreground,
+                rect.origin.x + 7.0,
+                cy + 4.0,
+            );
+            draw_icon(
+                cx.backend,
+                Icon::Close,
+                Point2D::new(rect.origin.x + rect.size.x - 16.0, cy - 6.0),
+                12.0,
+                theme.muted_foreground,
+                1.4,
+            );
+        }
+    }
+}

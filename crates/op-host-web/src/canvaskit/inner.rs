@@ -367,11 +367,7 @@ pub(super) fn dispatch_a11y_dom_event(
         crate::web_shader_effect_image::drain(inner);
         return;
     }
-    if daemon_bound
-        && handled
-        && !is_focus
-        && op_editor_ui::accessibility_regions::composer_context_a11y::owns_id(node_id.0)
-    {
+    if daemon_bound && handled && !is_focus && b.host.editor_state().chat.pending_attachment_pick {
         drop(b);
         crate::dom_io::drain_pending_attachment_pick(inner);
         return;

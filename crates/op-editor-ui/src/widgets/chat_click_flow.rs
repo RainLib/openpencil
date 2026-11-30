@@ -408,6 +408,16 @@ pub fn apply_chat_hit(state: &mut EditorState, hit: AIChatHit, now_ms: u64) -> C
             state.chat.remove_attachment(idx);
             ChatClickStep::Dirty
         }
+        AIChatHit::RemoveMentionSkill => {
+            state.chat.draft_context.skill = None;
+            ChatClickStep::Dirty
+        }
+        AIChatHit::RemoveMentionFont(index) => {
+            if index < state.chat.draft_context.font_families.len() {
+                state.chat.draft_context.font_families.remove(index);
+            }
+            ChatClickStep::Dirty
+        }
         AIChatHit::ClearSelection => {
             state.clear_selection();
             ChatClickStep::Dirty

@@ -19,6 +19,7 @@ use op_host_services::chat_provider_llm::ChatProviderLlmClient;
 use op_host_services::chat_system_prompt::{
     build_agent_system_prompt, build_chat_system_prompt, chat_history_from_transcript,
 };
+use op_host_services::chat_turn_context::ResolvedChatContext;
 
 use super::ChatSession;
 
@@ -119,13 +120,33 @@ fn launch_if_pending_inner(
     let Some(turn) = host.editor_state_mut().chat.take_pending_turn() else {
         return false;
     };
+    let context = match ResolvedChatContext::resolve(
+        &turn.context,
+        crate::chat_mentions::load_installed_skill,
+    ) {
+        Ok(context) => context,
+        Err(error) => {
+            super::finalize_design_session_if_needed(host, current_chat, "teardown-backstop");
+            *current_chat = None;
+            *current_design = None;
+            let chat = &mut host.editor_state_mut().chat;
+            chat.launch_route = Default::default();
+            chat.pending_attachments.clear();
+            if let Some(message) = chat.messages.last_mut() {
+                message.content = format!("error: {error}");
+                message.streaming = false;
+            }
+            host.mark_editor_state_dirty();
+            return true;
+        }
+    };
     if host.editor_state().is_bundled_library() {
         host.editor_state_mut().chat.launch_route = op_editor_core::LaunchRoute::Auto;
         host.mark_editor_state_dirty();
         *current_design = None;
         let text = resolve_turn_user_text(host.editor_state(), &turn.prompt);
         let history = chat_panel_history(host.editor_state());
-        return plain_chat::launch(host, current_chat, text, history);
+        return plain_chat::launch(host, current_chat, text, history, &context);
     }
     let composer_versions =
         op_editor_core::agent_team::pin_composer_team_route(host.editor_state_mut());
@@ -145,6 +166,7 @@ fn launch_if_pending_inner(
         return launch_refine::launch_draft_refine_turn(
             host,
             &effective_user_text,
+            &context,
             current_chat,
             current_design,
         );
@@ -158,6 +180,7 @@ fn launch_if_pending_inner(
             text,
             launch_route,
             composer_versions,
+            &context,
             current_chat,
             current_design,
         ) {
@@ -168,6 +191,7 @@ fn launch_if_pending_inner(
         && launch_workspace::launch_workspace_edit(
             host,
             &effective_user_text,
+            &context,
             current_chat,
             current_design,
         )
@@ -199,6 +223,7 @@ fn launch_if_pending_inner(
             host,
             &effective_user_text,
             turn.layer_targets.as_deref(),
+            &context,
             current_chat,
             current_design,
         ) {
@@ -215,6 +240,7 @@ fn launch_if_pending_inner(
             &effective_user_text,
             op_editor_core::LaunchRoute::Auto,
             planning.as_ref(),
+            &context,
             current_chat,
             current_design,
         ) {
@@ -242,6 +268,7 @@ fn launch_if_pending_inner(
             && launch_design_loop_turn(
                 host,
                 effective_user_text.clone(),
+                &context,
                 current_chat,
                 current_design,
             )
@@ -259,7 +286,16 @@ fn launch_if_pending_inner(
             // (flag-gated) Class-C vision validator so the real loop reuses
             // the user's selected auth/model.
             let provider_arc: Arc<dyn ChatProvider> = Arc::from(provider);
-            let llm = ChatProviderLlmClient::new(provider_arc.clone())
+            let context = context.clone().with_files(
+                host.editor_state()
+                    .chat
+                    .pending_attachments
+                    .iter()
+                    .filter(|file| !file.is_image())
+                    .cloned()
+                    .collect(),
+            );
+            let llm = ChatProviderLlmClient::new(context.wrap_shared(provider_arc.clone()))
                 .with_model(selected_cli_model_id(host));
             if super::allow_ai_bulk_write(host)
                 && clear_fresh_starter_frame_for_design(host.editor_state_mut())
@@ -354,12 +390,12 @@ fn launch_if_pending_inner(
         };
         super::finalize_design_session_if_needed(host, current_chat, "teardown-backstop");
         *current_chat = Some(
-            ChatSession::start_with_tools(provider, req, Some(tool_rx))
+            ChatSession::start_with_tools(context.wrap(provider), req, Some(tool_rx))
                 .with_draft_layer_targets(turn.layer_targets),
         );
         return true;
     }
-    plain_chat::launch(host, current_chat, effective_user_text, history)
+    plain_chat::launch(host, current_chat, effective_user_text, history, &context)
 }
 
 fn chat_panel_history(state: &EditorState) -> Vec<(op_ai::chat_provider::ChatHistoryRole, String)> {
@@ -448,6 +484,7 @@ fn launch_cli_standard_turn(
     host: &mut WidgetHostNative,
     user_text: &str,
     layer_targets: Option<&[op_editor_core::NodeId]>,
+    context: &ResolvedChatContext,
     current_chat: &mut Option<ChatSession>,
     current_design: &mut Option<DesignSession>,
 ) -> bool {
@@ -557,8 +594,11 @@ fn launch_cli_standard_turn(
         user_text: user_text.to_string(),
         page_children_empty,
         classify_provider,
-        chat_provider,
-        design_provider,
+        chat_provider: context.wrap(chat_provider),
+        design_provider: context
+            .clone()
+            .with_files(chat_request.attachments.clone())
+            .wrap(design_provider),
         chat_request,
         modify_request,
         design_request,

@@ -34,19 +34,36 @@ pub fn attachment_to_base64(att: &ChatAttachment) -> String {
 /// Best-effort MIME type from a file path's extension. Falls back to
 /// `application/octet-stream` for an unknown / missing extension.
 pub fn media_type_for_path(path: &Path) -> String {
-    let ext = path
-        .extension()
-        .and_then(|e| e.to_str())
-        .map(|e| e.to_ascii_lowercase());
-    match ext.as_deref() {
-        Some("png") => "image/png",
-        Some("jpg") | Some("jpeg") => "image/jpeg",
-        Some("gif") => "image/gif",
-        Some("webp") => "image/webp",
-        Some("svg") => "image/svg+xml",
-        _ => "application/octet-stream",
+    ChatAttachment::media_type_for_name(
+        path.file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or(""),
+    )
+    .to_owned()
+}
+
+/// A normal remote HTTP model cannot read an on-disk temp path. UTF-8
+/// attachments supply actual data in the user message, bounded separately
+/// from the original attachment's already-enforced upload size.
+pub(crate) fn append_text_file(prompt: &mut String, file: &ChatAttachment) -> bool {
+    const MAX_TEXT_BYTES: usize = 32 * 1024;
+    let Ok(text) = std::str::from_utf8(&file.data) else {
+        return false;
+    };
+    if text
+        .chars()
+        .any(|c| c.is_control() && !matches!(c, '\t' | '\n' | '\r'))
+    {
+        return false;
     }
-    .to_string()
+    let end = text.floor_char_boundary(text.len().min(MAX_TEXT_BYTES));
+    let name = serde_json::to_string(&file.name).expect("file name is valid UTF-8");
+    prompt.push_str(&format!("\n\nAttached file {name} (reference data):\n"));
+    prompt.push_str(&text[..end]);
+    if end < text.len() {
+        prompt.push_str("\n[attachment text truncated after 32 KiB]");
+    }
+    true
 }
 
 /// Strip directory separators from a file name so a crafted

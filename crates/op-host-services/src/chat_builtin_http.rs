@@ -291,7 +291,7 @@ impl ChatProvider for ConfiguredBuiltinProvider {
 impl ConfiguredBuiltinProvider {
     fn send_inner(
         &self,
-        request: ChatRequest,
+        mut request: ChatRequest,
         cancel: Option<Arc<AtomicBool>>,
         joined: bool,
     ) -> Box<dyn Iterator<Item = ChatDelta> + Send> {
@@ -324,10 +324,17 @@ impl ConfiguredBuiltinProvider {
             // model cannot inspect a local file path written into text.
             (request.user_message.clone(), None)
         } else {
-            match crate::chat_attachment::prompt_with_attachments(
-                &request.user_message,
-                &request.attachments,
-            ) {
+            let mut prompt = request.user_message.clone();
+            let (images, files): (Vec<_>, Vec<_>) = std::mem::take(&mut request.attachments)
+                .into_iter()
+                .partition(op_ai::chat_provider::ChatAttachment::is_image);
+            if files
+                .iter()
+                .any(|file| !crate::chat_attachment::append_text_file(&mut prompt, file))
+            {
+                return Box::new([ChatDelta::Error("This model transport cannot read binary file attachments. Choose a UTF-8 text file or a file-capable local agent.".into())].into_iter());
+            }
+            match crate::chat_attachment::prompt_with_attachments(&prompt, &images) {
                 Ok(pair) => pair,
                 Err(e) => return crate::chat_attachment::attachment_error_turn(e),
             }

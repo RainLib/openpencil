@@ -45,6 +45,7 @@ pub(super) fn attach_before_repaint(
 pub(super) fn enable_standard_controls(host: &mut WidgetHost) {
     let ui = &mut host.editor_state_mut().editor_ui;
     ui.font_import_supported = true;
+    ui.chat_mention_sources.attach_file = true;
     ui.link_project_assets_supported = true;
     ui.shader_image_file_picker_supported = cfg!(target_arch = "wasm32");
     ui.style_import_file_picker_supported = true;
@@ -118,6 +119,7 @@ pub(super) async fn start(
     // Populate the chat model picker from the daemon's `/api/ai/models`
     // catalog (best-effort; async, repaints when the response lands).
     crate::web_chat::fetch_models(inner);
+    crate::web_model_catalog::fetch_skills(inner);
     // Pull the brand-logo catalog (omitted from the wasm bundle) from the daemon
     // in the background so the icon picker / figma can resolve simple-icons.
     crate::iconify_web::fetch_brand_catalog(inner);

@@ -27,8 +27,8 @@ pub struct EditorUiState {
     pub property_panel_disclosure_hovered: bool,
     /// Whether this session's Chat-tab width bump has run (`CHAT_TAB_MIN_WIDTH`).
     pub chat_tab_width_bumped: bool,
-    /// Transient host ownership of chat; hides the internal Agent tab.
-    pub host_owns_chat: bool,
+    pub host_owns_chat: bool, // Hides the internal Agent tab.
+    pub chat_mention_sources: crate::chat::composer_mentions::ChatMentionSources,
     /// Responsive layout: live size class, touch density (≥44pt targets,
     /// bottom dock, sheets), and the single open mobile sheet.
     pub size_class: crate::size_class::EditorSizeClass,

@@ -268,6 +268,36 @@ pub fn parse_skill_frontmatter(raw: &str) -> Option<(SkillMeta, String)> {
     ))
 }
 
+/// Catalog metadata for installed Agent Skills. Their `SKILL.md` schema
+/// does not require OpenPencil's internal `phase` key.
+pub fn parse_agent_skill_metadata(raw: &str) -> Option<(String, String)> {
+    let (fm, _) = split_frontmatter(raw)?;
+    let mut name = None;
+    let mut description = String::new();
+    for entry in entries(&fm).into_iter().filter(|e| e.indent == 0) {
+        match entry.key.as_str() {
+            "name" => name = Some(unquote(&entry.value)),
+            "description" => description = unquote(&entry.value),
+            _ => {}
+        }
+    }
+    let name = name?;
+    if name.is_empty()
+        || name.len() > 120
+        || !name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+    {
+        return None;
+    }
+    Some((name, description))
+}
+
+pub fn agent_skill_body(raw: &str) -> Option<String> {
+    let (_, body) = split_frontmatter(raw)?;
+    (!body.is_empty()).then_some(body)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

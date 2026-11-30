@@ -476,14 +476,18 @@ pub(crate) fn prepare_turn(state: &mut EditorState) -> Option<PreparedTurn> {
         .as_ref()
         .and_then(|pages| pages.get(state.ui.active_page_index))
         .map(|page| page.id.as_str());
+    let bundled_skill = match turn.context.skill.as_ref() {
+        Some(op_editor_core::chat::composer_mentions::ChatSkillRef::Bundled(name)) => Some(name),
+        _ => None,
+    };
     let mut body = serde_json::json!({
         "provider": provider,
         "builtinProviderId": builtin_provider_id,
         "model": model,
         "credential": credential,
-        // Standard turns route through the daemon classifier + design
-        // orchestrator; skills are resolved daemon-side per route.
-        "skills": [],
+        // The daemon resolves only its own catalog ids, never local paths.
+        "skills": bundled_skill.into_iter().collect::<Vec<_>>(),
+        "fontFamilies": turn.context.font_families,
         "user": user_text,
         "max_output_tokens": 4096u32,
         "thinking": thinking,

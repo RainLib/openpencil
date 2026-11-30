@@ -41,6 +41,17 @@ pub(super) fn serve_ai_route<S: Read + Write>(
     ctx: &ConnCtx<'_>,
     cors_origin: Option<&str>,
 ) -> Result<Option<bool>> {
+    if req.method == "GET" && req.path == "/api/ai/skills" {
+        let body = serde_json::to_string(crate::chat_turn_context::bundled_catalog().as_ref())
+            .expect("skill metadata is strings");
+        crate::mcp_serve::write_mcp_http_response_with_origin(
+            stream,
+            "200 OK",
+            &body,
+            cors_origin,
+        )?;
+        return Ok(Some(false));
+    }
     if req.method == "GET" && req.path == "/api/ai/hosted/models" {
         let body = if ctx.mode.is_online() {
             r#"{"status":"unavailable","revision":0,"routes":[]}"#.to_string()

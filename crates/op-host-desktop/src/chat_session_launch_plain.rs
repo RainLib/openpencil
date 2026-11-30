@@ -5,6 +5,7 @@ use op_ai::chat_provider::{ChatHistoryRole, ChatProvider, ChatRequest};
 use op_editor_core::EditorState;
 use op_host_native::WidgetHostNative;
 use op_host_services::chat_system_prompt::build_chat_system_prompt;
+use op_host_services::chat_turn_context::ResolvedChatContext;
 
 use super::super::{finalize_design_session_if_needed, ChatSession};
 use super::providers::{chat_provider_for_selected_model, selected_provider_label};
@@ -15,12 +16,14 @@ pub(super) fn launch(
     current_chat: &mut Option<ChatSession>,
     effective_user_text: String,
     history: Vec<(ChatHistoryRole, String)>,
+    context: &ResolvedChatContext,
 ) -> bool {
     launch_with_provider(
         host,
         current_chat,
         effective_user_text,
         history,
+        context,
         chat_provider_for_selected_model,
     )
 }
@@ -30,6 +33,7 @@ fn launch_with_provider(
     current_chat: &mut Option<ChatSession>,
     effective_user_text: String,
     history: Vec<(ChatHistoryRole, String)>,
+    context: &ResolvedChatContext,
     provider_for_model: impl FnOnce(&WidgetHostNative) -> Option<Box<dyn ChatProvider>>,
 ) -> bool {
     let read_only = host.editor_state().is_bundled_library();
@@ -98,7 +102,7 @@ fn launch_with_provider(
         model,
     };
     finalize_design_session_if_needed(host, current_chat, "teardown-backstop");
-    *current_chat = Some(ChatSession::start(provider, req));
+    *current_chat = Some(ChatSession::start(context.wrap(provider), req));
     true
 }
 
@@ -151,6 +155,7 @@ mod tests {
             &mut current,
             "Question".into(),
             vec![],
+            &Default::default(),
             |_| {
                 panic!("a stale queued send must not resolve a fallback transport");
             }
@@ -167,6 +172,7 @@ mod tests {
             &mut current,
             "What is in the field log?".into(),
             vec![],
+            &Default::default(),
             |_| Some(Box::new(CapturingProvider(tx))),
         ));
         let request = rx

@@ -26,6 +26,7 @@ impl Default for EditorUiState {
             property_panel_disclosure_hovered: false,
             chat_tab_width_bumped: false,
             host_owns_chat: false,
+            chat_mention_sources: Default::default(),
             size_class: crate::size_class::EditorSizeClass::Expanded,
             touch: false,
             keyboard_occlusion: 0.0,

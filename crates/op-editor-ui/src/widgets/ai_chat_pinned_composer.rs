@@ -58,15 +58,16 @@ impl AIChatPlaceholder<'_> {
 
     pub(super) fn composer_context_trigger(&self, dock: Rect) -> Option<Rect> {
         footer(self, dock).map(|row| row.add).or_else(|| {
-            self.floating_draft()
-                .then(|| super::editor_composer_card::context_trigger(dock))
+            self.floating_draft().then(|| {
+                super::editor_composer_card::context_trigger(self.floating_text_card(dock))
+            })
         })
     }
 
     pub(super) fn composer_model_trigger(&self, dock: Rect) -> Option<Rect> {
         footer(self, dock).map(|row| row.model).or_else(|| {
             self.floating_draft()
-                .then(|| super::editor_composer_card::model_trigger(dock))
+                .then(|| super::editor_composer_card::model_trigger(self.floating_text_card(dock)))
         })
     }
 

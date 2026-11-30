@@ -476,6 +476,7 @@ impl A11yDomMirror {
         ) || Self::node_id_for_target(el.as_ref()).is_some_and(|id| {
             (model::owns_id(id.0) && !model::sequential_focus(id.0))
                 || (context::owns_id(id.0) && node.role() == Role::Menu)
+                || op_editor_ui::accessibility_regions::is_chat_mention_suggestion(id.0)
         }) {
             let _ = el.set_attribute("tabindex", "-1");
         }

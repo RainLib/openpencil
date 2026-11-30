@@ -22,6 +22,12 @@ impl DesktopApp {
         if self.host.linked_library_locate_owns_input() {
             return;
         }
+        if self.host.chat_input_owns_keyboard_pub()
+            && self.host.editor_state().chat.input.composition().is_some()
+            && matches!(logical_key, Key::Named(NamedKey::Enter | NamedKey::Escape))
+        {
+            return; // The IME commits or cancels its candidate, not the editor.
+        }
         let transaction = self.collab_runtime.begin_local_edit(&mut self.host);
         let changed = self.host.apply_ime_commit(text);
         if transaction {
@@ -74,7 +80,6 @@ impl DesktopApp {
         if repeat
             && !self.shift_modifier
             && matches!(logical_key, Key::Named(NamedKey::Enter))
-            && self.host.editor_state().editor_ui.chat_composer_only()
             && self.host.chat_input_owns_keyboard_pub()
         {
             return;
@@ -115,7 +120,7 @@ impl DesktopApp {
         if transaction {
             self.collab_runtime.finish_local_edit(&mut self.host);
         }
-        if crate::chat_attachment::drain_attachment_pick(&mut self.host) {
+        if crate::chat_attachment::drain_attachment_pick(self) {
             self.request_redraw(true);
         }
         if file_action_overlay {
