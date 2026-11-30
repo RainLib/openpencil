@@ -6,6 +6,9 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "editorRail.browser" => "ब्राउज़र",
+        "editorRail.browserSidebar" => "ब्राउज़र का साइडबार",
+        "editorRail.openBrowserSidebar" => "साइडबार में खोलें",
         "effects.addInnerShadow" => "आंतरिक छाया",
         "effects.offset" => "ऑफ़सेट",
         "settings.system.snapToPixelGrid" => "पिक्सेल ग्रिड पर स्नैप करें",

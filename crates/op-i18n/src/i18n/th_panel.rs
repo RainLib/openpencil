@@ -6,6 +6,9 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "editorRail.browser" => "เบราว์เซอร์",
+        "editorRail.browserSidebar" => "แถบด้านข้างของเบราว์เซอร์",
+        "editorRail.openBrowserSidebar" => "เปิดในแถบด้านข้าง",
         "effects.addInnerShadow" => "เงาด้านใน",
         "effects.offset" => "ออฟเซต",
         "settings.system.snapToPixelGrid" => "จัดชิดเส้นตารางพิกเซล",

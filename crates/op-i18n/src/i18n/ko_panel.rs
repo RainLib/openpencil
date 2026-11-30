@@ -6,6 +6,9 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "editorRail.browser" => "브라우저",
+        "editorRail.browserSidebar" => "브라우저 사이드바",
+        "editorRail.openBrowserSidebar" => "사이드바에서 열기",
         "effects.addInnerShadow" => "내부 그림자",
         "effects.offset" => "오프셋",
         "settings.system.snapToPixelGrid" => "픽셀 격자에 맞추기",
