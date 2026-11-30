@@ -158,7 +158,7 @@ impl Session {
             return Ok(());
         }
         self.unmount(false);
-        let panel = PresentationView::new(mtm, self.panel_frame(split));
+        let panel = PresentationView::new(mtm, self.panel_frame(split), mode);
         if mode == Mode::Sidebar {
             panel.set_corner_radius(20.0);
         }

@@ -133,6 +133,14 @@ declare_class!(
             self.open_recent_page(sender);
         }
 
+        #[method(clearBrowserRecent:)]
+        fn clear_recent(&self, _sender: Option<&AnyObject>) {
+            self.ivars().recent.borrow_mut().clear();
+            if let Some(web) = self.ivars().web.load() {
+                self.sync_surface(&web);
+            }
+        }
+
         #[method(goBack:)]
         fn back(&self, _sender: Option<&AnyObject>) {
             self.navigate(History::Back);

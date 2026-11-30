@@ -70,12 +70,15 @@ impl ToolbarLayout {
         let import_w = if show_import_label { 78.0 } else { trailing };
         let import = Span::new(screenshot.x - 4.0 - 4.0 * spacing - import_w, import_w);
 
-        let address_x = if navigation.is_some() {
+        let address_left = if navigation.is_some() {
             128.0 + 4.0 * spacing
         } else {
             40.0
         };
-        let address_w = (import.x - 6.0 - 8.0 * spacing - address_x).max(0.0);
+        let address_right = (import.x - 6.0 - 8.0 * spacing).max(address_left);
+        let address_w = (address_right - address_left).min(width * 0.4).min(504.0);
+        let address_x = ((width - address_w) / 2.0)
+            .clamp(address_left, (address_right - address_w).max(address_left));
         let address = Span::new(address_x, address_w);
         let history = Span::new(2.0, trailing);
         let device_w = trailing;
@@ -165,5 +168,12 @@ mod tests {
         assert_eq!(layout.divider.x, 373.0);
         assert_eq!(layout.expand.x, 384.0);
         assert_eq!(layout.close.x, 448.0);
+    }
+
+    #[test]
+    fn expanded_browser_centers_a_bounded_address_pill() {
+        let layout = ToolbarLayout::new(1264.0);
+        assert_eq!(layout.address, Span::new(380.0, 504.0));
+        assert_eq!(ToolbarLayout::new(1504.0).address, Span::new(500.0, 504.0));
     }
 }

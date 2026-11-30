@@ -3,7 +3,7 @@
 use std::cell::Cell;
 
 use objc2::{rc::Retained, sel};
-use objc2_app_kit::{NSControl, NSTextField, NSView, NSWindowOrderingMode};
+use objc2_app_kit::{NSControl, NSTextField, NSView};
 use objc2_foundation::{MainThreadMarker, NSRect, NSString};
 
 use super::{
@@ -11,7 +11,7 @@ use super::{
     browser_notice::Notice,
     chrome_button::{ChromeButton, Treatment},
     chrome_icons::Icon,
-    chrome_widgets::{dark, PaintView, LINE, PAGE, PILL, STRIP},
+    chrome_widgets::{dark, PaintView, LINE, PILL, STRIP},
     feedback_surface::Feedback,
     rect,
     start_surface::StartSurface,
@@ -20,7 +20,6 @@ use super::{
 };
 
 pub(super) struct SidebarToolbar {
-    backdrop: Retained<PaintView>,
     strip: Retained<PaintView>,
     pill: Retained<PaintView>,
     divider: Retained<PaintView>,
@@ -47,7 +46,6 @@ impl SidebarToolbar {
     pub(super) fn new(mtm: MainThreadMarker) -> Self {
         let plain = |icon, label| ChromeButton::new(mtm, Some(icon), "", label, Treatment::Plain);
         Self {
-            backdrop: PaintView::new(mtm, PAGE, 0.0),
             strip: PaintView::new(mtm, STRIP, 0.0),
             pill: PaintView::new(mtm, PILL, 14.0),
             divider: PaintView::new(mtm, LINE, 0.0),
@@ -84,15 +82,10 @@ impl SidebarToolbar {
     }
 
     pub(super) fn attach(&self, panel: &NSView, address: &NSTextField, target: &Delegate) {
-        // SAFETY: chrome and start are siblings of, and never replace, the
-        // existing WebView. The backdrop is below WebKit in the view stack.
+        // SAFETY: chrome and start are siblings of the WebView. The panel
+        // itself paints the backdrop so no opaque sibling can cover WebKit.
         unsafe {
             dark(&self.strip);
-            panel.addSubview_positioned_relativeTo(
-                &self.backdrop,
-                NSWindowOrderingMode::NSWindowBelow,
-                None,
-            );
             panel.addSubview(&self.start.scroll);
             panel.addSubview(&self.feedback.view);
             panel.addSubview(&self.notice.view);
@@ -143,7 +136,6 @@ impl SidebarToolbar {
         // SAFETY: the layout describes disjoint local rectangles. The two
         // accessory buttons are children of the pill, not the text field.
         unsafe {
-            self.backdrop.setFrame(space);
             self.strip.setFrame(rect(0.0, top, width, HEIGHT));
             self.pick.setFrame(frame(layout.pick));
             for (i, button) in [&self.back, &self.forward, &self.reload]

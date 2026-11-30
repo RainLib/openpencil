@@ -10,6 +10,7 @@ pub(super) enum Icon {
     Pick,
     Back,
     Forward,
+    ChevronRight,
     Reload,
     History,
     Desktop,
@@ -83,6 +84,7 @@ impl Icon {
                     line(&[(2.7, 8.0), (13.5, 8.0), (8.0, 13.4)]);
                     line(&[(13.5, 8.0), (8.0, 2.6)]);
                 }
+                Self::ChevronRight => line(&[(6.0, 3.0), (11.0, 8.0), (6.0, 13.0)]),
                 Self::Reload => {
                     path.appendBezierPathWithArcWithCenter_radius_startAngle_endAngle(
                         p(8.0, 8.0),

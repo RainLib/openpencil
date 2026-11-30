@@ -61,7 +61,7 @@ declare_class!(
         type Mutability = mutability::MainThreadOnly;
         const NAME: &'static str = "OpenPencilBrowserPresentationView";
     }
-    impl DeclaredClass for PresentationView { type Ivars = (); }
+    impl DeclaredClass for PresentationView { type Ivars = Mode; }
     unsafe impl NSObjectProtocol for PresentationView {}
 
     unsafe impl PresentationView {
@@ -72,7 +72,12 @@ declare_class!(
         fn draw_rect(&self, dirty: NSRect) {
             // SAFETY: AppKit supplies this view's drawing context for drawRect.
             unsafe {
-                NSColor::controlBackgroundColor().setFill();
+                let background = if *self.ivars() == Mode::Sidebar {
+                    chrome_widgets::color(chrome_widgets::PAGE)
+                } else {
+                    NSColor::controlBackgroundColor()
+                };
+                background.setFill();
                 NSRectFill(dirty);
             }
         }
@@ -80,8 +85,8 @@ declare_class!(
 );
 
 impl PresentationView {
-    pub(super) fn new(mtm: MainThreadMarker, frame: NSRect) -> Retained<Self> {
-        let view = mtm.alloc::<Self>().set_ivars(());
+    pub(super) fn new(mtm: MainThreadMarker, frame: NSRect, mode: Mode) -> Retained<Self> {
+        let view = mtm.alloc::<Self>().set_ivars(mode);
         // SAFETY: initialize the allocated NSView subclass on the main thread.
         unsafe {
             let view: Retained<Self> = msg_send_id![super(view), initWithFrame: frame];

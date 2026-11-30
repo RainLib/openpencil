@@ -11,7 +11,7 @@ use objc2_foundation::{MainThreadMarker, NSObject, NSObjectProtocol, NSRect, NSS
 use super::{chrome_icons::Icon, rect};
 
 pub(super) const STRIP: u32 = 0x27272a;
-pub(super) const PAGE: u32 = 0x202123;
+pub(super) const PAGE: u32 = 0x262629;
 pub(super) const PILL: u32 = 0x3f3f42;
 pub(super) const LINE: u32 = 0x565659;
 pub(super) const TEXT: u32 = 0xe2e2e5;

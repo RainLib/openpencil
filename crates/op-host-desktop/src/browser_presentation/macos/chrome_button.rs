@@ -15,7 +15,7 @@ use objc2_foundation::{
 
 use super::{
     chrome_icons::Icon,
-    chrome_widgets::{centered_icon, color, shape, MUTED, PAGE, STRIP, TEXT},
+    chrome_widgets::{centered_icon, color, shape, MUTED, PAGE, STRIP},
     rect,
 };
 
@@ -24,7 +24,7 @@ pub(super) enum Treatment {
     Plain,
     Device,
     Import,
-    Primary,
+    Outline,
     Row,
 }
 
@@ -161,10 +161,9 @@ impl ChromeButton {
             let pressed = enabled && self.isHighlighted();
             let hovered = enabled && state.hover.get();
             let background = match (state.kind, enabled, pressed, hovered, state.latched.get()) {
-                (Treatment::Primary, false, ..) => Some(0x424346),
-                (Treatment::Primary, true, true, ..) => Some(0xbbbbbe),
-                (Treatment::Primary, true, false, true, _) => Some(0xf4f4f6),
-                (Treatment::Primary, ..) => Some(TEXT),
+                (Treatment::Outline, true, true, ..) => Some(0x3c3c40),
+                (Treatment::Outline, true, false, true, _) => Some(0x36363a),
+                (Treatment::Outline, ..) => Some(0x2d2d30),
                 (Treatment::Import, false, ..) => Some(0x5c5c5e),
                 (Treatment::Import, true, true, ..) => Some(0x909096),
                 (Treatment::Import, true, false, true, _) => Some(0xf4f4f6),
@@ -180,9 +179,24 @@ impl ChromeButton {
                 color(background).setFill();
                 shape(self.paint_bounds(), self.radius()).fill();
             }
+            if matches!(state.kind, Treatment::Outline | Treatment::Row) {
+                let size = self.bounds().size;
+                let border = shape(
+                    rect(
+                        0.5,
+                        0.5,
+                        (size.width - 1.0).max(0.0),
+                        (size.height - 1.0).max(0.0),
+                    ),
+                    self.radius(),
+                );
+                color(0x414146).setStroke();
+                border.setLineWidth(1.0);
+                border.stroke();
+            }
             let foreground = color(match (state.kind, enabled, state.latched.get()) {
-                (Treatment::Import, ..) | (Treatment::Primary, true, _) => PAGE,
-                (Treatment::Primary, false, _) => MUTED,
+                (Treatment::Import, ..) => PAGE,
+                (Treatment::Outline, false, _) => MUTED,
                 (_, false, _) => 0x737376,
                 (_, true, true) => 0xd4dfff,
                 _ => 0xc5c5c9,
@@ -191,7 +205,7 @@ impl ChromeButton {
             let title = self.title();
             let icon = state.icon.get();
             let icon_size = match state.kind {
-                Treatment::Primary | Treatment::Row => 14.0,
+                Treatment::Outline | Treatment::Row => 13.0,
                 _ => 14.5,
             };
             if title.is_empty() {
@@ -200,7 +214,12 @@ impl ChromeButton {
                 }
                 return;
             }
-            let font = NSFont::systemFontOfSize_weight(12.0, NSFontWeightSemibold);
+            let font_size = if matches!(state.kind, Treatment::Outline | Treatment::Row) {
+                14.0
+            } else {
+                12.0
+            };
+            let font = NSFont::systemFontOfSize_weight(font_size, NSFontWeightSemibold);
             let paragraph = NSMutableParagraphStyle::new();
             paragraph.setLineBreakMode(NSLineBreakMode::NSLineBreakByTruncatingTail);
             let attrs = NSDictionary::from_vec(
@@ -217,19 +236,29 @@ impl ChromeButton {
             );
             let size = title.sizeWithAttributes(Some(&attrs));
             let icon_space = if icon.is_some() { icon_size + 6.0 } else { 0.0 };
+            let row_chevron = if state.kind == Treatment::Row {
+                20.0
+            } else {
+                0.0
+            };
             let text_w = size
                 .width
                 .ceil()
-                .min((bounds.size.width - icon_space - 16.0).max(0.0));
+                .min((bounds.size.width - icon_space - 16.0 - row_chevron).max(0.0));
             let left = if state.kind == Treatment::Row {
                 10.0
             } else {
                 ((bounds.size.width - text_w - icon_space) / 2.0).floor()
             };
             if let Some(icon) = icon {
+                let icon_x = if state.kind == Treatment::Outline {
+                    left + text_w + 6.0
+                } else {
+                    left
+                };
                 icon.draw(
                     rect(
-                        left,
+                        icon_x,
                         (bounds.size.height - icon_size) / 2.0,
                         icon_size,
                         icon_size,
@@ -237,9 +266,25 @@ impl ChromeButton {
                     &foreground,
                 );
             }
+            if state.kind == Treatment::Row {
+                Icon::Forward.draw(
+                    rect(
+                        (bounds.size.width - 26.0).max(0.0),
+                        (bounds.size.height - 14.0) / 2.0,
+                        14.0,
+                        14.0,
+                    ),
+                    &foreground,
+                );
+            }
             let baseline_box = ((bounds.size.height - size.height) / 2.0).floor();
+            let text_x = if state.kind == Treatment::Outline {
+                left
+            } else {
+                left + icon_space
+            };
             title.drawInRect_withAttributes(
-                rect(left + icon_space, baseline_box, text_w, size.height.ceil()),
+                rect(text_x, baseline_box, text_w, size.height.ceil()),
                 Some(&attrs),
             );
         }
@@ -249,9 +294,9 @@ impl ChromeButton {
 pub(super) fn enter_button(mtm: MainThreadMarker) -> Retained<ChromeButton> {
     ChromeButton::new(
         mtm,
-        Some(Icon::Forward),
+        Some(Icon::ChevronRight),
         "Enter a URL",
         "Enter a URL",
-        Treatment::Primary,
+        Treatment::Outline,
     )
 }
