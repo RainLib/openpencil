@@ -195,6 +195,9 @@ impl Session {
                 native.panel.setFrame(frame);
             }
         }
+        if let Some(toolbar) = self.delegate.toolbar() {
+            toolbar.set_sidebar_expanded(split.is_some_and(|split| split.expanded));
+        }
         self.delegate.layout(native.panel.bounds());
     }
 
