@@ -1,0 +1,54 @@
+{
+  "viewport": [
+    1280,
+    1130
+  ],
+  "dpr": 2,
+  "motion": [
+    {
+      "from": "rest",
+      "to": "drag-input",
+      "changed": 20277,
+      "maxDeviceY": 79
+    },
+    {
+      "from": "drag-input",
+      "to": "drag-half",
+      "changed": 5908,
+      "maxDeviceY": 66
+    },
+    {
+      "from": "drag-half",
+      "to": "drop-input",
+      "changed": 6467,
+      "maxDeviceY": 66
+    },
+    {
+      "from": "drop-input",
+      "to": "drop-half",
+      "changed": 12372,
+      "maxDeviceY": 79
+    },
+    {
+      "from": "drop-half",
+      "to": "finished",
+      "changed": 3957,
+      "maxDeviceY": 79
+    }
+  ],
+  "idle": {
+    "from": "finished",
+    "to": "idle",
+    "changed": 0,
+    "maxDeviceY": -1
+  },
+  "sha256": {
+    "rest": "5ead7aa939d0d00370db1cbcc5d139118483de944d3b9879e1a8af36addf685c",
+    "drag-input": "8e532411f73314c0becfe569938df5648c5bca116a0f349dee0b653083c9901c",
+    "drag-half": "17ea5ad06aa67607268a23845d99cb782bad558bd3fe38620a8b90bb2e86d64f",
+    "drop-input": "8306bc768b46f3de77a72813cd2ac43e8d1da0aeb33807185920839d0ef6a30e",
+    "drop-half": "27e6387b880416a57b32515dbfd8aa6923bd70d37abfedc93401990aa0d565b3",
+    "finished": "b0bf274a24add3f78bdb3b5795a7d4361e245b72a223c3876f08f0cf8f7499ae",
+    "idle": "b0bf274a24add3f78bdb3b5795a7d4361e245b72a223c3876f08f0cf8f7499ae"
+  }
+}

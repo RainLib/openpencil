@@ -109,7 +109,29 @@ focus ring changes only pixels within 1.5 pt of the real Share target.
 Set `OP_R284_OUTPUT` to save focused frames for inspection. Compare the
 right capsule separately from the old full-workspace pictures. The test
 does not render native window dots or claim a new 40% full-workspace
-match. No new R284 raster or Cargo result was produced by the worker.
+match.
+
+## Integrated verification
+
+Both desktop changes were tested together in the main worktree with the
+same Cargo target. The shared UI passed 72 tests, the native top-bar and
+command suites passed 17 and 6 respectively, and the desktop document-tab
+suite passed 41. The Play test enters the existing runtime through its
+semantic action and verifies that Escape returns after the device transition
+settles, without changing the document. The combined R283 drag and release
+replay still changed no pixel below device row 79 and ended with identical
+finished and idle frames.
+
+- Header Skia capture with the real Share focus shape and a fixture account
+  at [1280 pt](commands-1280.png), [820 pt](commands-820.png), and
+  [640 pt](commands-640.png), all DPR 2.
+- [Combined motion and command frame](workspace-settled.png), with an
+  anonymous local desktop profile and a synthetic rectangle document.
+- [Combined motion pixel receipt](motion-pixels.json).
+
+The workers' patches were verified in the integration branch. Both agent
+terminals were released and their clean Orca worktrees removed, with the
+branches retained. The build reused one fixed Rust target.
 
 Still unverified here are macOS WindowServer and VoiceOver delivery,
 actual Pen account/share runtime, OpenPencil sign-in, real relay/LAN

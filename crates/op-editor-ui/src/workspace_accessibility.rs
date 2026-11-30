@@ -199,7 +199,7 @@ impl ChromeButton {
                     play.shortcut = command_shortcut(ui, TopBarButton::TogglePreview);
                     buttons.push(play);
                 }
-            }
+            };
         }
         let sidebar_rect = Toolbar::for_editor(state).sidebar_button_rect(toolbar);
         if sidebar_rect.size.y > 0.0 {

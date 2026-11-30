@@ -210,10 +210,16 @@ fn desktop_commands_keyboard_walk_changes_theme_and_locale_without_editing() {
 #[test]
 fn desktop_commands_present_enters_the_existing_native_preview() {
     let mut host = host(state(), W);
+    let before = host.editor_state().doc.clone();
     assert!(host.apply_a11y_action(ax::TOP_BAR_PLAY_ID, false));
-    assert!(host.editor_state().editor_ui.preview.mode);
+    assert!(host.preview_active());
     assert!(host.apply_escape());
-    assert!(!host.editor_state().editor_ui.preview.mode);
+    // Device Play may retain its session during its exit transition. Advance
+    // the same host clock that retires that transition on the next frame.
+    host.set_now_ms(host.now_ms() + 500);
+    host.settle_mode_transition();
+    assert!(!host.preview_active());
+    assert_eq!(host.editor_state().doc, before);
 }
 
 #[test]
