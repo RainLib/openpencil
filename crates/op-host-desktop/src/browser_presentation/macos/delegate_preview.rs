@@ -76,17 +76,10 @@ impl Delegate {
     pub(in crate::browser_presentation::macos) fn sync_sidebar_controls(&self) {
         let state = self.ivars();
         if let Some(toolbar) = self.toolbar() {
-            let pick = state.picker.state();
             toolbar.sync_sidebar(
-                state.device.get().label(),
-                state.zoom.get(),
-                match pick {
-                    picker::PickState::Idle => "Select",
-                    picker::PickState::Selecting => "Cancel",
-                    picker::PickState::Selected => "Clear",
-                },
-                state.page_loaded.get(),
-                pick == picker::PickState::Selected,
+                state.device.get(),
+                state.picker.state(),
+                self.page_visible(),
             );
         }
     }
@@ -123,9 +116,7 @@ impl Delegate {
         &self,
     ) -> Option<Retained<WKWebView>> {
         self.ivars().web.load().filter(|_| {
-            self.mode() == Some(Mode::Sidebar)
-                && self.ivars().page_loaded.get()
-                && self.accepting_navigation()
+            self.mode() == Some(Mode::Sidebar) && self.page_visible() && self.accepting_navigation()
         })
     }
 }

@@ -1,33 +1,53 @@
 //! The AppKit views only lay out and display controls. Target/actions are
 //! handled by the session's retained, main-thread delegate.
 
+#[path = "browser_notice.rs"]
+mod browser_notice;
+#[path = "chrome_button.rs"]
+mod chrome_button;
+#[path = "chrome_icons.rs"]
+mod chrome_icons;
+#[path = "chrome_widgets.rs"]
+mod chrome_widgets;
+#[path = "feedback_surface.rs"]
+mod feedback_surface;
+#[path = "sidebar_toolbar.rs"]
+mod sidebar_toolbar;
+#[path = "start_surface.rs"]
+mod start_surface;
+#[path = "toolbar_layout.rs"]
+mod toolbar_layout;
+
 use objc2::{
     declare_class, msg_send, msg_send_id, mutability,
     rc::Retained,
-    runtime::{AnyObject, ProtocolObject},
+    runtime::{AnyObject, ProtocolObject, Sel},
     sel, ClassType, DeclaredClass,
 };
 use objc2_app_kit::{
-    NSAccessibility, NSButton, NSColor, NSDragOperation, NSDraggingDestination, NSDraggingInfo,
-    NSEvent, NSMenu, NSPopUpButton, NSRectFill, NSResponder, NSTextField, NSView,
+    NSAccessibility, NSButton, NSColor, NSControl, NSDragOperation, NSDraggingDestination,
+    NSDraggingInfo, NSEvent, NSFocusRingType, NSFont, NSFontWeightSemibold,
+    NSForegroundColorAttributeName, NSMenu, NSRectFill, NSResponder, NSTextField, NSView,
 };
 use objc2_foundation::{
-    MainThreadMarker, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString,
+    MainThreadMarker, NSAttributedString, NSDictionary, NSObject, NSObjectProtocol, NSPoint,
+    NSRect, NSSize, NSString,
 };
 use objc2_web_kit::{WKWebView, WKWebViewConfiguration, WKWebsiteDataStore};
+use url::Url;
 
-use super::{delegate::Delegate, Mode};
+use self::sidebar_toolbar::SidebarToolbar;
+use super::{super::sidebar_layout::Device, delegate::Delegate, picker::PickState, Mode};
 
 const PRESENT_TOOLBAR: f64 = 61.0;
-const SIDEBAR_TOOLBAR: f64 = 87.0;
 const LEFT: f64 = 86.0; // Keep the native traffic lights free.
 
 pub(super) const ZOOMS: &[(&str, f64)] = &[
-    ("100%", 1.0),
     ("10%", 0.1),
     ("25%", 0.25),
     ("50%", 0.50),
     ("75%", 0.75),
+    ("100%", 1.0),
     ("125%", 1.25),
     ("150%", 1.5),
 ];
@@ -150,104 +170,86 @@ impl BrowserView {
     }
 }
 
+pub(super) const MAX_RECENT: usize = 5;
+
+pub(super) struct RecentPage {
+    pub(super) url: Url,
+    pub(super) title: String,
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum Surface<'a> {
+    Preparing,
+    Start,
+    Loading,
+    Failed(&'a str),
+    Page,
+}
+
 pub(super) struct Toolbar {
     pub(super) address: Retained<NSTextField>,
     pub(super) back: Retained<NSButton>,
     pub(super) forward: Retained<NSButton>,
     pub(super) reload: Retained<NSButton>,
-    exit: Retained<NSButton>,
-    status: Retained<NSTextField>,
     extra: Extra,
 }
 
 enum Extra {
     Present {
+        exit: Retained<NSButton>,
+        status: Retained<NSTextField>,
         sidebar: Option<Retained<NSButton>>,
     },
-    Sidebar {
-        device: Retained<NSButton>,
-        zoom: Retained<NSPopUpButton>,
-        pick: Retained<NSButton>,
-        reproduce: Retained<NSButton>,
-        screenshot: Retained<NSPopUpButton>,
-    },
+    Sidebar(Box<SidebarToolbar>),
 }
 
 impl Toolbar {
     pub(super) fn new(mtm: MainThreadMarker, mode: Mode, handoff: bool) -> Self {
-        let sidebar = mode == Mode::Sidebar;
-        let nav = |symbol, title| button(mtm, if sidebar { symbol } else { title }, title);
-        let back = nav("‹", "Back");
-        let forward = nav("›", "Forward");
-        let reload = nav("↻", "Reload");
-        let exit = if sidebar {
-            button(mtm, "×", "Close Browser")
-        } else {
-            button(mtm, "Exit to design", "Exit to design")
-        };
-        // SAFETY: instantiate native controls with geometry in AppKit points.
-        unsafe {
-            let address = NSTextField::initWithFrame(mtm.alloc(), NSRect::ZERO);
-            address.setEditable(true);
-            address.setSelectable(true);
-            address.setBezeled(true);
-            address.setUsesSingleLineMode(true);
-            if let Some(cell) = address.cell() {
-                // Loss of focus (including Esc) must not submit a draft URL.
-                cell.setSendsActionOnEndEditing(false);
-            }
-            address.setPlaceholderString(Some(&NSString::from_str("Enter website URL")));
-            address.setAccessibilityLabel(Some(&NSString::from_str("Browser address")));
-            address.setToolTip(Some(&NSString::from_str(
-                "Enter an HTTP or HTTPS address (⌘L)",
-            )));
-            let status =
-                NSTextField::labelWithString(&NSString::from_str("Preparing Browser…"), mtm);
-            Self {
+        let address = address_field(mtm, mode == Mode::Sidebar);
+        if mode == Mode::Sidebar {
+            let sidebar = SidebarToolbar::new(mtm);
+            return Self {
                 address,
-                back,
-                forward,
-                reload,
-                exit,
+                back: Retained::into_super(sidebar.back.clone()),
+                forward: Retained::into_super(sidebar.forward.clone()),
+                reload: Retained::into_super(sidebar.reload.clone()),
+                extra: Extra::Sidebar(Box::new(sidebar)),
+            };
+        }
+        let button = |title| button(mtm, title);
+        // SAFETY: the Present controls remain standard AppKit controls.
+        let status = unsafe {
+            NSTextField::labelWithString(&NSString::from_str("Preparing Browser…"), mtm)
+        };
+        Self {
+            address,
+            back: button("Back"),
+            forward: button("Forward"),
+            reload: button("Reload"),
+            extra: Extra::Present {
+                exit: button("Exit to design"),
                 status,
-                extra: if sidebar {
-                    Extra::Sidebar {
-                        device: button(mtm, "Desktop", "Change preview device"),
-                        zoom: popup(
-                            mtm,
-                            "Browser zoom",
-                            false,
-                            ZOOMS.iter().map(|&(name, _)| name),
-                        ),
-                        pick: button(mtm, "⌖", "Select an element"),
-                        reproduce: button(mtm, "Reproduce", "Reproduce on canvas"),
-                        screenshot: popup(
-                            mtm,
-                            "Screenshot",
-                            true,
-                            ["Screenshot", "Visible Area", "Full Page"],
-                        ),
-                    }
-                } else {
-                    Extra::Present {
-                        sidebar: handoff.then(|| button(mtm, "Open in sidebar", "Open in sidebar")),
-                    }
-                },
-            }
+                sidebar: handoff.then(|| button("Open in sidebar")),
+            },
         }
     }
 
     pub(super) fn layout(&self, bounds: NSRect) -> NSRect {
         let (w, h) = (bounds.size.width, bounds.size.height);
         let y = h - 36.0;
-        // SAFETY: these are our AppKit controls, in AppKit points.
-        unsafe {
-            let h = match &self.extra {
-                Extra::Present { sidebar } => {
+        match &self.extra {
+            Extra::Sidebar(sidebar) => sidebar.layout(bounds, &self.address),
+            Extra::Present {
+                exit,
+                status,
+                sidebar,
+            } => {
+                // SAFETY: these are our AppKit controls, in AppKit points.
+                unsafe {
                     self.back.setFrame(rect(LEFT, y, 56.0, 28.0));
                     self.forward.setFrame(rect(LEFT + 59.0, y, 68.0, 28.0));
                     self.reload.setFrame(rect(LEFT + 130.0, y, 65.0, 28.0));
-                    self.exit.setFrame(rect(w - 102.0, y, 92.0, 28.0));
+                    exit.setFrame(rect(w - 102.0, y, 92.0, 28.0));
                     let end = if let Some(sidebar) = sidebar {
                         sidebar.setFrame(rect(w - 217.0, y, 112.0, 28.0));
                         w - 219.0
@@ -260,252 +262,162 @@ impl Toolbar {
                         (end - LEFT - 202.0).max(1.0),
                         24.0,
                     ));
-                    self.status
-                        .setFrame(rect(14.0, h - 55.0, (w - 28.0).max(1.0), 18.0));
-                    h - PRESENT_TOOLBAR
+                    status.setFrame(rect(14.0, h - 55.0, (w - 28.0).max(1.0), 18.0));
                 }
-                Extra::Sidebar {
-                    device,
-                    zoom,
-                    pick,
-                    reproduce,
-                    screenshot,
-                } => {
-                    let narrow = w < 400.0;
-                    self.back.setHidden(narrow);
-                    self.forward.setHidden(narrow);
-                    self.reload.setHidden(narrow);
-                    pick.setFrame(rect(7.0, y, 29.0, 28.0));
-                    self.back.setFrame(rect(37.0, y, 27.0, 28.0));
-                    self.forward.setFrame(rect(64.0, y, 27.0, 28.0));
-                    self.reload.setFrame(rect(91.0, y, 28.0, 28.0));
-                    let address_x = if narrow { 40.0 } else { 123.0 };
-                    self.address.setFrame(rect(
-                        address_x,
-                        y,
-                        (w - address_x - 39.0).max(1.0),
-                        28.0,
-                    ));
-                    self.exit.setFrame(rect(w - 35.0, y, 28.0, 28.0));
-                    device.setFrame(rect(7.0, y - 27.0, 76.0, 28.0));
-                    zoom.setFrame(rect(85.0, y - 27.0, 65.0, 28.0));
-                    let (action_width, label) = if w < 560.0 {
-                        (82.0, "Reproduce")
-                    } else {
-                        (145.0, "Reproduce on canvas")
-                    };
-                    reproduce.setTitle(&NSString::from_str(label));
-                    reproduce.setFrame(rect(152.0, y - 27.0, action_width, 28.0));
-                    let capture_x = 154.0 + action_width;
-                    screenshot.setFrame(rect(
-                        capture_x,
-                        y - 27.0,
-                        (w - capture_x - 5.0).clamp(1.0, 118.0),
-                        28.0,
-                    ));
-                    self.status
-                        .setFrame(rect(10.0, h - 84.0, (w - 20.0).max(1.0), 18.0));
-                    h - SIDEBAR_TOOLBAR
-                }
-            };
-            rect(0.0, 0.0, w, h.max(0.0))
+                rect(0.0, 0.0, w, (h - PRESENT_TOOLBAR).max(0.0))
+            }
         }
     }
 
     pub(super) fn attach(&self, panel: &NSView, target: &Delegate) {
-        // SAFETY: the Session retains this delegate while assigned as the
-        // controls' non-owning target. It clears targets before releasing it.
-        unsafe {
-            let target: Option<&AnyObject> = Some(target);
-            self.address.setTarget(target);
-            self.address.setAction(Some(sel!(submitAddress:)));
-            self.back.setTarget(target);
-            self.back.setAction(Some(sel!(goBack:)));
-            self.forward.setTarget(target);
-            self.forward.setAction(Some(sel!(goForward:)));
-            self.reload.setTarget(target);
-            self.reload.setAction(Some(sel!(reloadPage:)));
-            self.exit.setTarget(target);
-            self.exit.setAction(Some(sel!(closeBrowser:)));
-            panel.addSubview(&self.back);
-            panel.addSubview(&self.forward);
-            panel.addSubview(&self.reload);
-            panel.addSubview(&self.address);
-            panel.addSubview(&self.exit);
-            panel.addSubview(&self.status);
-            let bind = |control: &objc2_app_kit::NSControl, action| {
-                control.setTarget(target);
-                control.setAction(Some(action));
-                panel.addSubview(control);
-            };
-            match &self.extra {
-                Extra::Present { sidebar } => {
-                    if let Some(sidebar) = sidebar {
-                        bind(sidebar, sel!(openBrowserSidebar:));
+        self.common_target(Some(target));
+        match &self.extra {
+            Extra::Sidebar(sidebar) => sidebar.attach(panel, &self.address, target),
+            Extra::Present {
+                exit,
+                status,
+                sidebar,
+            } => {
+                bind(exit, Some(target), sel!(closeBrowser:));
+                // SAFETY: these are retained, native children of this panel.
+                unsafe {
+                    for control in [&*self.back, &*self.forward, &*self.reload] {
+                        panel.addSubview(control);
                     }
+                    panel.addSubview(&self.address);
+                    panel.addSubview(exit);
+                    panel.addSubview(status);
                 }
-                Extra::Sidebar {
-                    device,
-                    zoom,
-                    pick,
-                    reproduce,
-                    screenshot,
-                } => {
-                    bind(device, sel!(changeBrowserDevice:));
-                    bind(zoom, sel!(changeBrowserZoom:));
-                    bind(pick, sel!(pickBrowserElement:));
-                    bind(reproduce, sel!(reproduceBrowser:));
-                    panel.addSubview(screenshot);
-                    screenshot.setAutoenablesItems(false);
-                    for (at, action) in [(1, sel!(screenshotVisible:)), (2, sel!(screenshotPage:))]
-                    {
-                        if let Some(item) = screenshot.itemAtIndex(at) {
-                            item.setTarget(target);
-                            item.setAction(Some(action));
-                        }
-                    }
+                if let Some(sidebar) = sidebar {
+                    bind(sidebar, Some(target), sel!(openBrowserSidebar:));
+                    unsafe { panel.addSubview(sidebar) };
                 }
             }
         }
     }
 
     pub(super) fn detach(&self) {
-        // SAFETY: each target previously pointed at the session delegate.
-        unsafe {
-            self.address.setTarget(None);
-            self.back.setTarget(None);
-            self.forward.setTarget(None);
-            self.reload.setTarget(None);
-            self.exit.setTarget(None);
-            match &self.extra {
-                Extra::Present { sidebar } => {
-                    if let Some(sidebar) = sidebar {
-                        sidebar.setTarget(None);
-                    }
-                }
-                Extra::Sidebar {
-                    device,
-                    zoom,
-                    pick,
-                    reproduce,
-                    screenshot,
-                } => {
-                    device.setTarget(None);
-                    zoom.setTarget(None);
-                    pick.setTarget(None);
-                    reproduce.setTarget(None);
-                    for index in [1, 2] {
-                        if let Some(item) = screenshot.itemAtIndex(index) {
-                            item.setTarget(None);
-                        }
-                    }
+        self.common_target(None);
+        match &self.extra {
+            Extra::Sidebar(sidebar) => {
+                sidebar.target(None);
+                sidebar.show(Surface::Page, &[], false, ("", false));
+            }
+            Extra::Present { exit, sidebar, .. } => {
+                bind(exit, None, sel!(closeBrowser:));
+                if let Some(sidebar) = sidebar {
+                    bind(sidebar, None, sel!(openBrowserSidebar:));
                 }
             }
         }
     }
 
-    pub(super) fn status(&self, text: &str) {
-        // SAFETY: UI updates stay on the AppKit main thread.
-        unsafe { self.status.setStringValue(&NSString::from_str(text)) };
+    fn common_target(&self, target: Option<&Delegate>) {
+        bind(&self.address, target, sel!(submitAddress:));
+        bind(&self.back, target, sel!(goBack:));
+        bind(&self.forward, target, sel!(goForward:));
+        bind(&self.reload, target, sel!(reloadPage:));
     }
 
-    pub(super) fn sync_sidebar(
+    pub(super) fn show(
         &self,
-        device_name: &str,
-        zoom_value: f64,
-        pick_title: &str,
-        ready: bool,
-        selected: bool,
+        surface: Surface<'_>,
+        recent: &[RecentPage],
+        can_enter: bool,
+        notice: (&str, bool),
     ) {
-        if let Extra::Sidebar {
-            device,
-            zoom,
-            pick,
-            reproduce,
-            screenshot,
-        } = &self.extra
-        {
-            // SAFETY: all controls belong to the current AppKit toolbar.
-            unsafe {
-                device.setTitle(&NSString::from_str(device_name));
-                let index = ZOOMS
-                    .iter()
-                    .position(|&(_, v)| v == zoom_value)
-                    .unwrap_or_else(|| {
-                        let title = NSString::from_str(&format!("{:.0}%", zoom_value * 100.0));
-                        if let Some(item) = zoom.itemAtIndex(ZOOMS.len() as isize) {
-                            item.setTitle(&title);
-                        } else {
-                            zoom.addItemWithTitle(&title);
-                        }
-                        ZOOMS.len()
-                    });
-                if let Some(item) = zoom.itemAtIndex(1) {
-                    item.setEnabled(device_name != "Desktop");
-                }
-                zoom.selectItemAtIndex(index as isize);
-                let (label, icon) = match pick_title {
-                    "Cancel" => ("Cancel element pick", "×"),
-                    "Clear" => ("Clear selected web element", "✓"),
-                    _ => ("Select an element", "⌖"),
+        match &self.extra {
+            Extra::Sidebar(sidebar) => sidebar.show(surface, recent, can_enter, notice),
+            Extra::Present { status, .. } => {
+                let text = match surface {
+                    Surface::Preparing => "Preparing Browser…",
+                    Surface::Start if notice.0.is_empty() => "Enter a URL to browse.",
+                    Surface::Loading => "Loading…",
+                    Surface::Failed(message) => message,
+                    _ => notice.0,
                 };
-                pick.setTitle(&NSString::from_str(icon));
-                pick.setAccessibilityLabel(Some(&NSString::from_str(label)));
-                pick.setToolTip(Some(&NSString::from_str(label)));
-                pick.setEnabled(ready);
-                reproduce.setEnabled(ready);
-                screenshot.setEnabled(ready);
-                // Pull-down stays labeled Screenshot; replace the first
-                // operation with a selection-specific capture when picked.
-                if let Some(item) = screenshot.itemAtIndex(1) {
-                    item.setTitle(&NSString::from_str(if selected {
-                        "Selected Element"
-                    } else {
-                        "Visible Area"
-                    }));
-                }
-                if let Some(item) = screenshot.itemAtIndex(2) {
-                    item.setHidden(selected);
-                }
+                // SAFETY: update the native Present status label.
+                unsafe { status.setStringValue(&NSString::from_str(text)) };
             }
         }
     }
 
-    pub(super) fn zoom_selection(&self) -> Option<usize> {
-        let Extra::Sidebar { zoom, .. } = &self.extra else {
-            return None;
-        };
-        // SAFETY: invoked from this native control's AppKit action.
-        unsafe { usize::try_from(zoom.indexOfSelectedItem()).ok() }
-    }
-}
-
-fn button(mtm: MainThreadMarker, title: &str, label: &str) -> Retained<NSButton> {
-    // SAFETY: new main-thread AppKit control, with actions assigned later.
-    unsafe {
-        let button =
-            NSButton::buttonWithTitle_target_action(&NSString::from_str(title), None, None, mtm);
-        button.setAccessibilityLabel(Some(&NSString::from_str(label)));
-        button.setToolTip(Some(&NSString::from_str(label)));
-        button
-    }
-}
-
-fn popup<'a>(
-    mtm: MainThreadMarker,
-    label: &str,
-    pulls_down: bool,
-    items: impl IntoIterator<Item = &'a str>,
-) -> Retained<NSPopUpButton> {
-    // SAFETY: new main-thread control with static, native menu items.
-    unsafe {
-        let popup = NSPopUpButton::initWithFrame_pullsDown(mtm.alloc(), NSRect::ZERO, pulls_down);
-        for title in items {
-            popup.addItemWithTitle(&NSString::from_str(title));
+    pub(super) fn sync_sidebar(&self, device: Device, pick: PickState, ready: bool) {
+        if let Extra::Sidebar(sidebar) = &self.extra {
+            sidebar.sync(device, pick, ready);
         }
-        popup.setAccessibilityLabel(Some(&NSString::from_str(label)));
-        popup.setToolTip(Some(&NSString::from_str(label)));
-        popup
+    }
+
+    pub(super) fn set_history_enabled(&self, enabled: bool) {
+        if let Extra::Sidebar(sidebar) = &self.extra {
+            sidebar.history_enabled(enabled);
+        }
+    }
+
+    pub(super) fn set_sidebar_expanded(&self, expanded: bool) {
+        if let Extra::Sidebar(sidebar) = &self.extra {
+            sidebar.set_expanded(expanded);
+        }
+    }
+}
+
+fn address_field(mtm: MainThreadMarker, sidebar: bool) -> Retained<NSTextField> {
+    // SAFETY: instantiate the real editable native field in AppKit points.
+    unsafe {
+        let address = NSTextField::initWithFrame(mtm.alloc(), NSRect::ZERO);
+        address.setEditable(true);
+        address.setSelectable(true);
+        address.setUsesSingleLineMode(true);
+        address.setBezeled(!sidebar);
+        if sidebar {
+            address.setBordered(false);
+            address.setDrawsBackground(false);
+            address.setFocusRingType(NSFocusRingType::Exterior);
+            address.setFont(Some(&NSFont::systemFontOfSize_weight(
+                12.0,
+                NSFontWeightSemibold,
+            )));
+            address.setTextColor(Some(&chrome_widgets::color(chrome_widgets::TEXT)));
+            let attributes = NSDictionary::from_vec(
+                &[NSForegroundColorAttributeName],
+                vec![Retained::cast(chrome_widgets::color(chrome_widgets::MUTED))],
+            );
+            let placeholder = NSAttributedString::initWithString_attributes(
+                mtm.alloc(),
+                &NSString::from_str("Enter a URL"),
+                Some(&attributes),
+            );
+            address.setPlaceholderAttributedString(Some(&placeholder));
+        } else {
+            address.setPlaceholderString(Some(&NSString::from_str("Enter website URL")));
+        }
+        if let Some(cell) = address.cell() {
+            // Loss of focus (including Esc) must not submit a draft URL.
+            cell.setSendsActionOnEndEditing(false);
+        }
+        address.setAccessibilityLabel(Some(&NSString::from_str("Browser address")));
+        address.setToolTip(Some(&NSString::from_str("Enter a website address (⌘L)")));
+        address
+    }
+}
+
+fn bind(control: &NSControl, target: Option<&Delegate>, action: Sel) {
+    // SAFETY: the Session retains its delegate while it is assigned as the
+    // controls' non-owning target and clears targets on detach.
+    unsafe {
+        control.setTarget(target.map(|delegate| delegate as &AnyObject));
+        control.setAction(target.map(|_| action));
+    }
+}
+
+fn button(mtm: MainThreadMarker, title: &str) -> Retained<NSButton> {
+    // SAFETY: new main-thread control, with actions assigned later.
+    unsafe {
+        let title = NSString::from_str(title);
+        let button = NSButton::buttonWithTitle_target_action(&title, None, None, mtm);
+        button.setAccessibilityLabel(Some(&title));
+        button.setToolTip(Some(&title));
+        button
     }
 }
 
