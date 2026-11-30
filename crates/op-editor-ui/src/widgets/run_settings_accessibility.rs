@@ -306,7 +306,7 @@ pub fn action(
         if !is_focus {
             activate(state, control, now);
         } else if !super::visible(state) {
-            if super::super::ai_chat_pinned_composer::pinned(state) {
+            if super::super::ai_chat_pinned_composer::available(state) {
                 state.chat.focused = false;
             }
             set_focus(state, control, now);

@@ -117,6 +117,27 @@ pub fn apply_chat_hit(state: &mut EditorState, hit: AIChatHit, now_ms: u64) -> C
             state.select_chat_draft_layer(offset, now_ms);
             ChatClickStep::Dirty
         }
+        AIChatHit::RemoveDraftLayer(offset) => {
+            let chat = &mut state.chat;
+            if !chat
+                .draft_layer_atoms()
+                .iter()
+                .any(|atom| atom.offset == offset)
+            {
+                return ChatClickStep::Clean;
+            }
+            // Reuse atomic draft deletion without selecting or editing the
+            // canvas. The two sides of this reference share a UTF-8 caret.
+            let selection = chat.draft_selection();
+            chat.set_draft_preedit("", 0, 0, now_ms);
+            chat.move_draft_caret_to(offset, false, now_ms);
+            chat.move_draft_caret_to(offset + 1, true, now_ms);
+            chat.delete_input_selection(now_ms);
+            let rebase = |position| position - usize::from(position > offset);
+            chat.move_draft_caret_to(rebase(selection.anchor), false, now_ms);
+            chat.move_draft_caret_to(rebase(selection.focus), true, now_ms);
+            ChatClickStep::Dirty
+        }
         AIChatHit::Send => ChatClickStep::Host(ChatHostAction::Send),
         AIChatHit::Stop => {
             state.chat.stop_streaming();

@@ -23,9 +23,9 @@ use crate::{Color, Point2D, Rect, TextLayout};
 use op_editor_core::chat::ChatState;
 
 impl super::AIChatPlaceholder<'_> {
-    /// The legacy direct image toggle has no target in the pinned footer.
+    /// The professional composer exposes this control via its Add menu.
     pub fn footer_image_gen_rect(&self, rect: Rect) -> Option<Rect> {
-        if self.editor_column {
+        if self.workbench {
             return None;
         }
         let input = self.input_rect(rect);

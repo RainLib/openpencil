@@ -75,12 +75,13 @@ impl<'a> AIChatPlaceholder<'a> {
         if !(rect).contains(point) {
             return None;
         }
-        if let Some((_, hit, _)) = self
-            .pinned_context_chips(rect)
-            .into_iter()
-            .find(|(chip, _, _)| chip.contains(point))
-        {
-            return Some(hit);
+        if self.workbench {
+            if let Some(hit) = super::ai_chat_workspace_header::hit(self, rect, point) {
+                return Some(hit);
+            }
+            if let Some(hit) = super::editor_composer_card::hit(self, rect, point) {
+                return Some(hit);
+            }
         }
         if let Some(row) = self.mention_row_bounds(rect) {
             if let Some((_, hit, _)) = self
@@ -89,9 +90,6 @@ impl<'a> AIChatPlaceholder<'a> {
             {
                 return Some(hit);
             }
-        }
-        if self.docks_as_card(rect) {
-            return Some(super::editor_composer_card::hit(self, rect, point));
         }
         // When minimized: anywhere on the compact bar expands it. The bar
         // carries no interactive sub-controls and cannot be dragged — a
@@ -115,11 +113,7 @@ impl<'a> AIChatPlaceholder<'a> {
                     return Some(AIChatHit::ToggleMaximize);
                 }
             }
-        } else if self.editor_column {
-            if let Some(hit) = super::ai_chat_workspace_header::hit(self, rect, point) {
-                return Some(hit);
-            }
-        } else {
+        } else if !self.editor_column {
             // Expanded: chevron + "New Chat" title group toggles collapse.
             if (self.expanded_header_title_rect(rect)).contains(point) {
                 return Some(AIChatHit::ToggleCollapse);
@@ -180,12 +174,7 @@ impl<'a> AIChatPlaceholder<'a> {
         if self.model_picker.open {
             return Some(AIChatHit::ToggleModelPicker);
         }
-        if self.editor_column {
-            if let Some(hit) = super::ai_chat_pinned_composer::hit(self, rect, point) {
-                return Some(hit);
-            }
-        }
-        if self.composer_text_rect(input_rect).contains(point) {
+        if !self.editor_column && self.composer_text_rect(input_rect).contains(point) {
             // Pre-flight MCP notice — the actual topmost band when it shows,
             // and a button: clicking it opens Settings on the MCP tab. Every
             // row below is measured from `rows_rect`, the input block with
@@ -225,9 +214,6 @@ impl<'a> AIChatPlaceholder<'a> {
                 }
                 return Some(AIChatHit::FocusInput);
             }
-            if self.editor_column && point.y < text_area.origin.y {
-                return Some(AIChatHit::FocusInput);
-            }
             if point.y < attach_top {
                 if self.is_streaming() {
                     return Some(AIChatHit::Inside);
@@ -264,7 +250,7 @@ impl<'a> AIChatPlaceholder<'a> {
             }
             // Bottom toolbar strip (#27 layout):
             //   model pill | library | ⚡ speed | 📎 attach | ◻ stop / ↑ send
-            if point.y >= toolbar_top && !self.editor_column {
+            if point.y >= toolbar_top {
                 let footer = self.footer_layout(rect, input_rect, toolbar_top);
                 let streaming = self.is_streaming();
                 if (footer.model).contains(point) {
@@ -413,7 +399,7 @@ impl<'a> AIChatPlaceholder<'a> {
     }
 
     pub fn resize_edge_at(&self, rect: Rect, point: Point2D) -> Option<ChatResizeEdge> {
-        if self.editor_column || self.state.is_minimized() || self.state.maximized {
+        if self.workbench || self.state.is_minimized() || self.state.maximized {
             return None;
         }
         let left = rect.origin.x;
@@ -524,7 +510,8 @@ impl<'a> AIChatPlaceholder<'a> {
     /// `design_block_hover` to the design-hover update. Value-hashing stays the
     /// correctness anchor — there are no pointer / length shortcuts.
     pub fn cursor_probe(&self, rect: Rect, point: Point2D) -> ChatCursorProbe {
-        if self.state.messages.is_empty()
+        if (self.workbench && !self.editor_column)
+            || self.state.messages.is_empty()
             || super::ai_chat_workspace_header::hit(self, rect, point).is_some()
         {
             // No transcript to resolve — the hit-test still handles the header,
@@ -568,7 +555,11 @@ impl<'a> AIChatPlaceholder<'a> {
     /// acceptable because the very next paint stores a build. Net on this path:
     /// zero transcript fingerprints.
     pub fn hit_test_current_build(&self, rect: Rect, point: Point2D) -> Option<AIChatHit> {
-        if self.state.messages.is_empty() {
+        if (self.workbench && !self.editor_column)
+            || self.state.messages.is_empty()
+            || (self.editor_column
+                && super::editor_composer_card::surface_rect(self, rect).contains(point))
+        {
             // No transcript region — the non-transcript hits (header / input /
             // overlays) don't consult a canonical build, so this stays hash-free.
             return self.hit_test_with_canonical(rect, point, None);
@@ -589,30 +580,13 @@ impl<'a> AIChatPlaceholder<'a> {
         rect: Rect,
         point: Point2D,
     ) -> Option<op_editor_core::ChatFooterButton> {
-        if self.editor_column {
+        if self.workbench {
             return (!self.model_picker.open)
                 .then(|| super::ai_chat_pinned_composer::hover(self, rect, point))
                 .flatten();
         }
-        if self.floating_draft()
-            && !self.model_picker.open
-            && super::editor_composer_card::context_trigger(rect).contains(point)
-        {
-            return Some(op_editor_core::ChatFooterButton::AddAttachment);
-        }
-        if self.floating_draft()
-            && !self.model_picker.open
-            && super::editor_composer_card::model_trigger(rect).contains(point)
-        {
-            return Some(op_editor_core::ChatFooterButton::ModelPicker);
-        }
         if self.is_minimized_panel() || self.model_picker.open {
             return None;
-        }
-        if self.docks_as_card(rect) {
-            return super::editor_composer_card::run_trigger(self, rect)
-                .contains(point)
-                .then_some(op_editor_core::ChatFooterButton::SpeedChip);
         }
         let input_rect = self.input_rect(rect);
         if !(input_rect).contains(point) {

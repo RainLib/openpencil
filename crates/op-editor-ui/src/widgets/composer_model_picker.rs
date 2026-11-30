@@ -555,7 +555,7 @@ pub(crate) fn extend(
     trigger.add_action(Action::Focus);
     if let Some(model) = state.chat.selected_model_entry() {
         trigger.set_description(model.display_name.clone());
-    } else if panel.editor_column {
+    } else {
         trigger.set_description(panel.label_no_models.as_str());
     }
     if picker.is_some() {

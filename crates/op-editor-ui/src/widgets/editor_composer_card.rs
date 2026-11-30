@@ -1,311 +1,242 @@
-//! Professional Composer card. The floating editor shares one rectangle
-//! with paint, pointer input, the IME anchor and the run-settings popup.
+//! One professional composer surface shared by the canvas, Layers rail
+//! and Chat rail. Only the dock position, wrapped draft and context size it.
 
 use super::{
+    ai_chat_mcp_notice,
+    ai_chat_pinned_composer::{self as footer, INPUT_INSET},
     composer_inline_draft as inline,
     editor_workspace::{COMPOSER_MIN_SIDE_HEIGHT, COMPOSER_REST_HEIGHT},
-    icons::{draw_icon, Icon},
-    AIChatHit, AIChatPlaceholder, PaintCx,
+    AIChatHit, AIChatPlaceholder, PaintCx, TOP_BAR_HEIGHT,
 };
-use crate::{Color, Point2D, Rect, TextLayout};
+use crate::{Color, Point2D, Rect};
 
-const DRAFT_STACK_TRIM: f32 = 56.5;
+const COMPACT_TEXT_X: f32 = 41.0;
+const COMPACT_TEXT_RIGHT: f32 = 100.0;
+const STACK_TEXT_RIGHT: f32 = 13.0;
+const CHROME_H: f32 = 56.5;
+const CONTEXT_TOP: f32 = 5.0;
 
-impl AIChatPlaceholder<'_> {
-    pub(super) fn floating_draft(&self) -> bool {
-        self.floating_workbench
-            && !self.is_streaming()
-            && self.state.pending_attachments.is_empty()
-            && self.mcp_notice.is_none()
-            && self.style_receipt.is_none()
-            && (!self.model_picker.open || self.composer_model_focus.is_some())
-    }
-
-    pub(super) fn docks_as_card(&self, rect: Rect) -> bool {
-        self.floating_draft()
-            || (rect.size.y <= COMPOSER_MIN_SIDE_HEIGHT && self.workbench_composer_resting())
-    }
-
-    fn draft_can_send(&self) -> bool {
-        !self.state.available_models.is_empty()
-            && !self.state.input.effective_text().trim().is_empty()
-    }
-
-    pub(super) fn floating_text_card(&self, rect: Rect) -> Rect {
-        let h = self.mention_row_h();
-        Rect::xywh(
-            rect.origin.x,
-            rect.origin.y + h,
-            rect.size.x,
-            (rect.size.y - h).max(0.0),
-        )
-    }
+struct DraftSize {
+    compact: bool,
+    lines: usize,
+    height: f32,
 }
 
-struct Layout {
-    add: Rect,
-    input: Rect,
-    send: Rect,
+fn compact_width(width: f32) -> f32 {
+    (width - COMPACT_TEXT_X - COMPACT_TEXT_RIGHT).max(0.0)
 }
 
-fn layout(rect: Rect) -> Layout {
-    let y = rect.origin.y + rect.size.y - 34.0;
-    let left = rect.origin.x + 8.0;
-    let right = rect.origin.x + rect.size.x - 8.0;
-    Layout {
-        add: Rect::xywh(left, y, 24.0, 28.0),
-        input: Rect::xywh(left + 32.0, y, (right - left - 104.0).max(0.0), 28.0),
-        send: Rect::xywh(right - 26.0, y + 2.0, 24.0, 24.0),
+fn draft_size(panel: &AIChatPlaceholder<'_>, width: f32, sidebar: f32) -> DraftSize {
+    let wraps = sidebar < 1.0 && inline::line_count(panel, compact_width(width)) > 1;
+    let compact = !wraps && sidebar == 0.0;
+    let lines =
+        if compact {
+            1
+        } else {
+            inline::line_count(panel, (width - INPUT_INSET - STACK_TEXT_RIGHT).max(0.0))
+                .max(if wraps { 2 } else { 1 })
+        };
+    let idle = COMPOSER_REST_HEIGHT + (COMPOSER_MIN_SIDE_HEIGHT - COMPOSER_REST_HEIGHT) * sidebar;
+    DraftSize {
+        compact,
+        lines,
+        height: if lines == 1 {
+            idle
+        } else {
+            idle.max(CHROME_H + lines as f32 * inline::LINE_H)
+        },
     }
 }
 
-pub(super) fn draft_height(panel: &AIChatPlaceholder<'_>, width: f32) -> f32 {
-    let height = if inline::line_count(panel, (width - 141.0).max(0.0)) == 1 {
-        COMPOSER_REST_HEIGHT
-    } else {
-        let rows = inline::line_count(panel, (width - 24.0).max(0.0)).max(2);
-        DRAFT_STACK_TRIM + rows as f32 * inline::LINE_H
-    };
-    height + panel.mention_row_h()
+pub(super) fn height(panel: &AIChatPlaceholder<'_>, width: f32, sidebar: f32) -> f32 {
+    draft_size(panel, width, sidebar).height
+        + panel.mcp_notice_row_h()
+        + panel.chip_row_h()
+        + panel.pre_draft_context_h(width)
 }
 
-fn stacked(rect: Rect) -> bool {
-    rect.size.y > COMPOSER_REST_HEIGHT
-}
-
-pub(super) fn draft_input(rect: Rect) -> Rect {
-    let p = rect.origin;
-    let w = rect.size.x;
-    if stacked(rect) {
-        Rect::xywh(
-            p.x + 11.0,
-            p.y + 14.0,
-            (w - 24.0).max(0.0),
-            (rect.size.y - 55.0).max(0.0),
-        )
-    } else {
-        Rect::xywh(p.x + 41.0, p.y + 11.5, (w - 141.0).max(0.0), 21.0)
-    }
-}
-
-pub(super) fn resting_inline_input(rect: Rect) -> Rect {
-    Rect::xywh(
-        rect.origin.x + 14.0,
-        rect.origin.y + 16.0,
-        (rect.size.x - 28.0).max(0.0),
-        21.0,
-    )
-}
-
-fn draft_layout(rect: Rect) -> Layout {
-    let right = rect.origin.x + rect.size.x;
-    let y = rect.origin.y + rect.size.y - if stacked(rect) { 32.5 } else { 34.0 };
-    Layout {
-        add: Rect::xywh(rect.origin.x + 7.0, y, 24.0, 24.0),
-        input: draft_input(rect),
-        send: Rect::xywh(right - 31.0, y + 2.0, 20.0, 20.0),
-    }
-}
-
-pub(super) fn model_trigger(rect: Rect) -> Rect {
-    let send = draft_layout(rect).send;
-    Rect::xywh(send.origin.x - 26.0, send.origin.y + 2.0, 18.0, 16.0)
-}
-
-pub(super) fn context_trigger(rect: Rect) -> Rect {
-    draft_layout(rect).add
-}
-
-pub(super) fn run_trigger(panel: &AIChatPlaceholder<'_>, rect: Rect) -> Rect {
-    use super::run_settings_layout::{TRIGGER_H, TRIGGER_W};
-    if panel.floating_draft() {
-        let send = draft_layout(panel.floating_text_card(rect)).send;
+pub(super) fn surface_rect(panel: &AIChatPlaceholder<'_>, dock: Rect) -> Rect {
+    if !panel.editor_column {
+        let h = height(panel, dock.size.x, panel.composer_sidebar_fraction).min(dock.size.y);
         return Rect::xywh(
-            send.origin.x - 59.0,
-            send.origin.y - 2.0,
-            TRIGGER_W,
-            TRIGGER_H,
+            dock.origin.x,
+            dock.origin.y + dock.size.y - h,
+            dock.size.x,
+            h,
         );
     }
-    let send = layout(rect).send;
-    Rect::xywh(
-        send.origin.x - 56.0,
-        send.origin.y - 0.5,
-        TRIGGER_W,
-        TRIGGER_H,
-    )
+    let bottom = dock.origin.y + dock.size.y;
+    let max = ((bottom - TOP_BAR_HEIGHT) * 0.55).max(1.0).min(dock.size.y);
+    let h = height(panel, dock.size.x, 1.0).min(max);
+    Rect::xywh(dock.origin.x, bottom - h, dock.size.x, h)
 }
 
-pub(super) fn hit(panel: &AIChatPlaceholder<'_>, rect: Rect, point: Point2D) -> AIChatHit {
-    let floating = panel.floating_draft();
-    let controls = if floating {
-        draft_layout(panel.floating_text_card(rect))
+pub(super) struct Layout {
+    pub surface: Rect,
+    pub context: Rect,
+    pub notice: Option<Rect>,
+    pub text: Rect,
+}
+
+pub(super) fn layout(panel: &AIChatPlaceholder<'_>, dock: Rect) -> Layout {
+    let surface = surface_rect(panel, dock);
+    let (x, y, w, h) = (
+        surface.origin.x,
+        surface.origin.y,
+        surface.size.x,
+        surface.size.y,
+    );
+    let sidebar = panel.composer_sidebar_fraction;
+    let draft = draft_size(panel, w, sidebar);
+    let row_h = super::ai_chat_panel_controls::ATTACHMENT_ROW_HEIGHT;
+    // On a short viewport the draft can scroll, but title/notice/chips
+    // cannot push its first editable line or the footer out of the card.
+    let body_min = if draft.compact {
+        COMPOSER_REST_HEIGHT
     } else {
-        layout(rect)
+        draft.height.min(CHROME_H + inline::LINE_H)
     };
-    if floating
-        && (panel.model_picker.open
-            || model_trigger(panel.floating_text_card(rect)).contains(point))
-    {
-        AIChatHit::ToggleModelPicker
-    } else if controls.add.contains(point) && floating {
-        AIChatHit::ToggleComposerContext
-    } else if controls.add.contains(point) {
-        AIChatHit::AddAttachment
-    } else if run_trigger(panel, rect).contains(point) {
-        AIChatHit::ToggleParallelAgentsPicker
-    } else if floating && controls.send.contains(point) && panel.draft_can_send() {
-        AIChatHit::Send
-    } else if floating {
-        // The card still blocks the zoom controls painted underneath it.
-        // Its empty footer, however, is not part of the editable text field.
-        if controls.input.contains(point) {
-            inline::hit(panel, controls.input, point)
-        } else {
-            AIChatHit::Inside
+    let budget = (h - body_min).max(0.0);
+    let notice_h = panel.mcp_notice_row_h();
+    let notice_h = if notice_h <= budget { notice_h } else { 0.0 };
+    let chip_h = panel.chip_row_h();
+    let chip_h = if chip_h <= budget - notice_h {
+        chip_h
+    } else {
+        0.0
+    };
+    let staged_h = panel
+        .pre_draft_context_h(w)
+        .min(((budget - notice_h - chip_h) / row_h).floor() * row_h);
+    let context_h = notice_h + chip_h + staged_h;
+    let text_top = if draft.compact {
+        // Stay on the footer's baseline even as a chip is inserted above.
+        h - 32.5
+    } else if draft.lines == 1 && sidebar < 1.0 {
+        context_h + 11.5 + 2.5 * sidebar
+    } else {
+        context_h + 14.0
+    };
+    // Keep the wide part of the field out of the footer until the rail
+    // transition has lifted its row clear of the controls.
+    let inset_blend = ((sidebar - 0.65) / 0.35).clamp(0.0, 1.0);
+    let (left, right) = if draft.lines == 1 {
+        (
+            COMPACT_TEXT_X + (INPUT_INSET - COMPACT_TEXT_X) * inset_blend,
+            COMPACT_TEXT_RIGHT + (STACK_TEXT_RIGHT - COMPACT_TEXT_RIGHT) * inset_blend,
+        )
+    } else {
+        (INPUT_INSET, STACK_TEXT_RIGHT)
+    };
+    let text_limit = if draft.compact || (draft.lines == 1 && sidebar < 1.0) {
+        h
+    } else {
+        h - (CHROME_H - 14.0 - 1.5)
+    };
+    let context_x = x + INPUT_INSET;
+    let context_y = y + CONTEXT_TOP;
+    let context_w = (w - 2.0 * INPUT_INSET).max(0.0);
+    Layout {
+        surface,
+        context: Rect::xywh(
+            context_x,
+            context_y + notice_h,
+            context_w,
+            chip_h + staged_h,
+        ),
+        notice: (notice_h > 0.0).then(|| Rect::xywh(context_x, context_y, context_w, notice_h)),
+        text: Rect::xywh(
+            x + left,
+            y + text_top.max(0.0),
+            (w - left - right).max(0.0),
+            (draft.lines as f32 * inline::LINE_H + 1.5)
+                .min((text_limit - text_top.max(0.0)).max(0.0)),
+        ),
+    }
+}
+
+pub(super) fn hit(panel: &AIChatPlaceholder<'_>, dock: Rect, point: Point2D) -> Option<AIChatHit> {
+    let layout = layout(panel, dock);
+    if !layout.surface.contains(point) {
+        return None;
+    }
+    if panel.model_picker.open {
+        return Some(AIChatHit::ToggleModelPicker);
+    }
+    if let Some(hit) = footer::hit(panel, dock, point) {
+        return Some(hit);
+    }
+    if layout.notice.is_some_and(|notice| notice.contains(point)) {
+        return Some(AIChatHit::OpenMcpSettings);
+    }
+    if layout.context.size.y >= panel.chip_row_h() {
+        if panel
+            .style_receipt_clear_rect(layout.context)
+            .is_some_and(|r| r.contains(point))
+        {
+            return Some(AIChatHit::ClearPinnedStyle);
         }
-    } else if panel.state.has_inline_layer_context() {
-        inline::hit(panel, resting_inline_input(rect), point)
-    } else {
-        AIChatHit::FocusInput
+        if panel
+            .selection_chip_clear_rect(layout.context)
+            .is_some_and(|r| r.contains(point))
+        {
+            return Some(AIChatHit::ClearSelection);
+        }
+        let chips = panel.chip_row(layout.context);
+        if [chips.style, chips.selection]
+            .into_iter()
+            .flatten()
+            .any(|chip| chip.contains(point))
+        {
+            return Some(AIChatHit::FocusInput);
+        }
     }
+    if let Some(hit) = panel.workbench_context_hit(dock, point) {
+        return Some(hit);
+    }
+    if !panel.is_streaming() && layout.text.size.y > 0.0 && layout.text.contains(point) {
+        return Some(if panel.state.draft_end() == 0 {
+            AIChatHit::FocusInput
+        } else {
+            inline::hit(panel, layout.text, point)
+        });
+    }
+    Some(AIChatHit::Inside)
 }
 
-pub(super) fn paint(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, rect: Rect) {
+pub(super) fn paint(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, dock: Rect) {
+    let layout = layout(panel, dock);
+    let rect = layout.surface;
     let theme = &panel.theme;
-    let floating = panel.floating_draft();
     let (mut fill, stroke) = theme.editor_panel_colors();
-    if floating && theme.background.r < 0.5 {
-        fill = Color::rgb_u8(0x27, 0x27, 0x2a);
+    if theme.background.r < 0.5 {
+        fill = Color::rgb_u8(39, 39, 42);
     }
-    let radius = if rect.size.y <= 52.0 {
-        rect.size.y * 0.5
-    } else {
-        20.0
-    };
+    let radius = (22.0 - 2.0 * panel.composer_sidebar_fraction).min(rect.size.y * 0.5);
     cx.backend.fill_round_rect(rect, radius, fill);
     cx.backend.stroke_round_rect(rect, radius, stroke, 1.0);
     cx.backend.save();
     cx.backend.clip_round_rect(rect, radius);
-    let text_card = panel.floating_text_card(rect);
-    let Layout { add, input, send } = if floating {
-        draft_layout(text_card)
-    } else {
-        layout(rect)
-    };
-    super::ai_chat_run_settings::paint_trigger(
-        cx,
-        panel,
-        run_trigger(panel, rect),
-        panel.run_trigger_hot
-            || panel.footer_hover == Some(op_editor_core::ChatFooterButton::SpeedChip),
-    );
-    if floating {
-        super::composer_context_menu::paint_trigger(panel, cx, add);
-    } else {
-        draw_icon(
-            cx.backend,
-            Icon::Plus,
-            add.origin + Point2D::new(5.0, 7.0),
-            14.0,
-            theme.muted_foreground,
-            1.4,
-        );
+    if let (Some(notice), Some(label)) = (layout.notice, panel.mcp_notice.as_deref()) {
+        ai_chat_mcp_notice::paint_mcp_notice(cx, notice, *theme, label);
     }
-    let enabled = floating && panel.draft_can_send();
-    cx.backend.fill_round_rect(
-        send,
-        send.size.y * 0.5,
-        if enabled {
-            theme.foreground
-        } else {
-            theme.muted
-        },
-    );
-    draw_icon(
-        cx.backend,
-        Icon::ArrowUp,
-        send.origin + Point2D::splat((send.size.y - 14.0) * 0.5),
-        14.0,
-        if enabled {
-            theme.background
-        } else {
-            theme.muted_foreground
-        },
-        1.4,
-    );
-    if floating {
-        if let Some(row) = panel.mention_row_bounds(rect) {
-            panel.paint_mention_chips(cx, row);
-        }
-        if stacked(text_card) {
-            inline::measure_compact_width(panel, (rect.size.x - 141.0).max(0.0), &mut *cx.backend);
-        }
-        let trigger = model_trigger(text_card);
-        let active = panel.model_picker.open
-            || panel.footer_hover == Some(op_editor_core::ChatFooterButton::ModelPicker);
-        if active {
-            cx.backend.fill_round_rect(trigger, 4.0, theme.button_hover);
-        }
-        if panel.composer_model_focus
-            == Some(op_editor_core::editor_ui_state::pickers::ComposerModelFocus::Trigger)
-        {
-            cx.backend.stroke_round_rect(trigger, 4.0, theme.ring, 1.0);
-        }
-        draw_icon(
-            cx.backend,
-            Icon::ChevronDown,
-            trigger.origin + Point2D::new(4.0, 3.0),
-            10.0,
-            theme.muted_foreground,
-            1.4,
-        );
+    if layout.context.size.y >= panel.chip_row_h() {
+        super::ai_chat_chip_row::paint_chip_row(cx, theme, panel, layout.context);
+    }
+    panel.paint_pinned_context(cx, dock);
+    if panel.composer_sidebar_fraction < 1.0 && layout.text.size.x != compact_width(rect.size.x) {
+        inline::measure_compact_width(panel, compact_width(rect.size.x), &mut *cx.backend);
+    }
+    if layout.text.size.y > 0.0 {
         inline::paint(
             panel,
             cx,
-            input,
+            layout.text,
             panel.state.focused && !panel.model_picker.open,
         );
-        cx.backend.restore();
-        return;
     }
-    if panel.state.has_inline_layer_context() {
-        inline::paint(panel, cx, resting_inline_input(rect), false);
-        cx.backend.restore();
-        return;
-    }
-    let selected = (panel.selected_count > 0).then(|| panel.selection_chip_label());
-    let tall = rect.size.y >= 74.0;
-    let (x, y, width) = if tall {
-        (
-            rect.origin.x + 14.0,
-            rect.origin.y + 16.0,
-            rect.size.x - 28.0,
-        )
-    } else {
-        (input.origin.x, input.origin.y + 10.0, input.size.x)
-    };
-    if let Some(label) = selected.as_deref() {
-        let chip = super::file_menu::truncate_to_width(cx, label, 11.0, (width - 12.0).max(0.0));
-        let w = cx.backend.measure_text_family(&chip, 11.0, "system-ui");
-        cx.backend
-            .stroke_round_rect(Rect::xywh(x, y - 2.0, w + 12.0, 19.0), 4.0, stroke, 1.0);
-        draw_label(cx, &chip, x + 6.0, y + 11.0, 11.0, theme.muted_foreground);
-    }
-    if tall || selected.is_none() {
-        let baseline = if tall {
-            y + if selected.is_some() { 32.0 } else { 15.0 }
-        } else {
-            y + 9.0
-        };
-        let label =
-            super::file_menu::truncate_to_width(cx, &panel.label_input_placeholder, 12.0, width);
-        draw_label(cx, &label, x, baseline, 12.0, theme.muted_foreground);
+    if let Some(row) = footer::footer(panel, dock) {
+        footer::paint(panel, cx, row);
     }
     cx.backend.restore();
-}
-
-fn draw_label(cx: &mut PaintCx<'_>, label: &str, x: f32, y: f32, size: f32, color: crate::Color) {
-    let text = TextLayout::single_run(label, "system-ui", size, color.to_jian(), Point2D::ZERO);
-    cx.backend.draw_text(&text, Point2D::new(x, y));
 }

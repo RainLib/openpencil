@@ -537,7 +537,7 @@ fn the_composer_card_height_is_what_paint_lays_out() {
             let mut s = EditorState::new();
             s.chat.input.set_text(draft);
             s.chat.focused = focused;
-            let panel = AIChatPlaceholder::from_editor(&s);
+            let panel = legacy_footer_panel(&s);
             assert!(panel.composer_only, "desktop default is composer-only");
             let width = 420.0_f32;
             let height = panel.composer_only_height(width);

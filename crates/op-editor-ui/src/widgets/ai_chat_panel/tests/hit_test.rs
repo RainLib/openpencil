@@ -16,7 +16,8 @@ fn hit_test_resolves_input_focus() {
     let panel = AIChatPlaceholder::from_editor(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
     // Click near the textarea center → FocusInput.
-    let p = Point2D::new(120.0, textarea_center_y());
+    let text = panel.input_text_rect(rect);
+    let p = text.origin + text.size * 0.5;
     assert_eq!(panel.hit_test(rect, p), Some(AIChatHit::FocusInput));
 }
 
@@ -171,7 +172,8 @@ fn streaming_textarea_click_is_consumed_without_focusing_like_ts_disabled_input(
         .push(op_editor_core::ChatMessage::assistant_streaming());
     let panel = AIChatPlaceholder::from_editor(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
-    let p = Point2D::new(120.0, textarea_center_y());
+    let text = panel.input_text_rect(rect);
+    let p = text.origin + text.size * 0.5;
 
     assert_eq!(panel.hit_test(rect, p), Some(AIChatHit::Inside));
 }
@@ -349,7 +351,7 @@ fn multiline_input_expands_above_footer_toolbar() {
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
 
     assert!(
-        panel.input_area_height_for_rect(rect) > INPUT_AREA_HEIGHT,
+        panel.input_text_rect(rect).size.y > 21.0,
         "multi-line chat input should grow so wrapped text does not overlap the footer toolbar"
     );
     assert!(panel.input_height() > INPUT_BASE_HEIGHT);
@@ -500,9 +502,8 @@ fn pinned_thread_title_opens_the_session_disclosure() {
 fn resize_edge_at_resolves_all_ts_handles_when_not_maximized() {
     let mut s = EditorState::new();
     s.editor_ui.enter_chat_tab();
-    let mut panel = AIChatPlaceholder::from_editor(&s);
     // Exercise the existing floating widget geometry, not the fixed dock.
-    panel.editor_column = false;
+    let mut panel = legacy_footer_panel(&s);
     panel.column_pinned = false;
     let rect = Rect::xywh(100.0, 80.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
     let mid_x = rect.origin.x + rect.size.x / 2.0;

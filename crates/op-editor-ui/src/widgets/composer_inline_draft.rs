@@ -21,9 +21,9 @@ const GROUP_GLYPH_ADVANCE: f32 = 18.5;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct LayerLabel {
-    offset: usize,
-    label: String,
-    icon: Icon,
+    pub(super) offset: usize,
+    pub(super) label: String,
+    pub(super) icon: Icon,
 }
 
 impl LayerLabel {
@@ -85,6 +85,7 @@ struct Content {
     owner: u64,
     text: String,
     atoms: Vec<LayerLabel>,
+    layer_chips: bool,
 }
 
 struct Draft {
@@ -119,6 +120,7 @@ impl Draft {
                 owner: panel.state.instance_id(),
                 text: panel.state.input.effective_text(),
                 atoms,
+                layer_chips: panel.workbench,
             },
             selection,
             preedit,
@@ -279,7 +281,16 @@ fn build(content: &Content, width: f32, backend: &mut dyn RenderBackend) -> Layo
     for (index, atom) in content.atoms.iter().enumerate() {
         let at = atom.offset - index;
         builder.text(consumed..at, index);
-        builder.atom(atom, index);
+        if content.layer_chips {
+            // The professional card paints atoms above the draft. Keep
+            // both logical edges for Backspace, selection, undo and IME,
+            // but give the atom no width in the author's text.
+            let row = builder.row();
+            let x = row.last_stop().1;
+            row.stops.push((atom.offset + 1, x));
+        } else {
+            builder.atom(atom, index);
+        }
         consumed = at;
     }
     builder.text(consumed..content.text.len(), content.atoms.len());
@@ -371,8 +382,8 @@ impl View {
             .rows
             .partition_point(|row| row.start <= draft.selection.focus)
             .saturating_sub(1);
-        let visible = if panel.floating_draft() {
-            (rect.size.y / LINE_H).round().max(1.0) as usize
+        let visible = if panel.workbench {
+            (rect.size.y / LINE_H).floor().max(1.0) as usize
         } else {
             super::ai_chat_input_text::rows_in_area(rect.size.y)
         }
@@ -456,15 +467,11 @@ pub(super) fn sidebar_input(rect: Rect) -> Rect {
 }
 
 impl AIChatPlaceholder<'_> {
-    fn inline_input(&self, rect: Rect, input: Rect) -> Option<Rect> {
-        if self.floating_draft() {
+    fn inline_input(&self, input: Rect) -> Option<Rect> {
+        if self.workbench {
             Some(input)
         } else if self.state.has_inline_layer_context() {
-            Some(if self.docks_as_card(rect) {
-                input
-            } else {
-                sidebar_input(input)
-            })
+            Some(sidebar_input(input))
         } else {
             None
         }
@@ -472,7 +479,7 @@ impl AIChatPlaceholder<'_> {
 
     pub fn input_caret_rect(&self, rect: Rect) -> Rect {
         let input = self.input_text_rect(rect);
-        if let Some(inline) = self.inline_input(rect, input) {
+        if let Some(inline) = self.inline_input(input) {
             return caret_rect(self, inline);
         }
         super::ai_chat_input_text::input_caret_rect(self.state, input, input.size.y)
@@ -482,7 +489,7 @@ impl AIChatPlaceholder<'_> {
     /// already adjusted for the caret, not the raw user-scroll value.
     pub fn input_scroll_state(&self, rect: Rect) -> (f32, f32) {
         let input = self.input_text_rect(rect);
-        if let Some(inline) = self.inline_input(rect, input) {
+        if let Some(inline) = self.inline_input(input) {
             return scroll(self, inline);
         }
         let view =
@@ -493,7 +500,7 @@ impl AIChatPlaceholder<'_> {
     /// Draft position reached by stepping up or down one visual line.
     pub fn input_vertical_caret_offset(&self, rect: Rect, down: bool) -> Option<usize> {
         let input = self.input_text_rect(rect);
-        if let Some(inline) = self.inline_input(rect, input) {
+        if let Some(inline) = self.inline_input(input) {
             return Some(vertical_offset(self, inline, down));
         }
         super::ai_chat_input_text::vertical_caret_offset(self.state, input, input.size.y, down)
@@ -507,10 +514,10 @@ impl AIChatPlaceholder<'_> {
         dock: Rect,
     ) {
         use accesskit::{Node, NodeId, Role};
-        if self.inline_layer_labels.is_empty() {
+        if self.workbench || self.inline_layer_labels.is_empty() {
             return;
         }
-        let Some(rect) = self.inline_input(dock, self.input_text_rect(dock)) else {
+        let Some(rect) = self.inline_input(self.input_text_rect(dock)) else {
             return;
         };
         let view = View::new(self, rect, None);
@@ -648,10 +655,16 @@ pub(super) fn paint(
             }
         }
     }
-    if view.draft.content.text.is_empty() && view.draft.content.atoms.is_empty() {
+    if view.draft.content.text.is_empty()
+        && (panel.workbench || view.draft.content.atoms.is_empty())
+    {
+        let label =
+            crate::util::ellipsize_to_width(&panel.label_input_placeholder, rect.size.x, |text| {
+                measure(cx.backend, text)
+            });
         paint_run(
             cx,
-            &panel.label_input_placeholder,
+            &label,
             rect.origin.x,
             view.first_y,
             panel.theme.muted_foreground,

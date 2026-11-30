@@ -1,4 +1,4 @@
-//! Footer of the professional Chat dock. Paint, pointer, popover anchors and
+//! Footer of the professional composer. Paint, pointer, popover anchors and
 //! accessibility read the same four targets, regardless of the draft height.
 
 use op_editor_core::{ChatFooterButton as Button, EditorState};
@@ -17,7 +17,7 @@ pub(super) const TEXT_INSET: f32 = INPUT_INSET - super::ai_chat_input_text::INPU
 pub(super) const TEXT_TRIM: f32 = 5.0;
 
 const ACTION_D: f32 = 20.0;
-const MODEL_W: f32 = 83.0;
+const MODEL_W: f32 = 18.0;
 
 #[derive(Clone, Copy)]
 pub(super) struct Footer {
@@ -28,21 +28,19 @@ pub(super) struct Footer {
 }
 
 pub(super) fn footer(panel: &AIChatPlaceholder<'_>, dock: Rect) -> Option<Footer> {
-    if !panel.editor_column || dock.size.x < 122.0 || dock.size.y < 40.0 {
+    if !panel.workbench || dock.size.x < 122.0 || dock.size.y < 40.0 {
         return None;
     }
     use super::run_settings_layout::{TRIGGER_H, TRIGGER_W};
     let left = dock.origin.x;
     let right = left + dock.size.x;
-    let y = dock.origin.y + dock.size.y - 20.5;
+    let y = dock.origin.y + dock.size.y - 22.0 + 1.5 * panel.composer_sidebar_fraction;
     let at = |x, w, h| Rect::xywh(x, y - h * 0.5, w, h);
     let action = at(right - 31.0, ACTION_D, ACTION_D);
-    let model_right = action.origin.x - 8.0;
-    let model_w = MODEL_W.min(model_right - left - 45.0 - TRIGGER_W - 2.0);
-    let model = at(model_right - model_w, model_w, 24.0);
+    let model = at(action.origin.x - 8.0 - MODEL_W, MODEL_W, 16.0);
     Some(Footer {
         add: at(left + 7.0, 24.0, 24.0),
-        run: at(model.origin.x - 2.0 - TRIGGER_W, TRIGGER_W, TRIGGER_H),
+        run: at(model.origin.x - 6.0 - TRIGGER_W, TRIGGER_W, TRIGGER_H),
         model,
         action,
     })
@@ -52,23 +50,15 @@ impl AIChatPlaceholder<'_> {
     pub(super) fn uses_composer_picker(&self) -> bool {
         // Old/state-restored open pickers without a composer focus keep the
         // legacy search route until closed. All new dock opens set focus.
-        self.editor_column && (!self.model_picker.open || self.composer_model_focus.is_some())
-            || self.floating_draft()
+        self.workbench && (!self.model_picker.open || self.composer_model_focus.is_some())
     }
 
     pub(super) fn composer_context_trigger(&self, dock: Rect) -> Option<Rect> {
-        footer(self, dock).map(|row| row.add).or_else(|| {
-            self.floating_draft().then(|| {
-                super::editor_composer_card::context_trigger(self.floating_text_card(dock))
-            })
-        })
+        footer(self, dock).map(|row| row.add)
     }
 
     pub(super) fn composer_model_trigger(&self, dock: Rect) -> Option<Rect> {
-        footer(self, dock).map(|row| row.model).or_else(|| {
-            self.floating_draft()
-                .then(|| super::editor_composer_card::model_trigger(self.floating_text_card(dock)))
-        })
+        footer(self, dock).map(|row| row.model)
     }
 
     pub(super) fn composer_text_rect(&self, rect: Rect) -> Rect {
@@ -127,14 +117,9 @@ pub(super) fn hover(panel: &AIChatPlaceholder<'_>, dock: Rect, point: Point2D) -
     }
 }
 
-fn draw_label(cx: &mut PaintCx<'_>, text: &str, x: f32, baseline: f32, size: f32, color: Color) {
-    super::ai_chat_panel_controls::draw_label(cx, text, size, color, x, baseline);
-}
-
 pub(super) fn empty_draft_hint(panel: &AIChatPlaceholder<'_>) -> Option<[&'static str; 3]> {
     use op_editor_core::editor_ui_state::chrome::BrowserLibraryMenu;
-    if !panel.editor_column
-        || panel.mention_ui.browser_library_menu == BrowserLibraryMenu::DownloadCopy
+    if !panel.workbench || panel.mention_ui.browser_library_menu == BrowserLibraryMenu::DownloadCopy
     {
         return None;
     }
@@ -174,31 +159,6 @@ pub(super) fn empty_draft_hint(panel: &AIChatPlaceholder<'_>) -> Option<[&'stati
     }
 }
 
-pub(super) fn paint_placeholder(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, text: Rect) {
-    if !panel.state.input.effective_text().is_empty() {
-        return;
-    }
-    let pad = super::ai_chat_input_text::INPUT_TEXT_X_PAD;
-    let font = 13.0;
-    let width = (text.size.x - 2.0 * pad).max(0.0);
-    let hint = empty_draft_hint(panel);
-    let label = hint.map_or(panel.label_input_placeholder.as_str(), |options| {
-        // Prefer the complete compact hint over eliding one of the sources.
-        options
-            .into_iter()
-            .find(|text| super::text_metrics::measure_chrome(cx.backend, text, font) <= width)
-            .unwrap_or(options[2])
-    });
-    let label = super::ai_chat_panel_footer::fit_footer_label(cx.backend, label, font, width);
-    let baseline = jian_widgets::centered_text_baseline_y(text, font) - 1.0;
-    let color = if panel.theme.background.r < 0.5 {
-        Color::rgb_u8(122, 122, 122)
-    } else {
-        panel.theme.muted_foreground
-    };
-    draw_label(cx, &label, text.origin.x + pad, baseline, font, color);
-}
-
 pub(super) fn paint(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, row: Footer) {
     use op_editor_core::editor_ui_state::pickers::ComposerModelFocus;
     let theme = &panel.theme;
@@ -223,29 +183,12 @@ pub(super) fn paint(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, row: Fo
         cx.backend
             .stroke_round_rect(row.model, 6.0, theme.ring, 1.0);
     }
-    let x = row.model.origin.x + 6.0;
-    let y = row.model.origin.y + row.model.size.y * 0.5;
-    let right = row.model.origin.x + row.model.size.x;
-    let label = panel
-        .state
-        .selected_model_entry()
-        .map_or(panel.label_no_models.as_str(), |model| {
-            model.display_name.as_str()
-        });
-    let label = super::ai_chat_panel_footer::fit_footer_label(
-        cx.backend,
-        label,
-        11.0,
-        (right - x - 15.0).max(0.0),
-    );
-    let ink = theme.muted_foreground;
-    draw_label(cx, &label, x, y + 3.85, 11.0, ink);
     draw_icon(
         cx.backend,
         Icon::ChevronDown,
-        Point2D::new(right - 12.0, y - 5.5),
+        row.model.origin + (row.model.size - Point2D::splat(10.0)) * 0.5,
         10.0,
-        ink,
+        theme.muted_foreground,
         1.4,
     );
 
@@ -299,10 +242,6 @@ pub(super) fn paint(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, row: Fo
     }
 }
 
-/// Only the pinned composer gains the new footer focus path.
-pub(crate) fn pinned(state: &EditorState) -> bool {
-    super::editor_workspace::active(state)
-        && state.editor_ui.chat_tab_available()
-        && state.editor_ui.chat_pinned()
-        && super::editor_workspace::sidebar_fraction(state) >= 1.0
+pub(crate) fn available(state: &EditorState) -> bool {
+    super::editor_workspace::active(state) && state.editor_ui.chat_tab_available()
 }

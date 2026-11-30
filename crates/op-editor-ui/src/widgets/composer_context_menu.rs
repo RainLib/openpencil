@@ -78,7 +78,7 @@ impl Item {
                         .installed_skills
                         .is_some()
             }
-            Self::Attachment => !panel.editor_column || !panel.is_streaming(),
+            Self::Attachment => !panel.is_streaming(),
             _ => true,
         }
     }
@@ -87,10 +87,6 @@ impl Item {
         (matches!(self, Self::Images) && panel.image_gen_available)
             .then_some(panel.image_gen_enabled)
     }
-}
-
-fn items(panel: &AIChatPlaceholder<'_>) -> &'static [Item] {
-    &ITEMS[..if panel.editor_column { ITEMS.len() } else { 4 }]
 }
 
 fn title(locale: Locale) -> &'static str {
@@ -117,11 +113,6 @@ fn popup_at(dock: Rect, anchor: Rect, len: usize) -> Rect {
         WIDTH.min(dock.size.x - 2.0 * (anchor.origin.x - dock.origin.x)),
         height,
     )
-}
-
-#[cfg(test)]
-fn popup(dock: Rect) -> Rect {
-    popup_at(dock, super::editor_composer_card::context_trigger(dock), 4)
 }
 
 fn row(menu: Rect, index: usize) -> Rect {
@@ -156,14 +147,14 @@ pub(super) fn toggle(state: &mut EditorState, keyboard: bool, now: u64) {
     state.chat.focused = false;
     let panel = AIChatPlaceholder::from_editor(state);
     let first = keyboard
-        .then(|| items(&panel).iter().position(|item| item.enabled(&panel)))
+        .then(|| ITEMS.iter().position(|item| item.enabled(&panel)))
         .flatten();
     state.editor_ui.composer_context_focus = Focus::Menu(first);
 }
 
 fn activate(state: &mut EditorState, index: usize, now: u64) {
     let panel = AIChatPlaceholder::from_editor(state);
-    match items(&panel).get(index).filter(|item| item.enabled(&panel)) {
+    match ITEMS.get(index).filter(|item| item.enabled(&panel)) {
         Some(Item::Attachment) => {
             dismiss(state, now);
             apply_chat_hit(state, AIChatHit::AddAttachment, now);
@@ -208,7 +199,7 @@ pub(super) fn press(state: &mut EditorState, dock: Rect, point: Point2D, now: u6
     let Some(anchor) = panel.composer_context_trigger(dock) else {
         return false;
     };
-    let len = items(&panel).len();
+    let len = ITEMS.len();
     let on_trigger = anchor.contains(point);
     if !on_trigger && !open(state) {
         state.editor_ui.composer_context_focus = Focus::Closed;
@@ -233,7 +224,7 @@ pub(super) fn hover(state: &mut EditorState, dock: Rect, point: Point2D) -> Opti
     }
     let panel = AIChatPlaceholder::from_editor(state);
     let anchor = panel.composer_context_trigger(dock)?;
-    let items = items(&panel);
+    let items = &ITEMS;
     let next = item_at(popup_at(dock, anchor, items.len()), point, items.len())
         .filter(|&i| items[i].enabled(&panel));
     let next = Focus::Menu(next);
@@ -277,7 +268,7 @@ pub(super) fn key(
                     }
                     "ArrowDown" | "ArrowUp" | "Home" | "End" => {
                         let panel = AIChatPlaceholder::from_editor(state);
-                        let enabled: Vec<_> = items(&panel)
+                        let enabled: Vec<_> = ITEMS
                             .iter()
                             .enumerate()
                             .filter_map(|(i, item)| item.enabled(&panel).then_some(i))
@@ -370,7 +361,7 @@ pub(super) fn paint(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, dock: R
     let Some(anchor) = panel.composer_context_trigger(dock) else {
         return;
     };
-    let items = items(panel);
+    let items = &ITEMS;
     let menu = popup_at(dock, anchor, items.len());
     let dark = panel.theme.background.r < 0.5;
     let (base, border, ink, header, highlight) = if dark {
@@ -499,7 +490,7 @@ pub(crate) fn extend(tree: &mut TreeUpdate, panel: &AIChatPlaceholder<'_>, dock:
     let place = children
         .iter()
         .position(|n| n.0 == crate::accessibility_regions::AI_CHAT_WIDGET_ID)
-        .map_or(children.len(), |i| i + usize::from(panel.editor_column));
+        .map_or(children.len(), |i| i + 1);
     children.insert(place, NodeId(TRIGGER));
     let is_open = panel.composer_context_focus.open();
     if is_open {
@@ -521,7 +512,7 @@ pub(crate) fn extend(tree: &mut TreeUpdate, panel: &AIChatPlaceholder<'_>, dock:
     let Focus::Menu(active) = panel.composer_context_focus else {
         return;
     };
-    let items = items(panel);
+    let items = &ITEMS;
     let menu = popup_at(dock, anchor, items.len());
     let mut root = node(Role::Menu, title(panel.locale), menu);
     root.set_children(
@@ -588,7 +579,7 @@ pub(crate) fn host_action<H: NavigationHost>(host: &mut H, id: u64, focus: bool)
         }
     } else if open(state)
         && id >= FIRST
-        && items(&panel)
+        && ITEMS
             .get((id - FIRST) as usize)
             .is_some_and(|item| item.enabled(&panel))
     {

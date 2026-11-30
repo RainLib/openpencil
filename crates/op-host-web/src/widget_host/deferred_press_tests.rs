@@ -142,15 +142,8 @@ fn right_press_on_model_picker_does_not_open_layer_context_menu() {
     assert!(host.editor_state.editor_ui.chat_model_picker.open);
 }
 
-/// RETIRED BEHAVIOUR (minimize via chevron): the header chevron that
-/// collapsed the chat also closed the model picker and cleared its
-/// search. The chevron is gone from desktop; the composer card carries
-/// the same cleanup in two reachable steps: the open picker is modal
-/// over the card (any press on the card dismisses it AND its search),
-/// and once it is gone the header's glyphs — both of them — mean
-/// "open the Agent tab".
 #[test]
-fn the_composer_card_header_opens_the_agent_tab_and_closes_the_model_picker() {
+fn dismissing_the_composer_model_picker_keeps_the_same_card_and_tab() {
     let mut host = WidgetHost::new();
     seed_two_chat_models(&mut host);
     host.editor_state.editor_ui.chat_model_picker.open = true;
@@ -158,12 +151,10 @@ fn the_composer_card_header_opens_the_agent_tab_and_closes_the_model_picker() {
         .editor_ui
         .chat_model_picker_input
         .set_text("gpt");
-    // The card's slim header only exists while the input is focused.
     host.editor_state.chat.focused = true;
     let card = host.ai_chat_rect(1200.0, 800.0).unwrap();
 
-    // Step 1: the picker is modal over the card — the footer strip
-    // below its card is the reachable press that dismisses it.
+    // The popup owns this press on the footer, so it cannot send.
     assert!(host.apply_click(
         card.origin.x + card.size.x - 28.0,
         card.origin.y + card.size.y - 20.0,
@@ -183,20 +174,7 @@ fn the_composer_card_header_opens_the_agent_tab_and_closes_the_model_picker() {
         "dismissing the picker stays on this tab"
     );
 
-    // Step 2: with the picker gone the header is reachable — anywhere
-    // on the 30 px strip, both glyphs route the same way.
-    assert!(host.apply_click(
-        card.origin.x + card.size.x / 2.0,
-        card.origin.y + 15.0,
-        1200.0,
-        800.0
-    ));
-    assert_eq!(
-        host.editor_state.editor_ui.slides_panel.tab,
-        op_editor_core::LeftPanelTab::Chat,
-        "the glyphs' one meaning is: the conversation lives in the Agent tab"
-    );
-    assert!(!host.editor_state.editor_ui.chat_model_picker.open);
+    assert_eq!(host.ai_chat_rect(1200.0, 800.0), Some(card));
 }
 
 #[test]

@@ -85,18 +85,12 @@ pub(super) fn trigger_bounds(state: &EditorState, composer: Rect) -> Option<(Rec
         return None;
     }
     let chat = AIChatPlaceholder::from_editor(state);
-    if chat.editor_column {
+    if chat.workbench {
         return super::ai_chat_pinned_composer::footer(&chat, composer)
             .map(|row| (row.run, !chat.is_streaming()));
     }
     if chat.is_streaming() || (chat.is_minimized_panel() && !chat.composer_only) {
         return None;
-    }
-    if chat.docks_as_card(composer) {
-        return Some((
-            super::editor_composer_card::run_trigger(&chat, composer),
-            true,
-        ));
     }
     let input = chat.input_rect(composer);
     let toolbar_y = input.origin.y

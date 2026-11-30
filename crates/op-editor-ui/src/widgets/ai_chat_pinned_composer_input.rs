@@ -1,4 +1,4 @@
-//! Pinned draft-to-footer keyboard order and real Send / Stop AX dispatch.
+//! Professional draft-to-footer keyboard order and real Send / Stop AX dispatch.
 //! The other three footer AX targets belong to their existing popup owners.
 
 use accesskit::{Action, Node, NodeId, Role, TreeUpdate};
@@ -14,8 +14,8 @@ use crate::Rect;
 
 pub const ACTION_ID: u64 = 0x0010_0000_0000_0000;
 
-/// Run Settings also has a floating trigger, so only project its automatic
-/// focus handoff when the tree contains the pinned composer.
+/// Only project Run Settings' automatic focus handoff when the tree
+/// contains the professional composer.
 pub fn pinned_composer_footer_focus(tree: &TreeUpdate) -> bool {
     tree.focus.0 == ACTION_ID
         || (tree.focus.0 == crate::accessibility_regions::RUN_SETTINGS_TRIGGER_ID
@@ -104,7 +104,7 @@ pub(crate) fn key(
     let from_draft = state.chat.focused;
     let current = current(state).filter(|_| !from_draft);
     if (current.is_none() && !(from_draft && key == "Tab" && !shift))
-        || !super::pinned(state)
+        || !super::available(state)
         || !available(state, now)
         || (input_active && !from_draft)
     {

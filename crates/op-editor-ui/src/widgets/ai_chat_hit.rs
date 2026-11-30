@@ -15,6 +15,8 @@ pub enum AIChatHit {
     /// Select the inline atom at the first position. A text drag instead
     /// uses the second position, the edge nearer the pointer.
     SelectDraftLayer(usize, usize),
+    /// Remove one staged reference, leaving the actual canvas selection alone.
+    RemoveDraftLayer(usize),
     /// Click landed on the send affordance.
     Send,
     /// Click landed on the stop affordance shown during a streaming

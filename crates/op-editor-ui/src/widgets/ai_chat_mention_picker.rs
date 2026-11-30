@@ -504,8 +504,6 @@ pub(super) fn paint(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, dock: R
 const MENU_ID: u64 = 0x000D_0100_0000_0000;
 const FIRST_ROW: u64 = MENU_ID + 1;
 const FIRST_CHIP: u64 = FIRST_ROW + MAX_ROWS as u64;
-const MAX_CHIPS: u64 =
-    (op_editor_core::chat::MAX_ATTACHMENTS + MAX_CHAT_FONT_REFERENCES + 2) as u64;
 const PROJECT_ROW_ID: u64 = 0x000D_0101_0000_0000;
 const PROJECT_FOLDER_ID: u64 = 0x000D_0102_0000_0000;
 
@@ -560,7 +558,7 @@ pub(crate) fn extend(
         return;
     };
     let chat_id = NodeId(crate::accessibility_regions::AI_CHAT_WIDGET_ID);
-    let group_chips = panel.editor_column && tree.nodes.iter().any(|(id, _)| *id == chat_id);
+    let group_chips = panel.workbench && tree.nodes.iter().any(|(id, _)| *id == chat_id);
     let Some((_, window)) = tree.nodes.iter_mut().find(|(id, _)| *id == root) else {
         return;
     };
@@ -632,7 +630,7 @@ pub(crate) fn host_action(
     id: u64,
     focus: bool,
 ) -> Option<bool> {
-    if !(FIRST_ROW..FIRST_CHIP + MAX_CHIPS).contains(&id) && !project_option(id) {
+    if !(FIRST_ROW..PROJECT_ROW_ID).contains(&id) && !project_option(id) {
         return None;
     }
     if focus {

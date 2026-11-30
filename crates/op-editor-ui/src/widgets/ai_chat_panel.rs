@@ -130,7 +130,7 @@ pub struct AIChatPlaceholder<'a> {
     pub(super) editor_column: bool,
     pub(super) pinned_header: op_editor_core::PinnedChatHeader,
     pub(super) workbench: bool,
-    pub(super) floating_workbench: bool,
+    pub(super) composer_sidebar_fraction: f32,
     /// Which bottom-toolbar chat control the cursor is over.
     pub footer_hover: Option<op_editor_core::ChatFooterButton>,
     pub(super) action_focused: bool,
@@ -276,7 +276,7 @@ impl<'a> AIChatPlaceholder<'a> {
             editor_column: workbench && ui.chat_pinned() && !moving,
             pinned_header: ui.pinned_chat_header,
             workbench,
-            floating_workbench: workbench && fraction <= 0.0,
+            composer_sidebar_fraction: fraction,
             header_hover: ui.chat_header_hover,
             footer_hover: ui.chat_footer_hover,
             action_focused: ui.pinned_composer_action_focused,
@@ -357,6 +357,9 @@ impl<'a> AIChatPlaceholder<'a> {
     /// The MCP notice's row, at the top of the input block. `None` when there
     /// is nothing to say — the single rect source paint and hit-test read.
     pub(crate) fn mcp_notice_row(&self, rect: Rect) -> Option<Rect> {
+        if self.workbench {
+            return super::editor_composer_card::layout(self, rect).notice;
+        }
         let h = self.mcp_notice_row_h();
         if h <= 0.0 {
             return None;
@@ -372,6 +375,9 @@ impl<'a> AIChatPlaceholder<'a> {
     /// so every row below it lands in the same place whether or not the notice
     /// is showing.
     pub(super) fn input_rows_rect(&self, rect: Rect) -> Rect {
+        if self.workbench {
+            return super::editor_composer_card::layout(self, rect).context;
+        }
         let input = self.input_rect(rect);
         let offset = self.mcp_notice_row_h();
         Rect {
@@ -410,7 +416,10 @@ impl<'a> AIChatPlaceholder<'a> {
     /// Where the pinned-style chip sits, or `None` when no style is in force.
     /// The same rect paint and hit-test read — see `ai_chat_chip_row`.
     pub fn style_chip_rect(&self, rect: Rect) -> Option<Rect> {
-        self.chip_row(self.input_rows_rect(rect)).style
+        let rows = self.input_rows_rect(rect);
+        (!self.workbench || rows.size.y >= self.chip_row_h())
+            .then(|| self.chip_row(rows).style)
+            .flatten()
     }
 
     /// Whether the chip's detail card is on screen at this panel's `now_ms`.
@@ -431,8 +440,7 @@ impl<'a> AIChatPlaceholder<'a> {
         if self.is_minimized_panel() || self.model_picker.open || self.style_receipt.is_none() {
             return false;
         }
-        self.chip_row(self.input_rows_rect(rect))
-            .style
+        self.style_chip_rect(rect)
             .is_some_and(|chip| chip.contains(point))
     }
 
@@ -542,7 +550,7 @@ impl<'a> AIChatPlaceholder<'a> {
     }
 
     pub(super) fn is_minimized_panel(&self) -> bool {
-        self.state.is_minimized() && !self.editor_column
+        self.state.is_minimized() && !self.workbench
     }
 
     /// Region available to the empty-state suggestion stack: everything
@@ -561,16 +569,13 @@ impl<'a> AIChatPlaceholder<'a> {
     }
 
     pub(super) fn composer_start_y(&self, rect: Rect) -> f32 {
-        let height = self.input_height_for_rect(rect);
-        let bottom = rect.origin.y + rect.size.y;
         if self.editor_column {
-            bottom
-                - height
-                    .max(super::editor_workspace::COMPOSER_MIN_SIDE_HEIGHT)
-                    .min(((bottom - crate::widgets::TOP_BAR_HEIGHT) * 0.55).max(1.0))
+            super::editor_composer_card::surface_rect(self, rect)
+                .origin
+                .y
                 - super::editor_workspace::INSET
         } else {
-            bottom - height
+            rect.origin.y + rect.size.y - self.input_height_for_rect(rect)
         }
     }
 
@@ -602,11 +607,15 @@ impl<'a> AIChatPlaceholder<'a> {
             &self.state.available_models,
             self.model_picker_input.text(),
         );
-        let toolbar_top = input_rect.origin.y
-            + self.chip_row_h()
-            + self.input_area_height_for_rect(rect)
-            + self.pre_draft_context_h(rect.size.x)
-            + self.post_draft_context_h();
+        let toolbar_top = self.composer_model_trigger(rect).map_or_else(
+            || {
+                input_rect.origin.y
+                    + self.chip_row_h()
+                    + self.input_area_height_for_rect(rect)
+                    + self.post_draft_context_h()
+            },
+            |model| model.origin.y,
+        );
         let bottom = toolbar_top - 4.0;
         let card = Rect {
             origin: Point2D::new(rect.origin.x + PAD, bottom - height),
@@ -665,20 +674,18 @@ impl<'a> AIChatPlaceholder<'a> {
         self.input_height_for_width(width, COMPOSER_ONLY_PROBE_H) + header
     }
 
-    pub(super) fn workbench_composer_resting(&self) -> bool {
-        self.workbench
-            && self.composer_only
-            && !self.state.focused
-            && !self.is_streaming()
-            && self.state.input.effective_text().trim().is_empty()
-            && self.state.pending_attachments.is_empty()
-            && self.mention_row_h() == 0.0
-            && self.mcp_notice.is_none()
-            && self.style_receipt.is_none()
-            && !self.model_picker.open
-    }
-
     pub fn input_rect(&self, rect: Rect) -> Rect {
+        if self.workbench {
+            let card = super::editor_composer_card::layout(self, rect);
+            let mut input = card.context;
+            if let Some(notice) = card.notice {
+                input.origin.y = notice.origin.y;
+            } else if input.size.y == 0.0 {
+                input.origin.y = card.text.origin.y;
+            }
+            input.size.y = (card.text.origin.y + card.text.size.y - input.origin.y).max(0.0);
+            return input;
+        }
         let input_h = self.input_height_for_rect(rect);
         let pad = if self.editor_column {
             pinned::INPUT_INSET
@@ -694,11 +701,8 @@ impl<'a> AIChatPlaceholder<'a> {
     }
 
     pub fn input_text_rect(&self, rect: Rect) -> Rect {
-        if self.floating_draft() {
-            return super::editor_composer_card::draft_input(self.floating_text_card(rect));
-        }
-        if self.docks_as_card(rect) && self.state.has_inline_layer_context() {
-            return super::editor_composer_card::resting_inline_input(rect);
+        if self.workbench {
+            return super::editor_composer_card::layout(self, rect).text;
         }
         let input_block = self.input_rows_rect(rect);
         self.composer_text_rect(Rect {

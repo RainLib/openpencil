@@ -1,5 +1,4 @@
 use super::*;
-use crate::widgets::editor_composer_card::model_trigger;
 use crate::widgets::editor_workspace::canvas_composer_rect;
 use op_editor_core::{BuiltinAgentKind, NodeId as DesignId};
 
@@ -14,7 +13,9 @@ fn editor() -> EditorState {
 }
 
 fn open(state: &mut EditorState, dock: Rect) {
-    let trigger = model_trigger(dock);
+    let trigger = AIChatPlaceholder::from_editor(state)
+        .composer_model_trigger(dock)
+        .unwrap();
     let at = trigger.origin + trigger.size * 0.5;
     let hit = AIChatPlaceholder::from_editor(state)
         .hit_test(dock, at)
@@ -124,7 +125,9 @@ fn composer_model_picker_keeps_r94_bounds_in_blank_selected_and_multiline_draft(
             let caret = state.chat.input.caret();
             open(&mut state, dock);
             assert_eq!(canvas_composer_rect(&state, w, h), Some(dock));
-            let trigger = model_trigger(dock);
+            let trigger = AIChatPlaceholder::from_editor(&state)
+                .composer_model_trigger(dock)
+                .unwrap();
             let popup = AIChatPlaceholder::from_editor(&state)
                 .model_picker_bounds(dock)
                 .unwrap();

@@ -22,8 +22,8 @@ fn measured_wide_geometry_and_nonoverlap_at_narrow_widths() {
         .unwrap()
         .rect(&AIChatPlaceholder::from_editor(&state));
     assert_eq!(wide.stage, Rect::xywh(0.0, 0.0, 1298.0, 1029.0));
-    assert_eq!(wide.sidebar, Rect::xywh(8.0, 56.0, 378.0, 866.0));
-    assert_eq!(composer, Rect::xywh(8.0, 930.0, 378.0, 91.0));
+    assert_eq!(wide.sidebar, Rect::xywh(8.0, 56.0, 378.0, 838.0));
+    assert_eq!(composer, Rect::xywh(8.0, 902.0, 378.0, 119.0));
     assert_eq!(wide.inspector.origin, Point2D::new(1069.0, 52.0));
     assert_eq!(wide.inspector.size.x, 221.0);
     let rail = geometry::toolbar_rect_for(&state, 1298.0, 1029.0);
@@ -403,7 +403,7 @@ fn halfway_motion_uses_one_clock_for_hit_boxes_composer_and_camera() {
             .composer
             .unwrap()
             .rect(&AIChatPlaceholder::from_editor(&state)),
-        Rect::xywh(215.0, 973.0, 639.0, 44.0)
+        Rect::xywh(215.0, 945.0, 639.0, 72.0)
     );
     assert_eq!(state.editor_ui.editor_chrome_motion.deadline(1250), None);
     assert!(editor_panel_chrome::inspector_button_at(&state, 1298.0, 1029.0).is_some());
@@ -419,7 +419,7 @@ fn floating_composer_uses_the_floor_available_to_the_current_tool() {
     let (w, h) = (820.0, 900.0);
     let move_box = canvas_composer_rect(&state, w, h).unwrap();
     let move_status = geometry::status_bar_rect(&state, w, h).unwrap();
-    assert_eq!(move_box, Rect::xywh(20.0, 844.0, 551.0, 44.0));
+    assert_eq!(move_box, Rect::xywh(20.0, 816.0, 551.0, 72.0));
     assert_eq!(move_status.origin.x + move_status.size.x, 583.0);
     let overlaps = Point2D::new(510.0, 876.0);
     assert!(move_box.contains(overlaps));
@@ -444,7 +444,7 @@ fn floating_composer_uses_the_floor_available_to_the_current_tool() {
     state.ui.scale_inspector.replace_source(source, false);
     let scale_box = canvas_composer_rect(&state, w, h).unwrap();
     let scale_status = geometry::status_bar_rect(&state, w, h).unwrap();
-    assert_eq!(scale_box, Rect::xywh(90.5, 844.0, 639.0, 44.0));
+    assert_eq!(scale_box, Rect::xywh(90.5, 816.0, 639.0, 72.0));
     assert_eq!(scale_status.origin.x + scale_status.size.x, 812.0);
     let plus = Point2D::new(796.0, 876.0);
     assert_eq!(
@@ -457,7 +457,7 @@ fn floating_composer_uses_the_floor_available_to_the_current_tool() {
     assert_eq!(canvas_composer_rect(&state, w, h), Some(scale_box));
     state.chat.set_input_text("first\nsecond");
     let draft = canvas_composer_rect(&state, w, h).unwrap();
-    assert_eq!(draft, Rect::xywh(90.5, 792.5, 639.0, 95.5));
+    assert_eq!(draft, Rect::xywh(90.5, 764.5, 639.0, 123.5));
     state.chat.focused = false;
     assert_eq!(canvas_composer_rect(&state, w, h), Some(draft));
 }

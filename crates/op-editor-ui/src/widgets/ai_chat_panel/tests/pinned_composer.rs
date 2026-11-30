@@ -70,8 +70,8 @@ fn pinned_footer_paint_hit_and_ax_share_one_row_at_desktop_and_820() {
                 expected,
                 [
                     Rect::xywh(15.0, 1089.5, 24.0, 24.0),
-                    Rect::xywh(235.0, 1089.5, 27.0, 24.0),
-                    Rect::xywh(264.0, 1089.5, 83.0, 24.0),
+                    Rect::xywh(296.0, 1089.5, 27.0, 24.0),
+                    Rect::xywh(329.0, 1093.5, 18.0, 16.0),
                     Rect::xywh(355.0, 1091.5, 20.0, 20.0),
                 ]
             );
@@ -214,7 +214,7 @@ fn pinned_footer_paint_hit_and_ax_share_one_row_at_desktop_and_820() {
 }
 
 #[test]
-fn pinned_sources_show_a_complete_empty_hint_even_in_a_narrow_dock() {
+fn pinned_sources_keep_a_clean_placeholder_and_announce_available_shortcuts() {
     let mut state = EditorState::new();
     state.editor_ui.home.hide();
     state.editor_ui.locale = Locale::EnUs;
@@ -233,17 +233,17 @@ fn pinned_sources_show_a_complete_empty_hint_even_in_a_narrow_dock() {
         }]));
     let panel = AIChatPlaceholder::from_editor(&state);
     let mut paint = PanelPaintBackend::default();
-    pinned::paint_placeholder(
+    crate::widgets::editor_composer_card::paint(
         &panel,
         &mut PaintCx {
             backend: &mut paint,
         },
-        panel.input_text_rect(dock),
+        dock,
     );
     assert!(paint
         .texts
         .iter()
-        .any(|(text, _, _, _)| text.contains('@') && text.contains('/')));
+        .any(|(text, _, _, _)| text.starts_with("Describe") && !text.contains('@')));
     let accessible = panel.access_node();
     assert!(accessible
         .description()

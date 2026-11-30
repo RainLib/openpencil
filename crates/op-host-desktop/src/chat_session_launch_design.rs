@@ -398,6 +398,9 @@ mod tests {
         use op_editor_ui::{Point2D, Rect};
 
         let mut state = EditorState::new();
+        // This is the legacy direct control. The professional composer
+        // routes the same action from Add to context.
+        state.editor_ui.home.visible = true;
         let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
         let toggle_point = {
             let panel = AIChatPlaceholder::from_editor(&state);

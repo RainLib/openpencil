@@ -50,24 +50,8 @@ pub struct ComposerDock {
 
 impl ComposerDock {
     pub fn rect(self, panel: &AIChatPlaceholder<'_>) -> Rect {
-        let min = if self.in_sidebar {
-            COMPOSER_MIN_SIDE_HEIGHT
-        } else {
-            0.0
-        };
-        let height = if panel.floating_draft() {
-            super::editor_composer_card::draft_height(panel, self.width)
-        } else if panel.workbench_composer_resting() {
-            COMPOSER_REST_HEIGHT
-                + (COMPOSER_MIN_SIDE_HEIGHT - COMPOSER_REST_HEIGHT) * self.sidebar_fraction
-        } else if panel.editor_column {
-            panel
-                .input_height_for_width(self.width, self.max_height)
-                .max(min)
-        } else {
-            panel.composer_only_height(self.width).max(min)
-        }
-        .min(self.max_height);
+        let height = super::editor_composer_card::height(panel, self.width, self.sidebar_fraction)
+            .min(self.max_height);
         Rect::xywh(self.x, self.bottom - height, self.width, height)
     }
 }

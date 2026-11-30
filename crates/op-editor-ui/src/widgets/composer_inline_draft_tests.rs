@@ -36,10 +36,9 @@ fn interleaves_measured_glyphs_with_inline_label_and_both_hit_edges() {
     state.set_single_selection(NodeId::new("r110-a"));
     state.toggle_selection(NodeId::new("r110-b"));
     state.sync_chat_draft_layers(0);
-    let dock = Rect::xywh(20.0, 844.0, 551.0, 44.0);
-    let panel = AIChatPlaceholder::from_editor(&state);
-    let rect = panel.input_text_rect(dock);
-    assert_eq!(rect, Rect::xywh(61.0, 855.5, 410.0, 21.0));
+    let mut panel = AIChatPlaceholder::from_editor(&state);
+    panel.workbench = false; // This path still displays references inline.
+    let rect = Rect::xywh(61.0, 855.5, 410.0, 21.0);
     let mut backend = CaptureBackend::default();
     paint(
         &panel,
@@ -99,8 +98,9 @@ fn pinned_layer_stays_before_text_and_the_new_live_layer_is_after_text() {
     state.chat.insert_input_text(" tail", 1);
     state.set_single_selection(NodeId::new("r110-b"));
     state.sync_chat_draft_layers(2);
-    let panel = AIChatPlaceholder::from_editor(&state);
-    let rect = panel.input_text_rect(Rect::xywh(215.0, 973.0, 639.0, 44.0));
+    let mut panel = AIChatPlaceholder::from_editor(&state);
+    panel.workbench = false;
+    let rect = Rect::xywh(256.0, 984.5, 498.0, 21.0);
     let mut backend = CaptureBackend::default();
     paint(
         &panel,
@@ -116,14 +116,5 @@ fn pinned_layer_stays_before_text_and_the_new_live_layer_is_after_text() {
     assert_eq!(boxes[0].origin.x, 256.0);
     let width = measure(&mut backend, " tail");
     assert!((boxes[1].origin.x - boxes[0].origin.x - boxes[0].size.x - width).abs() < 0.01);
-    assert!(
-        (panel
-            .input_caret_rect(Rect::xywh(215.0, 973.0, 639.0, 44.0))
-            .origin
-            .x
-            - boxes[1].origin.x
-            - boxes[1].size.x)
-            .abs()
-            < 0.01
-    );
+    assert!((caret_rect(&panel, rect).origin.x - boxes[1].origin.x - boxes[1].size.x).abs() < 0.01);
 }

@@ -1,7 +1,5 @@
 use super::*;
-use crate::widgets::{
-    editor_composer_card::context_trigger, editor_workspace::canvas_composer_rect,
-};
+use crate::widgets::editor_workspace::canvas_composer_rect;
 
 const FIXTURE: &str = include_str!("../../../../docs/testing/r82-scale-tool/fixture.op");
 
@@ -17,12 +15,22 @@ fn center(rect: Rect) -> Point2D {
     rect.origin + rect.size * 0.5
 }
 
+fn context_trigger(state: &EditorState, dock: Rect) -> Rect {
+    AIChatPlaceholder::from_editor(state)
+        .composer_context_trigger(dock)
+        .unwrap()
+}
+
+fn popup(dock: Rect, plus: Rect) -> Rect {
+    popup_at(dock, plus, ITEMS.len())
+}
+
 fn keyboard(state: &mut EditorState, pressed: &str) {
     assert_eq!(key(state, pressed, (false, false, false), 20), Some(true));
 }
 
 #[test]
-fn composer_context_menu_keeps_r94_dock_and_measured_pen_bounds() {
+fn composer_context_menu_keeps_the_same_anchor_with_draft_and_context() {
     for (w, h, blank_x, selected_x) in [(820.0, 900.0, 97.5, 27.0), (1298.0, 1029.0, 336.5, 222.0)]
     {
         let mut state = editor();
@@ -34,16 +42,14 @@ fn composer_context_menu_keeps_r94_dock_and_measured_pen_bounds() {
                 state.chat.input.set_caret(18, 0);
             }
             let dock = canvas_composer_rect(&state, w, h).unwrap();
-            let height = if step == 2 { 95.5 } else { 44.0 };
+            let height = [44.0, 72.0, 123.5][step];
             assert_eq!(dock.size.y, height);
-            let y = h - 12.0 - if step == 2 { 32.5 } else { 34.0 };
-            let plus = context_trigger(dock);
+            let y = h - 12.0 - 34.0;
+            let plus = context_trigger(&state, dock);
             assert_eq!(plus, Rect::xywh(x, y, 24.0, 24.0));
-            assert_eq!(popup(dock), Rect::xywh(x, y - 153.0, 210.0, 149.0));
-            assert_eq!(
-                row(popup(dock), 0),
-                Rect::xywh(x + 5.0, y - 121.0, 200.0, 28.0)
-            );
+            let menu = popup(dock, plus);
+            assert_eq!(menu, Rect::xywh(x, y - 237.0, 210.0, 233.0));
+            assert_eq!(row(menu, 0), Rect::xywh(x + 5.0, y - 205.0, 200.0, 28.0));
             let panel = AIChatPlaceholder::from_editor(&state);
             assert_eq!(
                 panel.hit_test(dock, center(plus)),
@@ -75,14 +81,15 @@ fn composer_context_menu_keys_and_actions_keep_unavailable_routes_honest() {
     state.chat.set_input_text("Never send this test draft");
     state.chat.input.set_caret(7, 0);
     let dock = canvas_composer_rect(&state, 820.0, 900.0).unwrap();
-    let plus = context_trigger(dock);
+    let plus = context_trigger(&state, dock);
+    let menu = popup(dock, plus);
     for index in [1, 3] {
         assert!(press(&mut state, dock, center(plus), 10));
         assert_eq!(
-            hover(&mut state, dock, center(row(popup(dock), index))),
+            hover(&mut state, dock, center(row(menu, index))),
             Some(false)
         );
-        assert!(press(&mut state, dock, center(row(popup(dock), index)), 11));
+        assert!(press(&mut state, dock, center(row(menu, index)), 11));
         assert!(open(&state));
         assert!(!state.chat.pending_attachment_pick);
         assert!(!state.editor_ui.scene_template_center.open);
@@ -139,7 +146,7 @@ fn composer_context_menu_exposes_anchored_ax_order_and_disabled_choices() {
     let node = |id| &tree.nodes.iter().find(|(n, _)| n.0 == id).unwrap().1;
     assert_eq!(
         node(root.0).children(),
-        &[NodeId(TRIGGER), chat, NodeId(MENU)]
+        &[chat, NodeId(TRIGGER), NodeId(MENU)]
     );
     let trigger = node(TRIGGER);
     assert_eq!(trigger.label(), Some("Add to context"));
@@ -150,8 +157,8 @@ fn composer_context_menu_exposes_anchored_ax_order_and_disabled_choices() {
     assert_eq!(menu.role(), Role::Menu);
     assert_eq!(menu.label(), Some("Add to context"));
     assert_eq!(tree.focus, NodeId(FIRST));
-    assert_eq!(menu.children().len(), 4);
-    for (index, (&id, &item)) in menu.children().iter().zip(items(&panel)).enumerate() {
+    assert_eq!(menu.children().len(), ITEMS.len());
+    for (index, (&id, &item)) in menu.children().iter().zip(&ITEMS).enumerate() {
         assert_eq!(id.0, FIRST + index as u64);
         let row = node(id.0);
         assert_eq!(row.role(), Role::MenuItem);

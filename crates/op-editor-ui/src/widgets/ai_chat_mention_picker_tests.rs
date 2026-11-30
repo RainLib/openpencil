@@ -107,8 +107,9 @@ fn web_context_lists_real_fonts_and_honestly_hides_local_document_rows() {
     assert!(press(&mut state, DOCK, VIEWPORT_H, point, 3));
     assert_eq!(state.chat.draft_context.font_families, ["Fixture Sans"]);
     let panel = AIChatPlaceholder::from_editor(&state);
-    let row = panel.mention_row_bounds(DOCK).unwrap();
-    let (chip, _, _) = panel.mention_chips(row).next().unwrap();
+    let chips = panel.pinned_context_chips(DOCK);
+    let (chip, _, _) = &chips[0];
+    assert!(chip.origin.y + chip.size.y < panel.input_text_rect(DOCK).origin.y);
     assert_eq!(
         panel.hit_test(DOCK, chip.origin + chip.size * 0.5),
         Some(AIChatHit::RemoveMentionFont(0))

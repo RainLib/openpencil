@@ -556,8 +556,8 @@ pub trait NavigationHost {
         let state = self.navigation_state();
         let composer_focused = state.chat.focused;
         // Unlike a blank press, opening this popover must not collapse the
-        // pinned draft's selection or clear its active composition.
-        if (composer_focused || !input_active) && pinned_composer::pinned(state) {
+        // draft's selection or clear its active composition.
+        if (composer_focused || !input_active) && pinned_composer::available(state) {
             return;
         }
         self.navigation_blur();

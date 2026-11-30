@@ -18,16 +18,8 @@ impl AIChatPlaceholder<'_> {
 
     pub(super) fn mention_row_bounds(&self, rect: Rect) -> Option<Rect> {
         let h = self.mention_row_h();
-        if self.editor_column || h == 0.0 || (self.is_minimized_panel() && !self.composer_only) {
+        if self.workbench || h == 0.0 || (self.is_minimized_panel() && !self.composer_only) {
             return None;
-        }
-        if self.floating_draft() {
-            return Some(Rect::xywh(
-                rect.origin.x + 11.0,
-                rect.origin.y + 5.0,
-                rect.size.x - 22.0,
-                h,
-            ));
         }
         let rows = self.input_rows_rect(rect);
         let input = self.input_text_rect(rect);
@@ -51,7 +43,7 @@ impl AIChatPlaceholder<'_> {
             rows.size.x,
             ATTACHMENT_ROW_HEIGHT,
         );
-        let count = if self.editor_column || (self.is_minimized_panel() && !self.composer_only) {
+        let count = if self.workbench || (self.is_minimized_panel() && !self.composer_only) {
             0
         } else {
             self.state.pending_attachments.len()
@@ -125,7 +117,8 @@ impl AIChatPlaceholder<'_> {
                 &self.theme,
                 rect,
                 &name,
-                hit == AIChatHit::RemoveBrowserElement,
+                (hit == AIChatHit::RemoveBrowserElement).then_some(Icon::Globe),
+                false,
             );
         }
     }
@@ -136,20 +129,23 @@ pub(super) fn paint_context_chip(
     theme: &Theme,
     rect: Rect,
     name: &str,
-    browser: bool,
+    icon: Option<Icon>,
+    selected: bool,
 ) {
-    cx.backend.fill_round_rect(rect, 6.0, theme.muted);
+    let fill = if selected {
+        theme.row_selected_primary
+    } else {
+        theme.muted
+    };
+    cx.backend.fill_round_rect(rect, 6.0, fill);
     cx.backend.stroke_round_rect(rect, 6.0, theme.border, 1.0);
     let cy = rect.origin.y + rect.size.y * 0.5;
-    let leading = if browser && rect.size.x >= 46.0 {
-        16.0
-    } else {
-        0.0
-    };
-    if leading > 0.0 {
+    let icon = icon.filter(|_| rect.size.x >= 46.0);
+    let leading = if icon.is_some() { 16.0 } else { 0.0 };
+    if let Some(icon) = icon {
         draw_icon(
             cx.backend,
-            Icon::Globe,
+            icon,
             Point2D::new(rect.origin.x + 6.0, cy - 6.0),
             12.0,
             theme.muted_foreground,

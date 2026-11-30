@@ -7,7 +7,7 @@
 use super::WidgetHostNative;
 use op_editor_core::LeftPanelTab;
 use op_editor_ui::widgets::host_canvas_geometry::AICHAT_INSET_BOTTOM;
-use op_editor_ui::widgets::{AIChatHit, AIChatPlaceholder, AI_CHAT_MINIMIZED_HEIGHT};
+use op_editor_ui::widgets::{AIChatPlaceholder, AI_CHAT_MINIMIZED_HEIGHT};
 use op_editor_ui::Point2D;
 
 const VIEWPORT: (f32, f32) = (1200.0, 800.0);
@@ -111,7 +111,7 @@ fn a_stale_drag_position_cannot_move_the_composer_card_off_the_canvas_floor() {
 /// to expand the panel and hand over the caret, because the bar read as
 /// an input. The caret half of that promise lives on in the card: a
 /// click in the composer's text box focuses it — without taking the
-/// rail anywhere (only a send or a header glyph opens the Agent tab).
+/// rail anywhere (the Chat tab is a separate action).
 #[test]
 fn clicking_the_composer_cards_input_hands_over_the_caret() {
     let mut host = WidgetHostNative::new();
@@ -135,28 +135,7 @@ fn clicking_the_composer_cards_input_hands_over_the_caret() {
         LeftPanelTab::Layers,
         "focusing the composer must not enter the chat tab"
     );
-    // The focused card grows its header; the unfocused one does not.
-    // Focused, the header's two glyphs both route to the Agent tab
-    // (the old maximize glyph's spot is one of them).
-    let focused = host
-        .ai_chat_rect(VIEWPORT.0, VIEWPORT.1)
-        .expect("focused card placed");
-    assert!(focused.size.y >= card.size.y + 30.0);
-    let header_point = Point2D::new(
-        focused.origin.x + focused.size.x / 2.0,
-        focused.origin.y + 15.0,
-    );
-    assert_eq!(
-        AIChatPlaceholder::from_editor(host.editor_state()).hit_test(focused, header_point),
-        Some(AIChatHit::ToggleMaximize),
-        "the focused card's header glyphs are the launcher, not a window control"
-    );
-    // The same absolute point is ABOVE the unfocused card: no header,
-    // no launcher — the glyph only exists once the card is focused.
-    assert_ne!(
-        AIChatPlaceholder::from_editor(host.editor_state()).hit_test(card, header_point),
-        Some(AIChatHit::ToggleMaximize)
-    );
+    assert_eq!(host.ai_chat_rect(VIEWPORT.0, VIEWPORT.1), Some(card));
 }
 
 /// RETIRED BEHAVIOUR (the vacated footprint): the minimized form had to

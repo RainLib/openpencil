@@ -23,6 +23,8 @@ mod hit_test;
 mod layout;
 #[path = "tests/pinned_composer.rs"]
 mod pinned_composer;
+#[path = "tests/professional_composer.rs"]
+mod professional_composer;
 #[path = "tests/support.rs"]
 mod support;
 
