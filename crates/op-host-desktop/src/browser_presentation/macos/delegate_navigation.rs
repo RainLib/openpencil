@@ -41,10 +41,16 @@ impl Delegate {
         if !self.accepting_navigation() {
             return;
         }
+        // SAFETY: the URL is retained in this native navigation operation.
+        if unsafe { url.isFileURL() } {
+            self.retry_local(web, &url);
+            return;
+        }
         if let Err(reason) = self.check_frame(Some(&url), true) {
             self.set_notice(&reason.to_string(), true);
             return;
         }
+        self.ivars().local.clear_direct();
         self.ivars().requested.replace(Some(url.clone()));
         self.ivars().show_start.set(false);
         self.set_phase(web, Phase::Loading);
@@ -71,6 +77,14 @@ impl Delegate {
         unsafe {
             if url.user().is_some() || url.password().is_some() {
                 return Err(NavigationDenial::Credentials);
+            }
+            if url.isFileURL() {
+                return self
+                    .ivars()
+                    .local
+                    .permits_result(url)
+                    .then_some(())
+                    .ok_or(NavigationDenial::LocalPreviewScope);
             }
             let address = url
                 .absoluteString()
@@ -108,6 +122,7 @@ impl Delegate {
             error.domain().as_ref() == NSURLErrorDomain && error.code() == NSURLErrorCancelled
         };
         if !expected_cancel {
+            self.ivars().local.clear_direct();
             self.set_phase(
                 web,
                 Phase::Failed("Page could not be loaded. Try another address or reload.".into()),

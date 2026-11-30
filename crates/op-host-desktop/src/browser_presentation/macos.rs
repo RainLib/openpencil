@@ -292,6 +292,14 @@ impl Session {
     pub(super) fn status(&self, text: &str) {
         self.delegate.status(text);
     }
+
+    pub(super) fn set_document_path(&self, path: Option<&std::path::Path>) {
+        self.delegate.set_document_path(path);
+    }
+
+    pub(in crate::browser_presentation) fn set_capture_busy(&self, busy: bool) {
+        self.delegate.set_capture_busy(busy);
+    }
 }
 
 impl Drop for Session {

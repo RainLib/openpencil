@@ -11,7 +11,7 @@ use objc2_foundation::{MainThreadMarker, NSPoint, NSString};
 use objc2_web_kit::WKBackForwardListItem;
 
 use super::picker::PickState;
-use super::{surface::page_title, CaptureKind, Delegate, Device, Phase, ZOOMS};
+use super::{local::parsed_url, surface::page_title, CaptureKind, Delegate, Device, Phase, ZOOMS};
 
 impl Delegate {
     pub(super) fn show_more_menu(&self, button: &NSButton) {
@@ -167,12 +167,10 @@ impl Delegate {
             if self.check_frame(Some(&url), true).is_err() {
                 return;
             }
-            let Some(address) = url.absoluteString() else {
+            let Some(url) = parsed_url(&url) else {
                 return;
             };
-            let Ok(url) = self.ivars().policy.address(&address.to_string()) else {
-                return;
-            };
+            let address = NSString::from_str(&self.ivars().local.display(&url));
             let title = item.title().map(|value| value.to_string());
             let label = page_title(title.as_deref(), &url);
             let row = self.menu_item(mtm, menu, &label, Some(sel!(goToBrowserHistoryItem:)), true);

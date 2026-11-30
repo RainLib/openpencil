@@ -244,6 +244,7 @@ impl SidebarToolbar {
         recent: &[RecentPage],
         can_enter: bool,
         status: (&str, bool),
+        capture_busy: bool,
     ) {
         let start = matches!(surface, Surface::Start);
         self.start.scroll.setHidden(!start);
@@ -256,6 +257,10 @@ impl SidebarToolbar {
         } else {
             ("", false)
         };
-        self.notice.show(text, warning);
+        self.notice.show(
+            text,
+            warning,
+            capture_busy && matches!(surface, Surface::Page),
+        );
     }
 }

@@ -1,5 +1,7 @@
 //! Main-thread WebKit navigation policy and native toolbar actions.
 
+#[path = "delegate_local.rs"]
+mod local;
 #[path = "delegate_menus.rs"]
 mod menus;
 #[path = "delegate_navigation.rs"]
@@ -36,6 +38,8 @@ use std::{
     rc::Rc,
 };
 use url::Url;
+
+use self::local::{Input, LocalSession};
 
 use super::{
     super::policy::{NavigationDenial, NavigationPolicy},
@@ -77,7 +81,8 @@ pub(super) struct State {
     emit: Box<dyn Fn(Mode, BrowserAction)>,
     live: Cell<bool>,
     ready: Cell<bool>,
-    initial: RefCell<Option<Url>>,
+    initial: RefCell<Option<Input>>,
+    local: LocalSession,
     requested: RefCell<Option<Retained<NSURL>>>,
     navigation: Cell<Option<usize>>,
     phase: RefCell<Phase>,
@@ -89,6 +94,7 @@ pub(super) struct State {
     initial_scroll: Cell<Option<(f64, f64)>>,
     page_loaded: Cell<bool>,
     displayed_page: Cell<bool>,
+    capture_busy: Cell<bool>,
     page_epoch: Cell<u64>,
     bounds: Cell<NSRect>,
     picker: Picker,
@@ -114,16 +120,16 @@ declare_class!(
             };
             // SAFETY: AppKit calls this target for the committed field value.
             let input = unsafe { toolbar.address.stringValue().to_string() };
-            match state.policy.submitted_address(&input) {
+            match self.resolve_input(&input) {
                 Ok(address) => {
                     if self.accepting_navigation() {
-                        self.load_address(&web, &address);
+                        self.load_input(&web, address);
                         self.sync_navigation(&web);
                     } else if self.address_enabled() {
                         state.initial.replace(Some(address));
                     }
                 }
-                Err(reason) => self.set_notice(&reason.to_string(), true),
+                Err(reason) => self.set_notice(&reason, true),
             }
         }
 
@@ -295,6 +301,9 @@ declare_class!(
                             && action.shouldPerformDownload()
                         {
                             Err(NavigationDenial::Download)
+                        } else if let Some(file) = url.as_deref().filter(|url| url.isFileURL()) {
+                            self.ivars().local.permits_action(file, main, action)
+                                .then_some(()).ok_or(NavigationDenial::LocalPreviewScope)
                         } else {
                             self.check_frame(url.as_deref(), main)
                         };
@@ -475,7 +484,8 @@ impl Delegate {
             emit: Box::new(emit),
             live: Cell::new(false),
             ready: Cell::new(false),
-            initial: RefCell::new(initial),
+            initial: RefCell::new(initial.map(Input::Web)),
+            local: LocalSession::default(),
             requested: RefCell::new(None),
             navigation: Cell::new(None),
             phase: RefCell::new(Phase::Preparing),
@@ -487,6 +497,7 @@ impl Delegate {
             initial_scroll: Cell::new(preview.scroll),
             page_loaded: Cell::new(false),
             displayed_page: Cell::new(false),
+            capture_busy: Cell::new(false),
             page_epoch: Cell::new(0),
             bounds: Cell::new(NSRect::ZERO),
             picker: Picker::default(),
@@ -545,6 +556,7 @@ impl Delegate {
     pub(super) fn unmount(&self) {
         // Do not destroy WebKit or stop loading when changing the viewport.
         // Its back/forward list, form inputs and in-memory DOM live in the view.
+        self.ivars().capture_busy.set(false);
         if self.ivars().picker.state() == picker::PickState::Selecting {
             self.clear_pick();
             self.status("");
@@ -662,7 +674,7 @@ impl Delegate {
         state.ready.set(true);
         let initial = state.initial.take();
         if let Some(address) = initial {
-            self.load_address(&web, &address);
+            self.load_input(&web, address);
         } else {
             state.phase.replace(Phase::Start);
             self.sync_navigation(&web);
@@ -676,6 +688,15 @@ impl Delegate {
 
     pub(super) fn status(&self, text: &str) {
         self.set_notice(text, false);
+    }
+
+    pub(super) fn set_capture_busy(&self, busy: bool) {
+        if self.ivars().capture_busy.replace(busy) != busy {
+            if let Some(web) = self.ivars().web.load() {
+                self.sync_surface(&web);
+            }
+            self.sync_sidebar_controls();
+        }
     }
 }
 

@@ -8,6 +8,7 @@ use url::Url;
 
 use super::{
     super::controls::{RecentPage, Surface, MAX_RECENT},
+    local::parsed_url,
     Delegate, Mode, Phase,
 };
 
@@ -34,11 +35,12 @@ impl Delegate {
                         .requested
                         .borrow()
                         .as_ref()
-                        .and_then(|url| url.absoluteString())
+                        .and_then(|url| parsed_url(url))
+                        .map(|url| NSString::from_str(&state.local.display(&url)))
                 };
                 let committed = || {
                     self.current_address(web)
-                        .map(|url| NSString::from_str(url.as_str()))
+                        .map(|url| NSString::from_str(&state.local.display(&url)))
                 };
                 let phase = state.phase.borrow();
                 let address = if self.mode() == Some(Mode::Sidebar) && state.show_start.get() {
@@ -53,7 +55,7 @@ impl Delegate {
                         .initial
                         .borrow()
                         .as_ref()
-                        .map(|url| NSString::from_str(url.as_str()))
+                        .map(|input| NSString::from_str(&state.local.display(input.url())))
                 });
                 let address = address.unwrap_or_else(|| NSString::from_str(""));
                 if toolbar.address.stringValue() != address {
@@ -132,6 +134,7 @@ impl Delegate {
             &state.recent.borrow(),
             self.address_enabled(),
             notice,
+            state.capture_busy.get(),
         );
     }
 
@@ -177,8 +180,7 @@ impl Delegate {
         // SAFETY: the URL belongs to this main-thread WKWebView only.
         let url = unsafe { web.URL() }?;
         self.check_frame(Some(&url), true).ok()?;
-        let address = unsafe { url.absoluteString() }?.to_string();
-        self.ivars().policy.address(&address).ok()
+        parsed_url(&url)
     }
 
     pub(super) fn record_recent(&self, web: &WKWebView) {
@@ -215,7 +217,12 @@ impl Delegate {
             if live_page && self.current_address(&web).as_ref() == Some(&address) {
                 self.leave_start(&web);
             } else {
-                self.load_address(&web, &address);
+                let chosen = unsafe {
+                    objc2_foundation::NSURL::URLWithString(&NSString::from_str(address.as_str()))
+                };
+                if let Some(chosen) = chosen {
+                    self.load_url(&web, chosen);
+                }
             }
             self.focus_web(&web);
         }

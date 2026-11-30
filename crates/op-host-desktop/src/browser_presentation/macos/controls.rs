@@ -306,7 +306,7 @@ impl Toolbar {
         match &self.extra {
             Extra::Sidebar(sidebar) => {
                 sidebar.target(None);
-                sidebar.show(Surface::Page, &[], false, ("", false));
+                sidebar.show(Surface::Page, &[], false, ("", false), false);
             }
             Extra::Present { exit, sidebar, .. } => {
                 bind(exit, None, sel!(closeBrowser:));
@@ -330,9 +330,12 @@ impl Toolbar {
         recent: &[RecentPage],
         can_enter: bool,
         notice: (&str, bool),
+        capture_busy: bool,
     ) {
         match &self.extra {
-            Extra::Sidebar(sidebar) => sidebar.show(surface, recent, can_enter, notice),
+            Extra::Sidebar(sidebar) => {
+                sidebar.show(surface, recent, can_enter, notice, capture_busy)
+            }
             Extra::Present { status, .. } => {
                 let text = match surface {
                     Surface::Preparing => "Preparing Browser…",

@@ -10,7 +10,7 @@ use crate::DesktopApp;
 
 #[cfg(target_os = "macos")]
 mod capture_source;
-#[cfg(all(target_os = "macos", test))]
+#[cfg(target_os = "macos")]
 mod local_preview;
 #[cfg(target_os = "macos")]
 mod macos;
@@ -206,6 +206,9 @@ impl DesktopApp {
             sidebar.native.unmount(false);
         }
         let handoff = self.browser_presentation.sidebar.available;
+        browser
+            .native
+            .set_document_path(self.current_path.as_deref());
         if let Err(error) = browser.native.mount(Mode::Present, None, handoff) {
             if return_to_sidebar {
                 self.browser_presentation.sidebar.session = Some((id, browser));

@@ -240,6 +240,9 @@ impl DesktopApp {
         let (Some(split), Some((_, browser))) = (sidebar.split, sidebar.session.as_mut()) else {
             return;
         };
+        browser
+            .native
+            .set_document_path(self.current_path.as_deref());
         if let Err(error) = browser.native.mount(Mode::Sidebar, Some(split), false) {
             tracing::warn!(%error, "could not attach the Browser sidebar");
             self.close_sidebar();

@@ -16,6 +16,8 @@ pub(crate) enum NavigationDenial {
     Popup,
     #[error("This Browser cannot open downloads.")]
     Download,
+    #[error("Open the local HTML page from the address field first.")]
+    LocalPreviewScope,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -141,7 +143,13 @@ impl NavigationPolicy {
             r"\[::\]",
             r"\[::ffff:7f[0-9a-f][0-9a-f]:[0-9a-f]+\]",
         ];
-        let mut rules = Vec::new();
+        // The navigation delegate authorizes file documents only after an
+        // explicit user submission. A remote page still cannot issue file
+        // subresource requests, while an approved file can use its assets.
+        let mut rules = vec![serde_json::json!({
+            "trigger": { "url-filter": "^file:", "unless-top-url": ["^file:"] },
+            "action": { "type": "block" },
+        })];
         let mut block = |pattern| {
             rules.push(serde_json::json!({
                 "trigger": { "url-filter": pattern },
@@ -150,7 +158,6 @@ impl NavigationPolicy {
         };
         // This covers WebKit's canonical URL spelling. Address and delegate
         // checks independently deny off-policy schemes and URL credentials.
-        block("^file:".to_owned());
         block(r"^https?://[^/?#]*@".to_owned());
         for port in &self.local_ports {
             for host in LOCAL_HOSTS {

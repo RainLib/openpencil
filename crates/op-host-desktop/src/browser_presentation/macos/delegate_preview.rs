@@ -79,7 +79,7 @@ impl Delegate {
             toolbar.sync_sidebar(
                 state.device.get(),
                 state.picker.state(),
-                self.page_visible(),
+                self.page_visible() && !state.capture_busy.get(),
             );
         }
     }
@@ -99,6 +99,7 @@ impl Delegate {
 
     pub(super) fn reset_page(&self) {
         self.ivars().page_loaded.set(false);
+        self.ivars().capture_busy.set(false);
         self.ivars()
             .page_epoch
             .update(|epoch| epoch.wrapping_add(1));
