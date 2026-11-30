@@ -39,7 +39,7 @@ fn inline_browser_chrome_invalidates_only_changed_pan_cache() {
 }
 
 #[test]
-fn stationary_body_release_activates_without_changing_document_or_camera() {
+fn stationary_double_click_activates_without_changing_document_or_camera() {
     let mut host = browser_host();
     let doc = host.editor_state().doc.clone();
     let (cx, cy, _, _) = host.canvas_region(W, H);
@@ -54,6 +54,10 @@ fn stationary_body_release_activates_without_changing_document_or_camera() {
         browser_layer::take_inline_preview_request(host.editor_state_mut()),
         None
     );
+    host.apply_release_with_viewport(W, H);
+    assert!(browser_layer::take_inline_preview_activation(host.editor_state_mut()).is_none());
+    host.set_now_ms(1_140);
+    host.apply_press(x, y, W, H);
     host.apply_release_with_viewport(W, H);
     let activation =
         browser_layer::take_inline_preview_activation(host.editor_state_mut()).unwrap();

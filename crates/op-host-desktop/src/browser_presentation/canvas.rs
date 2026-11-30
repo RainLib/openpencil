@@ -110,7 +110,50 @@ impl DesktopApp {
                 self.request_redraw(true);
             }
         }
+        self.restore_passive_browser();
         self.sync_inline_chrome();
+    }
+
+    fn restore_passive_browser(&mut self) {
+        let presentation = &self.browser_presentation;
+        if presentation.active() || presentation.inline.is_some() || presentation.parked.is_empty()
+        {
+            return;
+        }
+        let state = self.host.editor_state();
+        let Some(source) = browser_layer::selected_slot(state).and_then(browser_layer::source)
+        else {
+            return;
+        };
+        let Some(binding) = self.browser_layer_binding(&source) else {
+            return;
+        };
+        let policy = self.browser_navigation_policy();
+        let Some(at) = presentation.parked.iter().rposition(|(_, guest)| {
+            guest.binding.as_ref() == Some(&binding)
+                && guest.policy == policy
+                && !guest.native.modal_is_open()
+        }) else {
+            return;
+        };
+        let Some(bounds) = self.inline_bounds() else {
+            return;
+        };
+        let Some(surface) = self.inline_surface(bounds, false, &binding.selection) else {
+            return;
+        };
+        // Reattach only the already-open guest. Selection alone never starts
+        // a new request or focuses the website after a page switch.
+        let (id, mut guest) = self.browser_presentation.parked.remove(at);
+        if guest
+            .native
+            .mount(Placement::Canvas(surface), false)
+            .is_ok()
+        {
+            self.browser_presentation.inline = Some((id, guest));
+        } else {
+            self.browser_presentation.park(id, guest, false);
+        }
     }
 
     fn preview_browser_inline(&mut self, activation: InlineActivation) -> Result<(), Error> {
@@ -195,11 +238,19 @@ impl DesktopApp {
         };
         let live = browser.native.canvas_live();
         let surface = browser.binding.clone().and_then(|binding| {
+            let state = self.host.editor_state();
+            let preview = browser_layer::canvas_slot(state, &binding.selection)
+                .and_then(browser_layer::properties)
+                .map_or_else(Default::default, super::sidebar_layout::Preview::from);
             let bounds = self.bound_canvas_bounds(&binding)?;
-            self.inline_surface(bounds, live, &binding.selection)
+            Some((
+                self.inline_surface(bounds, live, &binding.selection)?,
+                preview,
+            ))
         });
-        if let Some(surface) = surface {
-            if let Some((_, browser)) = self.browser_presentation.inline.as_ref() {
+        if let Some((surface, preview)) = surface {
+            if let Some((_, browser)) = self.browser_presentation.inline.as_mut() {
+                browser.update_authored_preview(preview);
                 browser.native.layout(Placement::Canvas(surface));
             }
         } else {

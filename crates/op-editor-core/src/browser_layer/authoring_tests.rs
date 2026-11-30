@@ -68,6 +68,11 @@ fn browser_tool_prompt_and_updates_are_independent_single_undo_steps() {
     state.browser_draft_mut().unwrap().device_row = 1;
     assert!(state.commit_browser_draft());
     assert_eq!(state.history_push_count, 4);
+    let size = |s: &EditorState| {
+        let frame = crate::own_bounds(s.selected_node().unwrap());
+        [frame.w, frame.h]
+    };
+    assert_eq!(size(&state), [390.0, 844.0]);
     edit(&mut state, BrowserField::Zoom, "125%");
     assert_eq!(state.history_push_count, 5);
     assert!(state.undo());
@@ -80,6 +85,10 @@ fn browser_tool_prompt_and_updates_are_independent_single_undo_steps() {
     let mut reopened = EditorState::from_document(serde_json::from_str(&doc).unwrap());
     reopened.set_single_selection(id);
     assert_eq!(props(&state), props(&reopened));
+    assert!(reopened.set_selected_browser_device(None));
+    assert_eq!(size(&reopened), [1200.0, 1200.0]);
+    assert!(reopened.undo());
+    assert_eq!(size(&reopened), [390.0, 844.0]);
     assert!(draft(&reopened).is_none());
 }
 
@@ -202,10 +211,13 @@ fn canvas_url_commit_activates_bare_host_but_does_not_accept_unsafe_source() {
     let point = Point2D::new(100.0, 100.0);
     arm_canvas_body_press(&mut state, &id, point);
     set_canvas_pointer(&mut state, point + Point2D::splat(8.0));
-    assert!(!release_canvas_body_press(&mut state));
+    assert!(!release_canvas_body_press(&mut state, 100));
     assert!(take_inline_preview_activation(&mut state).is_none());
     arm_canvas_body_press(&mut state, &id, point);
-    assert!(release_canvas_body_press(&mut state));
+    assert!(!release_canvas_body_press(&mut state, 500));
+    assert!(take_inline_preview_activation(&mut state).is_none());
+    arm_canvas_body_press(&mut state, &id, point);
+    assert!(release_canvas_body_press(&mut state, 600));
     assert!(!take_inline_preview_activation(&mut state).unwrap().fit);
 }
 
@@ -228,7 +240,8 @@ fn inline_intent_uses_one_real_browser_and_keeps_page_order_selection_and_pose()
         &mut state,
         &NodeId::new("shape")
     ));
-    assert!(request_inline_for_canvas_hit(&mut state, &id));
+    assert!(!request_inline_for_canvas_hit(&mut state, &id));
+    assert!(request_inline_preview(&mut state));
     assert_eq!(
         take_inline_preview_request(&mut state),
         BrowserSource::parse(FIRST)

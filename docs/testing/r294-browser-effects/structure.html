@@ -14,6 +14,12 @@
     .padding { padding: 4px; }
     .masked { clip-path: inset(1px round 4px); }
     .layer { position: relative; }
+    main { position: relative; overflow: hidden; }
+    .glow { position: absolute; top: 50px; left: 0; width: 600px; height: 600px;
+      border-radius: 9999px; background: #1062cd; filter: blur(150px);
+      opacity: .02; pointer-events: none; }
+    .visible-glow { opacity: .4; width: 70px; height: 70px; filter: blur(3px); }
+    .empty-box { width: 333px; height: 77px; position: absolute; }
   </style>
 </head>
 <body>
@@ -30,7 +36,13 @@
       <div class="masked"><button class="surface">Clipped box</button></div>
       <div><button class="surface layer">Separate paint tier</button></div>
     </nav>
-    <main><p>Page content remains editable</p></main>
+    <main>
+      <p>Page content remains editable</p>
+      <div class="empty-box"></div>
+      <div class="glow" aria-hidden="true"></div>
+      <div class="glow visible-glow" aria-hidden="true"></div>
+      <div class="glow" id="intentionally-preserved" style="width:59px"></div>
+    </main>
     <footer>Whole page footer</footer>
   </div>
 </body>

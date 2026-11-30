@@ -21,6 +21,8 @@ pub(super) enum Icon {
     Expand,
     Collapse,
     More,
+    Grip,
+    Open,
     Split,
     Globe,
     Warning,
@@ -159,6 +161,24 @@ impl Icon {
                     for a in [1.3, 6.8, 12.3] {
                         dot(a, 6.8, 2.4);
                     }
+                }
+                Self::Grip => {
+                    for x in [4.4, 9.4] {
+                        for y in [2.0, 7.0, 12.0] {
+                            dot(x, y, 2.2);
+                        }
+                    }
+                }
+                Self::Open => {
+                    line(&[
+                        (8.0, 14.0),
+                        (2.0, 14.0),
+                        (2.0, 2.0),
+                        (14.0, 2.0),
+                        (14.0, 8.0),
+                    ]);
+                    line(&[(8.0, 8.0), (15.0, 15.0)]);
+                    line(&[(10.0, 15.0), (15.0, 15.0), (15.0, 10.0)]);
                 }
                 Self::Split => {
                     round(1.0, 1.0, 14.0, 14.0, 1.0);

@@ -86,6 +86,7 @@ pub(super) fn start(delegate: &Delegate, web: &WKWebView) {
     };
     picker.state.set(PickState::Selecting);
     delegate.send(BrowserAction::PickerStarted(attempt.token));
+    let inline = delegate.mode() == Some(super::Mode::Canvas);
     let delegate = Weak::new(delegate);
     let guest = Weak::new(web);
     let completed = RcBlock::new(move |value: *mut AnyObject, error: *mut NSError| {
@@ -126,10 +127,12 @@ pub(super) fn start(delegate: &Delegate, web: &WKWebView) {
         &[
             &*NSString::from_str("generation"),
             &*NSString::from_str("stylesheet"),
+            &*NSString::from_str("inlineMode"),
         ],
         &[
             argument(&attempt.token.to_string()),
             argument(include_str!("element_inspector.css")),
+            argument(if inline { "1" } else { "0" }),
         ],
     );
     // SAFETY: a trusted host action runs a fixed script in an isolated

@@ -36,9 +36,13 @@ def structure(directory):
     assert [node["tag"] for node in root["children"]] == ["nav", "main", "footer"]
     nav = root["children"][0]
     assert nav["rect"]["y"] == 0 and nav["styles"]["position"] == "sticky"
-    # The first exact-fit pair collapsed. The four other boundaries survive
-    # because of a name, padding, clipping, or a change to the paint tier.
-    assert [node["tag"] for node in nav["children"]] == ["button", "div", "div", "div", "div"]
+    # The explicit DOM ID keeps the first wrapper, but its anonymous
+    # equal-size child collapses. Other visual boundaries stay separate.
+    assert [node["tag"] for node in nav["children"]] == ["div"] * 5
+    assert [node["tag"] for node in nav["children"][0]["children"]] == ["button"]
+    main = root["children"][1]
+    assert [node["rect"]["w"] for node in main["children"] if node["tag"] == "div"] == [70, 59]
+    assert sum("filter" in node.get("styles", {}) for node in main["children"]) == 2
     assert picked["title"] == "Picked subtree keeps its title"
     assert picked["root"]["rect"]["y"] == 142
     assert picked["root"]["rect"]["h"] == 40

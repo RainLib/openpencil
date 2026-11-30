@@ -64,6 +64,16 @@
 .badge .tag { overflow: hidden; text-overflow: ellipsis; color: #b9d9ff; }
 .badge .dimensions { flex: none; }
 
+[data-inline] .badge {
+  border-color: #e2e4ed;
+  background: #fafbff;
+  color: #192335;
+  box-shadow: 0 2px 8px #17223635;
+  font-family: system-ui, sans-serif;
+}
+[data-inline] .badge .tag { color: #3349bd; }
+[data-inline]:not([data-selected]) .panel { display: none; }
+
 .panel {
   position: absolute;
   inset: auto 8px 8px;

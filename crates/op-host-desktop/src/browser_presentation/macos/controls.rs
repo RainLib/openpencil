@@ -146,6 +146,7 @@ impl PresentationView {
 pub(super) struct CanvasPane {
     clip: Retained<PresentationView>,
     content: Retained<NSView>,
+    outline: Retained<chrome_widgets::PaintView>,
     handle: Retained<chrome_widgets::PaintView>,
     expand: Retained<chrome_widgets::PaintView>,
 }
@@ -157,6 +158,16 @@ impl CanvasPane {
         clip.set_corner_radius(f64::from(
             op_editor_ui::widgets::browser_canvas::PREVIEW_RADIUS,
         ));
+        let outline = chrome_widgets::PaintView::make(
+            mtm,
+            chrome_widgets::Paint {
+                fill: None,
+                radius: f64::from(op_editor_ui::widgets::browser_canvas::PREVIEW_RADIUS),
+                flipped: false,
+                outline: Some(0x3998fb),
+                glyph: None,
+            },
+        );
         let handle = chrome_widgets::mark(mtm, Icon::Move, 19.0, 0x3998fb, 18.0, 0xffffff);
         let expand = chrome_widgets::mark(
             mtm,
@@ -172,6 +183,7 @@ impl CanvasPane {
             content.addSubview(web);
             clip.addSubview(&content);
             parent.addSubview(&clip);
+            parent.addSubview(&outline);
             parent.addSubview(&handle);
             parent.addSubview(&expand);
             content
@@ -179,6 +191,7 @@ impl CanvasPane {
         Self {
             clip,
             content,
+            outline,
             handle,
             expand,
         }
@@ -194,7 +207,9 @@ impl CanvasPane {
         unsafe {
             if self.clip.frame() != page {
                 self.clip.setFrame(page);
+                self.outline.setFrame(page);
             }
+            self.outline.setHidden(!surface.live);
             if self.content.frame() != scaled {
                 self.content.setFrame(scaled);
             }

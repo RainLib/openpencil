@@ -209,6 +209,9 @@
   // real page) reached the importer as "no border at all".
   function elementStyles(computed) {
     var result = copyStyles(computed, ELEMENT_STYLE_KEYS);
+    if (computed.display === "flex" || computed.display === "inline-flex") {
+      result["flex-direction"] = computed.flexDirection;
+    }
     var backgroundEffect = backdropFilter(computed);
     if (backgroundEffect) {
       result["backdrop-filter"] = backgroundEffect;

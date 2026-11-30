@@ -291,11 +291,23 @@ pub(super) fn kind_label(node: &PenNode) -> &'static str {
 /// Map a `PenNode` variant onto a LayerPanel row icon. Reusable
 /// component definitions + Ref instances paint the TS Diamond glyph.
 pub(super) fn icon_for_node(node: &PenNode) -> Icon {
+    use jian_ops_schema::node::LayoutMode;
+    use op_editor_core::browser_import::ImportLayout;
     match node {
         PenNode::Frame(f) if f.reusable == Some(true) => Icon::Diamond,
         PenNode::Ref(_) => Icon::Diamond,
-        PenNode::Frame(_) => Icon::Hash,
-        PenNode::Group(_) => Icon::Square,
+        PenNode::Frame(f) => match f.container.layout {
+            Some(LayoutMode::Horizontal) => Icon::Columns3,
+            Some(LayoutMode::Vertical) => Icon::Rows3,
+            _ => match f.base.role.as_deref().and_then(ImportLayout::from_role) {
+                Some(ImportLayout::Row) => Icon::Columns3,
+                Some(ImportLayout::Column) => Icon::Rows3,
+                Some(ImportLayout::Grid) => Icon::LayoutGrid,
+                Some(ImportLayout::Stack) => Icon::Layers,
+                None => Icon::Hash,
+            },
+        },
+        PenNode::Group(_) => Icon::Layers,
         PenNode::Rectangle(_) if op_editor_core::browser_layer::is_browser_node(node) => {
             Icon::Globe
         }
@@ -313,7 +325,7 @@ pub(super) fn icon_for_node(node: &PenNode) -> Icon {
         | PenNode::NumberInput(_)
         | PenNode::Progress(_)
         | PenNode::Tabs(_) => Icon::Square,
-        PenNode::Image(_) => Icon::Square,
+        PenNode::Image(_) => Icon::Image,
         PenNode::IconFont(_) => Icon::Square,
     }
 }

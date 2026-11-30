@@ -46,9 +46,10 @@ impl StartSurface {
         let content = PaintView::make(
             mtm,
             Paint {
-                fill: PAGE,
+                fill: Some(PAGE),
                 radius: 0.0,
                 flipped: true,
+                outline: None,
                 glyph: None,
             },
         );

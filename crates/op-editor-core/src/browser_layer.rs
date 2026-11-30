@@ -19,10 +19,11 @@ mod authoring;
 mod inline_preview;
 pub use authoring::{creation_bounds, draft, BrowserDraft, BrowserField};
 pub use inline_preview::{
-    arm_canvas_body_press, can_preview_inline, canvas_pointer, clear_canvas_body_press,
-    inline_active, inline_capable, release_canvas_body_press, request_inline_for_canvas_hit,
-    request_inline_preview, set_canvas_pointer, set_inline_active, set_inline_capability,
-    take_inline_preview_activation, take_inline_preview_request, InlineActivation,
+    arm_canvas_body_press, can_preview_inline, cancel_canvas_body_press, canvas_pointer,
+    clear_canvas_body_press, inline_active, inline_capable, release_canvas_body_press,
+    request_inline_for_canvas_hit, request_inline_preview, set_canvas_pointer, set_inline_active,
+    set_inline_capability, take_inline_preview_activation, take_inline_preview_request,
+    InlineActivation,
 };
 #[cfg(test)]
 #[path = "browser_layer/authoring_tests.rs"]
@@ -149,6 +150,9 @@ pub struct BrowserProperties {
     pub url: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub device_id: Option<String>,
+    /// Canvas size before a fixed device was selected.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub responsive_size: Option<[f64; 2]>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub zoom: Option<f64>,
     // pen.dev can persist initial scroll. Opaque Web frames cannot restore
@@ -236,6 +240,7 @@ pub struct BrowserPresentation {
     inline_active: bool,
     inline_pending: Option<(BrowserTarget, bool)>,
     inline_body_press: Option<Point2D>,
+    inline_body_tap: Option<(Point2D, u64)>,
     canvas_pointer: Option<Point2D>,
     pub sidebar_available: bool,
     pub sidebar_open: bool,
@@ -273,6 +278,7 @@ impl BrowserPresentation {
         self.inline_active = false;
         self.inline_pending = None;
         self.inline_body_press = None;
+        self.inline_body_tap = None;
         self.canvas_pointer = None;
         self.sidebar_pending = None;
         self.draft = None;
@@ -284,6 +290,7 @@ impl BrowserPresentation {
         self.inline_active = false;
         self.inline_pending = None;
         self.inline_body_press = None;
+        self.inline_body_tap = None;
         self.draft = None;
         if matches!(self.sidebar_pending, Some(SidebarTarget::Show(_))) {
             self.sidebar_pending = None;

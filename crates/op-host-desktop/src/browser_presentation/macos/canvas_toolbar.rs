@@ -15,8 +15,9 @@ use super::{
 
 pub(super) struct CanvasToolbar {
     strip: Retained<PaintView>,
+    more: Retained<ChromeButton>,
     device: Retained<ChromeButton>,
-    zoom: Retained<ChromeButton>,
+    sidebar: Retained<ChromeButton>,
     present: Retained<ChromeButton>,
     exit: Retained<ChromeButton>,
     pick: Retained<ChromeButton>,
@@ -41,21 +42,31 @@ impl CanvasToolbar {
         let icon = |icon, label, kind| ChromeButton::new(mtm, Some(icon), "", label, kind);
         let title = |text, label, kind| ChromeButton::new(mtm, None, text, label, kind);
         Self {
-            strip: PaintView::new(mtm, chrome_widgets::STRIP, 14.0),
+            strip: PaintView::make(
+                mtm,
+                chrome_widgets::Paint {
+                    fill: Some(chrome_widgets::STRIP),
+                    radius: 14.0,
+                    flipped: false,
+                    outline: Some(chrome_widgets::LINE),
+                    glyph: None,
+                },
+            ),
+            more: icon(Icon::Grip, "Browser history and zoom", Treatment::Plain),
             device: icon(Icon::Desktop, "Change Browser device", Treatment::Plain),
-            zoom: title("100%", "Browser page zoom", Treatment::Plain),
-            present: icon(Icon::Expand, "Present Browser", Treatment::Plain),
-            exit: title("Esc", "Exit Browser preview (Esc)", Treatment::Outline),
-            pick: icon(Icon::Pick, "Pick Browser element", Treatment::Outline),
+            sidebar: icon(Icon::Split, "Open in Browser sidebar", Treatment::Plain),
+            present: icon(Icon::Open, "Present Browser", Treatment::Plain),
+            exit: title("Esc", "Exit Browser preview (Esc)", Treatment::Capsule),
+            pick: icon(Icon::Pick, "Pick Browser element", Treatment::CanvasAction),
             screenshot: icon(
                 Icon::Camera,
                 "Capture Browser screenshot",
-                Treatment::Outline,
+                Treatment::CanvasAction,
             ),
             import: title(
                 "Import",
                 "Import editable Browser content",
-                Treatment::Outline,
+                Treatment::CanvasAction,
             ),
             status: chrome_widgets::label(mtm, "", 10.0, false, chrome_widgets::TEXT, false, false),
             live: Cell::new(false),
@@ -66,52 +77,48 @@ impl CanvasToolbar {
         self.live.set(live);
         let w = bounds.size.width;
         let strip_y =
-            (page.origin.y + page.size.height + 4.0).min((bounds.size.height - 25.0).max(0.0));
+            (page.origin.y + page.size.height + 7.0).min((bounds.size.height - 25.0).max(0.0));
         let footer_y = (page.origin.y - 23.0).max(0.0);
         let footer_x = ((w - 106.0) * 0.5).max(0.0);
-        // Narrow or heavily clipped layers keep the address and Esc first.
-        let full = w >= 300.0;
-        let compact = w >= 166.0;
-        let left = if full {
-            73.0
-        } else if compact {
-            30.0
+        // At phone widths the pill is still one row. The secondary actions
+        // are removed in importance order before the address and Esc.
+        let show_more = w >= 175.0;
+        let show_reload = w >= 96.0;
+        let show_device = w >= 119.0;
+        let show_present = w >= 155.0;
+        let show_sidebar = w >= 202.0;
+        let reload_x = if show_more { 23.0 } else { 5.0 };
+        let left = if show_reload { reload_x + 23.0 } else { 8.0 };
+        let present_x = w - 55.0;
+        let sidebar_x = w - 76.0;
+        let device_x = w - if show_sidebar {
+            97.0
+        } else if show_present {
+            76.0
         } else {
-            6.0
+            55.0
         };
-        let right = if full {
-            136.0
-        } else if compact {
-            62.0
+        let right = if show_device {
+            w - device_x + 2.0
         } else {
-            35.0
+            37.0
         };
         // SAFETY: page, strip and footer are unscaled local AppKit points.
         unsafe {
             self.strip.setFrame(rect(0.0, strip_y, w, 25.0));
-            chrome.back.setFrame(rect(4.0, strip_y + 2.0, 20.0, 21.0));
+            self.more.setFrame(rect(4.0, strip_y + 2.0, 19.0, 21.0));
             chrome
-                .forward
-                .setFrame(rect(24.0, strip_y + 2.0, 20.0, 21.0));
-            chrome.reload.setFrame(rect(
-                if full { 46.0 } else { 4.0 },
-                strip_y + 2.0,
-                23.0,
-                21.0,
-            ));
+                .reload
+                .setFrame(rect(reload_x, strip_y + 2.0, 22.0, 21.0));
             chrome
                 .address
                 .setFrame(rect(left, strip_y + 3.0, (w - left - right).max(1.0), 19.0));
-            self.device.setFrame(rect(
-                w - if full { 134.0 } else { 60.0 },
-                strip_y + 2.0,
-                25.0,
-                21.0,
-            ));
-            self.zoom
-                .setFrame(rect(w - 109.0, strip_y + 2.0, 45.0, 21.0));
+            self.device
+                .setFrame(rect(device_x, strip_y + 2.0, 21.0, 21.0));
+            self.sidebar
+                .setFrame(rect(sidebar_x, strip_y + 2.0, 21.0, 21.0));
             self.present
-                .setFrame(rect(w - 64.0, strip_y + 2.0, 25.0, 21.0));
+                .setFrame(rect(present_x, strip_y + 2.0, 21.0, 21.0));
             self.exit
                 .setFrame(rect((w - 36.0).max(0.0), strip_y + 3.0, 32.0, 19.0));
             self.pick.setFrame(rect(footer_x, footer_y, 23.0, 20.0));
@@ -123,12 +130,11 @@ impl CanvasToolbar {
                 .setFrame(rect(5.0, footer_y + 2.0, (footer_x - 9.0).max(0.0), 16.0));
             self.strip.setHidden(!live);
             chrome.address.setHidden(!live || w < 72.0);
-            chrome.back.setHidden(!live || !full);
-            chrome.forward.setHidden(!live || !full);
-            chrome.reload.setHidden(!live || !compact);
-            self.device.setHidden(!live || !compact);
-            self.zoom.setHidden(!live || !full);
-            self.present.setHidden(!live || !full);
+            self.more.setHidden(!live || !show_more);
+            chrome.reload.setHidden(!live || !show_reload);
+            self.device.setHidden(!live || !show_device);
+            self.sidebar.setHidden(!live || !show_sidebar);
+            self.present.setHidden(!live || !show_present);
             self.exit.setHidden(!live);
             self.pick.setHidden(!live || w < 108.0);
             self.screenshot.setHidden(!live || w < 108.0);
@@ -138,10 +144,11 @@ impl CanvasToolbar {
         }
     }
 
-    fn controls(&self) -> [(&NSControl, Sel); 7] {
+    fn controls(&self) -> [(&NSControl, Sel); 8] {
         [
+            (&self.more, sel!(showBrowserMore:)),
             (&self.device, sel!(changeBrowserDevice:)),
-            (&self.zoom, sel!(showBrowserMore:)),
+            (&self.sidebar, sel!(openBrowserSidebar:)),
             (&self.present, sel!(presentBrowserCanvas:)),
             (&self.exit, sel!(closeBrowser:)),
             (&self.pick, sel!(pickBrowserElement:)),
@@ -155,9 +162,7 @@ impl CanvasToolbar {
         unsafe {
             chrome_widgets::dark(panel);
             panel.addSubview(&self.strip);
-            for view in [&*chrome.back, &*chrome.forward, &*chrome.reload] {
-                panel.addSubview(view);
-            }
+            panel.addSubview(&chrome.reload);
             panel.addSubview(&chrome.address);
             for (control, selector) in self.controls() {
                 bind(control, Some(target), selector);
@@ -173,7 +178,7 @@ impl CanvasToolbar {
         }
     }
 
-    pub(super) fn sync(&self, device: Device, zoom: f64, pick: PickState, ready: bool) {
+    pub(super) fn sync(&self, device: Device, _: f64, pick: PickState, ready: bool) {
         let icon = match device {
             Device::Responsive => Icon::Desktop,
             Device::Phone => Icon::Phone,
@@ -183,10 +188,6 @@ impl CanvasToolbar {
         self.pick.set_icon(Icon::Pick, pick != PickState::Idle);
         // SAFETY: these controls are mutated only on the main thread.
         unsafe {
-            let zoom = NSString::from_str(&format!("{:.0}%", zoom * 100.0));
-            if self.zoom.title() != zoom {
-                self.zoom.setTitle(&zoom);
-            }
             self.pick.setEnabled(ready || pick == PickState::Selecting);
             self.screenshot
                 .setEnabled(ready && pick != PickState::Selecting);

@@ -349,6 +349,16 @@ impl<'a> SnapshotCtx<'a> {
             })
             .unwrap_or_default();
         let children = snapshot_stack::to_front_to_back(ordered);
+        if !children.is_empty() || root_name.is_some() {
+            base.role = Some(
+                op_editor_core::browser_import::ImportLayout::from_css(
+                    styles.get("display").map_or("", String::as_str),
+                    styles.get("flex-direction").map_or("", String::as_str),
+                )
+                .role()
+                .into(),
+            );
+        }
         self.text_fill_override = saved_text_fill;
         Some(PenNode::Frame(FrameNode {
             base,

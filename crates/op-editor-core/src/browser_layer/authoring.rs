@@ -8,6 +8,7 @@ use crate::{
     DocumentIdAllocator, EditorState, IdAllocator, PenNodeExt, Point2D, Rect, Tool,
 };
 use jian_core::text_input::TextInputState;
+use jian_ops_schema::{node::PenNode, sizing::SizingBehavior};
 
 const DEFAULT_BROWSER_SIZE: i32 = 1200;
 
@@ -215,19 +216,19 @@ impl EditorState {
                 };
             }
             BrowserField::Device => {
-                props.device_id = match draft.device_row {
-                    0 if props.device_id.as_deref() == Some("responsive") => props.device_id,
+                let device = match draft.device_row {
                     0 => None,
                     n => Some(
                         BrowserDevice::PRESETS
                             .get(n - 1)
                             .ok_or("Choose a device.")?
-                            .id
-                            .to_owned(),
+                            .id,
                     ),
                 };
-                // A new preset's range governs display, not the other
-                // authored fields. Preserve the exact zoom for undo/reopen.
+                return self
+                    .set_selected_browser_device(device)
+                    .then_some(())
+                    .ok_or("Could not resize this Browser layer.");
             }
             BrowserField::Zoom => {
                 let (min, max) = props.zoom_range();
@@ -288,19 +289,73 @@ impl EditorState {
         self.write_browser_properties(props)
     }
 
+    /// Resize the authored viewport and record the device as a single edit.
+    /// The top-left placement, URL, initial scroll and page zoom stay put.
+    pub fn set_selected_browser_device(&mut self, device: Option<&str>) -> bool {
+        if !authoring_available(self) || !self.is_editable(&self.selection.anchor) {
+            return false;
+        }
+        let Some(rect) = selected_slot(self).filter(|rect| is_authored(rect)) else {
+            return false;
+        };
+        let Some(mut props) = properties(rect) else {
+            return false;
+        };
+        let current = match (&rect.container.width, &rect.container.height) {
+            (Some(SizingBehavior::Number(w)), Some(SizingBehavior::Number(h))) => [*w, *h],
+            _ => [f64::from(DEFAULT_BROWSER_SIZE); 2],
+        };
+        let size = if let Some(id) = device {
+            let Some(preset) = BrowserDevice::PRESETS.iter().find(|preset| preset.id == id) else {
+                return false;
+            };
+            if props.device().is_none() {
+                props.responsive_size = Some(current);
+            }
+            props.device_id = Some(preset.id.into());
+            [f64::from(preset.width), f64::from(preset.height)]
+        } else if props.device().is_some() {
+            props.device_id = None;
+            props
+                .responsive_size
+                .take()
+                .filter(|dims| dims.iter().all(|n| n.is_finite() && *n > 0.0))
+                .unwrap_or(current)
+        } else {
+            return true;
+        };
+        self.write_browser_properties_and_size(props, Some(size))
+    }
+
     fn write_browser_properties(&mut self, next: BrowserProperties) -> bool {
+        self.write_browser_properties_and_size(next, None)
+    }
+
+    fn write_browser_properties_and_size(
+        &mut self,
+        next: BrowserProperties,
+        size: Option<[f64; 2]>,
+    ) -> bool {
         let Some(rect) = selected_browser(self).filter(|rect| is_authored(rect)) else {
             return false;
         };
-        if properties(rect).as_ref() == Some(&next) {
+        let same_size = size.is_none_or(|[w, h]| {
+            rect.container.width == Some(SizingBehavior::Number(w))
+                && rect.container.height == Some(SizingBehavior::Number(h))
+        });
+        if properties(rect).as_ref() == Some(&next) && same_size {
             return true;
         }
         let before = self.snapshot_for_history();
         let id = self.selection.anchor.clone();
-        let Some(node) = find_node_mut(self.active_children_mut(), &id) else {
+        let Some(PenNode::Rectangle(node)) = find_node_mut(self.active_children_mut(), &id) else {
             return false;
         };
-        node.base_mut().explain = Some(next.to_explain());
+        node.base.explain = Some(next.to_explain());
+        if let Some([w, h]) = size {
+            node.container.width = Some(SizingBehavior::Number(w));
+            node.container.height = Some(SizingBehavior::Number(h));
+        }
         self.history_push_past(before);
         true
     }

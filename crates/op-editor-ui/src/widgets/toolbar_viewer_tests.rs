@@ -132,7 +132,7 @@ fn ordinary_comments_and_active_editors_are_not_read_only() {
     state.editor_ui.home.hide();
     state.editor_ui.comments.mode = true;
     let height = geometry::toolbar_layout_height;
-    assert_eq!(height(&state), 404.0);
+    assert_eq!(height(&state), 436.0);
     bound(
         &mut state,
         CollabConnectionPhase::Active,

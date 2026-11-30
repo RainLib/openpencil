@@ -118,6 +118,16 @@ impl Delegate {
         true
     }
 
+    pub(in crate::browser_presentation::macos) fn leave_canvas_pick(&self) {
+        // A stale guest overlay may outlive the host's Idle transition (for
+        // example, navigation or a capture lease finishing mid-handoff).
+        if !self.clear_pick() {
+            if let Some(web) = self.ivars().web.load() {
+                picker::cancel(&web);
+            }
+        }
+    }
+
     pub(super) fn reset_page(&self) {
         self.ivars().page_loaded.set(false);
         self.ivars().capture_busy.set(false);

@@ -186,8 +186,11 @@ try {
         await b.key('z','KeyZ',mod);
         await waitLayer((_,node)=>node.x===created.x&&node.y===created.y,'one Undo reverts the grip move');
         const [left,top,width,height]=firstPassive.clip;
-        await b.click([left+width*.22,top+height*.25]);
-        const resumed=await until(async()=>{const g=await geometry();return g&&!g.inert&&g;},'body click enters in place');
+        const body=[left+width*.22,top+height*.25];
+        await b.click(body);
+        assert((await geometry()).inert,'one click selects without activating the Browser');
+        await b.click(body);
+        const resumed=await until(async()=>{const g=await geometry();return g&&!g.inert&&g;},'body double-click enters in place');
         assert(resumed.same);
         assert.deepEqual(resumed.clip,firstPassive.clip);
         assert.equal(site.events.slice(start).filter(event=>event.path==='/desk.html').length,1);
@@ -214,7 +217,9 @@ try {
       await find('Browser Device','dialog');
       await b.key('ArrowDown');
       await b.key('Enter');
-      await waitLayer(p=>p.deviceId==='phone','keyboard Device choice');
+      const phone=await waitLayer(p=>p.deviceId==='phone','keyboard Device choice');
+      assert.deepEqual([phone.width,phone.height],[390,844],'the authored layer fits its phone viewport');
+      assert.deepEqual([phone.x,phone.y],[created.x,created.y]);
       await click(74602);
       await ime();
       await type('125');
@@ -236,7 +241,7 @@ try {
       await b.js(`window.r275Frame=document.querySelector('${browserRoot} iframe'); true`);
       assert.deepEqual(active.viewport,[390,844]);
       assert(active.credentialless && active.sandbox==='allow-scripts allow-forms');
-      const fit=active.clip[2]/created.width;
+      const fit=active.clip[2]/phone.width;
       assert(fit<=1.001 && fit>0.2 && (name==='wide' || fit<0.999));
       const pagePoint=(g,x,y)=>[g.rect[0]+x*g.rect[2]/g.viewport[0],g.rect[1]+y*g.rect[3]/g.viewport[1]];
       await delay(180);
@@ -307,7 +312,7 @@ try {
       assert.equal(response.params.response.status,200);
       const bytes=await readFile(boundFile);
       assert.deepEqual(props(matchLayer(JSON.parse(bytes))),
-        {url:site.origin+'/edited.html',deviceId:'phone',zoom:1.25});
+        {url:site.origin+'/edited.html',deviceId:'phone',zoom:1.25,responsiveSize:[1200,1200]});
       assert(!bytes.includes(Buffer.from('R275-'+name)), 'runtime form and navigation never enter the design');
       await writeFile(saved,bytes);
       receipt.saveSha=sha(bytes);

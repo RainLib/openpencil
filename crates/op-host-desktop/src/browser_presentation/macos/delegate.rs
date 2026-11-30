@@ -218,6 +218,10 @@ declare_class!(
         fn change_device(&self, _sender: Option<&AnyObject>) {
             let state = self.ivars();
             let device = state.device.get().next();
+            if self.mode() == Some(Mode::Canvas) {
+                self.send(BrowserAction::CanvasDevice(device.preset_id()));
+                return;
+            }
             state.device.set(device);
             if device == Device::Responsive {
                 state.zoom.set(state.zoom.get().max(0.25));
@@ -641,7 +645,7 @@ impl Delegate {
         }
     }
 
-    fn mode(&self) -> Option<Mode> {
+    pub(super) fn mode(&self) -> Option<Mode> {
         self.ivars()
             .toolbar
             .borrow()

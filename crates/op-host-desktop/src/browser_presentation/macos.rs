@@ -271,7 +271,7 @@ impl Session {
             if self.owns_focus() {
                 self.focus_design();
             }
-            self.delegate.clear_pick();
+            self.delegate.leave_canvas_pick();
             self.delegate.set_capture_busy(false);
             self.delegate.status("");
         }

@@ -348,9 +348,9 @@ class LiveBrowserOverlay {
   renderInlineControls() {
     this.toolbar.setAttribute("aria-label", "Browser preview controls");
     this.toolbar.style.cssText = "position:fixed;pointer-events:auto;box-sizing:border-box;display:flex;align-items:center;gap:4px;padding:3px 5px;background:#27272a;border:1px solid #52525b;border-radius:16px;color:#d4d4d8;font:12px system-ui";
-    const control = (label, name, fn) => {
+    const control = (label, name, fn, capsule = false) => {
       const button = this.button(label, fn);
-      button.style.cssText = "font:inherit;color:inherit;background:#3f3f46;border:0;border-radius:12px;padding:2px 6px;cursor:pointer;white-space:nowrap";
+      button.style.cssText = `font:inherit;color:inherit;background:${capsule ? "#3e3e46" : "transparent"};border:0;border-radius:12px;padding:2px 5px;cursor:pointer;white-space:nowrap;flex:none`;
       button.title = name;
       button.setAttribute("aria-label", name);
       return button;
@@ -383,7 +383,7 @@ class LiveBrowserOverlay {
       if (next) load(this.addresses.visit(next));
       else this.status.textContent = "Enter an HTTP(S) address without credentials.";
     });
-    const devices = [["Responsive", null], ["Phone", [390, 844]], ["Tablet", [1180, 820]]];
+    const devices = [["Responsive", null, ""], ["Phone", [390, 844], "phone"], ["Tablet", [1180, 820], "tablet-landscape"]];
     const select = (name, choices, current, change) => {
       const menu = this.doc.createElement("select");
       menu.setAttribute("aria-label", name);
@@ -402,17 +402,19 @@ class LiveBrowserOverlay {
     const settings = this.inlineSettings();
     const device = select("Browser preview device", devices.map(([label], i) => [label, i]),
       Math.max(0, devices.findIndex(([, dims]) => String(dims) === String(settings.device))), (i) => {
+        if (this.view.authored && !this.canEdit("device", devices[i][2])) return;
         this.inlineDevice = devices[i][1];
         if (!this.inlineDevice && this.inlineZoom < .25) this.inlineZoom = .25;
       });
     const zooms = [...new Set([.1, .25, .5, .75, 1, 1.25, 1.5, settings.pageZoom])].sort((a,b)=>a-b);
     const zoom = select("Browser preview zoom", zooms.map((z) => [`${Math.round(z*100)}%`, z]),
       settings.pageZoom, (value) => { this.inlineZoom = Math.max(value, this.inlineSettings().device ? .1 : .25); });
-    const exit = control("Esc", "Exit to design", () => this.closeInline());
+    const exit = control("Esc", "Exit to design", () => this.closeInline(), true);
+    const dock = control("◫", "Open in Browser sidebar", () => this.canEdit("sidebar"));
     const present = control("↗", "Present Browser", () => {
       if (this.present()) this.edit("", "ui", "");
     });
-    this.toolbar.append(back, forward, control("↻", "Reload Browser page", () => load(this.addresses.current, true)), go, device, zoom, present, exit);
+    this.toolbar.append(back, forward, control("↻", "Reload Browser page", () => load(this.addresses.current, true)), go, device, zoom, dock, present, exit);
     this.footer.replaceChildren(this.status);
     this.footer.title = "Element picking, screenshots and editable page import are available on desktop.";
     this.status.textContent = "Page capture is available in the desktop app.";
@@ -646,7 +648,7 @@ class LiveBrowserOverlay {
     this.clip.style.visibility = visible ? "visible" : "hidden";
     this.clip.inert = !interactive;
     this.clip.style.borderRadius = browsing || passive ? "8px" : "0";
-    this.clip.style.boxShadow = browsing ? "0 0 0 2px #52525b, 0 18px 42px #0005" : passive?.moveHandle ? "0 0 0 1px #3998fb" : "none";
+    this.clip.style.boxShadow = browsing ? "0 0 0 1px #3998fb, 0 18px 42px #0005" : passive?.moveHandle ? "0 0 0 1px #3998fb" : "none";
     this.clip.style.pointerEvents = sidebar ? "auto" : "none";
     this.clip.style.background = sidebar ? "#191e26" : "transparent";
     if (this.frame) {
@@ -671,6 +673,13 @@ class LiveBrowserOverlay {
       this.toolbar.style.left = px(bounds.left + box.left * sx);
       this.toolbar.style.maxWidth = px(box.width * sx);
       this.toolbar.style.width = browsing ? px(box.width * sx) : "max-content";
+      if (browsing) {
+        const w = box.width * sx;
+        for (const [label, min] of [["Open in Browser sidebar", 278], ["Browser preview zoom", 228],
+          ["Present Browser", 178], ["Browser preview device", 125], ["Reload Browser page", 99]]) {
+          this.toolbar.querySelector(`[aria-label="${label}"]`)?.style.setProperty("display", w >= min ? "" : "none");
+        }
+      }
       this.toolbar.style.top = px(Math.max(bounds.top + view.toolbarTopLimit * sy,
         bounds.top + box.top * sy - this.toolbar.getBoundingClientRect().height - 8 * sy));
       if (!this.activate.hidden) {
@@ -692,7 +701,7 @@ class LiveBrowserOverlay {
       this.inlineSettings(display));
   }
 
-  sync({view, retained, sidebarRequest, sidebarAllowed, covered, play}) {
+  sync({view, retained, sidebarRequest, sidebarAllowed, scope, covered, play}) {
     if (play && this.mode === "sidebar") {
       // Play owns the full stage. Keep the docked guest mounted and restore
       // its current page after Play rather than revisiting its authored URL.
@@ -713,10 +722,18 @@ class LiveBrowserOverlay {
     const blankSidebar = this.mode === "sidebar" && !this.sidebarBound;
     const selectionChanged = view?.key !== previous?.key || view?.url !== previous?.url
       || view?.configured !== previous?.configured;
-    if ((!blankSidebar && selectionChanged) || (this.mode === "sidebar" && !sidebarAllowed)) {
+    const scoped = scope && this.session?.authored;
+    const sameDocument = scoped && this.session.key.startsWith(scope);
+    if ((scoped && !sameDocument) || (!blankSidebar && selectionChanged)
+      || (this.mode === "sidebar" && !sidebarAllowed)) {
       const ownedFocus = this.root.contains(this.doc.activeElement);
-      if (!["design", "browse"].includes(this.mode) || !this.matchesFrame(retained)) this.destroyFrame();
+      const anotherPage = sameDocument && view?.key !== this.session.key;
+      if ((scoped && !sameDocument) || !["design", "browse"].includes(this.mode)
+        || (!this.matchesFrame(retained) && !anotherPage)) this.destroyFrame();
       this.toDesign(ownedFocus);
+    }
+    if (view?.key === previous?.key && String(view?.device) !== String(previous?.device)) {
+      this.inlineDevice = undefined;
     }
     if (view?.presentationRequested && this.present()) return;
     if (sidebarAllowed && sidebarRequest === "toggle") {

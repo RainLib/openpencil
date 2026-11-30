@@ -25,6 +25,8 @@ pub(super) enum Treatment {
     Device,
     Import,
     Outline,
+    CanvasAction,
+    Capsule,
     Row,
 }
 
@@ -148,7 +150,8 @@ impl ChromeButton {
     fn radius(&self) -> f64 {
         match self.ivars().kind {
             Treatment::Device => 10.0,
-            Treatment::Import => self.bounds().size.height / 2.0,
+            Treatment::Import | Treatment::Capsule => self.bounds().size.height / 2.0,
+            Treatment::CanvasAction => 5.0,
             _ => 7.0,
         }
     }
@@ -161,6 +164,13 @@ impl ChromeButton {
             let pressed = enabled && self.isHighlighted();
             let hovered = enabled && state.hover.get();
             let background = match (state.kind, enabled, pressed, hovered, state.latched.get()) {
+                (Treatment::CanvasAction, false, ..) => Some(0x44444b),
+                (Treatment::CanvasAction, _, _, _, true) => Some(0xe8edf5),
+                (Treatment::CanvasAction, _, true, ..) => Some(0x2779d5),
+                (Treatment::CanvasAction, _, _, true, _) => Some(0x5babff),
+                (Treatment::CanvasAction, ..) => Some(0x3998fb),
+                (Treatment::Capsule, true, _, true, _) => Some(0x515159),
+                (Treatment::Capsule, ..) => Some(0x3e3e46),
                 (Treatment::Outline, true, true, ..) => Some(0x3c3c40),
                 (Treatment::Outline, true, false, true, _) => Some(0x36363a),
                 (Treatment::Outline, ..) => Some(0x2d2d30),
@@ -195,6 +205,8 @@ impl ChromeButton {
                 border.stroke();
             }
             let foreground = color(match (state.kind, enabled, state.latched.get()) {
+                (Treatment::CanvasAction, true, true) => PAGE,
+                (Treatment::CanvasAction, true, false) => 0xffffff,
                 (Treatment::Import, ..) => PAGE,
                 (Treatment::Outline, false, _) => MUTED,
                 (_, false, _) => 0x737376,
@@ -205,7 +217,7 @@ impl ChromeButton {
             let title = self.title();
             let icon = state.icon.get();
             let icon_size = match state.kind {
-                Treatment::Outline | Treatment::Row => 13.0,
+                Treatment::Outline | Treatment::Row | Treatment::CanvasAction => 13.0,
                 _ => 14.5,
             };
             if title.is_empty() {

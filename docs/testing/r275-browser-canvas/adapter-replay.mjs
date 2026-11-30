@@ -27,8 +27,8 @@ const editor = createServer((req, res) => {
       if (command==='expand') overlay.browse();
       return '';
     },location.origin);
-    window.update=(view=null,sidebarRequest=null,retained=null)=>syncLiveBrowserOverlay(
-      overlay,JSON.stringify({view,retained,sidebarRequest,sidebarAllowed:true,covered:false}));
+    window.update=(view=null,sidebarRequest=null,retained=null,scope='document:1:')=>syncLiveBrowserOverlay(
+      overlay,JSON.stringify({view,retained,sidebarRequest,scope,sidebarAllowed:true,covered:false}));
     </script>`);
 });
 editor.listen(0,'127.0.0.1');
@@ -50,7 +50,7 @@ try {
       await b.cdp('Page.navigate',{url:editorOrigin+'/'});
       await until(()=>b.js("typeof window.update==='function'"),'actual overlay');
       const root = '[data-op-live-browser]';
-      const sync = (view,req,retained) => b.js(`update(${JSON.stringify(view)},${JSON.stringify(req ?? null)},${JSON.stringify(retained ?? null)})`);
+      const sync = (view,req,retained,scope) => b.js(`update(${JSON.stringify(view)},${JSON.stringify(req ?? null)},${JSON.stringify(retained ?? null)},${JSON.stringify(scope)})`);
       const dom = selector => b.js(`(() => Array.from(document.querySelectorAll(${JSON.stringify(selector)}))
         .map(e=>e.getBoundingClientRect().toJSON()).find(r=>r.width>0&&r.height>0))()`);
       const press = async selector => {
@@ -73,7 +73,7 @@ try {
       assert.equal(await b.js("document.activeElement.id"),'op');
 
       const rect = {left:68,top:142,width:Math.min(720,width-124),height:400};
-      const view = {key:'document:0:browser',url:site.origin+'/desk.html',authored:true,
+      const view = {key:'document:1:0:browser',url:site.origin+'/desk.html',authored:true,
         authorable:true,configured:true,rect,clip:rect,documentWidth:720,documentHeight:450,
         logicalWidth:width,logicalHeight:height,toolbarTopLimit:65,pageZoom:1,device:null,
         moveHandle:{left:rect.left+rect.width/2-18,top:rect.top+rect.height/2-18,width:36,height:36}};
@@ -93,6 +93,12 @@ try {
         [initial.left,initial.top,initial.width,initial.height]);
       assert(await dom(root+' [data-browser-move-handle]'));
       assert.equal(await b.js(`document.elementFromPoint(${rect.left+rect.width/2},${rect.top+rect.height/2}).id`),'op');
+      await sync(null);
+      assert.equal(await frame(),null,'another design page hides the Browser');
+      assert(await b.js(`document.querySelector('${root} iframe')===window.leasedFrame`));
+      await sync(null,null,view);
+      const returned = await until(frame,'returning to the design page restores the passive guest');
+      assert(returned.same && returned.inert);
       await sync(null,null,view);
       assert((await frame()).inert,'the visible last slot remains passive when deselected');
       await sync(null,null,{...view,clip:null});
@@ -145,10 +151,13 @@ try {
       const resumed = await until(frame,'same inline frame resumed');
       assert(resumed.same && !resumed.modal);
       assert.equal(site.events.slice(firstEvent).filter(e=>e.path==='/desk.html').length,1);
+      await sync(null);
+      await sync(null,null,null,'document:2:');
+      assert(await b.js(`!document.querySelector('${root} iframe')`),'a new document tab cannot retain the previous guest');
 
       const blockedSource=site.origin+'/denied.html';
       const refusalFrom=b.events.length;
-      await sync({...view,key:'document:0:refused',url:blockedSource});
+      await sync({...view,key:'document:2:0:refused',url:blockedSource},null,null,'document:2:');
       await press(root+' button[data-browser-activate]');
       await until(()=>site.events.slice(firstEvent).some(e=>e.path==='/denied.html'),'site denial response');
       const refusal=await until(()=>b.events.slice(refusalFrom).find(event=>
@@ -159,7 +168,8 @@ try {
       const secure = gate.result();
       assert(secure.delivered.every(([,origin])=>[editorOrigin,site.origin].includes(origin)));
       report.lanes[name] = {window:[width,height],initial,passive,sidebar,present,resumed,receipt,
-        deskRequests:1,focusedBlankAddress:true,canvasFocusAfterClose:true,embeddingRefusal:refusal.method};
+        deskRequests:1,restoredAfterPageSwitch:true,oldGuestReleasedOnNewDocument:true,
+        focusedBlankAddress:true,canvasFocusAfterClose:true,embeddingRefusal:refusal.method};
     });
   }
   await writeFile(join(out,'adapter-receipt.json'),JSON.stringify(report,null,2)+'\n');

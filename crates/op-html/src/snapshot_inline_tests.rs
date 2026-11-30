@@ -252,3 +252,31 @@ fn snapshot_extractor_pins_its_inline_fold_contract() {
         "folded inline runs must carry their styled segments"
     );
 }
+
+#[test]
+fn imported_flow_icons_do_not_relayout_the_measured_children() {
+    use jian_ops_schema::node::container::LayoutMode;
+    use op_editor_core::browser_import::ImportLayout;
+
+    let mut snapshot: serde_json::Value =
+        serde_json::from_str(include_str!("../tests/fixtures/snapshot_v1_sample.json")).unwrap();
+    let card = &mut snapshot["root"]["children"][0];
+    card["styles"]["display"] = "flex".into();
+    card["styles"]["flex-direction"] = "column-reverse".into();
+    let result = import_snapshot(&snapshot.to_string(), &HtmlImportOptions::default());
+    let PenNode::Frame(root) = &result.nodes[0] else {
+        panic!("root")
+    };
+    let PenNode::Frame(card) = &root.children.as_ref().unwrap()[1] else {
+        panic!("card")
+    };
+    assert_eq!(
+        ImportLayout::from_role(card.base.role.as_deref().unwrap()),
+        Some(ImportLayout::Column)
+    );
+    assert_eq!(card.container.layout, Some(LayoutMode::None));
+    let PenNode::Text(text) = &card.children.as_ref().unwrap()[0] else {
+        panic!("text")
+    };
+    assert_eq!((text.base.x, text.base.y), (Some(16.0), Some(24.0)));
+}

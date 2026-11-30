@@ -28,6 +28,7 @@ pub mod brand_kit;
 pub mod bridge_protocol;
 #[cfg(target_os = "macos")]
 pub mod browser_fonts;
+pub mod browser_import;
 pub mod browser_layer;
 pub mod button_press_state;
 mod catalog_toml;

@@ -282,6 +282,20 @@ impl DesktopApp {
                         browser_layer::request_presentation(self.host.editor_state_mut());
                         self.request_redraw(true);
                     }
+                    BrowserAction::OpenSidebar => {
+                        browser_layer::request_sidebar_for_selected(self.host.editor_state_mut());
+                        self.request_redraw(true);
+                    }
+                    BrowserAction::CanvasDevice(device) => {
+                        if self
+                            .host
+                            .editor_state_mut()
+                            .set_selected_browser_device(device)
+                        {
+                            self.host.mark_editor_state_dirty();
+                            self.request_redraw(true);
+                        }
+                    }
                     BrowserAction::Capture(kind) if self.browser_presentation.sidebar.available => {
                         self.begin_browser_capture(id, Mode::Canvas, kind);
                     }
@@ -343,7 +357,9 @@ impl DesktopApp {
                     BrowserAction::PickerContextChanged(token) => {
                         self.update_browser_chat_context(id, token)
                     }
-                    BrowserAction::OpenSidebar | BrowserAction::PresentCanvas => {}
+                    BrowserAction::OpenSidebar
+                    | BrowserAction::PresentCanvas
+                    | BrowserAction::CanvasDevice(_) => {}
                 }
             }
         }

@@ -1,6 +1,7 @@
 // Keep semantic and painted boxes. Geometry is already measured in document
 // coordinates, so a neutral, equal-rect wrapper need not be another layer.
 const keepBrowserBoxes = new WeakSet();
+const quietBrowserDecorations = new WeakSet();
 const buildUncompactedBrowserBox = buildElement;
 const wrapperTags = new Set(["div", "span"]);
 buildElement = function (element) {
@@ -31,12 +32,23 @@ buildElement = function (element) {
             const value = computed.getPropertyValue(key);
             return value !== "" && value !== initial;
         };
-        if (element.hasAttribute("data-pencil-id") || element.hasAttribute("data-pencil-name") ||
-            element.hasAttribute("role") || meaningful("clip-path", "none") ||
+        if (element.id || element.hasAttribute("data-pencil-id") || element.hasAttribute("data-pencil-name") ||
+            element.hasAttribute("role") || element.hasAttribute("aria-label") || element.hasAttribute("tabindex") ||
+            meaningful("clip-path", "none") ||
             meaningful("mask-image", "none") || meaningful("-webkit-mask-image", "none") ||
             meaningful("contain", "none") || meaningful("isolation", "auto") ||
             meaningful("perspective", "none") || meaningful("outline-style", "none")) {
             keepBrowserBoxes.add(node);
+        }
+        if (wrapperTags.has(node.tag) && !node.children?.length) {
+            const pseudo = name => {
+                const content = getComputedStyle(element, name).content;
+                return content && content !== "none" && content !== "normal";
+            };
+            if (pseudo("::before") || pseudo("::after")) keepBrowserBoxes.add(node);
+            if (computed.pointerEvents === "none" || element.getAttribute("aria-hidden") === "true") {
+                quietBrowserDecorations.add(node);
+            }
         }
     }
     return node;
@@ -48,14 +60,24 @@ function compactBrowserSnapshot(snapshot, wholePage, host) {
         ["x", "y", "w", "h"].every(key => Math.abs(left[key] - right[key]) <= tolerance);
     const neutral = node => node.kind === "element" && !node.rasterize && !node.backdropCapture &&
         !node.href && !node.text && !keepBrowserBoxes.has(node) &&
-        Object.keys(node.styles || {}).every(key => ["display", "position"].includes(key));
+        Object.keys(node.styles || {}).every(key => ["display", "flex-direction", "position"].includes(key));
     const positioned = style => ["absolute", "fixed"].includes(style.position);
-    const emptyAnchor = node => wrapperTags.has(node.tag) && !node.children?.length &&
-        (node.rect.w === 0 || node.rect.h === 0) && neutral(node);
+    const emptyWrapper = node => wrapperTags.has(node.tag) && !node.children?.length && neutral(node);
+    const faintGlow = node => {
+        if (!wrapperTags.has(node.tag) || node.children?.length || keepBrowserBoxes.has(node) ||
+            !quietBrowserDecorations.has(node) || node.rasterize || node.backdropCapture) return false;
+        const s = node.styles || {};
+        const blur = /^blur\(([\d.]+)px\)$/.exec(s.filter || "");
+        const allowed = /^(position|display|flex-direction|opacity|background-color|filter|z-index|border-(top|bottom)-(left|right)-radius)$/;
+        return s.position === "absolute" && Number(s.opacity) > 0 && Number(s.opacity) <= 0.025 &&
+            !!s["background-color"] && blur && Number(blur[1]) >= 48 &&
+            Object.keys(s).every(key => allowed.test(key));
+    };
 
     function compact(node, canReplace) {
         if (node.children?.length) {
-            node.children = node.children.map(child => compact(child, true)).filter(child => !emptyAnchor(child));
+            node.children = node.children.map(child => compact(child, true))
+                .filter(child => !emptyWrapper(child) && !(wholePage && faintGlow(child)));
         }
         const child = node.children?.length === 1 ? node.children[0] : null;
         if (!canReplace || !child || !wrapperTags.has(node.tag) || !neutral(node) ||

@@ -26,7 +26,8 @@ fn painted(state: &EditorState, rect: Rect) -> CaptureBackend {
 #[test]
 fn r86_light_rail_paints_selected_and_quiet_regions_without_moving_the_slots() {
     let mut state = editor();
-    let rail = Rect::xywh(8.0, 248.0, 36.0, 404.0);
+    // The Browser slot adds 32 points below the measured r86 glyphs.
+    let rail = Rect::xywh(8.0, 248.0, 36.0, 436.0);
     let body = Color::rgb_u8(250, 250, 250);
     let selection = Rect::xywh(12.0, 296.0, 28.0, 28.0);
     let frame = Rect::xywh(12.0, 448.0, 28.0, 28.0);
@@ -45,8 +46,10 @@ fn r86_light_rail_paints_selected_and_quiet_regions_without_moving_the_slots() {
             .round_fills
             .contains(&(frame, 14.0, frame_wash)));
         assert_eq!(
-            idle_selection.round_fills[0],
-            (Rect::xywh(8.0, 248.0, 36.0, 36.0), 18.0, body)
+            idle_selection
+                .round_fills
+                .contains(&(Rect::xywh(8.0, 248.0, 36.0, 36.0), 18.0, body)),
+            !bar.hides_sidebar_circle()
         );
         for xy in [Point2D::new(26.0, 338.0), Point2D::new(10.0, 310.0)] {
             assert!(bar.owns_surface(rail, xy));
@@ -77,7 +80,7 @@ fn r86_light_move_tools_reuses_the_rail_cursor_and_paints_local_row_feedback() {
     let mut backend = CaptureBackend::default();
     move_tools::paint(&mut backend, &state, (820.0, 900.0), 0);
     assert!(backend.round_fills.contains(&(
-        Rect::xywh(55.0, 357.0, 118.0, 28.0),
+        Rect::xywh(55.0, 341.0, 118.0, 28.0),
         6.0,
         LIGHT_SELECTED_HOVER,
     )));
@@ -88,7 +91,7 @@ fn r86_light_move_tools_reuses_the_rail_cursor_and_paints_local_row_feedback() {
             path == "M3.75 3.75 21.75 9.75 12.75 12.75 9.75 21.75Z"
                 && (*at, *size, *ink, *stroke)
                     == (
-                        Point2D::new(77.0, 335.0),
+                        Point2D::new(77.0, 319.0),
                         16.0,
                         Color::rgb_u8(113, 113, 122),
                         1.0,
@@ -98,7 +101,7 @@ fn r86_light_move_tools_reuses_the_rail_cursor_and_paints_local_row_feedback() {
 
 #[test]
 fn r86_light_frame_has_filled_crossings_on_the_measured_half_pixel_grid() {
-    let backend = painted(&editor(), Rect::xywh(8.0, 248.0, 36.0, 404.0));
+    let backend = painted(&editor(), Rect::xywh(8.0, 248.0, 36.0, 436.0));
     let ink = Color::rgb_u8(39, 39, 42);
     for rect in [
         Rect::xywh(21.5, 456.0, 1.0, 12.0),

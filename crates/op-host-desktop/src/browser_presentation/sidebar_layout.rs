@@ -148,6 +148,14 @@ impl Default for Preview {
 }
 
 impl Device {
+    pub(super) fn preset_id(self) -> Option<&'static str> {
+        match self {
+            Self::Responsive => None,
+            Self::Phone => Some("phone"),
+            Self::Tablet => Some("tablet-landscape"),
+        }
+    }
+
     pub(super) fn next(self) -> Self {
         match self {
             Self::Responsive => Self::Phone,

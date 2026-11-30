@@ -6,7 +6,7 @@ use objc2_app_kit::{
     NSFont, NSFontWeightRegular, NSFontWeightSemibold, NSResponder, NSTextAlignment, NSTextField,
     NSView,
 };
-use objc2_foundation::{MainThreadMarker, NSObject, NSObjectProtocol, NSRect, NSString};
+use objc2_foundation::{MainThreadMarker, NSObject, NSObjectProtocol, NSPoint, NSRect, NSString};
 
 use super::{chrome_icons::Icon, rect};
 
@@ -37,9 +37,10 @@ pub(super) fn shape(frame: NSRect, radius: f64) -> Retained<NSBezierPath> {
 }
 
 pub(super) struct Paint {
-    pub(super) fill: u32,
+    pub(super) fill: Option<u32>,
     pub(super) radius: f64,
     pub(super) flipped: bool,
+    pub(super) outline: Option<u32>,
     pub(super) glyph: Option<(Icon, f64, u32)>,
 }
 
@@ -59,14 +60,33 @@ declare_class!(
         #[method(isFlipped)]
         fn is_flipped(&self) -> bool { self.ivars().flipped }
 
+        #[method_id(hitTest:)]
+        fn hit_test(&self, point: NSPoint) -> Option<Retained<NSView>> {
+            if self.ivars().fill.is_some() {
+                // SAFETY: AppKit supplies a point in this view's superview.
+                unsafe { msg_send_id![super(self), hitTest: point] }
+            } else {
+                None
+            }
+        }
+
         #[method(drawRect:)]
         fn draw_rect(&self, _dirty: NSRect) {
             let bounds = self.bounds();
             let paint = self.ivars();
             // SAFETY: AppKit supplies the current drawing context.
             unsafe {
-                color(paint.fill).setFill();
-                shape(bounds, paint.radius).fill();
+                if let Some(fill) = paint.fill {
+                    color(fill).setFill();
+                    shape(bounds, paint.radius).fill();
+                }
+                if let Some(rgb) = paint.outline {
+                    color(rgb).setStroke();
+                    let border = shape(rect(0.5, 0.5, (bounds.size.width - 1.0).max(0.0),
+                        (bounds.size.height - 1.0).max(0.0)), paint.radius);
+                    border.setLineWidth(1.0);
+                    border.stroke();
+                }
             }
             if let Some((icon, size, rgb)) = paint.glyph {
                 icon.draw(centered_icon(bounds, size), &color(rgb));
@@ -80,9 +100,10 @@ impl PaintView {
         Self::make(
             mtm,
             Paint {
-                fill,
+                fill: Some(fill),
                 radius,
                 flipped: false,
+                outline: None,
                 glyph: None,
             },
         )
@@ -146,9 +167,10 @@ pub(super) fn mark(
     PaintView::make(
         mtm,
         Paint {
-            fill,
+            fill: Some(fill),
             radius,
             flipped: false,
+            outline: None,
             glyph: Some((icon, size, tint)),
         },
     )

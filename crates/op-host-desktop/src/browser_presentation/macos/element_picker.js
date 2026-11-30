@@ -55,6 +55,7 @@ const attr = (node, name, value) => {
 };
 
 const surface = html("div", "surface", shadow);
+surface.toggleAttribute("data-inline", typeof inlineMode !== "undefined" && inlineMode === "1");
 surface.hidden = true;
 const drawing = svg("svg", surface);
 drawing.setAttribute("class", "drawing");
@@ -361,7 +362,8 @@ function drawBox(rect, values) {
   drawing.style.display = visible ? "" : "none";
   if (!visible) return;
 
-  const dockTop = panel.getBoundingClientRect().top;
+  const dockTop = surface.hasAttribute("data-inline") && !pick.element
+    ? height : panel.getBoundingClientRect().top;
   const badgeW = badge.offsetWidth, badgeH = badge.offsetHeight;
   const usableHeight = Math.min(height, dockTop - 4);
   const preferredY = outer.top - badgeH - 6;

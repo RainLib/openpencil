@@ -64,6 +64,7 @@ pub(crate) enum BrowserAction {
     Close,
     OpenSidebar,
     PresentCanvas,
+    CanvasDevice(Option<&'static str>),
     ToggleExpanded,
     Resize(u16),
     Capture(CaptureKind),

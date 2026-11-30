@@ -60,6 +60,7 @@ pub(crate) struct LiveBrowserSync {
     retained: Option<LiveBrowserView>,
     sidebar_request: Option<&'static str>,
     sidebar_allowed: bool,
+    scope: String,
     covered: bool,
     play: bool,
     #[serde(skip)]
@@ -238,6 +239,11 @@ impl WidgetHost {
             retained,
             sidebar_request,
             sidebar_allowed,
+            scope: format!(
+                "{}:{}:",
+                self.document_epoch(),
+                self.editor_state().document_generation()
+            ),
             covered,
             play,
             inline_activation,
@@ -260,6 +266,19 @@ impl WidgetHost {
         self.blur_text_inputs_on_blank_press();
         match command {
             "focus" => true,
+            "device" if view.authored && view.authorable => {
+                let applied = self
+                    .editor_state_mut()
+                    .set_selected_browser_device((!value.is_empty()).then_some(value));
+                if applied {
+                    self.mark_editor_state_dirty();
+                }
+                applied
+            }
+            "sidebar" if view.authored => {
+                browser_layer::request_sidebar_for_selected(self.editor_state_mut());
+                true
+            }
             "expand" if view.url.as_deref() == Some(value) && view.authored => {
                 browser_layer::request_inline_preview(self.editor_state_mut())
             }
