@@ -7,7 +7,6 @@ use op_editor_core::editor_ui_state::document_tabs::{
     DocumentTab, DocumentTabId, DocumentTabStrip,
 };
 use op_editor_core::{EditorState, FileAction};
-use op_editor_ui::widgets::top_bar::DocumentTabDrag;
 use op_host_services::doc_io::linked_pen::{LinkedPenSession, LinkedPenSessionError};
 use op_host_services::doc_io::{preserve_app_preferences, set_file_name_display, ErrorKind};
 
@@ -28,6 +27,8 @@ mod strip_input;
 #[cfg(test)]
 #[path = "document_tabs/strip_input_tests.rs"]
 mod strip_input_tests;
+#[path = "document_tabs/strip_motion.rs"]
+mod strip_motion;
 
 struct ParkedDocument {
     state: Box<EditorState>,
@@ -70,7 +71,7 @@ pub(crate) struct DesktopDocumentTabs {
     active: Option<DocumentTabId>,
     next_id: u32,
     link_picker: linked_library_picker::LinkPicker,
-    drag: Option<DocumentTabDrag>,
+    interaction: Option<strip_motion::TabStripInteraction>,
     middle_pressed: Option<DocumentTabId>,
 }
 
@@ -81,7 +82,7 @@ impl DesktopDocumentTabs {
             active: None,
             next_id: 1,
             link_picker: Default::default(),
-            drag: None,
+            interaction: None,
             middle_pressed: None,
         };
         if has_document {
@@ -157,7 +158,7 @@ fn clear_departed_chrome(state: &mut EditorState) {
     let ui = &mut state.editor_ui;
     ui.document_tabs = None;
     ui.document_tab_scroll_x = 0.0;
-    ui.document_tab_drag = None;
+    ui.document_tab_presentation = None;
     ui.home.hide();
     ui.left_assets.cancel_component_placement();
     ui.left_assets.set_link_picker(None);
@@ -237,6 +238,7 @@ impl DesktopApp {
         } else {
             return;
         }
+        self.reconcile_document_tab_motion();
         if let Some(id) = active.filter(|_| active_changed) {
             self.reveal_document_tab(id);
         }
@@ -298,6 +300,7 @@ impl DesktopApp {
     /// serializing the outgoing canonical shadow into a rescue `.op`.
     pub(crate) fn park_linked_pen_from_home(&mut self, mut previous: Box<EditorState>) {
         debug_assert!(self.active_linked_pen().is_some());
+        self.interrupt_document_tab_strip();
         clear_departed_chrome(&mut previous);
         self.document_tabs
             .park_active(previous, self.current_path.take());
@@ -313,6 +316,7 @@ impl DesktopApp {
         path: Option<PathBuf>,
         linked_pen: Option<LinkedPenSession>,
     ) -> bool {
+        self.interrupt_document_tab_strip();
         let Ok(mut previous) = self.host.exchange_document_tab_state(Box::new(in_state)) else {
             return false;
         };
@@ -484,6 +488,7 @@ impl DesktopApp {
     }
 
     fn activate_document_tab(&mut self, id: DocumentTabId) -> bool {
+        self.cancel_other_document_tab_drag(id);
         if self.document_tabs.active == Some(id) {
             return self.close_document_home();
         }
@@ -535,6 +540,7 @@ impl DesktopApp {
     }
 
     fn close_document_tab(&mut self, id: DocumentTabId) -> bool {
+        self.interrupt_document_tab_strip();
         let Some(index) = self
             .document_tabs
             .slots

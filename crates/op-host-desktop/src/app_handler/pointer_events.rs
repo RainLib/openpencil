@@ -34,13 +34,11 @@ impl DesktopApp {
             // Admit the four-pixel threshold on the delivered pointer event,
             // even if the cursor returns before a coalesced paint.
             if changed {
-                if let Some(window) = self.window.as_ref().filter(|_| {
-                    self.host
-                        .editor_state()
-                        .editor_ui
-                        .document_tab_drag
-                        .is_some()
-                }) {
+                if let Some(window) = self
+                    .window
+                    .as_ref()
+                    .filter(|_| self.document_tab_drag_started())
+                {
                     window.set_cursor(winit::window::CursorIcon::Grabbing);
                 }
                 self.request_redraw(true);
@@ -136,6 +134,11 @@ impl DesktopApp {
     }
 
     pub(super) fn on_left_press(&mut self, event_loop: &ActiveEventLoop) -> bool {
+        // In case the previous primary release was swallowed, discard its
+        // tentative positions before hit-testing this new press.
+        if self.cancel_document_tab_drag() {
+            self.request_redraw(true);
+        }
         if self.host.linked_library_locate_owns_input() {
             // The dialog owns even presses over native window chrome.
             self.pending_cursor_move = None;
@@ -416,6 +419,9 @@ impl DesktopApp {
     }
 
     pub(super) fn on_right_press(&mut self) {
+        if self.cancel_document_tab_drag() {
+            self.request_redraw(true);
+        }
         if self.host.component_placement_captured() {
             return;
         }
@@ -435,12 +441,7 @@ impl DesktopApp {
     }
 
     pub(super) fn on_middle_press(&mut self) {
-        if self
-            .host
-            .editor_state()
-            .editor_ui
-            .document_tab_drag
-            .is_some()
+        if self.document_tab_pointer_owned()
             || self.host.prototype_link_captured()
             || self.host.gradient_endpoint_drag_captured()
             || self.host.component_placement_captured()
@@ -461,7 +462,8 @@ impl DesktopApp {
     }
 
     pub(super) fn on_middle_release(&mut self) {
-        if self.host.linked_library_locate_owns_input()
+        if self.document_tab_pointer_owned()
+            || self.host.linked_library_locate_owns_input()
             || self.host.linked_library_locate_captured()
             || self.host.gradient_endpoint_drag_captured()
             || self.host.component_placement_captured()
@@ -557,11 +559,11 @@ impl DesktopApp {
         let clear_move_cursor = self.host.has_escaped_move_resize()
             || self.host.gradient_endpoint_drag_captured()
             || self.host.prototype_link_captured();
-        let reordered = self.release_document_tab_drag();
+        let tab_drag_changed = self.release_document_tab_drag();
         let consumed = self
             .host
             .apply_release_with_viewport(self.viewport_width, self.viewport_height)
-            | reordered;
+            | tab_drag_changed;
         if locate_owned {
             self.sync_native_ime();
             self.request_redraw(consumed);
@@ -570,7 +572,7 @@ impl DesktopApp {
         if let Some(window) = self
             .window
             .as_ref()
-            .filter(|_| clear_move_cursor || reordered)
+            .filter(|_| clear_move_cursor || tab_drag_changed)
         {
             window.set_cursor(winit::window::CursorIcon::Default);
         }
@@ -600,6 +602,9 @@ impl DesktopApp {
         };
         if self.scroll_document_tab_strip(dx, dy) {
             self.request_redraw(true);
+            return;
+        }
+        if self.document_tab_pointer_owned() {
             return;
         }
         // Figma-style routing: pixel-delta pans, line-delta zooms; Cmd promotes pixel→zoom for trackpad-only laptops
@@ -641,6 +646,9 @@ impl DesktopApp {
     }
 
     pub(super) fn on_pinch_gesture(&mut self, delta: f64) {
+        if self.document_tab_pointer_owned() {
+            return;
+        }
         let consumed = self.host.apply_pinch_gesture(
             self.cursor_x,
             self.cursor_y,

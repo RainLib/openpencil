@@ -35,7 +35,7 @@ impl DesktopApp {
     }
 
     pub(super) fn on_resized(&mut self, event_loop: &ActiveEventLoop, size: PhysicalSize<u32>) {
-        self.cancel_document_strip_pointer();
+        self.interrupt_document_tab_strip();
         if let Some(ctx) = self.ctx.as_mut() {
             if let Err(err) = ctx.resize(size.width, size.height) {
                 eprintln!("openpencil-desktop: resize failed: {err}");
@@ -175,6 +175,7 @@ impl DesktopApp {
     }
 
     pub(super) fn on_scale_factor_changed(&mut self, scale_factor: f64) {
+        self.interrupt_document_tab_strip();
         self.dpi = scale_factor as f32;
         if let Some(backend) = self.backend.as_mut() {
             backend.backend_mut().set_dpi(scale_factor as f32);

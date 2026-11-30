@@ -134,7 +134,7 @@ pub struct EditorUiState {
     #[cfg(not(target_arch = "wasm32"))]
     pub document_tab_scroll_x: f32,
     #[cfg(not(target_arch = "wasm32"))]
-    pub document_tab_drag: Option<super::document_tabs::DocumentTabDragPreview>,
+    pub document_tab_presentation: Option<super::document_tabs::DocumentTabPresentation>,
     /// The platform asks for reduced motion (macOS Reduce Motion, the
     /// browser's `prefers-reduced-motion`, or `OPENPENCIL_REDUCED_MOTION=1`).
     /// Hosts refresh it; chrome animations read it through `motion_stamp`.

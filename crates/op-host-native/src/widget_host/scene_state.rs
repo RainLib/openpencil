@@ -383,8 +383,12 @@ impl WidgetHostNative {
         self.canvas_drop_index = None;
         self.last_hover_probe = None;
         self.interaction_hot_until_ms = 0;
-        // Tab scroll is a property of the window, not of the parked canvas.
+        // The tab strip belongs to the window, even when the user clicks
+        // another file during an accepted drop's settling frames.
         state.editor_ui.document_tab_scroll_x = self.editor_state.editor_ui.document_tab_scroll_x;
+        state.editor_ui.document_tab_presentation =
+            self.editor_state.editor_ui.document_tab_presentation.take();
+        state.editor_ui.reduced_motion = self.editor_state.editor_ui.reduced_motion;
         let previous = self.swap_live_editor_state(*state);
         self.force_rotate_layer_panel_owner();
         self.arm_missing_fonts_detection();

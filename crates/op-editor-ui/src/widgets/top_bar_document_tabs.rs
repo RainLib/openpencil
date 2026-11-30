@@ -11,7 +11,7 @@ use op_editor_core::editor_ui_state::{
 };
 use op_editor_core::TopBarButton as B;
 
-pub(super) const GAP: f32 = 2.0;
+const GAP: f32 = 2.0;
 const TAB_MIN: f32 = 96.0;
 const TAB_MAX: f32 = 200.0;
 const MIN_GIT_WIDTH: f32 = 20.0;
@@ -28,6 +28,7 @@ pub(crate) struct PlacedDocumentTab<'a> {
     pub close: Rect,
     pub title: Rect,
     pub(super) close_icon_bounds: Rect,
+    slot_bounds: Rect,
 }
 
 pub(crate) struct DocumentTabsLayout<'a> {
@@ -35,6 +36,7 @@ pub(crate) struct DocumentTabsLayout<'a> {
     pub viewport: Rect,
     pub new_file: Option<Rect>,
     pub git: Option<Rect>,
+    pub(super) floating: Option<DocumentTabId>,
     content_width: f32,
     scroll: ScrollState,
 }
@@ -52,7 +54,14 @@ impl DocumentTabsLayout<'_> {
     }
 
     pub(super) fn hit_test(&self, point: Point2D) -> Option<TopBarHit> {
-        for tab in &self.tabs {
+        // Hit the floating tab first, then walk the other tabs back to
+        // front. Their presented bounds can overlap during a transition.
+        for tab in self.floating.and_then(|id| self.tab(id)).into_iter().chain(
+            self.tabs
+                .iter()
+                .rev()
+                .filter(|tab| Some(tab.document.id) != self.floating),
+        ) {
             if tab.close.size.x > 0.0 && tab.close.contains(point) {
                 return Some(TopBarHit::CloseDocumentTab(tab.document.id));
             }
@@ -87,8 +96,11 @@ impl TopBar {
         };
         let available = slot.size.x - span(new_width);
         let widths: Vec<_> = strip.tabs.iter().map(tab_width).collect();
-        let content_width =
-            widths.iter().sum::<f32>() + GAP * widths.len().saturating_sub(1) as f32;
+        // Sum at higher precision so reordering cannot shift the aperture or
+        // the fixed file actions through f32 summation order.
+        let content_width = (widths.iter().map(|&width| f64::from(width)).sum::<f64>()
+            + f64::from(GAP) * widths.len().saturating_sub(1) as f64)
+            as f32;
         // The project Git action belongs to OpenPencil. Preserve it when at
         // least one tab still fits, but never let it occupy the scroll strip.
         let git_label = self.git_branch.as_deref().map_or(0.0, |label| {
@@ -108,16 +120,24 @@ impl TopBar {
         };
         scroll.clamp(content_width, viewport_width);
         let mut x = slot.origin.x - scroll.offset;
+        let presentation = self.document_tab_presentation.as_ref();
         let tabs = strip
             .tabs
             .iter()
             .zip(widths)
             .map(|(document, width)| {
-                let bounds = Self::centered_button(slot, x, width);
-                let activate = Self::centered_button(slot, x, width - CLOSE_WIDTH);
+                let slot_bounds = Self::centered_button(slot, x, width);
+                let presented_x = x + presentation
+                    .and_then(|motion| motion.offsets.iter().find(|(id, _)| *id == document.id))
+                    .map_or(0.0, |(_, offset)| *offset);
+                let bounds = Self::centered_button(slot, presented_x, width);
+                let activate = Self::centered_button(slot, presented_x, width - CLOSE_WIDTH);
                 let close = Self::centered_button(slot, end(activate), CLOSE_WIDTH);
-                let title =
-                    Self::centered_button(slot, x + LABEL_START, width - LABEL_START - CLOSE_WIDTH);
+                let title = Self::centered_button(
+                    slot,
+                    presented_x + LABEL_START,
+                    width - LABEL_START - CLOSE_WIDTH,
+                );
                 x += width + GAP;
                 PlacedDocumentTab {
                     document,
@@ -127,6 +147,7 @@ impl TopBar {
                     close: clip(close, viewport),
                     title,
                     close_icon_bounds: close,
+                    slot_bounds,
                 }
             })
             .collect();
@@ -138,6 +159,7 @@ impl TopBar {
             viewport,
             new_file,
             git,
+            floating: presentation.map(|motion| motion.floating),
             content_width,
             scroll,
         })
@@ -194,36 +216,66 @@ impl TopBar {
         x: f32,
     ) -> Option<DocumentTabDrag> {
         let layout = self.document_tabs_layout(top)?;
+        if layout.floating.is_some() || layout.viewport.size.x <= 0.0 {
+            return None;
+        }
         let from = layout.tabs.iter().position(|tab| tab.document.id == id)?;
+        let gap = layout.tabs.get(1).map_or(0.0, |second| {
+            second.slot_bounds.origin.x - end(layout.tabs[0].slot_bounds)
+        });
         Some(DocumentTabDrag {
             from,
             start_x: x,
             start_scroll: layout.scroll.offset,
+            viewport: layout.viewport,
+            gap,
             items: layout
                 .tabs
                 .iter()
-                .map(|tab| (tab.document.id, tab.bounds.origin.x, tab.bounds.size.x))
+                .map(|tab| {
+                    (
+                        tab.document.id,
+                        tab.slot_bounds.origin.x,
+                        tab.slot_bounds.size.x,
+                    )
+                })
                 .collect(),
             dragging: false,
         })
     }
 
-    pub fn document_tab_scroll_offset(&self, top: Rect) -> Option<f32> {
-        Some(self.document_tabs_layout(top)?.scroll.offset)
+    /// Scrolling translates the whole row and does not invalidate the captured
+    /// slots. An aperture, order or measured width change does.
+    pub fn document_tab_drag_scroll(&self, top: Rect, drag: &DocumentTabDrag) -> Option<f32> {
+        let layout = self.document_tabs_layout(top)?;
+        (layout.viewport == drag.viewport
+            && layout
+                .tabs
+                .iter()
+                .map(|tab| (tab.document.id, tab.slot_bounds.size.x))
+                .eq(drag.items.iter().map(|&(id, _, width)| (id, width))))
+        .then_some(layout.scroll.offset)
     }
 }
 
 /// Capture the horizontal tab slots at press, before activation can swap the
-/// visible document. Identity and ledger order still have to match on release.
+/// visible document. Widths and gap are from the same layout as the paint,
+/// before clipping, and expressed in the pointer's press-time coordinate space.
 pub struct DocumentTabDrag {
     from: usize,
     start_x: f32,
     start_scroll: f32,
+    viewport: Rect,
+    gap: f32,
     items: Vec<(DocumentTabId, f32, f32)>,
     dragging: bool,
 }
 
 impl DocumentTabDrag {
+    pub fn id(&self) -> DocumentTabId {
+        self.items[self.from].0
+    }
+
     pub fn matches(&self, ids: impl Iterator<Item = DocumentTabId>) -> bool {
         self.items.iter().map(|item| item.0).eq(ids)
     }
@@ -252,6 +304,32 @@ impl DocumentTabDrag {
             id,
             target_index,
             delta_x,
+        })
+    }
+
+    /// Displacement from each original slot to its position in the candidate
+    /// order. In particular the dragged item moves by the widths of the
+    /// crossed neighbors, not by a fixed tab width or its clipped visible span.
+    pub fn target_offsets(&self, to: usize) -> impl Iterator<Item = (DocumentTabId, f32)> + '_ {
+        let (_, left, width) = self.items[self.from];
+        let (_, target_left, target_width) = self.items[to];
+        let dragged_offset = if to > self.from {
+            target_left + target_width - width - left
+        } else {
+            target_left - left
+        };
+        let neighbor_offset = width + self.gap;
+        self.items.iter().enumerate().map(move |(i, &(id, _, _))| {
+            let dx = if i == self.from {
+                dragged_offset
+            } else if self.from < i && i <= to {
+                -neighbor_offset
+            } else if to <= i && i < self.from {
+                neighbor_offset
+            } else {
+                0.0
+            };
+            (id, dx)
         })
     }
 }

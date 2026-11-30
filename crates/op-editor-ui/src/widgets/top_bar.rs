@@ -11,7 +11,7 @@ use crate::widgets::{LayoutBox, LayoutCx, PaintCx, Widget, WidgetId};
 use crate::{Color, Point2D, Rect};
 #[cfg(not(target_arch = "wasm32"))]
 use op_editor_core::editor_ui_state::document_tabs::{
-    DocumentTabDragPreview, DocumentTabId, DocumentTabStrip,
+    DocumentTabId, DocumentTabPresentation, DocumentTabStrip,
 };
 use op_editor_core::{editor_ui_state::EditorUiState, EditorState, TopBarButton};
 
@@ -130,7 +130,7 @@ pub struct TopBar {
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) document_tab_scroll_x: f32,
     #[cfg(not(target_arch = "wasm32"))]
-    pub(super) document_tab_drag: Option<DocumentTabDragPreview>,
+    pub(super) document_tab_presentation: Option<DocumentTabPresentation>,
     pub agent_count: u32,
     /// Per-provider connect state, indexed by `AgentProvider::ALL`.
     /// The active chip paints one brand icon per connected provider.
@@ -210,7 +210,7 @@ impl TopBar {
             #[cfg(not(target_arch = "wasm32"))]
             document_tab_scroll_x: 0.0,
             #[cfg(not(target_arch = "wasm32"))]
-            document_tab_drag: None,
+            document_tab_presentation: None,
             agent_count: 1,
             connected: [false; 8],
             mcp_count: 0,
@@ -279,7 +279,7 @@ impl TopBar {
             #[cfg(not(target_arch = "wasm32"))]
             document_tab_scroll_x: ui.document_tab_scroll_x,
             #[cfg(not(target_arch = "wasm32"))]
-            document_tab_drag: ui.document_tab_drag,
+            document_tab_presentation: ui.document_tab_presentation.clone(),
             agent_count,
             connected,
             mcp_count,

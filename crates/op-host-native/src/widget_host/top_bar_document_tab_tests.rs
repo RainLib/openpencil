@@ -3,7 +3,7 @@
 use super::WidgetHostNative;
 use accesskit::{Action, Node, NodeId, Role, TreeUpdate};
 use op_editor_core::editor_ui_state::{
-    document_tabs::{DocumentTab, DocumentTabId, DocumentTabStrip},
+    document_tabs::{DocumentTab, DocumentTabId, DocumentTabPresentation, DocumentTabStrip},
     editor_chrome_motion::ChromeControl,
     FileAction,
 };
@@ -194,6 +194,43 @@ fn document_tabs_a11y_focus_reveals_an_offscreen_tab_without_switching() {
     assert_eq!(tree.focus, id);
     assert!(host.apply_a11y_action(id.0, false));
     assert_eq!(take(&mut host), Some(FileAction::ActivateDocumentTab(far)));
+}
+
+#[test]
+fn document_tabs_a11y_uses_presented_bounds_without_changing_action_identity() {
+    let mut host = host();
+    let w = 1280.0;
+    let original = host.accessibility_tree_update(w, H);
+    let (a, original_a) = node(&original, B::ActivateDocumentTab(A));
+    let (b, original_b) = node(&original, B::ActivateDocumentTab(B_ID));
+    let a_left = original_a.bounds().unwrap().x0;
+    let b_left = original_b.bounds().unwrap().x0;
+    let span = (b_left - a_left) as f32;
+    host.editor_state_mut().editor_ui.document_tab_presentation = Some(DocumentTabPresentation {
+        floating: A,
+        pointer_held: false,
+        offsets: vec![(A, span), (B_ID, -span)],
+    });
+    let moving = host.accessibility_tree_update(w, H);
+    let (moving_a, moved_a) = node(&moving, B::ActivateDocumentTab(A));
+    let (moving_b, moved_b) = node(&moving, B::ActivateDocumentTab(B_ID));
+    assert_eq!((moving_a, moving_b), (a, b));
+    assert_eq!(moved_a.bounds().unwrap().x0, b_left);
+    assert_eq!(moved_b.bounds().unwrap().x0, a_left);
+
+    let (close_id, close) = node(&moving, B::CloseDocumentTab(A));
+    let list = moving
+        .nodes
+        .iter()
+        .find(|(_, n)| n.role() == Role::TabList)
+        .unwrap()
+        .1
+        .bounds()
+        .unwrap();
+    assert_eq!(list.x0, a_left);
+    assert_eq!(list.x1, close.bounds().unwrap().x1);
+    assert!(host.apply_a11y_action(close_id.0, false));
+    assert_eq!(take(&mut host), Some(FileAction::CloseDocumentTab(A)));
 }
 
 #[test]

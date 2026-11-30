@@ -184,29 +184,13 @@ impl TopBar {
         layout: &super::top_bar_document_tabs::DocumentTabsLayout<'_>,
         active_fill: Color,
     ) {
-        use super::top_bar_document_tabs::GAP;
-
-        let drag = self.document_tab_drag.and_then(|drag| {
-            let from = layout
-                .tabs
-                .iter()
-                .position(|tab| tab.document.id == drag.id)?;
-            Some((drag, from, layout.tabs[from].bounds.size.x + GAP))
-        });
         cx.backend.save();
         cx.backend.clip_rect(layout.viewport);
         for (index, tab) in layout.tabs.iter().enumerate() {
-            let shift = if let Some((drag, from, width)) = drag {
-                if index == from {
-                    continue; // Paint the floating tab above its neighbors.
-                } else if from < index && index <= drag.target_index {
-                    -width
-                } else if drag.target_index <= index && index < from {
-                    width
-                } else {
-                    0.0
-                }
-            } else {
+            if layout.floating == Some(tab.document.id) {
+                continue;
+            }
+            if layout.floating.is_none() {
                 if let Some(prev) = index.checked_sub(1).map(|i| &layout.tabs[i]) {
                     if !tab.active
                         && !prev.active
@@ -224,19 +208,13 @@ impl TopBar {
                         );
                     }
                 }
-                0.0
-            };
-            self.paint_document_tab(cx, tab, layout.viewport, shift, active_fill, false);
+            }
+            self.paint_document_tab(cx, tab, layout.viewport, active_fill, false);
         }
-        if let Some((drag, from, _)) = drag {
-            self.paint_document_tab(
-                cx,
-                &layout.tabs[from],
-                layout.viewport,
-                drag.delta_x,
-                active_fill,
-                true,
-            );
+        if let Some(floating) = layout.floating {
+            if let Some(tab) = layout.tabs.iter().find(|tab| tab.document.id == floating) {
+                self.paint_document_tab(cx, tab, layout.viewport, active_fill, true);
+            }
         }
         cx.backend.restore();
     }
@@ -254,20 +232,15 @@ impl TopBar {
         cx: &mut PaintCx<'_>,
         tab: &super::top_bar_document_tabs::PlacedDocumentTab<'_>,
         viewport: Rect,
-        shift: f32,
         active_fill: Color,
         floating: bool,
     ) {
         use super::top_bar_document_tabs::caption;
-        let left = tab.bounds.origin.x + shift;
+        let left = tab.bounds.origin.x;
         if left + tab.bounds.size.x <= viewport.origin.x
             || left >= viewport.origin.x + viewport.size.x
         {
             return;
-        }
-        cx.backend.save();
-        if shift != 0.0 {
-            cx.backend.translate(Point2D::new(shift, 0.0));
         }
         let id = tab.document.id;
         let body = B::ActivateDocumentTab(id);
@@ -322,7 +295,12 @@ impl TopBar {
         );
         cx.backend.restore();
         let close_bounds = tab.close_icon_bounds;
-        if (hovered || focused.is_some()) && !floating {
+        let captured = floating
+            && self
+                .document_tab_presentation
+                .as_ref()
+                .is_some_and(|motion| motion.pointer_held);
+        if (hovered || focused.is_some()) && !captured {
             let ink = self.button_ink(cx, close_bounds, close);
             draw_icon(
                 cx.backend,
@@ -352,7 +330,6 @@ impl TopBar {
                 &self.theme,
             );
         }
-        cx.backend.restore();
     }
 
     fn paint_command_action(&self, cx: &mut PaintCx<'_>, button: B, rect: Rect, line: Color) {

@@ -85,18 +85,26 @@ pub(crate) fn group(tree: &mut TreeUpdate, buttons: &[ChromeButton], ui: &Editor
             )
         })
         .collect();
-    let Some((first, last)) = placed.first().zip(placed.last()) else {
+    let Some(first) = placed.first() else {
         return;
     };
+    // The window order does not change until the drop settles, but the
+    // visible bounds can already be in a different order.
+    let (left, right) = placed.iter().fold(
+        (first.rect.origin.x, first.rect.origin.x),
+        |(left, right), control| {
+            (
+                left.min(control.rect.origin.x),
+                right.max(control.rect.origin.x + control.rect.size.x),
+            )
+        },
+    );
     let list = NodeId(TAB_LIST);
     let mut node = Node::new(Role::TabList);
     node.set_label(translate(ui, "topbar.documentTabs"));
     node.set_bounds(crate::accessibility::to_accesskit_rect(Rect {
-        origin: first.rect.origin,
-        size: Point2D::new(
-            last.rect.origin.x + last.rect.size.x - first.rect.origin.x,
-            first.rect.size.y,
-        ),
+        origin: Point2D::new(left, first.rect.origin.y),
+        size: Point2D::new(right - left, first.rect.size.y),
     }));
     node.set_children(
         placed
