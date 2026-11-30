@@ -44,6 +44,16 @@ node docs/testing/r275-browser-parity/web-sidebar-replay.mjs \
   "$OUT" "$WEB_PACKAGE" "$WEB_SERVER" candidate
 ```
 
+## Web session carry before integration
+
+The real Chrome overlay replay passed at 1298 × 900 and 760 × 760, DPR 2, using a snapshot of the Browser worker's JavaScript. Its test host sent the Rust-to-JavaScript view messages without compiling the editor. It checked the same opaque iframe, the 390 × 844 layout viewport, the second document mount, the draft, two clicks, and the scroll position through canvas, sidebar and Present. There were two total page loads before the intentional form submission, and the receipt came from the second mount.
+
+The site had navigated to `/detail.html`, but the sidebar input still showed `/index.html`, the last app-owned address. This is a real Web capability difference from Pen's native guest, not a failed page handoff. This replay does not establish the compiled editor's entry points, layout, persistence, or desktop behavior. [Overlay replay receipt](overlay-contract-receipt.json)
+
+```sh
+node docs/testing/r275-browser-parity/web-overlay-carry-replay.mjs "$OUT" "$OVERLAY_JS"
+```
+
 ## Integration
 
 The native sidebar implementation and shared/Web Browser authoring are split into independent child worktrees. The coordinator combines them with the same fixed Cargo target and WASM staging, preserving the existing preview servers. Existing R9, R148, R151 and R152 checks remain regression inputs. Worktrees are reclaimed only after their changes are safely integrated and checked. See `docs/pen-dev-alignment-todo.md` for the live progress.

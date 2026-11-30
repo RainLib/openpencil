@@ -1,15 +1,12 @@
 // Exercise the built-in Web sidebar in disposable browser and daemon profiles.
 import assert from 'node:assert/strict';
-import {spawn} from 'node:child_process';
-import {once} from 'node:events';
 import {mkdir, readFile, realpath, writeFile} from 'node:fs/promises';
 import {join, resolve} from 'node:path';
-import {createInterface} from 'node:readline';
-import {fileURLToPath} from 'node:url';
 import {withChrome, until} from '../../../tools/replay-layer-tree-browser.mjs';
 import {get, withDaemon} from '../r60-slides-rail/harness.mjs';
 import {guardNetwork, localBoot} from '../r118-model-picker/network.mjs';
 import {hashFile, sha} from '../r137-linear-box/model.mjs';
+import {withSite} from './session-fixture-runner.mjs';
 
 const [output, pkg, daemon, mode = 'candidate'] = process.argv.slice(2);
 assert(output && pkg && daemon && ['before', 'candidate'].includes(mode),
@@ -25,32 +22,6 @@ const root = '[data-op-live-browser]';
 const toolbar = '[aria-label="Browser sidebar controls"]';
 const address = 'input[aria-label="Browser sidebar address"]';
 const paths = new Set(['/index.html', '/detail.html', '/pulse', '/favicon.ico']);
-
-async function withSite(run) {
-  const file = fileURLToPath(new URL('session-fixture.py', import.meta.url));
-  const child = spawn('python3', ['-B', file], {stdio: ['ignore', 'pipe', 'inherit']});
-  const ended = once(child, 'exit');
-  const lines = createInterface({input: child.stdout});
-  try {
-    const [start] = await once(lines, 'line', {signal: AbortSignal.timeout(7000)});
-    const origin = new URL(start).origin;
-    const events = async () => {
-      const response = await fetch(origin + '/events', {cache: 'no-store'});
-      assert(response.ok);
-      return response.json();
-    };
-    const mount = async (path, n) => until(async () => {
-      const state = await events();
-      const last = state.events.filter(e => e.event === 'load').at(-1);
-      return state.loads === n && last?.path === path && last;
-    }, `fixture load ${n} from ${path}`, 10000);
-    return await run(origin, events, mount);
-  } finally {
-    lines.close();
-    child.kill('SIGTERM');
-    await ended;
-  }
-}
 
 for (const [name, view] of [['wide', [1298, 900, 2]], ['narrow', [760, 760, 2]]]) {
   report.lanes[name] = await withSite((origin, events, mount) =>

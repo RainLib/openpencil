@@ -49,10 +49,10 @@ export async function withChrome(use) {
       subscribers.add(receive);
       return () => subscribers.delete(receive);
     };
-    const cdp = (method, params = {}) => new Promise((resolve, reject) => {
+    const cdp = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
       const id = ++seq;
       pending.set(id, {resolve, reject});
-      socket.send(JSON.stringify({id, method, params}));
+      socket.send(JSON.stringify({id, method, params, sessionId}));
     });
     socket.addEventListener('message', ({data}) => {
       const msg = JSON.parse(data);
