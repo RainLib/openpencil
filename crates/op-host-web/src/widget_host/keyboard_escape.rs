@@ -26,7 +26,10 @@ impl WidgetHost {
         if self.cancel_prototype_link() || self.cancel_component_placement() {
             return true;
         }
-        if self.escape_move_selection() || self.cancel_scale_gesture() {
+        if self.escape_move_selection()
+            || self.cancel_scale_gesture()
+            || self.finish_rotation_drag()
+        {
             return true;
         }
         if self.is_preview_active() {

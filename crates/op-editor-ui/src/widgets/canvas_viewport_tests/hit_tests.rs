@@ -1,4 +1,4 @@
-//! Input hit-test tests — selection handles, rotation annulus and arc-handle placement.
+//! Input hit-test tests — selection grips, rotation targets and arc controls.
 //!
 //! Split out of `canvas_viewport_tests.rs` to keep every file under
 //! the repository's 800-line cap. Shared fixtures (`RecordingBackend`,
@@ -35,6 +35,7 @@ fn selection_overlay_hit_tests_gate_to_single_select() {
 
     // Single-select → the top-left handle is interactive again.
     let mut single = sample_state();
+    single.doc.children = vec![named_frame_node("n1", "Frame")];
     single.set_single_selection(op_editor_core::NodeId::new("n1"));
     assert_eq!(
         selection_handle_at_point(canvas_rect, &scene, &single, handle_point),
@@ -42,20 +43,48 @@ fn selection_overlay_hit_tests_gate_to_single_select() {
     );
 }
 
-/// The rotation ring is the annulus just OUTSIDE each corner —
-/// a point beyond the 6 px handle slop but within 16 px hits it.
 #[test]
-fn rotation_corner_hit_tests_the_outer_annulus() {
+fn rotation_corner_does_not_steal_the_body_or_resize_region() {
     let scene = sample_scene();
     let canvas_rect = Rect::xywh(0.0, 0.0, 800.0, 600.0);
     let mut single = sample_state();
+    single.doc.children = vec![named_frame_node("n1", "Frame")];
     single.set_single_selection(op_editor_core::NodeId::new("n1"));
-    // 10 px diagonally outside the top-left corner (40, 40).
-    let rot_point = Point2D::new(40.0 - 7.0, 40.0 - 7.0);
+    let rot_point = Point2D::new(40.0 - 12.0, 40.0 - 12.0);
     assert_eq!(
         rotation_corner_at_point(canvas_rect, &scene, &single, rot_point),
         Some(SelectionHandle::TopLeft),
     );
+    for point in [
+        Point2D::new(47., 47.),
+        Point2D::new(48., 48.),
+        Point2D::new(34., 34.),
+    ] {
+        assert!(rotation_corner_at_point(canvas_rect, &scene, &single, point).is_none());
+    }
+}
+
+#[test]
+fn move_and_scale_share_hittable_sides_and_corner_precedence() {
+    let mut state = EditorState::new();
+    state.doc.children = vec![named_rect_node("box", "Shape")];
+    state.set_single_selection(op_editor_core::NodeId::new("box"));
+    let scene = op_pen_loader::editor_state_to_layout_scene(&state);
+    let bounds = scene
+        .active_page()
+        .unwrap()
+        .find("box")
+        .unwrap()
+        .aggregate_bounds();
+    let canvas = Rect::xywh(0., 0., 800., 600.);
+    let p = bounds.origin;
+    for tool in [op_editor_core::Tool::Select, op_editor_core::Tool::Scale] {
+        state.tool = tool;
+        let hit = |x, y| selection_handle_at_point(canvas, &scene, &state, p + Point2D::new(x, y));
+        assert_eq!(hit(-7., -7.), Some(SelectionHandle::TopLeft));
+        assert_eq!(hit(18., -7.), Some(SelectionHandle::Top));
+        assert_eq!(hit(18., -8.), None);
+    }
 }
 
 #[test]

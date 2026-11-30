@@ -164,13 +164,12 @@ fn consecutive_rotation_frames_keep_layout_scene_in_sync() {
     host.editor_state_mut()
         .set_single_selection(NodeId::new("shape"));
     let _ = host.layout_scene();
-    host.editor_state_mut().commit_history();
-    host.rotate_drag = Some(RotateDragState {
-        center_screen_x: 500.0,
-        center_screen_y: 500.0,
-        start_cursor_angle: 0.0,
-        start_rotation: 0.0,
-    });
+    host.rotate_drag = Some(RotateDragState::new(
+        host.editor_state(),
+        Point2D::new(500.0, 500.0),
+        Point2D::new(510.0, 500.0),
+        0.0,
+    ));
 
     for (cursor, expected) in [
         ((500.0, 510.0), std::f32::consts::FRAC_PI_2),

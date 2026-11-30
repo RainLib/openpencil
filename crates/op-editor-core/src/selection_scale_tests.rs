@@ -250,6 +250,137 @@ fn scale_deduplicates_selected_descendants_and_rejects_invalid_members() {
 }
 
 #[test]
+fn scale_resizes_fixed_flex_and_vector_ink_without_moving_flow_children() {
+    let doc = json!({"version":"1.0.0","children":[{
+        "id":"flex","type":"frame","x":25,"y":50,"width":160,"height":80,
+        "layout":"horizontal","gap":8,"padding":[10,12],
+        "children":[
+            {"id":"arc","type":"ellipse","width":40,"height":20,"innerRadius":0.5,
+             "startAngle":20,"sweepAngle":90,"stroke":{"thickness":2},
+             "effects":[{"type":"shadow","offsetX":2,"offsetY":4,"blur":6,"spread":1,"color":"#000000"}]},
+            {"id":"curve","type":"path","width":30,"height":20,"d":"M0 0 L30 5 L5 20 Z",
+             "effects":[{"type":"blur","radius":4}]},
+            {"id":"poly","type":"polygon","polygonCount":4,"width":12,"height":10,"cornerRadius":2}
+        ]
+    }]});
+    let mut state =
+        EditorState::from_document(jian_ops_schema::load_str(&doc.to_string()).unwrap().value);
+    state.set_single_selection(NodeId::new("flex"));
+    let original = state.doc.clone();
+    let edit = fixture_selection(&state)
+        .unwrap()
+        .prepare(&state, 1.5, ScaleAnchor { x: 0.0, y: 0.0 })
+        .unwrap();
+    assert_eq!(
+        edit.handle_geometry().0,
+        DocRect {
+            x: 25.,
+            y: 50.,
+            w: 240.,
+            h: 120.
+        }
+    );
+    assert!(edit.commit(&mut state));
+    let v = serde_json::to_value(state.selected_node().unwrap()).unwrap();
+    assert_eq!(v["gap"], json!(12.0));
+    assert_eq!(v["padding"], json!([15.0, 18.0]));
+    let circle = &v["children"][0];
+    assert!(circle.get("x").is_none() && circle.get("y").is_none());
+    assert_eq!(circle["width"], json!(60.0));
+    assert_eq!(circle["height"], json!(30.0));
+    assert_eq!(circle["innerRadius"], json!(0.5));
+    assert_eq!(circle["startAngle"], json!(20.0));
+    assert_eq!(circle["sweepAngle"], json!(90.0));
+    assert_eq!(circle["stroke"]["thickness"], json!(3.0));
+    assert_eq!(circle["effects"][0]["blur"], json!(9.0));
+    assert_eq!(circle["effects"][0]["offsetY"], json!(6.0));
+    assert_eq!(v["children"][1]["d"], "M0 0 L30 5 L5 20 Z");
+    assert_eq!(v["children"][1]["width"], json!(45.0));
+    assert_eq!(v["children"][1]["effects"][0]["radius"], json!(6.0));
+    assert_eq!(v["children"][2]["cornerRadius"], json!(3.0));
+    assert!(state.undo());
+    assert_eq!(state.doc, original);
+}
+
+#[test]
+fn scale_derived_group_pins_visual_corner_instead_of_group_origin() {
+    let doc = json!({"version":"1.0.0","children":[{
+        "id":"group","type":"group","x":10,"y":20,"children":[
+            {"id":"box","type":"rectangle","x":30,"y":40,"width":80,"height":50}
+        ]
+    }]});
+    let mut state =
+        EditorState::from_document(jian_ops_schema::load_str(&doc.to_string()).unwrap().value);
+    state.set_single_selection(NodeId::new("group"));
+    let source = ScaleSelection::capture(&state, |_| {
+        Some(DocRect {
+            x: 40.,
+            y: 60.,
+            w: 80.,
+            h: 50.,
+        })
+    })
+    .unwrap();
+    let edit = source
+        .prepare_from_handle(&state, 2.0, ScaleAnchor { x: 0.0, y: 0.0 })
+        .unwrap();
+    assert_eq!(
+        edit.handle_geometry().0,
+        DocRect {
+            x: 40.,
+            y: 60.,
+            w: 160.,
+            h: 100.
+        }
+    );
+    assert!(edit.commit(&mut state));
+    let group = state.selected_node().unwrap();
+    let child = &group.children().unwrap()[0];
+    assert_eq!(group.base().x.unwrap() + child.base().x.unwrap(), 40.0);
+    assert_eq!(group.base().y.unwrap() + child.base().y.unwrap(), 60.0);
+    assert!(group.width_px().is_none());
+}
+
+#[test]
+fn scale_crossing_reflects_union_and_keeps_preview_detached() {
+    let mut state = complex();
+    state.active_children_mut()[0].base_mut().rotation = None;
+    state.toggle_selection(NodeId::new("b"));
+    let original = state.doc.clone();
+    let source = fixture_selection(&state).unwrap();
+    let edit = source
+        .prepare_pointer(
+            &state,
+            ScalePointerTransform {
+                factor: 1.0,
+                anchor: ScaleAnchor { x: 0.0, y: 0.0 },
+                flip_x: true,
+                flip_y: false,
+            },
+        )
+        .unwrap();
+    let (bounds, angle) = edit.handle_geometry();
+    assert_eq!(
+        bounds,
+        DocRect {
+            x: -272.0,
+            y: -126.0,
+            w: 189.0,
+            h: 120.0
+        }
+    );
+    assert_eq!(angle, 0.0);
+    let draft = edit.preview_roots(&state).unwrap();
+    assert_eq!(draft[0].base().flip_x, Some(true));
+    assert_eq!(draft[1].base().flip_x, Some(true));
+    assert_eq!(draft[2], state.active_children()[2]);
+    assert_eq!(state.doc, original);
+    assert!(edit.commit(&mut state));
+    assert!(state.undo());
+    assert_eq!(state.doc, original);
+}
+
+#[test]
 fn scale_different_parent_offsets_resolve_in_the_same_document_plane() {
     let mut state = seed(false);
     let label = state.active_children_mut()[0]

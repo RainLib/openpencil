@@ -110,7 +110,7 @@ impl WidgetHostNative {
         _viewport_h: f32,
     ) {
         use op_editor_ui::widgets::marquee_flow;
-        if !marquee_flow::marquee_dragged(&m) {
+        if !m.direct && !marquee_flow::marquee_dragged(&m) {
             return;
         }
         self.refresh_layout_scene();

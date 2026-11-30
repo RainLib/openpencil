@@ -18,6 +18,10 @@ impl WidgetHostNative {
         if self.escape_move_selection() || self.cancel_scale_gesture() {
             return true;
         }
+        if self.rotate_drag.take().is_some() {
+            self.invalidate_live_scene_for_rebuild();
+            return true;
+        }
         if self.preview_active() {
             self.exit_preview();
             return true;

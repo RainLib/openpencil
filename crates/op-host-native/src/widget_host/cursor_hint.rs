@@ -10,8 +10,9 @@
 
 use super::{cursor_for_handle, CursorHint, WidgetHostNative};
 use op_editor_ui::widgets::{
-    motion_timeline_flow, rotation_corner_at_point, selection_handle_at_point, AIChatHit,
-    AIChatPlaceholder, ChatResizeEdge, PromptCenterPanel,
+    motion_timeline_flow, rotation_corner_at_point, selection_handle_at_point,
+    selection_resize_cursor_handle, AIChatHit, AIChatPlaceholder, ChatResizeEdge,
+    PromptCenterPanel,
 };
 use op_editor_ui::{Point2D, Rect};
 use op_preview_core::presentation_host::PresentationHost;
@@ -234,8 +235,17 @@ impl WidgetHostNative {
         if self.rotate_drag.is_some() {
             return CursorHint::Rotate;
         }
-        if let Some(handle) = self.handle_drag.map(|d| d.handle) {
-            return cursor_for_handle(handle);
+        if let Some(handle) = self
+            .scale_gesture
+            .as_ref()
+            .map(|drag| drag.handle)
+            .or(self.handle_drag.map(|drag| drag.handle))
+        {
+            return cursor_for_handle(selection_resize_cursor_handle(
+                &self.layout_scene,
+                &self.editor_state,
+                handle,
+            ));
         }
         if !self.over_canvas(x, y, viewport_w, viewport_h) {
             return CursorHint::Default;
@@ -304,13 +314,20 @@ impl WidgetHostNative {
                 {
                     return cursor_for_handle(handle);
                 }
+                if !self.move_layout_is_stable() {
+                    return CursorHint::Default;
+                }
                 if let Some(handle) = selection_handle_at_point(
                     canvas_rect,
                     &self.layout_scene,
                     &self.editor_state,
                     point,
                 ) {
-                    return cursor_for_handle(handle);
+                    return cursor_for_handle(selection_resize_cursor_handle(
+                        &self.layout_scene,
+                        &self.editor_state,
+                        handle,
+                    ));
                 }
                 if rotation_corner_at_point(
                     canvas_rect,

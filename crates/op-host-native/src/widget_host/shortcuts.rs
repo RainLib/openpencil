@@ -676,6 +676,9 @@ impl WidgetHostNative {
         }
         self.cancel_move_selection();
         self.cancel_scale_gesture();
+        if self.rotate_drag.take().is_some() {
+            self.invalidate_live_scene_for_rebuild();
+        }
         self.exit_image_crop_edit();
         self.commit_variable_row_focus_if_any();
         if !self.cancel_pen_on_tool_switch(tool) {

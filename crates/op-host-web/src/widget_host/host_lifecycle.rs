@@ -52,6 +52,7 @@ impl WidgetHost {
             icon_picker_drag: None,
             variables_resize: None,
             handle_drag: None,
+            rotate_drag: None,
             scale_gesture: None,
             move_selection: None,
             gradient_endpoint_pointer: None,

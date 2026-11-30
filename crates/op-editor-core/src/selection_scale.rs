@@ -6,14 +6,12 @@ use crate::geometry::union_of;
 use crate::pen_node_ext::PenNodeExt;
 use crate::walkers::{find_node, find_node_mut, find_parent_and_index};
 use crate::{own_bounds, DocRect, EditorState, NodeId};
-use jian_ops_schema::node::container::{ContainerProps, CornerRadius, LayoutMode};
-use jian_ops_schema::node::text::{TextContent, TextGrowth};
 use jian_ops_schema::node::PenNode;
-use jian_ops_schema::sizing::{SizeLimits, SizingBehavior};
-use jian_ops_schema::style::{PenEffect, PenFill, PenStroke, StrokeThickness};
 
 mod inspector;
+mod node;
 pub use inspector::{ScaleButton, ScaleField, ScaleInspector, ScalePivot, SCALE_PRESETS};
+use node::{authored_box, scale_node, supports_node, supports_parent_plane};
 
 /// A point in the selected rectangle, expressed in fractions of its size.
 /// Pointer handles use the opposing corner or side midpoint, and a discrete
@@ -24,16 +22,33 @@ pub struct ScaleAnchor {
     pub y: f64,
 }
 
+/// A proportional pointer transform can cross either of its pinned axes.
+/// Its ink and dimensions still scale by the positive magnitude.
+#[derive(Debug, Clone, Copy)]
+pub struct ScalePointerTransform {
+    pub factor: f64,
+    pub anchor: ScaleAnchor,
+    pub flip_x: bool,
+    pub flip_y: bool,
+}
+
 /// The source of truth at press time. An edit, page switch, replacement or
 /// different selection invalidates the gesture rather than replaying over it.
 #[derive(Debug, Clone)]
 pub struct ScaleSelection {
     selection: Vec<NodeId>,
-    targets: Vec<(NodeId, DocRect)>,
+    targets: Vec<ScaleTarget>,
     generation: u64,
     revision: u64,
     page: usize,
     bounds: DocRect,
+}
+
+#[derive(Debug, Clone)]
+struct ScaleTarget {
+    id: NodeId,
+    rect: DocRect,
+    origin: (f64, f64),
     radians: f64,
 }
 
@@ -41,6 +56,7 @@ pub struct ScaleSelection {
 pub struct ScaleEdit {
     source: ScaleSelection,
     replacements: Vec<(NodeId, PenNode)>,
+    handle_geometry: (DocRect, f64),
 }
 
 impl ScaleSelection {
@@ -52,22 +68,27 @@ impl ScaleSelection {
     ) -> Option<Self> {
         let mut targets = Vec::new();
         let mut world = Vec::new();
-        let mut radians = 0.0;
         for root in scale_roots(state)? {
             let mut rect = layout(root.id)?;
-            (rect.x, rect.y) = root.position;
-            // The renderer can snap resolved layout to pixels. Use the
-            // literal size of fixed geometry so a saved fractional drag
-            // does not jump in the inspector or rebase the next edit.
-            if matches!(root.node, PenNode::Rectangle(_) | PenNode::Frame(_)) {
+            // A free group may derive its box from offset descendants.
+            // Its visual bounds are not necessarily its authored origin.
+            if !matches!(root.node, PenNode::Group(_)) || authored_box(root.node) {
+                (rect.x, rect.y) = root.position;
+            }
+            if authored_box(root.node) {
                 let authored = own_bounds(root.node);
                 (rect.w, rect.h) = (authored.w, authored.h);
             }
             if !valid_bounds(rect) {
                 return None;
             }
-            radians = root.node.base().rotation.unwrap_or(0.0).to_radians();
-            targets.push((root.id.clone(), rect));
+            let radians = root.node.base().rotation.unwrap_or(0.0).to_radians();
+            targets.push(ScaleTarget {
+                id: root.id.clone(),
+                rect,
+                origin: root.position,
+                radians,
+            });
             world.push(rotated_bounds(rect, radians));
         }
         let bounds = union_of(world.into_iter());
@@ -81,7 +102,6 @@ impl ScaleSelection {
             revision: state.document_revision(),
             page: state.ui.active_page_index,
             bounds,
-            radians,
         })
     }
 
@@ -93,7 +113,7 @@ impl ScaleSelection {
     /// pointer grips follow its local axes. Multi-selection uses the union.
     pub fn handle_geometry(&self) -> (DocRect, f64) {
         match self.targets.as_slice() {
-            [(_, rect)] if self.selection.len() == 1 => (*rect, self.radians),
+            [target] if self.selection.len() == 1 => (target.rect, target.radians),
             _ => (self.bounds, 0.0),
         }
     }
@@ -119,7 +139,11 @@ impl ScaleSelection {
         factor: f64,
         anchor: ScaleAnchor,
     ) -> Option<ScaleEdit> {
-        self.prepare_with_axes(state, factor, anchor, self.bounds, 0.0)
+        self.prepare_with_axes(
+            state,
+            scale_without_flip(factor, anchor),
+            (self.bounds, 0.0),
+        )
     }
 
     pub fn prepare_from_handle(
@@ -128,57 +152,114 @@ impl ScaleSelection {
         factor: f64,
         anchor: ScaleAnchor,
     ) -> Option<ScaleEdit> {
-        let (rect, radians) = self.handle_geometry();
-        self.prepare_with_axes(state, factor, anchor, rect, radians)
+        self.prepare_pointer(state, scale_without_flip(factor, anchor))
+    }
+
+    pub fn prepare_pointer(
+        &self,
+        state: &EditorState,
+        transform: ScalePointerTransform,
+    ) -> Option<ScaleEdit> {
+        self.prepare_with_axes(state, transform, self.handle_geometry())
     }
 
     fn prepare_with_axes(
         &self,
         state: &EditorState,
-        factor: f64,
-        anchor: ScaleAnchor,
-        axes: DocRect,
-        radians: f64,
+        transform: ScalePointerTransform,
+        (axes, radians): (DocRect, f64),
     ) -> Option<ScaleEdit> {
+        let ScalePointerTransform {
+            factor,
+            anchor,
+            flip_x,
+            flip_y,
+        } = transform;
         if !self.current(state)
             || !factor.is_finite()
             || factor <= 0.0
-            || factor == 1.0
+            || (factor == 1.0 && !flip_x && !flip_y)
             || !(0.0..=1.0).contains(&anchor.x)
             || !(0.0..=1.0).contains(&anchor.y)
         {
             return None;
         }
+        let (sin, cos) = radians.sin_cos();
         let dx = axes.w * (anchor.x - 0.5);
         let dy = axes.h * (anchor.y - 0.5);
-        let (sin, cos) = radians.sin_cos();
-        let px = axes.x + axes.w * 0.5 + dx * cos - dy * sin;
-        let py = axes.y + axes.h * 0.5 + dx * sin + dy * cos;
-        let scale = |v: f64, p: f64| (v - p) * (factor - 1.0);
-        let scaled_bounds = DocRect {
-            x: self.bounds.x + scale(self.bounds.x, px),
-            y: self.bounds.y + scale(self.bounds.y, py),
-            w: self.bounds.w * factor,
-            h: self.bounds.h * factor,
+        let (cx, cy) = center(axes);
+        let px = cx + dx * cos - dy * sin;
+        let py = cy + dx * sin + dy * cos;
+        let sx = if flip_x { -factor } else { factor };
+        let sy = if flip_y { -factor } else { factor };
+        let resized = |rect: DocRect| {
+            let (x, y) = center(rect);
+            let (x, y) = (x - px, y - py);
+            let tx = (x * cos + y * sin) * sx;
+            let ty = (y * cos - x * sin) * sy;
+            let (w, h) = (rect.w * factor, rect.h * factor);
+            DocRect {
+                x: px + tx * cos - ty * sin - w * 0.5,
+                y: py + tx * sin + ty * cos - h * 0.5,
+                w,
+                h,
+            }
         };
-        if !valid_bounds(scaled_bounds) {
+        let mut replacements = Vec::with_capacity(self.targets.len());
+        let mut world = Vec::with_capacity(self.targets.len());
+        let mut single = None;
+        for target in &self.targets {
+            let rect = resized(target.rect);
+            if !valid_bounds(rect) {
+                return None;
+            }
+            let angle = if flip_x != flip_y {
+                2.0 * radians - target.radians
+            } else {
+                target.radians
+            };
+            let delta = (
+                rect.x - target.rect.x + (target.origin.0 - target.rect.x) * (factor - 1.0),
+                rect.y - target.rect.y + (target.origin.1 - target.rect.y) * (factor - 1.0),
+            );
+            let mut node = find_node(state.active_children(), &target.id)?.clone();
+            scale_node(&mut node, factor, Some(delta))?;
+            let base = node.base_mut();
+            if angle != target.radians {
+                base.rotation = Some(angle.to_degrees());
+            }
+            if flip_x {
+                base.flip_x = Some(!base.flip_x.unwrap_or_default());
+            }
+            if flip_y {
+                base.flip_y = Some(!base.flip_y.unwrap_or_default());
+            }
+            replacements.push((target.id.clone(), node));
+            world.push(rotated_bounds(rect, angle));
+            single = Some((rect, angle));
+        }
+        let union = union_of(world.into_iter());
+        if !valid_bounds(union) {
             return None;
         }
-        let mut replacements = Vec::with_capacity(self.targets.len());
-        for (id, rect) in &self.targets {
-            let delta = (scale(rect.x, px), scale(rect.y, py));
-            let mut node = find_node(state.active_children(), id)?.clone();
-            scale_node(&mut node, factor, Some(delta))?;
-            replacements.push((id.clone(), node));
-        }
+        let handle_geometry = if self.selection.len() == 1 {
+            single?
+        } else {
+            (union, 0.0)
+        };
         Some(ScaleEdit {
             source: self.clone(),
             replacements,
+            handle_geometry,
         })
     }
 }
 
 impl ScaleEdit {
+    pub fn handle_geometry(&self) -> (DocRect, f64) {
+        self.handle_geometry
+    }
+
     /// Paint uses only the active page's detached roots. The live document,
     /// collaboration publisher, persistence and history do not see a draft.
     pub fn preview_roots(&self, state: &EditorState) -> Option<Vec<PenNode>> {
@@ -215,6 +296,19 @@ impl ScaleEdit {
         state.history_push_past(before);
         true
     }
+}
+
+fn scale_without_flip(factor: f64, anchor: ScaleAnchor) -> ScalePointerTransform {
+    ScalePointerTransform {
+        factor,
+        anchor,
+        flip_x: false,
+        flip_y: false,
+    }
+}
+
+fn center(rect: DocRect) -> (f64, f64) {
+    (rect.x + rect.w * 0.5, rect.y + rect.h * 0.5)
 }
 
 fn valid_bounds(r: DocRect) -> bool {
@@ -299,216 +393,12 @@ fn scale_roots(state: &EditorState) -> Option<Vec<ScaleRoot<'_>>> {
     Some(out)
 }
 
-fn supports_parent_plane(node: &PenNode) -> bool {
-    // Parent bounds and origin must not depend on this child's size.
-    base_supported(node, false)
-        && node.base().visible != Some(false)
-        && match node {
-            PenNode::Frame(n) if n.reusable != Some(true) && n.bindings.is_none() => {
-                free_fixed(&n.container)
-            }
-            PenNode::Rectangle(n) if n.bindings.is_none() => free_fixed(&n.container),
-            _ => false,
-        }
-}
-
-fn base_supported(node: &PenNode, allow_rotation: bool) -> bool {
-    let b = node.base();
-    b.locked != Some(true)
-        && b.flip_x != Some(true)
-        && b.flip_y != Some(true)
-        && b.rotation
-            .is_none_or(|r| r == 0.0 || (allow_rotation && fits_scene(r)))
-        && b.constraints.is_none()
-        && b.pin != Some(true)
-        && b.mask_type.is_none()
-        && b.animations.as_ref().is_none_or(Vec::is_empty)
-        && b.transition.is_none()
-        && b.x.is_none_or(fits_scene)
-        && b.y.is_none_or(fits_scene)
-}
-
-fn supports_node(node: &PenNode, selected_root: bool) -> bool {
-    base_supported(node, selected_root && matches!(node, PenNode::Rectangle(_)))
-        && match node {
-            PenNode::Frame(n) if n.reusable != Some(true) && n.bindings.is_none() => {
-                supports_container(&n.container)
-            }
-            PenNode::Rectangle(n) if n.bindings.is_none() => supports_container(&n.container),
-            PenNode::Text(n) => {
-                matches!(n.content, TextContent::Plain(_))
-                    && n.font_size_px().is_some_and(|v| fits_scene(v) && v > 0.0)
-                    && n.letter_spacing.is_none_or(fits_scene)
-                    && numeric_or_auto(&n.width)
-                    && numeric_or_auto(&n.height)
-                    && (!matches!(
-                        n.text_growth,
-                        Some(TextGrowth::FixedWidth | TextGrowth::FixedWidthHeight)
-                    ) || n.width.as_ref().is_some_and(positive_numeric))
-                    && (!matches!(n.text_growth, Some(TextGrowth::FixedWidthHeight))
-                        || n.height.as_ref().is_some_and(positive_numeric))
-                    && n.limits == SizeLimits::default()
-                    && n.bindings.is_none()
-                    && supports_paint(&n.fill, &n.effects)
-            }
-            _ => false,
-        }
-        && node
-            .children()
-            .is_none_or(|children| children.iter().all(|node| supports_node(node, false)))
-}
-
-fn free_fixed(c: &ContainerProps) -> bool {
-    matches!(c.layout, None | Some(LayoutMode::None))
-        && c.width.as_ref().is_some_and(positive_numeric)
-        && c.height.as_ref().is_some_and(positive_numeric)
-        && c.limits == SizeLimits::default()
-        && c.padding.is_none()
-        && c.gap.is_none()
-}
-
-fn supports_container(c: &ContainerProps) -> bool {
-    free_fixed(c)
-        && c.sticky_children.as_ref().is_none_or(Vec::is_empty)
-        && !matches!(c.corner_radius, Some(CornerRadius::Expression(_)))
-        && c.stroke.as_ref().is_none_or(|s| solid(&s.fill))
-        && supports_paint(&c.fill, &c.effects)
-}
-
-fn solid(fill: &Option<Vec<PenFill>>) -> bool {
-    fill.as_ref()
-        .is_none_or(|layers| layers.iter().all(|fill| matches!(fill, PenFill::Solid(_))))
-}
-
-fn supports_paint(fill: &Option<Vec<PenFill>>, effects: &Option<Vec<PenEffect>>) -> bool {
-    solid(fill) && effects.as_ref().is_none_or(Vec::is_empty)
-}
-
-fn positive_numeric(size: &SizingBehavior) -> bool {
-    matches!(size, SizingBehavior::Number(n) if fits_scene(*n) && *n > 0.0)
-}
-
-fn numeric_or_auto(size: &Option<SizingBehavior>) -> bool {
-    size.as_ref()
-        .is_none_or(|size| matches!(size, SizingBehavior::Number(n) if fits_scene(*n) && *n >= 0.0))
-}
-
 fn fits_scene(v: f64) -> bool {
     (v as f32).is_finite()
 }
 
 fn checked(v: f64) -> Option<f64> {
     fits_scene(v).then_some(v)
-}
-
-fn scale_node(node: &mut PenNode, factor: f64, root_delta: Option<(f64, f64)>) -> Option<()> {
-    let base = node.base_mut();
-    if let Some((dx, dy)) = root_delta {
-        if dx != 0.0 {
-            base.x = Some(checked(base.x.unwrap_or_default() + dx)?);
-        }
-        if dy != 0.0 {
-            base.y = Some(checked(base.y.unwrap_or_default() + dy)?);
-        }
-    } else {
-        scale_optional(&mut base.x, factor)?;
-        scale_optional(&mut base.y, factor)?;
-    }
-    match node {
-        PenNode::Frame(n) => scale_container(&mut n.container, factor)?,
-        PenNode::Rectangle(n) => scale_container(&mut n.container, factor)?,
-        PenNode::Text(n) => {
-            scale_dimension(&mut n.width, factor)?;
-            scale_dimension(&mut n.height, factor)?;
-            let size = checked(n.font_size_px()? * factor)?;
-            if (size as f32) <= 0.0 {
-                return None;
-            }
-            n.font_size = Some(size.into());
-            scale_optional(&mut n.letter_spacing, factor)?;
-            // The canonical line-height is already unitless.
-        }
-        _ => return None,
-    }
-    if let Some(children) = node.children_mut() {
-        for child in children {
-            scale_node(child, factor, None)?;
-        }
-    }
-    Some(())
-}
-
-fn scale_optional(value: &mut Option<f64>, factor: f64) -> Option<()> {
-    if let Some(value) = value {
-        *value = checked(*value * factor)?;
-    }
-    Some(())
-}
-
-fn scale_dimension(dimension: &mut Option<SizingBehavior>, factor: f64) -> Option<()> {
-    match dimension {
-        Some(SizingBehavior::Number(v)) => {
-            let scaled = checked(*v * factor)?;
-            if *v > 0.0 && (scaled as f32) <= 0.0 {
-                return None;
-            }
-            *v = scaled;
-        }
-        None => (),
-        _ => return None,
-    }
-    Some(())
-}
-
-fn scale_container(container: &mut ContainerProps, factor: f64) -> Option<()> {
-    scale_dimension(&mut container.width, factor)?;
-    scale_dimension(&mut container.height, factor)?;
-    match container.corner_radius.as_mut() {
-        Some(CornerRadius::Uniform(r)) => *r = checked(*r * factor)?,
-        Some(CornerRadius::PerCorner(radii)) => {
-            for r in radii {
-                *r = checked(*r * factor)?;
-            }
-        }
-        Some(CornerRadius::Expression(_)) => return None,
-        None => (),
-    }
-    if let Some(stroke) = &mut container.stroke {
-        scale_stroke(stroke, factor)?;
-    }
-    Some(())
-}
-
-fn scale_stroke(stroke: &mut PenStroke, factor: f64) -> Option<()> {
-    let scale = |v: &mut f32| {
-        *v = checked(f64::from(*v) * factor)? as f32;
-        Some(())
-    };
-    match &mut stroke.thickness {
-        StrokeThickness::Uniform(v) => scale(v)?,
-        StrokeThickness::PerSide(sides) => {
-            for v in sides {
-                scale(v)?;
-            }
-        }
-        StrokeThickness::Sided(s) => {
-            for v in [&mut s.top, &mut s.right, &mut s.bottom, &mut s.left]
-                .into_iter()
-                .flatten()
-            {
-                scale(v)?;
-            }
-        }
-    }
-    if let Some(dashes) = &mut stroke.dash_pattern {
-        for dash in dashes {
-            scale(dash)?;
-        }
-    }
-    if let Some(offset) = &mut stroke.dash_offset {
-        scale(offset)?;
-    }
-    Some(())
 }
 
 #[cfg(test)]

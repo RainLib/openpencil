@@ -12,10 +12,6 @@ use op_pen_loader::SceneBuildCache;
 
 const TAP_SLOP: f32 = 4.0;
 const TRANSLATE_SLOP: f32 = 5.0;
-// The DPR-2 reference uses resize cursors through ±7 CSS px, but not
-// at ±8. Corners own this square; side strips use the same half-width.
-const HANDLE_SLOP: f32 = 7.0;
-
 #[derive(Clone, Copy)]
 enum MovePress {
     Handle(SelectionHandle),
@@ -63,40 +59,6 @@ pub(super) fn project(bounds: DocRect, canvas: Rect, viewport: &Viewport) -> Rec
     }
 }
 
-fn handle_at(rect: Rect, p: Point2D) -> Option<SelectionHandle> {
-    use SelectionHandle::*;
-    let x0 = rect.origin.x;
-    let y0 = rect.origin.y;
-    let x1 = x0 + rect.size.x;
-    let y1 = y0 + rect.size.y;
-    // Corner affordances own the overlap. Edges are hittable along their
-    // span, but they don't own a visible midpoint grip.
-    let corners = [
-        (TopLeft, Point2D::new(x0, y0)),
-        (TopRight, Point2D::new(x1, y0)),
-        (BottomRight, Point2D::new(x1, y1)),
-        (BottomLeft, Point2D::new(x0, y1)),
-    ];
-    if let Some((h, _)) = corners
-        .into_iter()
-        .filter(|(_, c)| (p - *c).abs().max_element() <= HANDLE_SLOP)
-        .min_by(|(_, a), (_, b)| p.distance_squared(*a).total_cmp(&p.distance_squared(*b)))
-    {
-        return Some(h);
-    }
-    let left = (p.x - x0).abs();
-    let right = (p.x - x1).abs();
-    let top = (p.y - y0).abs();
-    let bottom = (p.y - y1).abs();
-    if (x0..=x1).contains(&p.x) && top.min(bottom) <= HANDLE_SLOP {
-        Some(if top <= bottom { Top } else { Bottom })
-    } else if (y0..=y1).contains(&p.y) && left.min(right) <= HANDLE_SLOP {
-        Some(if left <= right { Left } else { Right })
-    } else {
-        None
-    }
-}
-
 fn operation(press: MovePress) -> MoveOperation {
     match press {
         MovePress::Blank => MoveOperation::Translate,
@@ -138,7 +100,7 @@ pub fn hover_handle(
         canvas_geometry::canvas_rect(state, w, h),
         &state.viewport,
     );
-    let handle = handle_at(rect, p)?;
+    let handle = super::canvas_viewport::resize_handle_in_rect(rect, p, true)?;
     let pins = super::comment_pins::comment_pins(state, scene, w, h);
     super::comment_pins::pin_at(&pins, p)
         .is_none()
@@ -176,7 +138,9 @@ impl MoveGesture {
             // The host only calls this after the actual node/label hit tier.
             union.contains(point).then_some(MovePress::Blank)?
         } else {
-            MovePress::Handle(handle_at(union, point)?)
+            MovePress::Handle(super::canvas_viewport::resize_handle_in_rect(
+                union, point, true,
+            )?)
         };
         let source = MoveSelection::capture(state, |id| root_bounds(scene, id))?;
         Some(Self {
@@ -313,6 +277,7 @@ macro_rules! impl_selection_move_gesture {
                 if held {
                     self.cancel_prototype_link();
                     self.cancel_move_selection();
+                    self.cancel_scale_gesture();
                 }
                 self.space_pan = held;
             }

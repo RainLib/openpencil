@@ -227,12 +227,18 @@ impl WidgetHostNative {
             if self.start_scale_gesture(canvas_rect, x, y) {
                 return true;
             }
-        } else if let Some(handle) = selection_handle_at_point(
-            canvas_rect,
-            &self.layout_scene,
-            &self.editor_state,
-            Point2D::new(x, y),
-        ) {
+        } else if let Some(handle) = self
+            .move_layout_is_stable()
+            .then(|| {
+                selection_handle_at_point(
+                    canvas_rect,
+                    &self.layout_scene,
+                    &self.editor_state,
+                    point,
+                )
+            })
+            .flatten()
+        {
             if !self.collab_allows_document_mutation(
                 op_editor_core::CollabDocumentMutation::NodePropertyBatch,
             ) {
@@ -268,13 +274,9 @@ impl WidgetHostNative {
                 }
             }
         }
-        if rotation_corner_at_point(
-            canvas_rect,
-            &self.layout_scene,
-            &self.editor_state,
-            Point2D::new(x, y),
-        )
-        .is_some()
+        if self.move_layout_is_stable()
+            && rotation_corner_at_point(canvas_rect, &self.layout_scene, &self.editor_state, point)
+                .is_some()
         {
             if !self.collab_allows_document_mutation(
                 op_editor_core::CollabDocumentMutation::NodeProperty(
@@ -283,29 +285,14 @@ impl WidgetHostNative {
             ) {
                 return true;
             }
-            if let Some(node) = self
-                .layout_scene
-                .active_page()
-                .and_then(|p| p.find(&selected_anchor))
-            {
-                let bounds = node.aggregate_bounds();
-                let cx_doc = bounds.origin.x + bounds.size.x / 2.0;
-                let cy_doc = bounds.origin.y + bounds.size.y / 2.0;
-                let center_screen_x = canvas_rect.origin.x
-                    + self.editor_state.viewport.pan_x
-                    + cx_doc * self.editor_state.viewport.zoom;
-                let center_screen_y = canvas_rect.origin.y
-                    + self.editor_state.viewport.pan_y
-                    + cy_doc * self.editor_state.viewport.zoom;
-                let start_cursor_angle = (y - center_screen_y).atan2(x - center_screen_x);
-                let start_rotation = node.rotation;
-                self.editor_state.commit_history();
-                self.rotate_drag = Some(RotateDragState {
-                    center_screen_x,
-                    center_screen_y,
-                    start_cursor_angle,
-                    start_rotation,
-                });
+            self.rotate_drag = RotateDragState::capture(
+                &self.editor_state,
+                &self.layout_scene,
+                canvas_rect,
+                point,
+            );
+            if self.rotate_drag.is_some() {
+                self.editor_state.editor_ui.last_canvas_click = None;
                 return true;
             }
         }
@@ -337,6 +324,16 @@ impl WidgetHostNative {
             .is_some_and(|(button, enabled)| enabled && button.contains(point))
             && op_editor_core::browser_layer::request_inline_preview(&mut self.editor_state)
         {
+            self.mark_dirty();
+            return true;
+        }
+        if let Some(marquee) = op_editor_ui::widgets::marquee_flow::arm_direct_marquee(
+            &mut self.editor_state,
+            x,
+            y,
+            self.shift_held,
+        ) {
+            self.marquee_drag = Some(marquee);
             self.mark_dirty();
             return true;
         }
@@ -393,6 +390,7 @@ impl WidgetHostNative {
             current_screen_x: x,
             current_screen_y: y,
             additive: self.shift_held,
+            direct: false,
         });
         cleared_now || blurred
     }

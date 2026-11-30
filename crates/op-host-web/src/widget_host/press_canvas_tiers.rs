@@ -143,7 +143,10 @@ impl WidgetHost {
         if !text_edit_was_active && self.start_move_selection(canvas_rect, x, y, false) {
             return true;
         }
-        if self.try_selection_handle_press(x, y, viewport_width, viewport_height) {
+        if self.move_layout_is_stable()
+            && (self.try_selection_handle_press(x, y, viewport_width, viewport_height)
+                || self.try_rotation_press(canvas_rect, points.1))
+        {
             return true;
         }
         // Convert screen → doc to ask which node (if any)
@@ -162,6 +165,16 @@ impl WidgetHost {
             );
         }
         if ctx.canvas_gradient && self.press_canvas_gradient(points, view, false) {
+            return true;
+        }
+        if let Some(marquee) = op_editor_ui::widgets::marquee_flow::arm_direct_marquee(
+            &mut self.editor_state,
+            x,
+            y,
+            self.shift_held,
+        ) {
+            self.marquee_drag = Some(marquee);
+            self.mark_dirty();
             return true;
         }
         let hit_path = self
@@ -209,6 +222,7 @@ impl WidgetHost {
             current_screen_x: x,
             current_screen_y: y,
             additive: self.shift_held,
+            direct: false,
         });
         cleared_now || rename_committed || text_edit_committed || property_focus_committed
     }

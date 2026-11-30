@@ -39,7 +39,7 @@ fn single_selection_overlay_omits_name_and_paints_dimensions() {
 }
 
 #[test]
-fn single_selection_dimension_label_uses_active_color() {
+fn single_selection_has_four_grips_and_white_text_on_its_dimension_chip() {
     let _guard = crate::agent_indicator_test_support::lock();
     op_editor_core::agent_indicators::clear();
     let mut state = EditorState::new();
@@ -61,7 +61,56 @@ fn single_selection_dimension_label_uses_active_color() {
         .zip(backend.text_colors.iter())
         .find_map(|(text, color)| (text == "120 × 40").then_some(*color))
         .expect("selected dimensions label should be painted");
-    assert_eq!(color, viewport.theme.primary.to_jian());
+    assert_eq!(color, Color::WHITE.to_jian());
+    let grip_count = backend
+        .fill_rects
+        .iter()
+        .filter(|r| r.size == Point2D::splat(8.0))
+        .count();
+    assert_eq!(grip_count, 4);
+}
+
+#[test]
+fn scale_union_uses_live_draft_grips_and_dimensions() {
+    use crate::widgets::selection_scale::ScaleGesture;
+    use op_editor_core::{EditorState, NodeId, Tool, Viewport};
+    let doc = jian_ops_schema::load_str(
+        r#"{"version":"1.0.0","children":[
+          {"type":"rectangle","id":"a","x":40,"y":40,"width":50,"height":40},
+          {"type":"rectangle","id":"b","x":120,"y":60,"width":40,"height":60}
+        ]}"#,
+    )
+    .unwrap()
+    .value;
+    let mut state = EditorState::from_document(doc);
+    state.editor_ui.home.hide();
+    state.editor_ui.agent_settings.snap_to_objects = false;
+    state.viewport = Viewport::IDENTITY;
+    state.tool = Tool::Scale;
+    state.set_single_selection(NodeId::new("a"));
+    state.toggle_selection(NodeId::new("b"));
+    let scene = op_pen_loader::editor_state_to_layout_scene(&state);
+    let canvas_rect = Rect::xywh(0., 0., 800., 600.);
+    let mut gesture =
+        ScaleGesture::begin(&state, &scene, canvas_rect, Point2D::new(160., 120.)).unwrap();
+    let original = state.doc.clone();
+    gesture.update(&state, Point2D::new(220., 140.), false);
+    let cache = op_pen_loader::SceneBuildCache::default();
+    let (draft, _) = gesture.preview(&state, &cache).unwrap();
+    let mut canvas = CanvasViewport::from_editor(&state, &draft);
+    canvas.set_scale_preview_geometry(&state, Some(&gesture));
+    let mut backend = RecordingBackend::default();
+    canvas.paint(
+        &mut PaintCx {
+            backend: &mut backend,
+        },
+        canvas_rect,
+    );
+    assert!(backend.fill_rects.contains(&Rect::xywh(216., 156., 8., 8.)));
+    assert!(!backend.fill_rects.contains(&Rect::xywh(156., 116., 8., 8.)));
+    assert!(backend.texts.iter().any(|text| text == "180 x 120"));
+    assert_eq!(state.doc, original);
+    assert!(!state.history.can_undo());
 }
 
 #[test]

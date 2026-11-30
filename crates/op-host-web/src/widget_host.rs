@@ -377,6 +377,7 @@ pub struct WidgetHost {
     /// `handle_drag`: pressing one of the 8 selection grips captures
     /// the starting bounds and move writes `set_selected_bounds`.
     pub(in crate::widget_host) handle_drag: Option<resize_drag::HandleDragState>,
+    rotate_drag: Option<op_editor_ui::widgets::selection_rotation::RotationDrag>,
     scale_gesture: Option<op_editor_ui::widgets::selection_scale::ScaleGesture>,
     move_selection: Option<op_editor_ui::widgets::selection_move::MoveGesture>,
     gradient_endpoint_pointer:

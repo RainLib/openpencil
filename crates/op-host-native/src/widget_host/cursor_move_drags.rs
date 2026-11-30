@@ -11,7 +11,7 @@ use op_editor_ui::widgets::host_canvas_geometry as canvas_geometry;
 use op_editor_ui::widgets::{
     ChatResizeEdge, AI_CHAT_MAX_RATIO, AI_CHAT_MIN_HEIGHT, AI_CHAT_MIN_WIDTH,
 };
-use op_editor_ui::Rect;
+use op_editor_ui::{Point2D, Rect};
 
 impl WidgetHostNative {
     /// A live rail-resize drag owns the cursor outright. `None` — no
@@ -59,12 +59,13 @@ impl WidgetHostNative {
             self.rotate_drag = None;
             return Some(true);
         }
-        if let Some(drag) = self.rotate_drag {
+        if self.rotate_drag.is_some() {
             self.refresh_layout_scene();
-            let cursor_angle = (y - drag.center_screen_y).atan2(x - drag.center_screen_x);
-            let new_rotation = drag.start_rotation + (cursor_angle - drag.start_cursor_angle);
-            self.editor_state.set_selected_rotation(new_rotation);
-            self.finish_live_rotation_update(new_rotation);
+            if let Some(rotation) = self.rotate_drag.as_mut().and_then(|drag| {
+                drag.apply(&mut self.editor_state, Point2D::new(x, y), self.shift_held)
+            }) {
+                self.finish_live_rotation_update(rotation);
+            }
             return Some(true);
         }
         if self.handle_drag.is_some()

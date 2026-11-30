@@ -442,8 +442,9 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                 } else {
                     if b.host.update_canvas_gradient_drag(sx, sy).is_none()
                         && !b.host.update_move_selection(sx, sy)
+                        && !b.host.update_scale_gesture(sx, sy)
                     {
-                        b.host.update_scale_gesture(sx, sy);
+                        b.host.update_rotation_drag(sx, sy);
                     }
                     b.host.update_slides_release_point(x, y, w, h);
                 }

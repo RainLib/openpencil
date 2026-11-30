@@ -738,19 +738,8 @@ pub(in crate::widget_host) struct HandleDragState {
     pub(in crate::widget_host) start_authored_y: Option<f64>,
 }
 
-/// Active rotation drag — `center_screen` is the screen-space
-/// centre of the selected node's bounds at press time; the
-/// rotation angle is `atan2(y - cy, x - cx)`. We snapshot the
-/// initial cursor angle and the node's starting rotation so each
-/// move computes `rotation = start_rotation + (cursor_angle -
-/// start_cursor_angle)`.
-#[derive(Debug, Clone, Copy)]
-pub(in crate::widget_host) struct RotateDragState {
-    pub(in crate::widget_host) center_screen_x: f32,
-    pub(in crate::widget_host) center_screen_y: f32,
-    pub(in crate::widget_host) start_cursor_angle: f32,
-    pub(in crate::widget_host) start_rotation: f32,
-}
+pub(in crate::widget_host) type RotateDragState =
+    op_editor_ui::widgets::selection_rotation::RotationDrag;
 
 /// Active shape-create drag — set when the user presses an empty
 /// canvas point with a shape tool (Rect / Ellipse / Polygon /

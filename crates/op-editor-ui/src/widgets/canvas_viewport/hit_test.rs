@@ -11,10 +11,8 @@ use crate::layout_scene::{SceneAnchor, SceneNode};
 use crate::{Point2D, Rect};
 use op_editor_core::EditorState;
 use op_editor_core::Viewport as DocViewport;
-/// One of the 8 selection handles (corners + edge midpoints) the
-/// selection overlay paints. Used by the host to dispatch resize
-/// drags: each variant fixes the corresponding edge / corner of
-/// the selected bounds.
+/// One of the eight scale/resize directions. Only the four corners
+/// have a visible grip. The edge directions cover unmarked strips.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SelectionHandle {
     TopLeft,
@@ -60,9 +58,75 @@ impl SelectionHandle {
     }
 }
 
-/// Radius (screen px) of the rotation ring that sits OUTSIDE the
-/// 4 selection corners. Matches the TS `ROTATE_OUTER_RADIUS`.
-const ROTATE_OUTER_RADIUS: f32 = 16.0;
+const ROTATION_HALF_HIT_SIZE: f32 = 17.5;
+const RESIZE_HALF_HIT_SIZE: f32 = 7.5;
+const MIN_GRIP_EXTENT: f32 = 10.0;
+const SMALL_BOX_EXTENT: f32 = 25.0;
+
+pub(in crate::widgets) fn selection_grips_visible(rect: Rect) -> bool {
+    rect.size.x.max(rect.size.y) >= MIN_GRIP_EXTENT
+}
+
+fn corners(rect: Rect) -> [(SelectionHandle, Point2D); 4] {
+    let l = rect.origin.x;
+    let t = rect.origin.y;
+    let r = l + rect.size.x;
+    let b = t + rect.size.y;
+    [
+        (SelectionHandle::TopLeft, Point2D::new(l, t)),
+        (SelectionHandle::TopRight, Point2D::new(r, t)),
+        (SelectionHandle::BottomRight, Point2D::new(r, b)),
+        (SelectionHandle::BottomLeft, Point2D::new(l, b)),
+    ]
+}
+
+fn nearest_corner(rect: Rect, p: Point2D, half_hit_size: f32) -> Option<SelectionHandle> {
+    corners(rect)
+        .into_iter()
+        .filter(|(_, c)| (p - *c).abs().max_element() <= half_hit_size)
+        .min_by(|(_, a), (_, b)| p.distance_squared(*a).total_cmp(&p.distance_squared(*b)))
+        .map(|(handle, _)| handle)
+}
+
+pub(in crate::widgets) fn resize_handle_in_rect(
+    rect: Rect,
+    p: Point2D,
+    allow_edges: bool,
+) -> Option<SelectionHandle> {
+    use SelectionHandle::*;
+    let l = rect.origin.x;
+    let t = rect.origin.y;
+    let r = l + rect.size.x;
+    let b = t + rect.size.y;
+    if !selection_grips_visible(rect)
+        || (rect.size.x.min(rect.size.y) < SMALL_BOX_EXTENT
+            && p.x > l
+            && p.x < r
+            && p.y > t
+            && p.y < b)
+    {
+        return None;
+    }
+    if let Some(corner) = nearest_corner(rect, p, RESIZE_HALF_HIT_SIZE) {
+        return Some(corner);
+    }
+    if !allow_edges {
+        return None;
+    }
+    let dx = (p.x - l).abs();
+    let dr = (p.x - r).abs();
+    let dy = (p.y - t).abs();
+    let db = (p.y - b).abs();
+    let x = ((t..=b).contains(&p.y) && dx.min(dr) <= RESIZE_HALF_HIT_SIZE)
+        .then_some((if dx <= dr { Left } else { Right }, dx.min(dr)));
+    let y = ((l..=r).contains(&p.x) && dy.min(db) <= RESIZE_HALF_HIT_SIZE)
+        .then_some((if dy <= db { Top } else { Bottom }, dy.min(db)));
+    match (x, y) {
+        (Some((x, dx)), Some((y, dy))) => Some(if dx < dy { x } else { y }),
+        (Some((edge, _)), None) | (None, Some((edge, _))) => Some(edge),
+        (None, None) => None,
+    }
+}
 
 /// Rotate `p` by `radians` (clockwise, screen y-down) about `center`.
 /// Used by the host to un-rotate a cursor point into a rotated
@@ -151,69 +215,30 @@ fn selected_scene_node<'a>(
     scene.active_page()?.find(anchor)
 }
 
-/// Hit-test the rotation ring that sits just outside the four
-/// corner handles. Returns the nearest corner (so the runner can
-/// hint which way the rotation drag is anchored) or `None` if the
-/// cursor isn't in a rotation zone.
-///
-/// The rotation zone is an annulus around each corner — beyond
-/// the 6 px handle slop and inside the 16 px outer radius. Matches
-/// the TS `hitTestRotation` logic.
-///
-/// INPUT path — reads the layout-resolved [`LayoutScene`] (selected
-/// node geometry) + the editor's selection / viewport state.
+/// Rotation occupies the outside of each corner after excluding the
+/// selection body and all its resize targets.
 pub fn rotation_corner_at_point(
     canvas_rect: Rect,
     scene: &LayoutScene,
     state: &EditorState,
     point: Point2D,
 ) -> Option<SelectionHandle> {
-    if state.tool == op_editor_core::Tool::Scale {
+    if !state.tool.is_selection() || !selection_transform_enabled(state) {
         return None;
     }
-    // Rotation rings are only painted on single-select (the
-    // multi-select overlay is outline-only), so gate the hit-test
-    // to match — otherwise non-anchor "rotation zones" would
-    // intercept clicks on dead air.
     let node = selected_scene_node(scene, state)?;
-    let bounds = node.aggregate_bounds();
-    if bounds.size.x <= 0.0 || bounds.size.y <= 0.0 {
+    let (bounds, angle) = selection_handle_geometry(scene, state, node)?;
+    let (rect, local) = project_handle_point(canvas_rect, state, point, bounds, angle)?;
+    if !selection_grips_visible(rect)
+        || rect.contains(local)
+        || resize_handle_in_rect(rect, local, true).is_some()
+    {
         return None;
     }
-    let viewport = DocViewport {
-        pan_x: state.viewport.pan_x,
-        pan_y: state.viewport.pan_y,
-        zoom: state.viewport.zoom,
-    };
-    let left = canvas_rect.origin.x + viewport.pan_x + bounds.origin.x * viewport.zoom;
-    let top = canvas_rect.origin.y + viewport.pan_y + bounds.origin.y * viewport.zoom;
-    let right = left + bounds.size.x * viewport.zoom;
-    let bottom = top + bounds.size.y * viewport.zoom;
-    // Inverse-rotate the cursor into the node's local space so the
-    // hit-test annulus tracks the rendered (rotated) corners.
-    let cx = (left + right) / 2.0;
-    let cy = (top + bottom) / 2.0;
-    let local = inverse_rotate(point, Point2D::new(cx, cy), node.rotation);
-    let inner = 6.0_f32;
-    let outer = ROTATE_OUTER_RADIUS;
-    let corners = [
-        (SelectionHandle::TopLeft, left, top),
-        (SelectionHandle::TopRight, right, top),
-        (SelectionHandle::BottomLeft, left, bottom),
-        (SelectionHandle::BottomRight, right, bottom),
-    ];
-    for (kind, cx, cy) in corners {
-        let dx = local.x - cx;
-        let dy = local.y - cy;
-        let dist = (dx * dx + dy * dy).sqrt();
-        if dist > inner && dist <= outer {
-            return Some(kind);
-        }
-    }
-    None
+    nearest_corner(rect, local, ROTATION_HALF_HIT_SIZE)
 }
 
-/// Hit-test the 8 selection handles around the currently-selected
+/// Hit-test the resize regions around the currently-selected
 /// node. Returns the handle at `point` (a small slop around each
 /// handle center counts) or `None` if no selection / no handle.
 ///
@@ -230,29 +255,74 @@ pub fn selection_handle_at_point(
     state: &EditorState,
     point: Point2D,
 ) -> Option<SelectionHandle> {
+    if !state.tool.is_selection() || !selection_transform_enabled(state) {
+        return None;
+    }
     if state.tool == op_editor_core::Tool::Scale {
         let source = super::super::selection_scale::capture(state, scene)?;
         return scale_handle_at_point(canvas_rect, &source, state, point);
     }
-    // Move only paints handles on single selection.
     let node = selected_scene_node(scene, state)?;
-    let handle = handle_at_point(
-        canvas_rect,
-        state,
-        point,
-        node.aggregate_bounds(),
-        node.rotation,
-        false,
-    )?;
-    let midpoint = matches!(
-        handle,
-        SelectionHandle::Top
-            | SelectionHandle::Right
-            | SelectionHandle::Bottom
-            | SelectionHandle::Left
-    );
-    (!midpoint || super::super::canvas_variant_controls::selection(state).is_none())
-        .then_some(handle)
+    let (bounds, angle) = selection_handle_geometry(scene, state, node)?;
+    let (rect, local) = project_handle_point(canvas_rect, state, point, bounds, angle)?;
+    resize_handle_in_rect(
+        rect,
+        local,
+        super::super::canvas_variant_controls::selection(state).is_none(),
+    )
+}
+
+/// Resolve a local resize direction to a host cursor in screen axes.
+pub fn selection_resize_cursor_handle(
+    scene: &LayoutScene,
+    state: &EditorState,
+    handle: SelectionHandle,
+) -> SelectionHandle {
+    use SelectionHandle::*;
+    let screen_turns = selected_scene_node(scene, state).map_or(0, |node| {
+        (node.rotation / std::f32::consts::FRAC_PI_4).round() as i32
+    });
+    let local = match handle {
+        Left | Right => 0,
+        TopLeft | BottomRight => 1,
+        Top | Bottom => 2,
+        TopRight | BottomLeft => 3,
+    };
+    [Right, BottomRight, Bottom, TopRight]
+        [(local + screen_turns.rem_euclid(4)).rem_euclid(4) as usize]
+}
+
+pub(in crate::widgets) fn selection_handle_geometry(
+    scene: &LayoutScene,
+    state: &EditorState,
+    node: &SceneNode,
+) -> Option<(Rect, f32)> {
+    if node.hidden {
+        return None;
+    }
+    if state.tool == op_editor_core::Tool::Scale {
+        let (bounds, angle) =
+            super::super::selection_scale::capture(state, scene)?.handle_geometry();
+        Some((scale_rect(bounds), angle as f32))
+    } else {
+        Some((node.aggregate_bounds(), node.rotation))
+    }
+}
+
+pub(in crate::widgets) fn selection_transform_enabled(state: &EditorState) -> bool {
+    !state.is_bundled_library()
+        && state.editor_ui.image_crop_editing.is_none()
+        && (state.selection_count() != 1
+            || (state.selection.anchor.is_real() && state.is_editable(&state.selection.anchor)))
+}
+
+pub(in crate::widgets) fn scale_rect(bounds: op_editor_core::DocRect) -> Rect {
+    Rect::xywh(
+        bounds.x as f32,
+        bounds.y as f32,
+        bounds.w as f32,
+        bounds.h as f32,
+    )
 }
 
 pub(in crate::widgets) fn scale_handle_at_point(
@@ -262,29 +332,18 @@ pub(in crate::widgets) fn scale_handle_at_point(
     point: Point2D,
 ) -> Option<SelectionHandle> {
     let (bounds, angle) = source.handle_geometry();
-    handle_at_point(
-        canvas_rect,
-        state,
-        point,
-        Rect::xywh(
-            bounds.x as f32,
-            bounds.y as f32,
-            bounds.w as f32,
-            bounds.h as f32,
-        ),
-        angle as f32,
-        true,
-    )
+    let (rect, local) =
+        project_handle_point(canvas_rect, state, point, scale_rect(bounds), angle as f32)?;
+    resize_handle_in_rect(rect, local, true)
 }
 
-fn handle_at_point(
+fn project_handle_point(
     canvas_rect: Rect,
     state: &EditorState,
     point: Point2D,
     bounds: Rect,
     angle: f32,
-    scale: bool,
-) -> Option<SelectionHandle> {
+) -> Option<(Rect, Point2D)> {
     if bounds.size.x <= 0.0 || bounds.size.y <= 0.0 {
         return None;
     }
@@ -302,46 +361,7 @@ fn handle_at_point(
     // Inverse-rotate the cursor so handle hit-test tracks rendered
     // (rotated) handle positions.
     let local = inverse_rotate(point, Point2D::new(mid_x, mid_y), angle);
-    let slop = 6.0;
-    let anchors = [
-        (SelectionHandle::TopLeft, left, top),
-        (SelectionHandle::Top, mid_x, top),
-        (SelectionHandle::TopRight, right, top),
-        (SelectionHandle::Right, right, mid_y),
-        (SelectionHandle::BottomRight, right, bottom),
-        (SelectionHandle::Bottom, mid_x, bottom),
-        (SelectionHandle::BottomLeft, left, bottom),
-        (SelectionHandle::Left, left, mid_y),
-    ];
-    for (i, (kind, hx, hy)) in anchors.into_iter().enumerate() {
-        if scale && i % 2 != 0 {
-            continue;
-        }
-        if (local.x - hx).abs() <= slop && (local.y - hy).abs() <= slop {
-            return Some(kind);
-        }
-    }
-    // Pen's Scale has four visible corner grips. The unmarked lengths
-    // of the edges are also draggable, not only their midpoints.
-    if scale {
-        for (kind, edge) in [
-            (SelectionHandle::Top, top),
-            (SelectionHandle::Bottom, bottom),
-        ] {
-            if (left..=right).contains(&local.x) && (local.y - edge).abs() <= slop {
-                return Some(kind);
-            }
-        }
-        for (kind, edge) in [
-            (SelectionHandle::Left, left),
-            (SelectionHandle::Right, right),
-        ] {
-            if (top..=bottom).contains(&local.y) && (local.x - edge).abs() <= slop {
-                return Some(kind);
-            }
-        }
-    }
-    None
+    Some((Rect::xywh(left, top, right - left, bottom - top), local))
 }
 
 /// Apply the inverse of a rotation about `pivot` to `point`. Used

@@ -95,7 +95,11 @@ pub(super) fn install(
                     if let Ok(mut b) = inner.try_borrow_mut() {
                         // A regular pointer-up also drops browser capture.
                         // Leave its compatibility mouseup to use the final point.
-                        if e.buttons() & 1 != 0 && b.host.lose_prototype_link_capture() {
+                        if e.buttons() & 1 != 0
+                            && (b.host.lose_prototype_link_capture()
+                                | b.host.cancel_scale_gesture()
+                                | b.host.finish_rotation_drag())
+                        {
                             crate::repaint_coalescer::request();
                         }
                         if effects::finish_shader_gesture(&mut b.host) {
@@ -116,9 +120,8 @@ pub(super) fn install(
             }
         })?;
     }
-    // The same callback owns every browser lifecycle cancellation. A blur
-    // still cancels the existing selection gestures. The other signals
-    // also invalidate a held component without ending unrelated gestures.
+    // Scale and rotation capture end on a lifecycle cancellation.
+    // The established Move and gradient paths still end on blur.
     let inner = Rc::clone(inner);
     let closure: Closure<dyn FnMut(JsValue)> = Closure::new(move |raw: JsValue| {
         let Ok(mut b) = inner.try_borrow_mut() else {
@@ -126,14 +129,14 @@ pub(super) fn install(
         };
         let mut repaint = b.host.lose_prototype_link_capture()
             | b.host.cancel_component_placement()
+            | b.host.cancel_scale_gesture()
+            | b.host.finish_rotation_drag()
             | effects::cancel_shader_gesture(&mut b.host);
         if raw
             .dyn_ref::<Event>()
             .is_some_and(|event| event.type_() == "blur")
         {
-            repaint |= b.host.cancel_canvas_gradient_interaction()
-                | b.host.cancel_move_selection()
-                | b.host.cancel_scale_gesture();
+            repaint |= b.host.cancel_canvas_gradient_interaction() | b.host.cancel_move_selection();
         }
         if repaint {
             crate::repaint_coalescer::request();

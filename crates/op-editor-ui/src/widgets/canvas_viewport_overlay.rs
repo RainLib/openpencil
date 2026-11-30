@@ -4,36 +4,29 @@
 
 pub(super) use super::canvas_text_wrap::{wrap_text_in_family, WrapFont};
 use crate::layout_scene::{SceneGradient, SceneNode, SceneShader, SceneStrokeAlign};
-use crate::theme::Theme;
 use crate::widgets::PaintCx;
 use crate::{Color, Point2D, Rect};
 
-pub(super) const SCALE_ACCENT: Color = Color {
+pub(super) const SELECTION_ACCENT: Color = Color {
     r: 61.0 / 255.0,
     g: 153.0 / 255.0,
     b: 1.0,
     a: 1.0,
 };
+pub(super) const SCALE_ACCENT: Color = SELECTION_ACCENT;
 
 // The legacy `paint_pen_rubber_band` (node-stroke-colored straight
 // line) was retired in favor of `canvas_path_overlay.rs`, which ports
 // the TS pen preview verbatim (dashed selection-blue rubber band +
 // anchor/handle dots).
 
-/// Paint a 1 px primary-tinted outline around `world_rect` plus
-/// 8 handle anchors. Container selections paint with a softened
-/// outline alpha so child content stays visually dominant. When
-/// `show_handles` is false the outline paints without the 8 grab
-/// dots — used for multi-select where only one bounding box per
-/// node is shown (Figma parity; handles only on single-select).
-pub fn paint_selection_overlay(
+/// Paint the selection box and its four visible corner grips. Mid-edge
+/// strips are interactive but are never painted as separate controls.
+pub(super) fn paint_selection_overlay(
     cx: &mut PaintCx<'_>,
     world_rect: Rect,
-    theme: &Theme,
-    is_container: bool,
+    accent: Color,
     show_handles: bool,
-    corners_only: bool,
-    accent: Option<Color>,
 ) {
     // Outline — draw as 4 individual stroke_line calls so the
     // skia AA path runs (stroke_rect goes through jian which
@@ -42,84 +35,41 @@ pub fn paint_selection_overlay(
     let right = world_rect.origin.x + world_rect.size.x;
     let top = world_rect.origin.y;
     let bottom = world_rect.origin.y + world_rect.size.y;
-    let stroke_w = if accent.is_some() { 1.5 } else { 1.0 };
-    let primary = accent.unwrap_or(if corners_only {
-        SCALE_ACCENT
-    } else {
-        theme.primary
-    });
-    let outline_color = if is_container && accent.is_none() {
-        crate::Color {
-            a: primary.a * 0.55,
-            ..primary
-        }
-    } else {
-        primary
-    };
+    let stroke_w = 1.25;
     cx.backend.stroke_line(
         Point2D::new(left, top),
         Point2D::new(right, top),
-        outline_color,
+        accent,
         stroke_w,
     );
     cx.backend.stroke_line(
         Point2D::new(right, top),
         Point2D::new(right, bottom),
-        outline_color,
+        accent,
         stroke_w,
     );
     cx.backend.stroke_line(
         Point2D::new(right, bottom),
         Point2D::new(left, bottom),
-        outline_color,
+        accent,
         stroke_w,
     );
     cx.backend.stroke_line(
         Point2D::new(left, bottom),
         Point2D::new(left, top),
-        outline_color,
+        accent,
         stroke_w,
     );
 
-    if !show_handles {
+    if !show_handles || !super::canvas_viewport::selection_grips_visible(world_rect) {
         return;
     }
 
-    // 8 handle anchors.
-    let mid_x = world_rect.origin.x + world_rect.size.x / 2.0;
-    let mid_y = world_rect.origin.y + world_rect.size.y / 2.0;
-    let anchors = [
-        (left, top),
-        (mid_x, top),
-        (right, top),
-        (right, mid_y),
-        (right, bottom),
-        (mid_x, bottom),
-        (left, bottom),
-        (left, mid_y),
-    ];
-
-    let handle_size = 7.0;
-    let half = handle_size / 2.0;
-    let radius = 1.0;
-    let bg = crate::Color::WHITE;
-    for (i, (x, y)) in anchors.into_iter().enumerate() {
-        if corners_only && i % 2 != 0 {
-            continue;
-        }
-        if corners_only {
-            cx.backend
-                .fill_rect(Rect::xywh(x - 4.0, y - 4.0, 8.0, 8.0), primary);
-            cx.backend
-                .fill_rect(Rect::xywh(x - 3.0, y - 3.0, 6.0, 6.0), bg);
-            continue;
-        }
-        let rect = Rect {
-            origin: Point2D::new(x - half, y - half),
-            size: Point2D::new(handle_size, handle_size),
-        };
-        cx.backend.fill_round_rect(rect, radius, bg);
-        cx.backend.stroke_round_rect(rect, radius, primary, 1.0);
+    for (x, y) in [(left, top), (right, top), (right, bottom), (left, bottom)] {
+        cx.backend
+            .fill_rect(Rect::xywh(x - 4.0, y - 4.0, 8.0, 8.0), accent);
+        cx.backend
+            .fill_rect(Rect::xywh(x - 3.0, y - 3.0, 6.0, 6.0), Color::WHITE);
     }
 }
 

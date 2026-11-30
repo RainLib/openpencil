@@ -46,10 +46,14 @@ mod overlays;
 
 #[cfg(test)]
 use builders::generating_label_text;
-pub(super) use hit_test::scale_handle_at_point;
 pub use hit_test::{
     arc_handle_positions, path_handle_positions, rotate_point, rotation_corner_at_point,
-    selection_handle_at_point, ArcHandle, SelectionHandle, PATH_HANDLE_GHOST_PX,
+    selection_handle_at_point, selection_resize_cursor_handle, ArcHandle, SelectionHandle,
+    PATH_HANDLE_GHOST_PX,
+};
+pub(super) use hit_test::{
+    resize_handle_in_rect, scale_handle_at_point, selection_grips_visible,
+    selection_handle_geometry, selection_transform_enabled,
 };
 pub(super) use overlays::paint_dashed_rect;
 use overlays::paint_drop_indicator;
@@ -91,7 +95,8 @@ pub struct CanvasViewport<'a> {
     pub(super) selection_label: Option<String>,
     /// Active canvas tool — gates the per-anchor Path handles.
     pub(super) tool: op_editor_core::Tool,
-    pub(super) selection_scale_bounds: Option<Rect>,
+    pub(super) selection_scale_geometry: Option<(Rect, f32)>,
+    pub(super) selection_transform_enabled: bool,
     pub(super) selection_move_bounds: Option<op_editor_core::DocRect>,
     pub(super) gradient_stops: Option<super::primary_gradient::canvas::Overlay>,
     pub(super) ascii_effect_badge: Option<super::ascii_effect_badge::Badge>,
@@ -554,13 +559,12 @@ impl<'a> Widget for CanvasViewport<'a> {
         if selection_chrome_visible {
             if let Some(page) = active_page {
                 let selection_input = super::canvas_selection_overlay::SelectionPaintInput {
-                    theme: &self.theme,
                     indicators: indicators.as_ref(),
                     now_ms: self.now_ms,
                     canvas_rect: rect,
                     viewport,
                     selection_label: self.selection_label.as_deref(),
-                    corners_only: self.tool == op_editor_core::Tool::Scale,
+                    scale_geometry: self.selection_scale_geometry,
                     variant: self.variant_selection,
                 };
                 if let Some(node) = single_selected_node {
@@ -569,15 +573,15 @@ impl<'a> Widget for CanvasViewport<'a> {
                         node,
                         &selection_input,
                         show_handles
-                            && (!selection_input.corners_only
-                                || self.selection_scale_bounds.is_some()),
+                            && self.selection_transform_enabled
+                            && (self.tool != op_editor_core::Tool::Scale
+                                || self.selection_scale_geometry.is_some()),
                         &paint_hits.selected_transforms,
                     );
                 } else if let Some(bounds) = self.selection_move_bounds {
                     super::canvas_move_selection_overlay::MoveOverlay {
                         viewport,
                         canvas: rect,
-                        theme: &self.theme,
                         details: self.details,
                     }
                     .paint(
@@ -592,7 +596,6 @@ impl<'a> Widget for CanvasViewport<'a> {
                         self.focused_roots(page),
                         &self.selected_set,
                         &selection_input,
-                        self.selection_scale_bounds,
                     );
                 }
             }

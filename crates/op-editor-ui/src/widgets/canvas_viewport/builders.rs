@@ -70,12 +70,15 @@ impl<'a> CanvasViewport<'a> {
         if let Some(id) = focused_board.as_deref() {
             frame_labels.retain(|label| label.id == id);
         }
-        let selection_scale_bounds = (!reading && state.tool == op_editor_core::Tool::Scale)
+        let selection_transform_enabled =
+            !reading && state.tool.is_selection() && super::selection_transform_enabled(state);
+        let selection_scale_geometry = (selection_transform_enabled
+            && state.tool == op_editor_core::Tool::Scale)
             .then(|| super::super::selection_scale::capture(state, scene))
             .flatten()
             .map(|source| {
-                let b = source.bounds();
-                Rect::xywh(b.x as f32, b.y as f32, b.w as f32, b.h as f32)
+                let (bounds, angle) = source.handle_geometry();
+                (super::hit_test::scale_rect(bounds), angle as f32)
             });
         let selection_move_bounds = super::super::selection_move::resolved_union(state, scene);
         Self {
@@ -100,13 +103,14 @@ impl<'a> CanvasViewport<'a> {
             },
             selection_label: if reading {
                 None
-            } else if let Some(b) = selection_scale_bounds.filter(|_| state.selection_count() > 1) {
+            } else if let Some((b, _)) = selection_scale_geometry {
                 Some(format_dimension_label(b.size.x, b.size.y, true))
             } else {
                 selection_size_label(state, scene)
             },
             tool: state.tool,
-            selection_scale_bounds,
+            selection_scale_geometry,
+            selection_transform_enabled,
             selection_move_bounds,
             gradient_stops: super::super::primary_gradient::canvas::Overlay::from_editor(
                 state, scene,
@@ -205,7 +209,8 @@ impl<'a> CanvasViewport<'a> {
             selected_set: Vec::new(),
             selection_label: None,
             tool: op_editor_core::Tool::Select,
-            selection_scale_bounds: None,
+            selection_scale_geometry: None,
+            selection_transform_enabled: true,
             selection_move_bounds: None,
             gradient_stops: None,
             ascii_effect_badge: None,
@@ -263,9 +268,29 @@ impl<'a> CanvasViewport<'a> {
     pub fn set_move_layout_stable(&mut self, stable: bool) {
         if !stable {
             self.selection_move_bounds = None;
+            self.selection_scale_geometry = None;
+            self.selection_transform_enabled = false;
             self.gradient_stops = None;
             self.ascii_effect_badge = None;
             self.variant_selection = self.variant_selection.map(|_| false);
+        }
+    }
+
+    /// The detached scene is built from replacements, but `from_editor`
+    /// still receives the authored state. Use the very same draft geometry
+    /// for the outline, grips, and label instead of a stale authored union.
+    pub fn set_scale_preview_geometry(
+        &mut self,
+        state: &EditorState,
+        gesture: Option<&super::super::selection_scale::ScaleGesture>,
+    ) {
+        if self.selection_scale_geometry.is_none() {
+            return;
+        }
+        if let Some((bounds, angle)) = gesture.and_then(|g| g.preview_geometry(state)) {
+            let rect = super::hit_test::scale_rect(bounds);
+            self.selection_scale_geometry = Some((rect, angle as f32));
+            self.selection_label = Some(format_dimension_label(rect.size.x, rect.size.y, true));
         }
     }
 
@@ -390,12 +415,12 @@ fn selection_size_label(state: &EditorState, scene: &LayoutScene) -> Option<Stri
 }
 
 pub(in crate::widgets) fn format_dimension_label(width: f32, height: f32, scale: bool) -> String {
+    fn dimension(value: f32) -> String {
+        let value = format!("{:.2}", value.max(0.0));
+        value.trim_end_matches('0').trim_end_matches('.').to_owned()
+    }
     let separator = if scale { 'x' } else { '×' };
-    format!(
-        "{} {separator} {}",
-        width.round().max(0.0) as i32,
-        height.round().max(0.0) as i32
-    )
+    format!("{} {separator} {}", dimension(width), dimension(height))
 }
 
 fn union_rects(a: Rect, b: Rect) -> Rect {

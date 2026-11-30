@@ -1,5 +1,4 @@
 //! Web pointer dispatch for captured drags and chrome/canvas hover.
-
 use op_editor_ui::widgets::cursor_hover_flow as hover_flow;
 use op_editor_ui::widgets::PropertyPanel;
 use op_editor_ui::{Point2D, Rect};
@@ -49,6 +48,7 @@ impl WidgetHost {
         }
         if self.update_move_selection(precise_x, precise_y)
             || self.update_scale_gesture(precise_x, precise_y)
+            || self.update_rotation_drag(precise_x, precise_y)
         {
             return true;
         }

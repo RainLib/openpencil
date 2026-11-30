@@ -5,7 +5,7 @@ use crate::util::resize_bounds;
 use crate::widgets::SelectionHandle;
 use crate::Rect;
 use jian_ops_schema::node::PenNode;
-use op_editor_core::align_guides::{align_moving_lines, axis_lines, Aabb};
+use op_editor_core::align_guides::{align_moving_lines, axis_lines, Aabb, AlignmentGuide};
 use op_editor_core::drag_mutators::ResizeAxes;
 use op_editor_core::{DocRect, EditorState, NodeId, PenNodeExt};
 use std::collections::HashMap;
@@ -118,6 +118,57 @@ impl CanvasSnap {
     fn for_selection(&self, state: &EditorState) -> bool {
         state.selection_count() == 1 && state.selection.anchor == self.target
     }
+}
+
+/// Snap the raw Scale handle point before calculating the uniform
+/// factor. As with Move, the next pointer sample starts from press
+/// geometry, not from where the previous guide placed the handle.
+pub(super) fn scale_delta(
+    state: &EditorState,
+    snap: Option<&CanvasSnap>,
+    bounds: DocRect,
+    handle: SelectionHandle,
+    delta: (f64, f64),
+    guides: &mut Vec<AlignmentGuide>,
+) -> (f64, f64) {
+    let config = &state.editor_ui.agent_settings;
+    let snap = snap.filter(|snap| snap.for_selection(state) && config.snap_to_objects);
+    let limit = GUIDE_RADIUS / f64::from(state.viewport.zoom.max(0.0001));
+    let correct = |travel: f64, origin: f64, local_edge: f64, vertical: bool| {
+        let mut local = local_edge + travel;
+        let guide = snap.and_then(|snap| {
+            let (correction, guide) =
+                align_moving_lines(&[origin + local], snap.rect, &snap.others, vertical, limit)?;
+            local += correction;
+            Some(guide)
+        });
+        if config.snap_to_pixel_grid {
+            local = local.round();
+        }
+        (local - local_edge, guide)
+    };
+    let mut result = delta;
+    if handle.resizes_width() {
+        let edge = if handle.moves_left_edge() {
+            0.0
+        } else {
+            bounds.w
+        };
+        let (value, guide) = correct(delta.0, bounds.x, edge, true);
+        result.0 = value;
+        guides.extend(guide);
+    }
+    if handle.resizes_height() {
+        let edge = if handle.moves_top_edge() {
+            0.0
+        } else {
+            bounds.h
+        };
+        let (value, guide) = correct(delta.1, bounds.y, edge, false);
+        result.1 = value;
+        guides.extend(guide);
+    }
+    result
 }
 
 /// Convert raw total pointer travel to a live delta from the last

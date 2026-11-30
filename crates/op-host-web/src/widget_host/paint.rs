@@ -266,6 +266,7 @@ impl WidgetHost {
                 let canvas_scene = transition_scene.as_ref().unwrap_or(base_scene);
                 let mut canvas = CanvasViewport::from_editor(&self.editor_state, canvas_scene);
                 canvas.set_move_layout_stable(self.move_layout_is_stable());
+                canvas.set_scale_preview_geometry(&self.editor_state, self.scale_gesture.as_ref());
                 #[cfg(feature = "canvaskit")]
                 if let Some(camera) = return_camera {
                     canvas.set_presentation_return_camera(camera);

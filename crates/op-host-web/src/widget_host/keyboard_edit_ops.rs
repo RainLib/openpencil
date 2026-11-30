@@ -35,6 +35,7 @@ impl WidgetHost {
         }
         self.cancel_move_selection();
         self.cancel_scale_gesture();
+        self.finish_rotation_drag();
         self.exit_image_crop_edit();
         self.commit_variable_row_focus_if_any();
         // Pen-path discard stays host-side: the native twin routes it
