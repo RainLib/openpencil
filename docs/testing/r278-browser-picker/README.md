@@ -22,9 +22,9 @@ The fixture verifies these behaviors on system WebKit.
 
 The optional `hover-480.png`, `selected-480.png`, `selected-320.png` and `capture-264x152.png` files are synthetic. Viewport screenshots may be at Retina scale. The harness does not build or drive the OpenPencil desktop binary.
 
-## Required capture hook for the build owner
+## Production capture integration
 
-Wire `picker::hide_for_capture(delegate, &web, ready)` in `macos/capture.rs::start` **before starting a selected editable or raster capture**. Do not change the guest address, crop math, selection scope, or import conversion. The helper validates the page epoch and pick generation before it hands back a `CaptureOverlay` guard.
+`macos/capture.rs::start` invokes `picker::hide_for_capture(delegate, &web, ready)` **before starting a selected editable or raster capture**. The helper validates the page epoch and pick generation before it hands back a `CaptureOverlay` guard. The guard removes only the inspector, leaving the same document, box-model selection and crop geometry.
 
 - `ready(None)` must finish with `CaptureError::NoContent`. Do not fall through to the idle/full-page branch.
 - `ready(Some(guard))` can run the existing capture with `selection = true`. Put the guard in the wrapped `Done` callback, and drop it in that callback before forwarding the result. Keep it across both the crop rectangle query and the final WebKit raster completion. Dropping it after just the rectangle query can reintroduce the inspector before WebKit reads pixels.
