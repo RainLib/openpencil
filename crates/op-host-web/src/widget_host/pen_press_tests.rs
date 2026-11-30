@@ -42,6 +42,57 @@ fn find_path<'a>(host: &'a WidgetHost, id: &str) -> &'a jian_ops_schema::node::P
 }
 
 #[test]
+fn svg_path_point_edit_web_routes_enter_anchor_handle_and_undo() {
+    let mut host = WidgetHost::new();
+    let original = "M0 0 C20 0 80 0 120 0 L120 120L0 120Z M40 40H80V80H40Z";
+    let source = serde_json::json!({"version":"1.0.0","children":[
+        {"type":"path","id":"art","x":320,"y":240,"width":120,"height":120,"d":original,
+         "closed":true,"fillRule":"evenodd","fill":[{"type":"solid","color":"#373832"}]}
+    ]});
+    seed(&mut host, &source.to_string());
+    host.editor_state.set_single_selection(NodeId::new("art"));
+    assert!(host.apply_enter(false));
+    assert_eq!(
+        host.editor_state
+            .svg_path_point_edit()
+            .unwrap()
+            .anchors()
+            .len(),
+        8
+    );
+    let (x, y) = screen(&host, 320.0, 240.0);
+    assert!(host.apply_press(x, y, VW, VH));
+    assert_eq!(
+        host.editor_state
+            .svg_path_point_edit()
+            .unwrap()
+            .selected_anchor,
+        Some(0)
+    );
+    assert!(host.apply_release_with_viewport(VW, VH));
+    assert!(host.editor_state.history.past.is_empty());
+
+    let (handle_x, handle_y) = screen(&host, 340.0, 240.0);
+    assert!(host.apply_press(handle_x, handle_y, VW, VH));
+    assert!(host.apply_cursor_move(handle_x + 4.0, handle_y + 9.0));
+    assert!(host.apply_release_with_viewport(VW, VH));
+    let edited = find_path(&host, "art").d.clone().unwrap();
+    assert!(
+        edited.contains("C 24 9 80 0 120 0"),
+        "actual cubic control moved: {edited}"
+    );
+    assert!(edited.contains("M 40 40 L 80 40 L 80 80 L 40 80 Z"));
+    assert_eq!(host.editor_state.history.past.len(), 1);
+    assert!(host.apply_escape());
+    assert!(host.editor_state.svg_path_point_edit().is_none());
+    assert_eq!(host.editor_state.selection.anchor.as_str(), "art");
+    assert!(host.apply_undo());
+    assert_eq!(find_path(&host, "art").d.as_deref(), Some(original));
+    assert!(host.apply_redo());
+    assert_eq!(find_path(&host, "art").d.as_deref(), Some(edited.as_str()));
+}
+
+#[test]
 fn select_tool_press_on_anchor_starts_the_drag_like_native() {
     let mut host = path_host();
     host.editor_state.tool = Tool::Select;

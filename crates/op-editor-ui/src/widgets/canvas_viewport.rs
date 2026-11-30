@@ -116,6 +116,7 @@ pub struct CanvasViewport<'a> {
     /// True while the Pen press-drag is minting handles — hides the
     /// rubber band (TS `isDraggingHandle`).
     pub(super) pen_dragging_handle: bool,
+    pub(super) svg_path_point_edit: Option<op_editor_core::svg_path_point_edit::SvgPathPointEdit>,
     /// Smart-guide alignment lines to paint during a node drag —
     /// doc-space, computed by the host's `align_guides` pass.
     pub(super) active_guides: Vec<op_editor_core::align_guides::AlignmentGuide>,
@@ -232,7 +233,7 @@ impl<'a> Widget for CanvasViewport<'a> {
         } else {
             None
         };
-        let hovered_lookup = if selection_chrome_visible {
+        let hovered_lookup = if selection_chrome_visible && self.svg_path_point_edit.is_none() {
             self.hovered.as_deref()
         } else {
             None
@@ -556,7 +557,7 @@ impl<'a> Widget for CanvasViewport<'a> {
         } else {
             None
         };
-        if selection_chrome_visible {
+        if selection_chrome_visible && self.svg_path_point_edit.is_none() {
             if let Some(page) = active_page {
                 let selection_input = super::canvas_selection_overlay::SelectionPaintInput {
                     indicators: indicators.as_ref(),
@@ -616,6 +617,7 @@ impl<'a> Widget for CanvasViewport<'a> {
             paint_hits.pen_node,
             self.pen_cursor_doc,
             self.pen_dragging_handle,
+            self.svg_path_point_edit.as_ref(),
             self.selected_set.len(),
             anchor_selected_node,
             &paint_hits.selected_transforms,
@@ -672,7 +674,8 @@ impl<'a> Widget for CanvasViewport<'a> {
             }
         }
 
-        if selection_chrome_visible && !self.fast_interaction {
+        if selection_chrome_visible && !self.fast_interaction && self.svg_path_point_edit.is_none()
+        {
             if let Some(stops) = self.gradient_stops.as_ref() {
                 stops.paint(cx, rect, viewport, &self.theme);
             } else if let Some(badge) = self.ascii_effect_badge {

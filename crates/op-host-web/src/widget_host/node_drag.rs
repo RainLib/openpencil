@@ -11,6 +11,7 @@ use op_editor_core::host_drag_transitions as core_drag;
 use op_editor_core::NodeId;
 use op_editor_ui::widgets::canvas_snapping;
 use op_editor_ui::widgets::drag_flow;
+use op_editor_ui::widgets::svg_path_point_controls as vector_edit;
 use op_editor_ui::widgets::CanvasNodeDragOverlay;
 use op_editor_ui::Rect;
 
@@ -56,6 +57,9 @@ impl WidgetHost {
                 return true;
             }
             self.exit_image_crop_edit();
+        }
+        if vector_edit::double_click(&resolved, text_edit_was_active || self.alt_held, self) {
+            return true;
         }
         if resolved.is_double && !text_edit_was_active {
             #[cfg(feature = "canvaskit")]

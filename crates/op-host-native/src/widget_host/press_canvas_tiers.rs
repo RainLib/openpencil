@@ -158,6 +158,13 @@ impl WidgetHostNative {
         let doc_point = ctx.doc_point;
         let text_edit_was_active = ctx.text_edit_was_active;
         let blurred = ctx.blurred;
+        if op_editor_ui::widgets::svg_path_point_controls::press(
+            self,
+            Point2D::new(x, y),
+            (viewport_width, viewport_height),
+        ) {
+            return true;
+        }
         if let Some(editing) = self.editor_state.editor_ui.image_crop_editing.clone() {
             if let Some(hit_path) = self
                 .layout_scene

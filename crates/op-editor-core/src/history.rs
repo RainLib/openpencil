@@ -188,6 +188,7 @@ impl EditorState {
 
     /// Materialize and restore all undoable editor state from a snapshot.
     pub(crate) fn restore(&mut self, snapshot: EditorSnapshot) {
+        self.ui.svg_path_point_edit = None;
         self.browser_selection_changed();
         self.editor_ui.prototype_link.cancel();
         self.dismiss_ascii_effect_inspector();
@@ -255,6 +256,7 @@ impl EditorState {
         if self.is_bundled_library() {
             return false;
         }
+        self.release_svg_path_control();
         crate::inner_shadow::finish_picker(self);
         self.finish_path_stroke_picker();
         let Some(previous) = self.history.past.pop_back() else {
@@ -270,6 +272,7 @@ impl EditorState {
         if self.is_bundled_library() {
             return false;
         }
+        self.release_svg_path_control();
         crate::inner_shadow::finish_picker(self);
         self.finish_path_stroke_picker();
         let Some(next) = self.history.future.pop_back() else {

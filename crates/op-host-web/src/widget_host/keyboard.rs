@@ -278,7 +278,7 @@ impl WidgetHost {
             return changed;
         }
         // Selected timeline keyframes take Delete before the canvas.
-        if self.delete_motion_keyframes() {
+        if self.delete_motion_keyframes() || self.editor_state.svg_path_point_edit().is_some() {
             return true;
         }
         if shared::delete_selection_with_history(&mut self.editor_state) {
@@ -397,6 +397,9 @@ impl WidgetHost {
         }
         if self.editor_state.ui.property_focus.is_some() {
             self.commit_property_focus_if_any();
+            return true;
+        }
+        if op_editor_ui::widgets::svg_path_point_controls::keyboard_enter(self, line_break) {
             return true;
         }
         if line_break && self.editor_state.chat.focused && !self.non_chat_input_owns_keyboard() {
@@ -546,7 +549,7 @@ impl WidgetHost {
             return false;
         }
         // Selected timeline keyframes take Delete before the canvas.
-        if self.delete_motion_keyframes() {
+        if self.delete_motion_keyframes() || self.editor_state.svg_path_point_edit().is_some() {
             return true;
         }
         if shared::delete_selection_with_history(&mut self.editor_state) {

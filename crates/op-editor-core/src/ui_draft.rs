@@ -496,6 +496,8 @@ pub struct UiDraftState {
     /// mutates the tree, pushed onto the undo stack only when the
     /// finished path has ≥ 2 anchors. Dropped on a 1-anchor cancel.
     pub pending_pen_history: Option<crate::history::EditorSnapshot>,
+    /// Vector edit for an SVG Path that stores `d` rather than Pen anchors.
+    pub(crate) svg_path_point_edit: Option<crate::svg_path_point_edit::SvgPathPointEdit>,
     /// Open right-click menu on a path anchor; `None` when closed.
     pub path_anchor_menu: Option<PathAnchorMenuState>,
     /// Active HSV colour picker overlay; `None` when closed.

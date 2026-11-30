@@ -12,6 +12,8 @@ mod arc;
 #[path = "svg_path_outline.rs"]
 mod outline;
 pub use outline::{svg_path_outline, SvgOutline};
+#[path = "svg_path_edit_geometry.rs"]
+pub(crate) mod edit_geometry;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct SvgPathBounds {
@@ -118,7 +120,10 @@ pub(crate) fn single_segment(d: &str) -> Option<[crate::Point2D; 2]> {
 }
 
 fn absolute_segments(d: &str) -> Option<Vec<Segment>> {
-    let tokens = tokenize_path(d);
+    segments_from_tokens(&tokenize_path(d))
+}
+
+fn segments_from_tokens(tokens: &[PathToken]) -> Option<Vec<Segment>> {
     if tokens.is_empty() {
         return None;
     }
@@ -409,49 +414,47 @@ fn eval_cubic(p0: f64, p1: f64, p2: f64, p3: f64, t: f64) -> f64 {
 }
 
 fn serialize_local_segments(segments: &[Segment], ox: f64, oy: f64) -> String {
+    serialize_segments(segments, ox, oy, push_num)
+}
+
+fn serialize_segments(
+    segments: &[Segment],
+    ox: f64,
+    oy: f64,
+    number: fn(&mut String, f64),
+) -> String {
     let mut out = String::new();
     for seg in segments {
         if !out.is_empty() {
             out.push(' ');
         }
         match *seg {
-            Segment::Move(x, y) => write_pair(&mut out, 'M', x - ox, y - oy),
-            Segment::Line(x, y) => write_pair(&mut out, 'L', x - ox, y - oy),
-            Segment::HLine(x) => write_one(&mut out, 'H', x - ox),
-            Segment::VLine(y) => write_one(&mut out, 'V', y - oy),
+            Segment::Move(x, y) => write_segment(&mut out, 'M', &[x - ox, y - oy], number),
+            Segment::Line(x, y) => write_segment(&mut out, 'L', &[x - ox, y - oy], number),
+            Segment::HLine(x) => write_segment(&mut out, 'H', &[x - ox], number),
+            Segment::VLine(y) => write_segment(&mut out, 'V', &[y - oy], number),
             Segment::Cubic(x1, y1, x2, y2, x, y) => {
-                out.push('C');
-                push_num(&mut out, x1 - ox);
-                push_num(&mut out, y1 - oy);
-                push_num(&mut out, x2 - ox);
-                push_num(&mut out, y2 - oy);
-                push_num(&mut out, x - ox);
-                push_num(&mut out, y - oy);
+                write_segment(
+                    &mut out,
+                    'C',
+                    &[x1 - ox, y1 - oy, x2 - ox, y2 - oy, x - ox, y - oy],
+                    number,
+                );
             }
             Segment::SmoothCubic(x2, y2, x, y) => {
-                out.push('S');
-                push_num(&mut out, x2 - ox);
-                push_num(&mut out, y2 - oy);
-                push_num(&mut out, x - ox);
-                push_num(&mut out, y - oy);
+                write_segment(&mut out, 'S', &[x2 - ox, y2 - oy, x - ox, y - oy], number);
             }
             Segment::Quad(x1, y1, x, y) => {
-                out.push('Q');
-                push_num(&mut out, x1 - ox);
-                push_num(&mut out, y1 - oy);
-                push_num(&mut out, x - ox);
-                push_num(&mut out, y - oy);
+                write_segment(&mut out, 'Q', &[x1 - ox, y1 - oy, x - ox, y - oy], number);
             }
-            Segment::SmoothQuad(x, y) => write_pair(&mut out, 'T', x - ox, y - oy),
+            Segment::SmoothQuad(x, y) => write_segment(&mut out, 'T', &[x - ox, y - oy], number),
             Segment::Arc(rx, ry, rot, large, sweep, x, y) => {
-                out.push('A');
-                push_num(&mut out, rx);
-                push_num(&mut out, ry);
-                push_num(&mut out, rot);
-                push_num(&mut out, large);
-                push_num(&mut out, sweep);
-                push_num(&mut out, x - ox);
-                push_num(&mut out, y - oy);
+                write_segment(
+                    &mut out,
+                    'A',
+                    &[rx, ry, rot, large, sweep, x - ox, y - oy],
+                    number,
+                );
             }
             Segment::Close => out.push('Z'),
         }
@@ -459,15 +462,11 @@ fn serialize_local_segments(segments: &[Segment], ox: f64, oy: f64) -> String {
     out
 }
 
-fn write_pair(out: &mut String, cmd: char, x: f64, y: f64) {
+fn write_segment(out: &mut String, cmd: char, args: &[f64], number: fn(&mut String, f64)) {
     out.push(cmd);
-    push_num(out, x);
-    push_num(out, y);
-}
-
-fn write_one(out: &mut String, cmd: char, n: f64) {
-    out.push(cmd);
-    push_num(out, n);
+    for &arg in args {
+        number(out, arg);
+    }
 }
 
 fn push_num(out: &mut String, n: f64) {
@@ -500,6 +499,7 @@ fn tokenize_path_impl(d: &str, strict: bool) -> Option<Vec<PathToken>> {
     let mut out = Vec::new();
     let mut i = 0usize;
     let mut comma = false;
+    let mut arc_arg = None;
     while i < bytes.len() {
         let c = bytes[i];
         if c.is_ascii_alphabetic() {
@@ -507,10 +507,20 @@ fn tokenize_path_impl(d: &str, strict: bool) -> Option<Vec<PathToken>> {
                 return None;
             }
             out.push(PathToken::Cmd(c));
+            arc_arg = (strict && matches!(c, b'A' | b'a')).then_some(0);
             i += 1;
         } else if starts_number(c) {
-            if let Some(n) = take_number(d, &mut i) {
+            // Arc flags are single digits, not numbers. SVG permits both
+            // flags and the following x coordinate to be adjacent.
+            let numeric = if matches!(arc_arg, Some(3 | 4)) {
+                i += 1;
+                matches!(c, b'0' | b'1').then(|| f64::from(c - b'0'))
+            } else {
+                take_number(d, &mut i)
+            };
+            if let Some(n) = numeric.filter(|n| !strict || n.is_finite()) {
                 out.push(PathToken::Num(n));
+                arc_arg = arc_arg.map(|n| (n + 1) % 7);
                 comma = false;
             } else if strict {
                 return None;

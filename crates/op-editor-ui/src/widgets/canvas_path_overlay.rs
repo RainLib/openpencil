@@ -21,6 +21,7 @@ use crate::widgets::canvas_viewport::path_handle_positions;
 use crate::widgets::PaintCx;
 use crate::{Color, Point2D, Rect};
 use jian_scene::path_geometry::cubic_point;
+use op_editor_core::svg_path_point_edit::SvgPathPointEdit;
 use op_editor_core::Viewport;
 
 /// TS `SELECTION_BLUE` (`pen-core/constants.ts:11` — `#0d99ff`).
@@ -56,10 +57,10 @@ const ANCHOR_FIRST_RADIUS: f32 = 5.0;
 const HANDLE_DOT_RADIUS: f32 = 3.0;
 const RUBBER_BAND_DASH: f32 = 4.0;
 
-/// Single entry point — gates the three overlay flavors:
+/// Single entry point for both SVG point-edit and the legacy Pen overlays:
 /// 1. Pen authoring preview while a pen session is in flight.
-/// 2. Ghost-handle edit overlay (Pen tool + single selected Path).
-/// 3. TS `drawPathEditor` (any other tool + single selected Path).
+/// 2. Dedicated vector edit for preserved SVG geometry.
+/// 3. Legacy ghost-handle (Pen) or selected Path overlay for Pen anchors.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn paint_path_overlays(
     cx: &mut PaintCx<'_>,
@@ -69,6 +70,7 @@ pub(super) fn paint_path_overlays(
     pen_node: Option<&SceneNode>,
     pen_cursor_doc: Option<Point2D>,
     pen_dragging_handle: bool,
+    svg_path_point_edit: Option<&SvgPathPointEdit>,
     selected_count: usize,
     selected_node: Option<&SceneNode>,
     selected_transforms: &[OverlayTransform],
@@ -98,12 +100,52 @@ pub(super) fn paint_path_overlays(
         return;
     }
     with_node_overlay_transform(cx, node, canvas_rect, viewport, selected_transforms, |cx| {
-        if matches!(tool, op_editor_core::Tool::Pen) {
+        if let Some(edit) =
+            svg_path_point_edit.filter(|edit| edit.node_id.as_str() == node.id.as_str())
+        {
+            paint_svg_controls(cx, node, edit, canvas_rect, viewport);
+        } else if matches!(tool, op_editor_core::Tool::Pen) {
             paint_ghost_edit_handles(cx, node, theme, canvas_rect, viewport);
         } else {
             paint_path_editor(cx, node, canvas_rect, viewport);
         }
     });
+}
+
+fn paint_svg_controls(
+    cx: &mut PaintCx<'_>,
+    node: &SceneNode,
+    edit: &SvgPathPointEdit,
+    canvas_rect: Rect,
+    viewport: &Viewport,
+) {
+    let Some(projection) = edit.projection(super::svg_path_point_controls::path_rect(node)) else {
+        return;
+    };
+    let screen = |raw| to_screen_point(projection.point(raw).as_vec2(), canvas_rect, viewport);
+    if let Some(pos) = edit.selected_anchor.and_then(|idx| edit.anchors().get(idx)) {
+        for (_, handle) in edit.selected_handles().filter(|(_, h)| h != pos) {
+            let end = screen(handle);
+            cx.backend
+                .stroke_line(screen(*pos), end, PEN_HANDLE_LINE, 1.0);
+            dot(
+                cx,
+                end,
+                HANDLE_DOT_RADIUS,
+                SELECTION_BLUE,
+                PEN_ANCHOR_FILL,
+                1.0,
+            );
+        }
+    }
+    for (index, &anchor) in edit.anchors().iter().enumerate() {
+        let fill = if edit.selected_anchor == Some(index) {
+            SELECTION_BLUE
+        } else {
+            PEN_ANCHOR_FILL
+        };
+        dot(cx, screen(anchor), ANCHOR_RADIUS, fill, SELECTION_BLUE, 1.5);
+    }
 }
 
 /// Wrap `f` in the same root→node transform chain the path painted

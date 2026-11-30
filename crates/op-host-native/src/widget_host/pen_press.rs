@@ -31,6 +31,7 @@ use op_editor_ui::widgets::host_canvas_geometry as canvas_geometry;
 use op_editor_ui::widgets::path_anchor_context_menu::{
     MenuHit, PathAnchorContextMenu, PathAnchorMenuAction,
 };
+use op_editor_ui::widgets::svg_path_point_controls::SvgPathPointHost;
 use op_editor_ui::Point2D;
 
 /// TS `dblclick` stand-in: two presses within 400 ms and 4 screen px
@@ -40,6 +41,12 @@ use op_editor_ui::Point2D;
 /// `onDblClick`, so the net anchor set is identical).
 const PEN_DOUBLE_CLICK_MS: u64 = 400;
 const PEN_DOUBLE_CLICK_PX: f32 = 4.0;
+
+impl SvgPathPointHost for WidgetHostNative {
+    fn allows_svg_path_point_edit(&mut self) -> bool {
+        self.collab_allows_pen_path_mutation()
+    }
+}
 
 impl WidgetHostNative {
     /// Pen authoring and committed-path anchor edits change `anchors`, `d`,
@@ -198,6 +205,18 @@ impl WidgetHostNative {
     /// drag is active (the move is consumed either way).
     pub(in crate::widget_host) fn apply_path_anchor_drag_move(&mut self, x: f32, y: f32) -> bool {
         use super::AnchorDragTarget;
+        if self.editor_state.svg_path_control_drag_active() {
+            if self.collab_allows_pen_path_mutation() {
+                let doc = canvas_geometry::canvas_doc_point_unclamped(&self.editor_state, x, y);
+                if self.editor_state.move_svg_path_control(doc.as_dvec2()) {
+                    self.mark_dirty();
+                }
+            } else {
+                self.editor_state.finish_svg_path_point_edit();
+                self.mark_dirty();
+            }
+            return true;
+        }
         if self.path_anchor_drag.is_none() {
             return false;
         }

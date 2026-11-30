@@ -320,6 +320,9 @@ impl WidgetHostNative {
             }
             return true;
         }
+        if op_editor_ui::widgets::svg_path_point_controls::keyboard_enter(self, line_break) {
+            return true;
+        }
         if self.editor_state.chat.available_models.is_empty() {
             return false;
         }

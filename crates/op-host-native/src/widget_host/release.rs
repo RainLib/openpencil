@@ -57,6 +57,9 @@ impl WidgetHostNative {
             let pressed_released = self.release_pressed_feedback();
             return consumed || pressed_released;
         }
+        if self.editor_state.release_svg_path_control() {
+            return true;
+        }
         let pressed_released = self.release_pressed_feedback();
         if self.release_works_reader(viewport_w, viewport_h) {
             return true;
@@ -382,6 +385,9 @@ impl WidgetHostNative {
             return true;
         }
         // Commit path / arc history when the drag actually moved.
+        if self.editor_state.release_svg_path_control() {
+            return true;
+        }
         if let Some(drag) = self.path_anchor_drag.take() {
             if drag.moved {
                 self.editor_state.history_push_past(drag.pre_drag_snapshot);

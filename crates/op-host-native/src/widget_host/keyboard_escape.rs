@@ -441,6 +441,11 @@ impl WidgetHostNative {
             self.mark_dirty();
             return true;
         }
+        if self.editor_state.finish_svg_path_point_edit() {
+            self.last_hover_probe = None;
+            self.mark_dirty();
+            return true;
+        }
         if self.editor_state.tool == op_editor_core::Tool::Scale {
             self.apply_set_tool(op_editor_core::Tool::Select);
             return true;

@@ -148,6 +148,7 @@ impl WidgetHostNative {
         cancelled |= self.marquee_drag.take().is_some();
         cancelled |= self.layer_drag.take().is_some();
         cancelled |= self.path_anchor_drag.take().is_some();
+        cancelled |= self.editor_state.release_svg_path_control();
         cancelled |= self.arc_handle_drag.take().is_some();
 
         if !self.option_drag_source_ids.is_empty() {

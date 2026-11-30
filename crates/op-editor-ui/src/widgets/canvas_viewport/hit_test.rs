@@ -312,6 +312,7 @@ pub(in crate::widgets) fn selection_handle_geometry(
 pub(in crate::widgets) fn selection_transform_enabled(state: &EditorState) -> bool {
     !state.is_bundled_library()
         && state.editor_ui.image_crop_editing.is_none()
+        && state.svg_path_point_edit().is_none()
         && (state.selection_count() != 1
             || (state.selection.anchor.is_real() && state.is_editable(&state.selection.anchor)))
 }

@@ -289,6 +289,7 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                 }
                 if matches!(action, MousePressAction::MiddlePan)
                     && (b.host.gradient_endpoint_drag_captured()
+                        || b.host.editor_state().svg_path_control_drag_active()
                         || op_editor_core::inner_shadow::shader_control_dragging(
                             b.host.editor_state(),
                         ))
@@ -334,9 +335,10 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                 };
                 let canvas_control_pressed = b.host.prototype_link_captured()
                     || (matches!(action, MousePressAction::PrimaryPress)
-                        && op_editor_core::inner_shadow::shader_control_dragging(
-                            b.host.editor_state(),
-                        ));
+                        && (b.host.editor_state().svg_path_control_drag_active()
+                            || op_editor_core::inner_shadow::shader_control_dragging(
+                                b.host.editor_state(),
+                            )));
                 if canvas_control_pressed {
                     if let Some(id) = node_drag_pointer.pointer_id() {
                         let _ = b.canvas.set_pointer_capture(id);
@@ -443,6 +445,7 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                     if b.host.update_canvas_gradient_drag(sx, sy).is_none()
                         && !b.host.update_move_selection(sx, sy)
                         && !b.host.update_scale_gesture(sx, sy)
+                        && !b.host.update_svg_path_control_drag(sx, sy)
                     {
                         b.host.update_rotation_drag(sx, sy);
                     }
@@ -451,6 +454,7 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
             } else if b.host.is_preview_active()
                 || white_drag
                 || link
+                || b.host.editor_state().svg_path_control_drag_active()
                 || b.host.component_placement_captured()
                 || op_editor_core::inner_shadow::shader_control_dragging(b.host.editor_state())
             {

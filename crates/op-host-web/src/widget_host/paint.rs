@@ -400,6 +400,11 @@ impl WidgetHost {
             toolbar.paint(&mut cx, toolbar_rect);
         }
 
+        op_editor_ui::widgets::svg_path_point_controls::paint_done(
+            backend,
+            &self.editor_state,
+            (viewport_width, viewport_height),
+        );
         let status_rect = self.status_bar_rect(viewport_width, viewport_height);
         StatusBar::paint_editor_layer(&self.editor_state, backend, status_rect, true);
         if let Some(chat_rect) = self.ai_chat_rect(viewport_width, viewport_height) {

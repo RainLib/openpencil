@@ -4,9 +4,7 @@
 //!
 //! What each rung *does* is single-sourced in
 //! `op_editor_core::host_escape_transitions`; the ORDER is host-side
-//! because the browser bundle has no preview mode, pen tool, or Git
-//! sub-forms to step through. The two documented behavioural
-//! divergences from the native ladder are commented inline below.
+//! because some native draft surfaces have no browser counterpart.
 
 use super::WidgetHost;
 use op_editor_core::host_escape_transitions as escape;
@@ -260,6 +258,10 @@ impl WidgetHost {
             return true;
         }
         if escape::escape_chat_focus(&mut self.editor_state, self.now_ms) {
+            self.mark_dirty();
+            return true;
+        }
+        if self.editor_state.finish_svg_path_point_edit() {
             self.mark_dirty();
             return true;
         }

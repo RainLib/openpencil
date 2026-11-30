@@ -705,6 +705,7 @@ pub fn set_active_tool(state: &mut EditorState, tool: Tool) {
     if !state.allows_canvas_tool(tool) {
         return;
     }
+    state.finish_svg_path_point_edit();
     if state.tool != tool {
         state.editor_ui.inspector_alignment_focus = None;
     }

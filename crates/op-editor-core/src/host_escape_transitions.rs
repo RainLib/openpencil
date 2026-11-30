@@ -414,6 +414,7 @@ impl EditorUiState {
 /// Clear transient overlays stored on both halves of [`EditorState`].
 /// Hosts commit document drafts before calling this helper.
 pub fn close_preview_owned_overlays(state: &mut EditorState, now_ms: u64) {
+    state.finish_svg_path_point_edit();
     state.color_picker_blur_hex();
     state.color_picker_blur_rgb();
     let _ = state.close_color_picker();

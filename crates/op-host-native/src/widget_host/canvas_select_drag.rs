@@ -16,6 +16,7 @@ use super::{NodeDragState, WidgetHostNative};
 use op_editor_core::host_drag_transitions as core_drag;
 use op_editor_core::NodeId;
 use op_editor_ui::widgets::drag_flow;
+use op_editor_ui::widgets::svg_path_point_controls as vector_edit;
 use op_editor_ui::widgets::CanvasNodeDragOverlay;
 
 #[cfg(test)]
@@ -82,6 +83,9 @@ impl WidgetHostNative {
             // A press on another node exits the dedicated crop editor, then
             // continues through ordinary selection/drag routing.
             self.exit_image_crop_edit();
+        }
+        if vector_edit::double_click(&resolved, text_edit_was_active || self.alt_held, self) {
+            return true;
         }
         if resolved.is_double && !text_edit_was_active {
             if !self.alt_held

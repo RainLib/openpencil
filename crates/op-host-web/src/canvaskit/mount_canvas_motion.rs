@@ -131,6 +131,7 @@ pub(super) fn install(
             | b.host.cancel_component_placement()
             | b.host.cancel_scale_gesture()
             | b.host.finish_rotation_drag()
+            | b.host.finish_svg_path_control_drag()
             | effects::cancel_shader_gesture(&mut b.host);
         if raw
             .dyn_ref::<Event>()

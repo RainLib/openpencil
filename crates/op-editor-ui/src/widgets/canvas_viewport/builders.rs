@@ -127,6 +127,10 @@ impl<'a> CanvasViewport<'a> {
             agent_swarm: state.editor_ui.agent_swarm_enabled,
             pen_cursor_doc: state.ui.pen_cursor_doc.map(|p| Point2D::new(p.x, p.y)),
             pen_dragging_handle: state.ui.pen_dragging_handle,
+            svg_path_point_edit: state
+                .svg_path_point_edit()
+                .filter(|_| !reading)
+                .map(|edit| edit.for_paint()),
             active_guides: state.editor_ui.active_guides.clone(),
             drop_indicator: state.editor_ui.canvas_drop_indicator.clone(),
             node_drag_active: false,
@@ -221,6 +225,7 @@ impl<'a> CanvasViewport<'a> {
             agent_swarm: false,
             pen_cursor_doc: None,
             pen_dragging_handle: false,
+            svg_path_point_edit: None,
             active_guides: Vec::new(),
             drop_indicator: None,
             node_drag_active: false,

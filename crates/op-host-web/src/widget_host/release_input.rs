@@ -94,6 +94,9 @@ impl WidgetHost {
         if self.release_node_drag() {
             return true;
         }
+        if self.finish_svg_path_control_drag() {
+            return true;
+        }
         if let Some(drag) = self.path_anchor_drag.take() {
             if drag.moved {
                 self.editor_state.history_push_past(drag.pre_drag_snapshot);
@@ -189,6 +192,9 @@ impl WidgetHost {
             // Can't compute the doc-space marquee rect without a
             // viewport; drop without committing. The viewport-
             // aware variant is the one runners should call.
+            return true;
+        }
+        if self.finish_svg_path_control_drag() {
             return true;
         }
         if let Some(drag) = self.path_anchor_drag.take() {

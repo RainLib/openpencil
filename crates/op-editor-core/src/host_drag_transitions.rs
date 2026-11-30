@@ -20,7 +20,7 @@ pub struct CanvasPressResolve {
     /// Depth-resolved targets for the current entered-container scope.
     pub targets: CanvasDepthTargets,
     /// Node the press actually selects — normally `targets.primary`,
-    /// but the deepest node when it is already the crop selection.
+    /// but the deepest node when it is already the crop or SVG Path selection.
     pub primary: NodeId,
     /// Second press inside the double-click window over the same
     /// deepest geometry.
@@ -29,6 +29,9 @@ pub struct CanvasPressResolve {
     /// this press must preserve it (a second press then activates crop
     /// editing) instead of drilling one level.
     pub selected_crop_is_deepest: bool,
+    /// A directly selected SVG Path stays selected on the first press even
+    /// when its enclosing frame would otherwise own the current depth.
+    pub selected_svg_path_is_deepest: bool,
 }
 
 /// Resolve a canvas press over `hit_path` and refresh the double-click
@@ -68,7 +71,9 @@ pub fn resolve_canvas_press(
     let selected_crop_is_deepest = deepest == state.selection.anchor
         && state.selection_count() == 1
         && state.can_edit_selected_image_crop();
-    let primary = if direct || selected_crop_is_deepest {
+    let selected_svg_path_is_deepest =
+        deepest == state.selection.anchor && state.has_selected_d_path();
+    let primary = if direct || selected_crop_is_deepest || selected_svg_path_is_deepest {
         deepest
     } else {
         targets.primary.clone()
@@ -78,6 +83,7 @@ pub fn resolve_canvas_press(
         primary,
         is_double,
         selected_crop_is_deepest,
+        selected_svg_path_is_deepest,
     })
 }
 

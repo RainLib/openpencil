@@ -103,6 +103,13 @@ impl WidgetHost {
         let text_edit_was_active = ctx.text_edit_was_active;
         let text_edit_committed = ctx.text_edit_committed;
         let property_focus_committed = ctx.property_focus_committed;
+        if op_editor_ui::widgets::svg_path_point_controls::press(
+            self,
+            Point2D::new(x, y),
+            (viewport_width, viewport_height),
+        ) {
+            return true;
+        }
         if let Some(editing) = self.editor_state.editor_ui.image_crop_editing.clone() {
             let doc_point = canvas_geometry::canvas_doc_point_unclamped(&self.editor_state, x, y);
             if let Some(hit_path) = self
