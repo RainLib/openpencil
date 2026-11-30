@@ -1,0 +1,306 @@
+{
+  "version": 1,
+  "title": "Weekend Field Notes",
+  "background": "rgb(234, 242, 241)",
+  "viewport": {
+    "width": 640,
+    "height": 400
+  },
+  "root": {
+    "kind": "element",
+    "tag": "body",
+    "rect": {
+      "x": 0,
+      "y": 0,
+      "w": 640,
+      "h": 400
+    },
+    "styles": {
+      "background-color": "rgb(234, 242, 241)"
+    },
+    "children": [
+      {
+        "kind": "element",
+        "tag": "main",
+        "rect": {
+          "x": 32,
+          "y": 32,
+          "w": 576,
+          "h": 245
+        },
+        "styles": {
+          "display": "flex"
+        },
+        "children": [
+          {
+            "kind": "element",
+            "tag": "header",
+            "rect": {
+              "x": 32,
+              "y": 32,
+              "w": 576,
+              "h": 76
+            },
+            "styles": {
+              "background-image": "linear-gradient(90deg, rgb(23, 66, 82), rgb(38, 100, 110))",
+              "border-top-left-radius": "16px",
+              "border-top-right-radius": "16px",
+              "border-bottom-right-radius": "16px",
+              "border-bottom-left-radius": "16px"
+            },
+            "children": [
+              {
+                "kind": "element",
+                "tag": "h1",
+                "rect": {
+                  "x": 56,
+                  "y": 52,
+                  "w": 528,
+                  "h": 36
+                },
+                "styles": {},
+                "children": [
+                  {
+                    "kind": "text",
+                    "rect": {
+                      "x": 56,
+                      "y": 54,
+                      "w": 281.11,
+                      "h": 31
+                    },
+                    "text": "Weekend Field Notes",
+                    "lines": 1,
+                    "styles": {
+                      "color": "rgb(255, 255, 255)",
+                      "font-family": "Arial, sans-serif",
+                      "font-size": "28px",
+                      "font-weight": "700",
+                      "font-style": "normal",
+                      "line-height": "36px",
+                      "letter-spacing": "normal",
+                      "text-align": "start"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "element",
+            "tag": "article",
+            "rect": {
+              "x": 32,
+              "y": 128,
+              "w": 576,
+              "h": 149
+            },
+            "styles": {
+              "background-color": "rgb(255, 255, 255)",
+              "border-top-left-radius": "20px",
+              "border-top-right-radius": "20px",
+              "border-bottom-right-radius": "20px",
+              "border-bottom-left-radius": "20px",
+              "box-shadow": "rgba(22, 46, 56, 0.14) 0px 4px 16px 0px",
+              "border": "2px solid rgb(196, 217, 215)",
+              "display": "flex",
+              "border-top-width": "2px",
+              "border-top-style": "solid",
+              "border-top-color": "rgb(196, 217, 215)",
+              "border-right-width": "2px",
+              "border-right-style": "solid",
+              "border-right-color": "rgb(196, 217, 215)",
+              "border-bottom-width": "2px",
+              "border-bottom-style": "solid",
+              "border-bottom-color": "rgb(196, 217, 215)",
+              "border-left-width": "2px",
+              "border-left-style": "solid",
+              "border-left-color": "rgb(196, 217, 215)"
+            },
+            "children": [
+              {
+                "kind": "image",
+                "tag": "img",
+                "rect": {
+                  "x": 58,
+                  "y": 154.5,
+                  "w": 112,
+                  "h": 96
+                },
+                "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAAXNSR0IArs4c6QAAAERlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAABKADAAQAAAABAAAABAAAAADFbP4CAAAAOElEQVQIHWOUyGv5zwAE7r5GIIqBCUSoSyqAKAb2h38YGN8sDQSr2HDUFiwIVvH1jhKYc/kHLwMAqHINeLqIJlQAAAAASUVORK5CYII=",
+                "styles": {
+                  "border-top-left-radius": "12px",
+                  "border-top-right-radius": "12px",
+                  "border-bottom-right-radius": "12px",
+                  "border-bottom-left-radius": "12px",
+                  "opacity": "0.64",
+                  "object-fit": "cover"
+                }
+              },
+              {
+                "kind": "element",
+                "tag": "section",
+                "rect": {
+                  "x": 194,
+                  "y": 154,
+                  "w": 203.75,
+                  "h": 97
+                },
+                "styles": {
+                  "display": "flex"
+                },
+                "children": [
+                  {
+                    "kind": "element",
+                    "tag": "h2",
+                    "rect": {
+                      "x": 194,
+                      "y": 154,
+                      "w": 118.59,
+                      "h": 28
+                    },
+                    "styles": {},
+                    "children": [
+                      {
+                        "kind": "text",
+                        "rect": {
+                          "x": 194,
+                          "y": 155,
+                          "w": 118.58,
+                          "h": 25
+                        },
+                        "text": "Harbor trail",
+                        "lines": 1,
+                        "styles": {
+                          "color": "rgb(22, 46, 56)",
+                          "font-family": "Arial, sans-serif",
+                          "font-size": "22px",
+                          "font-weight": "700",
+                          "font-style": "normal",
+                          "line-height": "28px",
+                          "letter-spacing": "normal",
+                          "text-align": "start"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "kind": "element",
+                    "tag": "p",
+                    "rect": {
+                      "x": 194,
+                      "y": 192,
+                      "w": 203.75,
+                      "h": 22
+                    },
+                    "styles": {},
+                    "children": [
+                      {
+                        "kind": "text",
+                        "rect": {
+                          "x": 194,
+                          "y": 194,
+                          "w": 203.74,
+                          "h": 17
+                        },
+                        "text": "Water, reeds, and a quiet loop.",
+                        "lines": 1,
+                        "styles": {
+                          "color": "rgb(66, 91, 99)",
+                          "font-family": "Arial, sans-serif",
+                          "font-size": "15px",
+                          "font-weight": "400",
+                          "font-style": "normal",
+                          "line-height": "22px",
+                          "letter-spacing": "normal",
+                          "text-align": "start"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "kind": "element",
+                    "tag": "div",
+                    "rect": {
+                      "x": 194,
+                      "y": 224,
+                      "w": 130.39,
+                      "h": 27
+                    },
+                    "styles": {
+                      "display": "flex"
+                    },
+                    "children": [
+                      {
+                        "kind": "image",
+                        "tag": "svg",
+                        "rect": {
+                          "x": 194,
+                          "y": 228.5,
+                          "w": 18,
+                          "h": 18
+                        },
+                        "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+                        "styles": {
+                          "overflow": "hidden"
+                        },
+                        "d": "M9 1 12 6 17 9 12 12 9 17 6 12 1 9 6 6Z",
+                        "fill": "rgb(40, 113, 101)",
+                        "vectorRect": {
+                          "x": 195,
+                          "y": 229.5,
+                          "w": 16,
+                          "h": 16
+                        },
+                        "tainted": true
+                      },
+                      {
+                        "kind": "element",
+                        "tag": "div",
+                        "rect": {
+                          "x": 222,
+                          "y": 224,
+                          "w": 102.39,
+                          "h": 27
+                        },
+                        "styles": {
+                          "background-color": "rgb(226, 239, 234)",
+                          "border-top-left-radius": "8px",
+                          "border-top-right-radius": "8px",
+                          "border-bottom-right-radius": "8px",
+                          "border-bottom-left-radius": "8px"
+                        },
+                        "children": [
+                          {
+                            "kind": "text",
+                            "rect": {
+                              "x": 232,
+                              "y": 230,
+                              "w": 82.39,
+                              "h": 15
+                            },
+                            "text": "3.4 km · Easy",
+                            "lines": 1,
+                            "styles": {
+                              "color": "rgb(23, 66, 82)",
+                              "font-family": "Arial, sans-serif",
+                              "font-size": "13px",
+                              "font-weight": "700",
+                              "font-style": "normal",
+                              "line-height": "normal",
+                              "letter-spacing": "normal",
+                              "text-align": "start"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

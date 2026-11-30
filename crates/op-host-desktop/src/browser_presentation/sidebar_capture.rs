@@ -5,11 +5,19 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 
 use base64::Engine as _;
 use jian_ops_schema::node::PenNode;
-use op_editor_core::{CollabConnectionPhase, EditorState, NodeId, PenNodeExt, Point2D};
+use op_editor_core::{
+    own_bounds, CollabConnectionPhase, DocRect, EditorState, LeftPanelTab, NodeId, PenNodeExt,
+    Point2D, Viewport,
+};
+use op_editor_ui::{
+    layout_scene::{LayoutScene, SceneNode},
+    widgets::{editor_workspace, host_canvas_geometry, missing_fonts_notice, TOOLBAR_WIDTH},
+    Rect,
+};
 
 use super::{
     macos::{CaptureData, CaptureError},
-    CaptureKind, DesktopApp,
+    BrowserAction, CaptureKind, DesktopApp, Mode,
 };
 use crate::{DesktopEvent, PaintedPageIdentity};
 
@@ -17,12 +25,25 @@ pub(super) struct CaptureJob {
     id: u64,
     epoch: u64,
     page: PaintedPageIdentity,
-    receive: Receiver<Result<Converted, CaptureError>>,
+    phase: CapturePhase,
 }
 
-struct Converted {
-    nodes: Vec<PenNode>,
-    status: &'static str,
+type CaptureResult<T> = Result<T, CaptureError>;
+
+enum CapturePhase {
+    Snapshot(Receiver<CaptureResult<CaptureData>>),
+    Conversion(Receiver<CaptureResult<Converted>>),
+}
+
+impl CaptureJob {
+    fn matches(&self, id: u64, is_current: impl FnOnce(u64) -> bool) -> bool {
+        self.id == id && is_current(self.epoch)
+    }
+}
+
+enum Converted {
+    Editable { frame: PenNode, incomplete: bool },
+    Screenshot(PenNode),
 }
 
 impl DesktopApp {
@@ -35,82 +56,112 @@ impl DesktopApp {
         ) else {
             return;
         };
+        if self
+            .browser_presentation
+            .sidebar
+            .capture
+            .as_ref()
+            .is_some_and(|job| job.matches(id, |epoch| browser.native.capture_current(epoch)))
+        {
+            return;
+        }
         if !writable {
             browser
                 .native
                 .status("Open a writable local design to add a capture.");
             return;
         }
-        if self
-            .browser_presentation
-            .sidebar
-            .capture
-            .as_ref()
-            .is_some_and(|job| {
-                job.id == id && job.page == page && browser.native.capture_current(job.epoch)
-            })
-        {
-            return;
-        }
         let proxy = proxy.clone();
         let (send, receive) = mpsc::channel();
         let epoch = browser.native.capture(kind, move |result| {
-            let work_send = send.clone();
-            let work_proxy = proxy.clone();
-            let work = std::thread::Builder::new()
-                .name("op-browser-capture".into())
-                .spawn(move || {
-                    let converted = result.and_then(convert_capture);
-                    let _ = work_send.send(converted);
-                    let _ = work_proxy.send_event(DesktopEvent::BrowserCaptureReady);
-                });
-            if work.is_err() {
-                let _ = send.send(Err(CaptureError::NoLayers));
+            if send.send(result).is_ok() {
                 let _ = proxy.send_event(DesktopEvent::BrowserCaptureReady);
             }
         });
         if let Some(epoch) = epoch {
+            browser.native.status(if kind == CaptureKind::Editable {
+                "Capturing page structure…"
+            } else {
+                "Capturing screenshot…"
+            });
+            browser.native.set_capture_busy(true);
             self.browser_presentation.sidebar.capture = Some(CaptureJob {
                 id,
                 epoch,
                 page,
-                receive,
+                phase: CapturePhase::Snapshot(receive),
             });
         }
     }
 
     pub(crate) fn finish_browser_capture(&mut self) {
-        let Some(job) = self.browser_presentation.sidebar.capture.take() else {
+        let Some(mut job) = self.browser_presentation.sidebar.capture.take() else {
             return;
         };
         let Some((id, browser)) = self.browser_presentation.sidebar.session.as_ref() else {
             return;
         };
-        if *id != job.id || !browser.native.capture_current(job.epoch) {
+        // The native page resets its busy state on navigation or unmount.
+        // An old job must never clear a newer page's status.
+        if !job.matches(*id, |epoch| browser.native.capture_current(epoch)) {
             return;
         }
         if job.page != self.active_page_paint_identity() || !writable(self.host.editor_state()) {
+            browser.native.set_capture_busy(false);
             browser
                 .native
                 .status("Capture not added because the active design changed.");
             return;
         }
-        let result = match job.receive.try_recv() {
-            Ok(result) => result,
-            Err(TryRecvError::Disconnected) => Err(CaptureError::NoLayers),
-            Err(TryRecvError::Empty) => {
-                self.browser_presentation.sidebar.capture = Some(job);
-                return;
-            }
+        let result = match &job.phase {
+            CapturePhase::Snapshot(receive) => match poll(receive, CaptureError::WebKit) {
+                Some(Ok(data)) => {
+                    if matches!(&data, CaptureData::Editable(_)) {
+                        browser.native.status("Converting editable layers…");
+                    }
+                    // Publish the native phase on the main thread before the
+                    // background conversion can report completion.
+                    match self.start_capture_conversion(data) {
+                        Ok(phase) => {
+                            job.phase = phase;
+                            self.browser_presentation.sidebar.capture = Some(job);
+                            return;
+                        }
+                        Err(error) => Some(Err(error)),
+                    }
+                }
+                Some(Err(error)) => Some(Err(error)),
+                None => None,
+            },
+            CapturePhase::Conversion(receive) => poll(receive, CaptureError::NoLayers),
+        };
+        let Some(result) = result else {
+            self.browser_presentation.sidebar.capture = Some(job);
+            return;
         };
         let status = match result {
-            Ok(mut converted) => {
-                let center = self.browser_capture_center();
-                let inserted = insert(self.host.editor_state_mut(), &mut converted, center);
-                if inserted {
+            Ok(Converted::Editable { frame, incomplete }) => {
+                let (state, scene) = self.host.editor_state_mut_and_layout_scene();
+                if let Some(bounds) = insert_editable(state, scene, frame) {
+                    self.reveal_browser_import(job.id, bounds);
                     self.host.mark_editor_state_dirty();
                     self.request_redraw(true);
-                    converted.status.to_owned()
+                    if incomplete {
+                        "Editable layers added. Some web content could not be reproduced.".into()
+                    } else {
+                        "Editable layers added to the canvas.".into()
+                    }
+                } else {
+                    CaptureError::NoLayers.to_string()
+                }
+            }
+            Ok(Converted::Screenshot(node)) => {
+                let center = self.browser_capture_center();
+                let at = (center.0 - 80.0, center.1 - 80.0);
+                if insert(self.host.editor_state_mut(), node, at).is_some() {
+                    self.host.mark_editor_state_dirty();
+                    self.request_redraw(true);
+                    "Screenshot added to the canvas.".into()
                 } else {
                     CaptureError::NoLayers.to_string()
                 }
@@ -118,8 +169,41 @@ impl DesktopApp {
             Err(error) => error.to_string(),
         };
         if let Some((_, browser)) = self.browser_presentation.sidebar.session.as_ref() {
+            browser.native.set_capture_busy(false);
             browser.native.status(&status);
         }
+    }
+
+    fn start_capture_conversion(&self, data: CaptureData) -> CaptureResult<CapturePhase> {
+        let proxy = self.mcp_wake_proxy.clone().ok_or(CaptureError::NoLayers)?;
+        let (send, receive) = mpsc::channel();
+        std::thread::Builder::new()
+            .name("op-browser-capture".into())
+            .spawn(move || {
+                if send.send(convert_capture(data)).is_ok() {
+                    let _ = proxy.send_event(DesktopEvent::BrowserCaptureReady);
+                }
+            })
+            .map_err(|_| CaptureError::NoLayers)?;
+        Ok(CapturePhase::Conversion(receive))
+    }
+
+    fn reveal_browser_import(&mut self, id: u64, bounds: DocRect) {
+        if self
+            .browser_sidebar_partition()
+            .is_some_and(|split| split.expanded)
+        {
+            // Use the same transition as the Browser control. Keep the live
+            // page docked, but stop covering the editor before framing it.
+            self.browser_ui_event(id, Mode::Sidebar, BrowserAction::ToggleExpanded);
+        }
+        self.update_browser_viewport();
+        reveal_frame(
+            self.host.editor_state_mut(),
+            bounds,
+            self.viewport_width,
+            self.viewport_height,
+        );
     }
 
     fn browser_capture_center(&self) -> (f64, f64) {
@@ -138,6 +222,17 @@ impl DesktopApp {
     }
 }
 
+fn poll<T>(
+    receive: &Receiver<CaptureResult<T>>,
+    canceled: CaptureError,
+) -> Option<CaptureResult<T>> {
+    match receive.try_recv() {
+        Ok(result) => Some(result),
+        Err(TryRecvError::Disconnected) => Some(Err(canceled)),
+        Err(TryRecvError::Empty) => None,
+    }
+}
+
 fn writable(state: &EditorState) -> bool {
     !state.read_only_canvas()
         && state.editor_ui.professional_canvas_visible()
@@ -148,17 +243,12 @@ fn convert_capture(data: CaptureData) -> Result<Converted, CaptureError> {
     match data {
         CaptureData::Editable(json) => {
             let imported = op_html::import_snapshot(&json, &op_html::HtmlImportOptions::default());
-            if imported.nodes.is_empty() {
+            let Some(frame @ PenNode::Frame(_)) = imported.nodes.into_iter().next() else {
                 return Err(CaptureError::NoLayers);
-            }
-            let status = if imported.warnings.is_empty() {
-                "Editable layers added to the canvas."
-            } else {
-                "Editable layers added. Some web content could not be reproduced."
             };
-            Ok(Converted {
-                nodes: imported.nodes,
-                status,
+            Ok(Converted::Editable {
+                frame,
+                incomplete: !imported.warnings.is_empty(),
             })
         }
         CaptureData::Png {
@@ -180,53 +270,146 @@ fn convert_capture(data: CaptureData) -> Result<Converted, CaptureError> {
                 "src": src
             }))
             .map_err(|_| CaptureError::NoLayers)?;
-            Ok(Converted {
-                nodes: vec![node],
-                status: "Screenshot added to the canvas.",
-            })
+            Ok(Converted::Screenshot(node))
         }
     }
 }
 
-fn insert(state: &mut EditorState, converted: &mut Converted, (x, y): (f64, f64)) -> bool {
+fn insert(state: &mut EditorState, mut node: PenNode, (x, y): (f64, f64)) -> Option<NodeId> {
     let before = state.snapshot_for_history();
-    for node in &mut converted.nodes {
-        let base = node.base_mut();
-        // Anchor the upper corner near the unobscured viewport, including
-        // long full-page imports whose geometric center may be far off-screen.
-        base.x = Some(base.x.unwrap_or_default() + x - 80.0);
-        base.y = Some(base.y.unwrap_or_default() + y - 80.0);
-    }
-    if state
-        .insert_subtree_preserving_roots(std::mem::take(&mut converted.nodes), &NodeId::NONE)
-        .is_none()
-    {
-        return false;
-    }
+    node.base_mut().x = Some(x);
+    node.base_mut().y = Some(y);
+    let id = state
+        .insert_subtree_preserving_roots(vec![node], &NodeId::NONE)?
+        .pop()?;
     state.history_push_past(before);
-    true
+    Some(NodeId::new(id))
+}
+
+const BOARD_GAP: f64 = 96.0;
+
+fn as_doc_rect(rect: Rect) -> DocRect {
+    DocRect {
+        x: f64::from(rect.origin.x),
+        y: f64::from(rect.origin.y),
+        w: f64::from(rect.size.x),
+        h: f64::from(rect.size.y),
+    }
+}
+
+fn occupied_bounds(node: &SceneNode) -> DocRect {
+    // Keep even a transparent board's authored footprint. Painted bounds also
+    // include rotated art and descendants that overflow their parent frame.
+    let footprint = as_doc_rect(node.aggregate_bounds());
+    op_editor_core::geometry::union_of(
+        std::iter::once(footprint)
+            .chain(op_host_services::export::node_bounds(node).map(as_doc_rect)),
+    )
+}
+
+fn capture_origin(scene: &LayoutScene, anchor: &NodeId, incoming: DocRect) -> (f64, f64) {
+    let Some(page) = scene.active_page() else {
+        return (0.0, 0.0);
+    };
+    let mut occupied: Vec<_> = page
+        .children
+        .iter()
+        .map(|node| (node, occupied_bounds(node)))
+        .filter(|(_, bounds)| !bounds.is_empty())
+        .collect();
+    let Some((_, anchor)) = occupied
+        .iter()
+        .find(|(node, _)| node.find(anchor.as_str()).is_some())
+        .or_else(|| occupied.first())
+    else {
+        return (0.0, 0.0);
+    };
+    let y = anchor.y;
+    let mut x = anchor.x + anchor.w + BOARD_GAP;
+    occupied.sort_unstable_by(|(_, a), (_, b)| a.x.total_cmp(&b.x));
+    for (_, other) in occupied {
+        // Prefer the nearest gap beside the active board, not the far end of
+        // the page. Check the full incoming height, not just its visible fold.
+        if y + incoming.h + BOARD_GAP <= other.y || other.y + other.h + BOARD_GAP <= y {
+            continue;
+        }
+        if x + incoming.w + BOARD_GAP <= other.x {
+            break;
+        }
+        x = x.max(other.x + other.w + BOARD_GAP);
+    }
+    (x, y)
+}
+
+fn insert_editable(
+    state: &mut EditorState,
+    scene: &LayoutScene,
+    frame: PenNode,
+) -> Option<DocRect> {
+    let at = capture_origin(scene, &state.selection.anchor, own_bounds(&frame));
+    let id = insert(state, frame, at)?;
+    // New imports go at the top of Layers. Merely scrolling to the last
+    // root would put its row at the bottom with all its children offscreen.
+    state.active_children_mut().rotate_right(1);
+    let mut collapsed = std::mem::take(&mut state.editor_ui.collapsed_layers);
+    if !collapsed.is_empty() {
+        // The document allocator can reuse an id left behind by a deletion.
+        // Open the imported subtree without altering other layer disclosures.
+        let mut pending = vec![&state.active_children()[0]];
+        while let Some(node) = pending.pop() {
+            collapsed.remove(&NodeId::new(node.id_str()));
+            if let Some(children) = node.children() {
+                pending.extend(children);
+            }
+        }
+    }
+    state.editor_ui.collapsed_layers = collapsed;
+    state.editor_ui.sidebar_open = true;
+    let now = state.editor_ui.editor_chrome_motion.sampled_at();
+    op_editor_ui::widgets::slides_panel_flow::select_tab_at(state, LeftPanelTab::Layers, now);
+    state.editor_ui.layer_layers_scroll = Default::default();
+    state.set_single_selection(id);
+    Some(own_bounds(&state.active_children()[0]))
+}
+
+fn reveal_frame(state: &mut EditorState, bounds: DocRect, width: f32, height: f32) {
+    let mut canvas = missing_fonts_notice::fit_canvas_rect(state, width, height);
+    if state.editor_ui.sidebar_open && editor_workspace::sidebar_fraction(state) < 1.0 {
+        // Reserve the final rail edge even while it's sliding in. The camera
+        // must still show the board when the disclosure animation settles.
+        let rail = editor_workspace::EditorWorkspaceLayout::new(state, width, height).sidebar;
+        let inset = (rail.size.x + editor_workspace::INSET - canvas.origin.x).max(0.0);
+        canvas.origin.x += inset;
+        canvas.size.x -= inset;
+    }
+    if host_canvas_geometry::toolbar_fits(canvas.size.x) {
+        let gutter = host_canvas_geometry::TOOLBAR_INSET_X + TOOLBAR_WIDTH;
+        canvas.origin.x += gutter;
+        canvas.size.x -= gutter;
+    }
+    if canvas.size.x <= 0.0 || canvas.size.y <= 0.0 {
+        return;
+    }
+    let padding = 32.0_f32.min(canvas.size.min_element() / 6.0);
+    let board_size = Point2D::new(bounds.w as f32, bounds.h as f32);
+    // Fit to width at most 1:1. Fit-all on a long page makes the first
+    // viewport of editable content unreadable, so keep its top on screen.
+    let zoom = state
+        .canvas_zoom_range()
+        .clamp(((canvas.size.x - 2.0 * padding) / board_size.x.max(1.0)).min(1.0));
+    let inset = ((canvas.size - board_size * zoom) / 2.0).max(Point2D::splat(padding));
+    let (cx, cy) = host_canvas_geometry::canvas_origin(state);
+    let pan = canvas.origin + inset
+        - Point2D::new(cx, cy)
+        - Point2D::new(bounds.x as f32, bounds.y as f32) * zoom;
+    state.editor_ui.slide_camera = None;
+    state.viewport = Viewport {
+        pan_x: pan.x,
+        pan_y: pan.y,
+        zoom,
+    };
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn importer_adds_editable_layers_without_disturbing_design_state() {
-        let mut state = EditorState::starter();
-        let original = state.doc.clone();
-        let viewport = state.viewport;
-        let anchor = NodeId::new(&state.active_children()[0].base().id);
-        state.set_single_selection(anchor.clone());
-        let count = state.active_children().len();
-        let json = r#"{"version":1,"title":"Test","root":{"kind":"element","tag":"div","rect":{"x":0,"y":0,"w":80,"h":32},"children":[]}}"#;
-        assert!(convert_capture(CaptureData::Editable("not a snapshot".into())).is_err());
-        let mut capture = convert_capture(CaptureData::Editable(json.into())).unwrap();
-        assert!(insert(&mut state, &mut capture, (100.0, 200.0)));
-        assert_eq!(state.active_children().len(), count + 1);
-        assert_eq!(state.selection.anchor, anchor);
-        assert_eq!(state.viewport, viewport);
-        assert!(state.undo());
-        assert_eq!(state.doc, original);
-    }
-}
+#[path = "sidebar_capture_tests.rs"]
+mod tests;

@@ -9,7 +9,7 @@ use objc2_app_kit::{
 };
 use objc2_foundation::{MainThreadMarker, NSData, NSDictionary, NSError, NSRect, NSString};
 use objc2_web_kit::{WKPDFConfiguration, WKWebView};
-use std::{ptr, rc::Rc};
+use std::{cell::RefCell, ptr, rc::Rc};
 
 use super::{
     super::{capture_source, CaptureKind},
@@ -59,11 +59,37 @@ pub(super) fn start(
         return None;
     }
     let done: Done = Rc::new(done);
-    delegate.status(if kind == CaptureKind::Editable {
-        "Reproducing page…"
+    if selection {
+        let owner = Weak::new(delegate);
+        let guest = web.clone();
+        picker::hide_for_capture(delegate, &web, move |guard| {
+            let (Some(guard), Some(delegate)) = (guard, owner.load()) else {
+                done(Err(CaptureError::NoContent));
+                return;
+            };
+            let guard = RefCell::new(Some(guard));
+            let guarded = Rc::new(move |result| {
+                // Keep the inspector out of the snapshot and the final PDF,
+                // not only out of the intermediate crop-bounds query.
+                drop(guard.borrow_mut().take());
+                done(result);
+            });
+            dispatch(&delegate, &guest, kind, epoch, true, guarded);
+        });
     } else {
-        "Capturing screenshot…"
-    });
+        dispatch(delegate, &web, kind, epoch, false, done);
+    }
+    Some(epoch)
+}
+
+fn dispatch(
+    delegate: &Delegate,
+    web: &WKWebView,
+    kind: CaptureKind,
+    epoch: u64,
+    selection: bool,
+    done: Done,
+) {
     match kind {
         CaptureKind::Editable => {
             let Some(script) = capture_source::editable_script(
@@ -71,9 +97,9 @@ pub(super) fn start(
                 selection,
             ) else {
                 done(Err(CaptureError::WebKit));
-                return Some(epoch);
+                return;
             };
-            evaluate(&web, &script, move |out| {
+            evaluate(web, &script, move |out| {
                 done(out.and_then(|json| {
                     if json.len() <= MAX_DATA {
                         Ok(CaptureData::Editable(json))
@@ -83,11 +109,11 @@ pub(super) fn start(
                 }));
             });
         }
-        CaptureKind::Visible if !selection => visible(&web, done),
+        CaptureKind::Visible if !selection => visible(web, done),
         _ => {
             let weak = Weak::new(delegate);
             let script = capture_rect_script(selection);
-            evaluate(&web, &script, move |out| {
+            evaluate(web, &script, move |out| {
                 let Some(delegate) = weak
                     .load()
                     .filter(|delegate| delegate.page_epoch() == epoch)
@@ -108,7 +134,6 @@ pub(super) fn start(
             });
         }
     }
-    Some(epoch)
 }
 
 fn evaluate(web: &WKWebView, script: &str, done: impl Fn(Result<String, CaptureError>) + 'static) {

@@ -432,6 +432,7 @@ impl<'a> SnapshotCtx<'a> {
             rect,
             Some(parent_rect),
         );
+        self.apply_opacity(&mut base, &styles);
         base.blend_mode = blend_mode;
         Some(PenNode::Image(ImageNode {
             limits: Default::default(),
