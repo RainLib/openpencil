@@ -1,11 +1,12 @@
-//! TopBar export quick-menu host behaviour: opening it from the download
-//! button, what each row queues, and how it coexists with the other
+//! Export quick-menu host behaviour: opening it from the account dropdown,
+//! what each row queues, and how it coexists with the other
 //! chrome dropdowns and with a running presentation.
 
 use super::WidgetHostNative;
 use op_editor_core::editor_ui_state::{ExportFormat, FileAction};
 use op_editor_core::scene_template_catalog::TemplateScene;
-use op_editor_core::{EditorState, ExportQuickRow};
+use op_editor_core::{AccountMenuRow, EditorState, ExportQuickRow};
+use op_editor_ui::widgets::{account_menu::AccountMenu, touch_overlay_geometry};
 use op_editor_ui::widgets::{ExportQuickMenu, TopBar, TOP_BAR_HEIGHT};
 use op_editor_ui::{Point2D, Rect};
 
@@ -38,6 +39,7 @@ fn deck_host() -> WidgetHostNative {
     // Capability flags are host-owned, so they are set on the live host
     // rather than on the document state being installed.
     let ui = &mut host.editor_state_mut().editor_ui;
+    ui.home.hide();
     ui.scenario = Some(TemplateScene::Slides);
     ui.deck_html_export_supported = true;
     ui.batch_frame_export_supported = true;
@@ -46,6 +48,7 @@ fn deck_host() -> WidgetHostNative {
 
 fn plain_host() -> WidgetHostNative {
     let mut host = WidgetHostNative::new();
+    host.editor_state_mut().editor_ui.home.hide();
     host.editor_state_mut()
         .editor_ui
         .batch_frame_export_supported = true;
@@ -59,10 +62,10 @@ fn top_bar_rect() -> Rect {
     }
 }
 
-/// Center of the TopBar download button.
-fn export_button_point(host: &WidgetHostNative) -> Point2D {
-    let bar = TopBar::for_editor_ui(&host.editor_state.editor_ui);
-    let rect = bar.export_button_rect(top_bar_rect());
+/// Center of the account trigger used by the export action.
+fn account_button_point(host: &WidgetHostNative) -> Point2D {
+    let bar = TopBar::for_editor(host.editor_state());
+    let rect = bar.account_button_rect(top_bar_rect());
     Point2D::new(
         rect.origin.x + rect.size.x / 2.0,
         rect.origin.y + rect.size.y / 2.0,
@@ -88,22 +91,31 @@ fn row_point(host: &WidgetHostNative, row: ExportQuickRow) -> Point2D {
 }
 
 fn open_menu(host: &mut WidgetHostNative) {
-    let point = export_button_point(host);
+    let point = account_button_point(host);
+    assert!(host.apply_press(point.x, point.y, VIEWPORT_W, VIEWPORT_H));
+    let state = host.editor_state();
+    let menu = AccountMenu::for_editor(state).unwrap();
+    let panel = touch_overlay_geometry::account_menu_rect(state, &menu, VIEWPORT_W);
+    let (_, row) = menu
+        .placed_rows(panel)
+        .find(|(row, _)| *row == AccountMenuRow::Export)
+        .unwrap();
+    let point = row.origin + row.size / 2.0;
     assert!(host.apply_press(point.x, point.y, VIEWPORT_W, VIEWPORT_H));
     assert!(
         host.editor_state.editor_ui.export_quick_menu_open,
-        "the download button opens the export menu"
+        "the account dropdown's Export entry opens the existing formats"
     );
 }
 
 #[test]
-fn download_button_opens_and_a_second_press_closes_the_menu() {
+fn account_export_opens_and_a_trigger_press_closes_the_menu() {
     let mut host = plain_host();
     open_menu(&mut host);
 
     // The button sits above the open menu, so the same point is an
     // outside press for the menu — it must close, not re-toggle open.
-    let point = export_button_point(&host);
+    let point = account_button_point(&host);
     assert!(host.apply_press(point.x, point.y, VIEWPORT_W, VIEWPORT_H));
     assert!(!host.editor_state.editor_ui.export_quick_menu_open);
 }
@@ -258,15 +270,15 @@ fn escape_closes_the_export_menu_one_layer_at_a_time() {
     assert_eq!(host.editor_state.editor_ui.export_quick_menu_hover, None);
 }
 
-/// The export button belongs to the editor, not the full-stage presentation.
+/// The account/Export action belongs to the editor, not the presentation.
 #[cfg(not(target_os = "windows"))]
 #[test]
 fn presenting_hides_export_until_the_editor_owns_input_again() {
     let mut host = deck_host();
+    let point = account_button_point(&host);
     assert!(host.enter_preview((VIEWPORT_W, VIEWPORT_H)));
     assert!(host.preview_slideshow_active());
 
-    let point = export_button_point(&host);
     assert!(host.apply_press(point.x, point.y, VIEWPORT_W, VIEWPORT_H));
     host.apply_release_with_viewport(VIEWPORT_W, VIEWPORT_H);
     assert!(!host.editor_state.editor_ui.export_quick_menu_open);

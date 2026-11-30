@@ -62,35 +62,7 @@ pub fn apply_shared_top_bar_hit(
             TopBarPress::Handled
         }
         TopBarHit::Collaboration => {
-            if crate::widgets::top_bar_commands::desktop_style(&state.editor_ui)
-                && !crate::widgets::top_bar_commands::collaboration_visible(state)
-            {
-                return TopBarPress::Handled;
-            }
-            let phase = state.editor_ui.collab.phase;
-            let open_create = phase == op_editor_core::CollabConnectionPhase::Idle
-                && crate::widgets::top_bar_commands::can_share_live(state);
-            let panel = &mut state.editor_ui.collab.panel;
-            panel.open = !panel.open;
-            panel.hover = None;
-            if panel.open {
-                panel.view = if phase.is_authenticated() {
-                    op_editor_core::CollabPanelView::Session
-                } else if phase == op_editor_core::CollabConnectionPhase::Discovering {
-                    op_editor_core::CollabPanelView::Join
-                } else if open_create {
-                    op_editor_core::CollabPanelView::Create
-                } else {
-                    op_editor_core::CollabPanelView::Home
-                };
-                state.editor_ui.file_menu_open = false;
-                state.editor_ui.import_menu_open = false;
-                state.editor_ui.import_menu.open = false;
-                core_press::close_locale_picker(&mut state.editor_ui);
-                core_press::close_export_quick_menu(&mut state.editor_ui);
-                state.editor_ui.account_menu_open = false;
-            }
-            state.chat.blur_input(now_ms);
+            toggle_collaboration_panel(state, now_ms, true);
             TopBarPress::Handled
         }
         TopBarHit::OpenImportMenu => {
@@ -132,4 +104,44 @@ pub fn apply_shared_top_bar_hit(
         | TopBarHit::ToggleGitPanel
         | TopBarHit::Account => TopBarPress::Platform,
     }
+}
+
+/// Share leads to creation when possible; the menu entry leads to the
+/// existing management screen instead, including Join in an idle session.
+pub(in crate::widgets) fn toggle_collaboration_panel(
+    state: &mut EditorState,
+    now_ms: u64,
+    from_share: bool,
+) {
+    use op_editor_core::{CollabConnectionPhase as Phase, CollabPanelView as View};
+    let desktop = crate::widgets::top_bar_commands::desktop_style(&state.editor_ui);
+    if desktop && !crate::widgets::top_bar_commands::collaboration_visible(state) {
+        return;
+    }
+    let phase = state.editor_ui.collab.phase;
+    let open_create = from_share
+        && phase == Phase::Idle
+        && crate::widgets::top_bar_commands::can_share_live(state);
+    let ui = &mut state.editor_ui;
+    let panel = &mut ui.collab.panel;
+    panel.open = !panel.open;
+    panel.hover = None;
+    if panel.open {
+        panel.view = if phase.is_authenticated() {
+            View::Session
+        } else if phase == Phase::Discovering {
+            View::Join
+        } else if open_create {
+            View::Create
+        } else {
+            View::Home
+        };
+        ui.file_menu_open = false;
+        ui.import_menu_open = false;
+        ui.import_menu.open = false;
+        core_press::close_locale_picker(ui);
+        core_press::close_export_quick_menu(ui);
+        crate::widgets::account_press_flow::close_account_menu(state);
+    }
+    state.chat.blur_input(now_ms);
 }

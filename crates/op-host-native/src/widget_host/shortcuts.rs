@@ -593,6 +593,7 @@ impl WidgetHostNative {
         self.editor_state.editor_ui.blur_collab_join_input();
         let opening = !self.editor_state.editor_ui.agent_settings_open;
         if opening {
+            op_editor_ui::widgets::account_press_flow::close_account_menu(&mut self.editor_state);
             // Settings covers the Property surface. Commit and release every
             // Property-owned input before the modal becomes visible so a
             // hidden field cannot keep receiving text / IME events.

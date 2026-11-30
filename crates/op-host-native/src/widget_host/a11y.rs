@@ -126,6 +126,18 @@ impl WidgetHostNative {
             self.mark_dirty();
             return true;
         }
+        if let Some(handled) = self.desktop_account_menu_access(target, is_focus) {
+            return handled;
+        }
+        if op_editor_ui::widgets::account_menu::accessibility::open_workspace_menu(
+            &self.editor_state,
+        )
+        .is_some()
+            && op_editor_ui::workspace_accessibility::desktop_command_for_id(target)
+                != Some(op_editor_core::TopBarButton::OpenAccount)
+        {
+            return false;
+        }
         let top_bar_blurred = op_editor_ui::workspace_accessibility::clear_top_bar_focus(
             &mut self.editor_state,
             target,

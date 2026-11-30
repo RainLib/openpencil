@@ -42,11 +42,18 @@ fn side_actions_and_tools_have_distinct_targets_in_short_windows() {
         slots[0].hit,
         ToolbarHit::Action(ToolbarAction::ToggleSidebar)
     );
+    if toolbar.hides_sidebar_circle() {
+        let old_circle_center = center(toolbar.band(rect, 0.0, 0.0, TOOLBAR_WIDTH, TOOLBAR_WIDTH));
+        assert_eq!(slots[0].rect, Rect::ZERO);
+        assert!(!toolbar.owns_surface(rect, old_circle_center));
+        assert!(!toolbar.consumes_press(rect, old_circle_center));
+        assert_eq!(toolbar.hit_test(rect, old_circle_center), None);
+    }
     assert_eq!(
         slots.last().unwrap().hit,
         ToolbarHit::Action(ToolbarAction::CommandPalette)
     );
-    for slot in slots {
+    for slot in slots.into_iter().filter(|slot| slot.rect.size.y > 0.0) {
         assert!(rect.contains(center(slot.rect)));
         assert_eq!(toolbar.hit_test(rect, center(slot.rect)), Some(slot.hit));
     }
@@ -98,10 +105,16 @@ fn r80_shared_rail_slots_expose_only_real_controls_and_paint_their_states() {
                 },
                 rail,
             );
+            let (first_y, first_h) = if toolbar.hides_sidebar_circle() {
+                assert!(semantic.nodes.iter().all(|(id, _)| id.0 != 3010));
+                (rail_y + TOOLBAR_WIDTH + GAP, COLUMN_HEIGHT)
+            } else {
+                (rail_y, TOOLBAR_WIDTH)
+            };
             assert_eq!(
                 backend.round_fills[0],
                 (
-                    Rect::xywh(rail_x, rail_y, 36.0, 36.0),
+                    Rect::xywh(rail_x, first_y, 36.0, first_h),
                     18.0,
                     Color::rgb_u8(39, 39, 42)
                 )
@@ -127,6 +140,10 @@ fn r80_shared_rail_slots_expose_only_real_controls_and_paint_their_states() {
                 4.0, 48.0, 76.0, 92.0, 120.0, 136.0, 168.0, 200.0, 232.0, 264.0, 296.0, 328.0,
                 360.0, 404.0,
             ]) {
+                if label == "Sidebar" && toolbar.hides_sidebar_circle() {
+                    assert_eq!(slot.rect, Rect::ZERO);
+                    continue;
+                }
                 let height = if matches!(label, "Primitives" | "Move Tools") {
                     12.0
                 } else {

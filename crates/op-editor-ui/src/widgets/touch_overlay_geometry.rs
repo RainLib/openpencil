@@ -48,6 +48,7 @@ pub fn collaboration_anchor(state: &EditorState, viewport_w: f32) -> Rect {
 
 pub fn account_menu_rect(state: &EditorState, menu: &AccountMenu<'_>, viewport_w: f32) -> Rect {
     let mut rect = menu.rect_at(account_anchor(state, viewport_w));
+    rect.size.x = rect.size.x.min((viewport_w - 16.0).max(0.0));
     let max_x = (viewport_w - rect.size.x - 8.0).max(8.0);
     rect.origin.x = rect.origin.x.clamp(8.0, max_x);
     rect

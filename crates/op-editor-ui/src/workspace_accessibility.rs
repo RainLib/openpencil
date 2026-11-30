@@ -94,12 +94,8 @@ fn desktop_targets<'a>(
     }
     let owner = if ui.collab.panel.open {
         Some(B::OpenCollaboration)
-    } else if ui.account_ui_available && ui.account_menu_open {
+    } else if ui.account_menu_open || ui.export_quick_menu_open || ui.locale_picker.open {
         Some(B::OpenAccount)
-    } else if ui.export_quick_menu_open {
-        Some(B::OpenExportMenu)
-    } else if ui.locale_picker.open {
-        Some(B::ToggleLocale)
     } else {
         None
     };
@@ -179,6 +175,15 @@ impl ChromeButton {
                         rect,
                         top_bar_tooltip::command_label(ui, &bar, button),
                     );
+                    #[cfg(not(target_arch = "wasm32"))]
+                    if button == TopBarButton::OpenAccount {
+                        let peers = bar.collab.avatars.len() + bar.collab.participant_overflow;
+                        if peers > 0 {
+                            let count = t("collab.topbar.participants")
+                                .replace("{{count}}", &peers.to_string());
+                            control.label = format!("{} · {count}", control.label).into();
+                        }
+                    }
                     control.expanded = match button {
                         TopBarButton::BrowserSidebar => {
                             ui.editor_navigation.browser_presentation.sidebar_open
@@ -329,6 +334,9 @@ impl Widget for ChromeButton {
         node.set_label(label);
         node.add_action(Action::Click);
         node.add_action(Action::Focus);
+        if self.control == ChromeControl::TopBar(TopBarButton::OpenAccount) {
+            node.set_has_popup(accesskit::HasPopup::Menu);
+        }
         if let Some(shortcut) = self.shortcut {
             node.set_keyboard_shortcut(shortcut);
         } else if matches!(

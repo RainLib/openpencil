@@ -124,11 +124,6 @@ pub fn tooltip_for(ui: &EditorUiState, button: TopBarButton) -> TopBarTooltip {
         ),
         TopBarButton::ReplayMotion => (translate(ui, "tooltip.topbar.replayMotion"), None),
         TopBarButton::BrowserSidebar => (translate(ui, "editorRail.browserSidebar"), None),
-        TopBarButton::OpenAccount
-            if super::top_bar_commands::desktop_style(ui) && !ui.account.is_signed_in() =>
-        {
-            (translate(ui, "settings.account.signIn"), None)
-        }
         TopBarButton::OpenAccount => (translate(ui, "tooltip.topbar.account"), None),
     };
     TopBarTooltip { label, shortcut }
@@ -165,7 +160,11 @@ pub fn suppressed(ui: &EditorUiState, button: TopBarButton) -> bool {
         TopBarButton::OpenAgentSettings => ui.agent_settings_open,
         TopBarButton::OpenCollaboration => ui.collab.panel.open,
         TopBarButton::ToggleGitPanel => ui.git_panel.open,
-        TopBarButton::OpenAccount => ui.account_menu_open,
+        TopBarButton::OpenAccount => {
+            ui.account_menu_open
+                || (super::top_bar_commands::desktop_style(ui)
+                    && (ui.export_quick_menu_open || ui.locale_picker.open || ui.login_modal_open))
+        }
         #[cfg(not(target_arch = "wasm32"))]
         TopBarButton::ActivateDocumentTab(_) | TopBarButton::CloseDocumentTab(_) => {
             ui.home.dashboard.interactive()

@@ -293,6 +293,7 @@ impl EditorUiState {
         self.settings_input.reset_transient();
         self.account_menu_open = false;
         self.account_menu_hover = None;
+        self.account_menu_focus = None;
         self.login_modal_open = false;
         self.login_modal_hover = None;
         self.login_modal_stub_hint_shown = false;

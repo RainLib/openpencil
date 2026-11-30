@@ -1,140 +1,291 @@
-//! Signed-in account dropdown — anchored under the TopBar avatar button.
-//!
-//! Header (display name + `@username`), divider, "Settings" (opens the
-//! settings modal on the Account tab), "Sign Out".
+//! Account dropdown shared by the workspace, Home and web account surfaces.
 
 use crate::theme::Theme;
-use crate::widgets::editor_state_ext::theme_for;
+use crate::widgets::editor_state_ext::{theme_for, translate};
 use crate::widgets::icons::{draw_icon, Icon};
-// `Icon::Key` (lucide key.svg) labels the "MCP Tokens" row.
-use crate::widgets::menu_paint;
+use crate::widgets::{menu_paint, text_metrics, top_bar_commands, top_bar_tooltip};
 use crate::widgets::{LayoutBox, LayoutCx, PaintCx, Widget, WidgetId};
-use crate::{Point2D, Rect, TextLayout};
-use op_editor_core::editor_ui_state::{EditorUiState, Locale};
-use op_editor_core::AccountMenuRow;
+use crate::{Color, Point2D, Rect, TextLayout};
+use op_editor_core::{
+    AccountMenuRow as Row, AccountState, EditorState, EditorUiState, TopBarButton,
+};
 
 pub const MENU_WIDTH: f32 = 220.0;
 const PAD_X: f32 = 12.0;
-const ROW_HEIGHT: f32 = 34.0;
-const HEADER_HEIGHT: f32 = 54.0;
+const PAD_Y: f32 = 5.0;
+const HEADER_HEIGHT: f32 = 52.0;
 const DIVIDER_GAP: f32 = 4.0;
 const ICON_SIZE: f32 = 15.0;
 
-fn t(locale: Locale, key: &'static str) -> &'static str {
-    op_i18n::translate(locale, key)
-}
+#[cfg(not(target_arch = "wasm32"))]
+#[path = "account_menu_accessibility.rs"]
+pub mod accessibility;
 
 pub struct AccountMenu<'a> {
     pub id: WidgetId,
     pub theme: Theme,
     ui: &'a EditorUiState,
-    display_name: String,
-    username: String,
-    hover: Option<AccountMenuRow>,
-    /// Whether the "MCP Tokens" row is shown (online/hub-served web only,
-    /// gated by `EditorUiState::account_mcp_tokens_entry`). When false the
-    /// row is absent from paint AND hit-test so the two stay in sync.
-    show_mcp_tokens: bool,
+    workspace: bool,
+    collaboration: bool,
 }
 
 impl<'a> AccountMenu<'a> {
-    /// `None` when the account is not signed in — the host should not
-    /// paint/hit-test this widget in that state.
+    /// The workspace menu is also the desktop utility entry for guests and
+    /// offline builds. Other hosts retain the signed-in profile menu.
+    pub fn for_editor(state: &'a EditorState) -> Option<Self> {
+        let ui = &state.editor_ui;
+        if top_bar_commands::desktop_style(ui) {
+            return Some(Self::new(
+                ui,
+                true,
+                top_bar_commands::collaboration_visible(state),
+            ));
+        }
+        Self::for_editor_ui(ui)
+    }
+
     pub fn for_editor_ui(ui: &'a EditorUiState) -> Option<Self> {
-        let (display_name, username) = match &ui.account {
-            op_editor_core::AccountState::SignedIn {
-                display_name,
-                username,
-            } => (display_name.clone(), username.clone()),
-            op_editor_core::AccountState::Anonymous => return None,
-        };
-        Some(Self {
+        ui.account
+            .is_signed_in()
+            .then(|| Self::new(ui, false, false))
+    }
+
+    fn new(ui: &'a EditorUiState, workspace: bool, collaboration: bool) -> Self {
+        Self {
             id: WidgetId::new(5600),
             theme: theme_for(ui),
             ui,
-            display_name,
-            username,
-            hover: ui.account_menu_hover,
-            show_mcp_tokens: cfg!(target_arch = "wasm32") && ui.account_mcp_tokens_entry,
-        })
-    }
-
-    /// Anchored under the avatar button, right-aligned to its right edge
-    /// (a dropdown grows down-and-left from a top-right button).
-    pub fn rect_at(&self, anchor: Rect) -> Rect {
-        let right = anchor.origin.x + anchor.size.x;
-        Rect {
-            origin: Point2D::new(right - MENU_WIDTH, anchor.origin.y + anchor.size.y + 6.0),
-            size: Point2D::new(MENU_WIDTH, self.height()),
+            workspace,
+            collaboration,
         }
     }
 
-    fn action_row_count(&self) -> f32 {
-        if self.show_mcp_tokens {
-            3.0
+    pub fn is_open(ui: &EditorUiState) -> bool {
+        ui.account_menu_open
+            && (top_bar_commands::desktop_style(ui)
+                || (ui.account_ui_available && ui.account.is_signed_in()))
+    }
+
+    fn signed_in(&self) -> bool {
+        self.ui.account_ui_available && self.ui.account.is_signed_in()
+    }
+
+    pub fn rows(&self) -> impl Iterator<Item = Row> + '_ {
+        Row::ALL.into_iter().filter(|row| match row {
+            Row::SignIn => self.workspace && self.ui.account_ui_available && !self.signed_in(),
+            Row::Account => self.workspace && self.signed_in(),
+            Row::Settings => true,
+            Row::Fonts | Row::Export | Row::Theme | Row::Language => self.workspace,
+            Row::Collaboration => self.collaboration,
+            Row::Fullscreen => {
+                self.workspace && (!cfg!(target_os = "macos") || self.ui.window_fullscreen)
+            }
+            Row::McpToken => cfg!(target_arch = "wasm32") && self.ui.account_mcp_tokens_entry,
+            Row::SignOut => !self.workspace || self.signed_in(),
+        })
+    }
+
+    fn profile(&self) -> Option<(&str, &str)> {
+        match &self.ui.account {
+            AccountState::SignedIn {
+                display_name,
+                username,
+            } if !self.workspace || self.signed_in() => Some((display_name, username)),
+            _ => None,
+        }
+    }
+
+    fn row_height(&self) -> f32 {
+        if self.workspace {
+            30.0
         } else {
-            2.0
+            34.0
+        }
+    }
+
+    fn rows_top(&self) -> f32 {
+        if self.profile().is_some() {
+            HEADER_HEIGHT + 2.0 * DIVIDER_GAP + 1.0
+        } else {
+            PAD_Y
         }
     }
 
     fn height(&self) -> f32 {
-        HEADER_HEIGHT
-            + (DIVIDER_GAP * 2.0 + 1.0)
-            + ROW_HEIGHT * self.action_row_count()
-            + DIVIDER_GAP
+        self.rows_top() + self.row_height() * self.rows().count() as f32 + PAD_Y
     }
 
-    pub fn row_at(&self, panel: Rect, point: Point2D) -> Option<AccountMenuRow> {
-        if !(panel).contains(point) {
+    /// Right-aligned to the account trigger; the caller clamps to the viewport.
+    pub fn rect_at(&self, anchor: Rect) -> Rect {
+        Rect::xywh(
+            anchor.origin.x + anchor.size.x - MENU_WIDTH,
+            anchor.origin.y + anchor.size.y + 6.0,
+            MENU_WIDTH,
+            self.height(),
+        )
+    }
+
+    pub fn placed_rows(&self, panel: Rect) -> impl Iterator<Item = (Row, Rect)> + '_ {
+        let row_height = self.row_height();
+        let top = panel.origin.y + self.rows_top();
+        self.rows().enumerate().map(move |(index, row)| {
+            let y = top + index as f32 * row_height;
+            (row, Rect::xywh(panel.origin.x, y, panel.size.x, row_height))
+        })
+    }
+
+    pub fn row_at(&self, panel: Rect, point: Point2D) -> Option<Row> {
+        if !panel.contains(point) {
             return None;
         }
-        let mut y = panel.origin.y + HEADER_HEIGHT + DIVIDER_GAP * 2.0 + 1.0;
-        if row_hit(panel.origin.x, y, point) {
-            return Some(AccountMenuRow::Settings);
-        }
-        if self.show_mcp_tokens {
-            y += ROW_HEIGHT;
-            if row_hit(panel.origin.x, y, point) {
-                return Some(AccountMenuRow::McpToken);
-            }
-        }
-        y += ROW_HEIGHT;
-        if row_hit(panel.origin.x, y, point) {
-            return Some(AccountMenuRow::SignOut);
-        }
-        None
+        self.placed_rows(panel).find_map(|(row, rect)| {
+            (rect.contains(point) && point.y < rect.origin.y + rect.size.y).then_some(row)
+        })
     }
 
-    pub fn hit_test(&self, panel: Rect, point: Point2D) -> Option<AccountMenuRow> {
+    pub fn hit_test(&self, panel: Rect, point: Point2D) -> Option<Row> {
         self.row_at(panel, point)
     }
+
+    fn label(&self, row: Row) -> &'static str {
+        let key = match row {
+            Row::SignIn => "settings.account.signIn",
+            Row::Account => "settings.tab.account",
+            Row::Settings if self.workspace => "settings.title",
+            Row::Settings => "account.settings",
+            Row::Fonts => "settings.tab.fonts",
+            Row::Export => "export.title",
+            Row::Language => "tooltip.topbar.language",
+            Row::Collaboration => "tooltip.topbar.collaboration",
+            Row::McpToken => "account.mcpToken",
+            Row::SignOut => "account.signOut",
+            Row::Theme => {
+                return top_bar_tooltip::tooltip_for(self.ui, TopBarButton::ToggleTheme).label
+            }
+            Row::Fullscreen => {
+                return top_bar_tooltip::tooltip_for(self.ui, TopBarButton::ToggleFullscreen).label;
+            }
+        };
+        translate(self.ui, key)
+    }
+
+    fn icon(&self, row: Row) -> Icon {
+        match row {
+            Row::SignIn | Row::Account => Icon::User,
+            Row::Settings => Icon::Settings,
+            Row::Fonts => Icon::Type,
+            Row::Language => Icon::Globe,
+            Row::Export => Icon::Download,
+            Row::Theme if self.ui.effective_theme_mode() == op_editor_core::ThemeMode::Light => {
+                Icon::Moon
+            }
+            Row::Theme => Icon::Sun,
+            Row::Collaboration => Icon::Users,
+            Row::Fullscreen => Icon::Maximize,
+            Row::McpToken => Icon::Key,
+            Row::SignOut => Icon::LogOut,
+        }
+    }
+
+    fn paint_profile(&self, cx: &mut PaintCx<'_>, rect: Rect, name: &str, username: &str) {
+        let mut x = rect.origin.x + PAD_X;
+        if self.workspace {
+            super::top_bar_paint::paint_account_button(
+                cx,
+                &self.theme,
+                &self.ui.account,
+                x - 4.0,
+                rect.origin.y + HEADER_HEIGHT * 0.5,
+                false,
+                false,
+            );
+            x += 28.0;
+        }
+        let width = (rect.origin.x + rect.size.x - x - PAD_X).max(0.0);
+        paint_text(
+            cx,
+            name,
+            x,
+            rect.origin.y + 22.0,
+            width,
+            13.0,
+            self.theme.foreground,
+        );
+        paint_text(
+            cx,
+            &format!("@{username}"),
+            x,
+            rect.origin.y + 39.0,
+            width,
+            11.0,
+            self.theme.muted_foreground,
+        );
+        menu_paint::paint_divider(
+            cx,
+            &self.theme,
+            rect,
+            rect.origin.y + HEADER_HEIGHT,
+            rect.size.x,
+            PAD_X,
+            DIVIDER_GAP,
+        );
+    }
+
+    fn paint_row(&self, cx: &mut PaintCx<'_>, row: Row, rect: Rect) {
+        let focused = self.ui.account_menu_focus == Some(row);
+        if self.ui.account_menu_hover == Some(row) || focused {
+            menu_paint::paint_row_tint(
+                cx,
+                &self.theme,
+                rect.origin.x,
+                rect.origin.y,
+                rect.size.x,
+                rect.size.y,
+            );
+        }
+        if focused {
+            crate::workspace_accessibility::paint_focus(
+                cx.backend,
+                Rect {
+                    origin: rect.origin + Point2D::new(4.0, 1.0),
+                    size: rect.size - Point2D::new(8.0, 2.0),
+                },
+                6.0,
+                &self.theme,
+            );
+        }
+        draw_icon(
+            cx.backend,
+            self.icon(row),
+            Point2D::new(
+                rect.origin.x + PAD_X,
+                rect.origin.y + (rect.size.y - ICON_SIZE) / 2.0,
+            ),
+            ICON_SIZE,
+            self.theme.muted_foreground,
+            1.4,
+        );
+        let label_x = rect.origin.x + PAD_X + ICON_SIZE + 10.0;
+        paint_text(
+            cx,
+            self.label(row),
+            label_x,
+            jian_widgets::centered_text_baseline_y(rect, 13.0),
+            rect.origin.x + rect.size.x - PAD_X - label_x,
+            13.0,
+            self.theme.foreground,
+        );
+    }
 }
 
-// Shared menu-row geometry/paint bodies live in `menu_paint`; these thin
-// wrappers bind this menu's width/row/pad constants.
-fn row_hit(x: f32, y: f32, point: Point2D) -> bool {
-    menu_paint::row_hit(x, y, point, MENU_WIDTH, ROW_HEIGHT)
-}
-
-fn paint_row_tint(cx: &mut PaintCx<'_>, theme: &Theme, x: f32, y: f32) {
-    menu_paint::paint_row_tint(cx, theme, x, y, MENU_WIDTH, ROW_HEIGHT);
-}
-
-fn paint_divider(cx: &mut PaintCx<'_>, theme: &Theme, rect: Rect, y: f32) -> f32 {
-    menu_paint::paint_divider(cx, theme, rect, y, MENU_WIDTH, PAD_X, DIVIDER_GAP)
-}
-
-impl<'a> Widget for AccountMenu<'a> {
+impl Widget for AccountMenu<'_> {
     fn id(&self) -> WidgetId {
         self.id
     }
 
     fn layout(&self, _cx: &LayoutCx) -> LayoutBox {
         LayoutBox {
-            rect: Rect {
-                origin: Point2D::new(0.0, 0.0),
-                size: Point2D::new(MENU_WIDTH, self.height()),
-            },
+            rect: Rect::xywh(0.0, 0.0, MENU_WIDTH, self.height()),
         }
     }
 
@@ -142,138 +293,38 @@ impl<'a> Widget for AccountMenu<'a> {
         cx.backend.fill_round_rect(rect, 10.0, self.theme.card);
         cx.backend
             .stroke_round_rect(rect, 10.0, self.theme.border, 1.0);
-
-        // Header: display name + @username.
-        let name_layout = TextLayout::single_run(
-            &self.display_name,
-            "system-ui",
-            13.0,
-            (self.theme.foreground).to_jian(),
-            Point2D::new(0.0, 0.0),
-        );
-        cx.backend.draw_text(
-            &name_layout,
-            Point2D::new(rect.origin.x + PAD_X, rect.origin.y + 22.0),
-        );
-        let username_display = format!("@{}", self.username);
-        let username_layout = TextLayout::single_run(
-            &username_display,
-            "system-ui",
-            11.0,
-            (self.theme.muted_foreground).to_jian(),
-            Point2D::new(0.0, 0.0),
-        );
-        cx.backend.draw_text(
-            &username_layout,
-            Point2D::new(rect.origin.x + PAD_X, rect.origin.y + 40.0),
-        );
-
-        let mut y = rect.origin.y + HEADER_HEIGHT;
-        y = paint_divider(cx, &self.theme, rect, y);
-
-        paint_action_row(
-            cx,
-            &self.theme,
-            rect.origin.x,
-            y,
-            Icon::Settings,
-            t(self.ui.effective_locale(), "account.settings"),
-            self.hover == Some(AccountMenuRow::Settings),
-        );
-        if self.show_mcp_tokens {
-            y += ROW_HEIGHT;
-            paint_action_row(
-                cx,
-                &self.theme,
-                rect.origin.x,
-                y,
-                Icon::Key,
-                t(self.ui.effective_locale(), "account.mcpToken"),
-                self.hover == Some(AccountMenuRow::McpToken),
-            );
+        cx.backend.save();
+        cx.backend.clip_rect(rect);
+        if let Some((name, username)) = self.profile() {
+            self.paint_profile(cx, rect, name, username);
         }
-        y += ROW_HEIGHT;
-        paint_action_row(
-            cx,
-            &self.theme,
-            rect.origin.x,
-            y,
-            Icon::LogOut,
-            t(self.ui.effective_locale(), "account.signOut"),
-            self.hover == Some(AccountMenuRow::SignOut),
-        );
+        for (row, bounds) in self.placed_rows(rect) {
+            self.paint_row(cx, row, bounds);
+        }
+        cx.backend.restore();
     }
 
     fn access_node(&self) -> accesskit::Node {
         let mut node = accesskit::Node::new(accesskit::Role::Menu);
-        node.set_label("Account menu");
+        node.set_label(translate(self.ui, "tooltip.topbar.account"));
         node
     }
 }
 
-fn paint_action_row(
+fn paint_text(
     cx: &mut PaintCx<'_>,
-    theme: &Theme,
+    value: &str,
     x: f32,
     y: f32,
-    icon: Icon,
-    label: &str,
-    hovered: bool,
+    width: f32,
+    size: f32,
+    ink: Color,
 ) {
-    if hovered {
-        paint_row_tint(cx, theme, x, y);
-    }
-    draw_icon(
-        cx.backend,
-        icon,
-        Point2D::new(x + PAD_X, y + (ROW_HEIGHT - ICON_SIZE) / 2.0),
-        ICON_SIZE,
-        theme.muted_foreground,
-        1.4,
-    );
-    let label_layout = TextLayout::single_run(
-        label,
-        "system-ui",
-        13.0,
-        (theme.foreground).to_jian(),
-        Point2D::new(0.0, 0.0),
-    );
-    cx.backend.draw_text(
-        &label_layout,
-        Point2D::new(x + PAD_X + ICON_SIZE + 10.0, y + ROW_HEIGHT / 2.0 + 5.0),
-    );
+    let label = text_metrics::fit_chrome(cx.backend, value, width, size);
+    let text = TextLayout::single_run(&label, "system-ui", size, ink.to_jian(), Point2D::ZERO);
+    cx.backend.draw_text(&text, Point2D::new(x, y));
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn signed_in_ui() -> EditorUiState {
-        EditorUiState {
-            account: op_editor_core::AccountState::SignedIn {
-                display_name: "Fini".to_string(),
-                username: "fini".to_string(),
-            },
-            ..EditorUiState::default()
-        }
-    }
-
-    #[test]
-    fn anonymous_state_has_no_menu() {
-        let ui = EditorUiState::default();
-        assert!(AccountMenu::for_editor_ui(&ui).is_none());
-    }
-
-    #[test]
-    fn settings_row_hit_maps_to_settings_variant() {
-        let ui = signed_in_ui();
-        let menu = AccountMenu::for_editor_ui(&ui).expect("signed in");
-        let panel = Rect {
-            origin: Point2D::new(100.0, 50.0),
-            size: Point2D::new(MENU_WIDTH, menu.height()),
-        };
-        let y = panel.origin.y + HEADER_HEIGHT + DIVIDER_GAP * 2.0 + 1.0 + ROW_HEIGHT / 2.0;
-        let hit = menu.hit_test(panel, Point2D::new(panel.origin.x + 20.0, y));
-        assert_eq!(hit, Some(AccountMenuRow::Settings));
-    }
-}
+#[path = "account_menu_tests.rs"]
+mod tests;

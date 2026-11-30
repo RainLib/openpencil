@@ -305,9 +305,7 @@ impl WidgetHostNative {
         // 0a'. Account dropdown — anchored under the TopBar avatar
         // button; must hit-test before the TopBar's own block so a
         // re-click on the avatar closes rather than re-toggling.
-        if self.editor_state.editor_ui.account_ui_available
-            && self.editor_state.editor_ui.account_menu_open
-        {
+        if op_editor_ui::widgets::account_menu::AccountMenu::is_open(&self.editor_state.editor_ui) {
             self.close_image_popovers_for_higher_overlay();
             self.dispatch_account_menu_press(x, y, viewport_width, viewport_height);
             return Some(true);

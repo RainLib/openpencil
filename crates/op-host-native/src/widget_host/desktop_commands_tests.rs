@@ -1,8 +1,8 @@
 use super::*;
 use accesskit::{Action, NodeId};
 use op_editor_core::{
-    AccountState, AgentSettingsTab, CollabAvailability, CollabPanelHover, CollabPanelView,
-    CollabUiAction, EditorState, ThemeMode,
+    AccountMenuRow, AccountState, AgentSettingsTab, CollabAvailability, CollabPanelHover,
+    CollabPanelView, CollabUiAction, EditorState, FileAction, ThemeMode,
 };
 use op_editor_ui::widgets::{PaintCx, Widget};
 use op_editor_ui::Point2D;
@@ -49,6 +49,16 @@ fn press(host: &mut WidgetHostNative, width: f32, button: B) {
     assert!(host.apply_press(point.x, point.y, w, h));
 }
 
+fn press_row(host: &mut WidgetHostNative, width: f32, row: AccountMenuRow) {
+    let (w, h) = viewport(width);
+    let state = host.editor_state();
+    let menu = AccountMenu::for_editor(state).unwrap();
+    let panel = touch_overlay_geometry::account_menu_rect(state, &menu, w);
+    let (_, rect) = menu.placed_rows(panel).find(|(r, _)| *r == row).unwrap();
+    let center = rect.origin + rect.size * 0.5;
+    assert!(host.apply_press(center.x, center.y, w, h));
+}
+
 fn key(host: &mut WidgetHostNative, key: &str) {
     assert!(
         host.apply_desktop_command_key(key, (false, false, false)),
@@ -66,6 +76,10 @@ fn desktop_commands_account_gate_sign_in_entry_and_existing_settings() {
         .set_availability(CollabAvailability::SignInRequired);
     let mut host = host(state, W);
     press(&mut host, W, B::OpenAccount);
+    assert!(host.editor_state().editor_ui.account_menu_open);
+    assert!(!host.editor_state().editor_ui.login_modal_open);
+    press_row(&mut host, W, AccountMenuRow::SignIn);
+    assert!(!host.editor_state().editor_ui.account_menu_open);
     assert!(host.editor_state().editor_ui.login_modal_open);
     assert!(host.editor_state().editor_ui.login_modal_status.is_none());
     key(&mut host, "Escape");
@@ -91,9 +105,21 @@ fn desktop_commands_account_gate_sign_in_entry_and_existing_settings() {
 
     host.editor_state_mut().editor_ui.agent_settings_open = false;
     host.editor_state_mut().editor_ui.account_ui_available = false;
-    assert!(!host.apply_a11y_action(account_id, true));
-    assert!(!host.apply_a11y_action(account_id, false));
-    assert!(!host.editor_state().editor_ui.account_menu_open);
+    assert!(host.apply_a11y_action(account_id, false));
+    assert!(host.editor_state().editor_ui.account_menu_open);
+    for row in [
+        AccountMenuRow::Account,
+        AccountMenuRow::SignIn,
+        AccountMenuRow::SignOut,
+    ] {
+        assert!(!host.apply_a11y_action(account_ax::row_id(row), false));
+    }
+    press_row(&mut host, W, AccountMenuRow::Fonts);
+    assert!(host.editor_state().editor_ui.agent_settings_open);
+    assert_eq!(
+        host.editor_state().editor_ui.agent_settings.tab,
+        AgentSettingsTab::Fonts
+    );
 }
 
 #[test]
@@ -163,20 +189,25 @@ fn desktop_commands_review_rejects_stale_share_but_keeps_the_real_tools() {
 fn desktop_commands_keyboard_walk_changes_theme_and_locale_without_editing() {
     let mut host = host(state(), 820.0);
     let doc = host.editor_state().doc.clone();
-    let mut visited = Vec::new();
+    key(&mut host, "Tab");
+    let focus = |host: &WidgetHostNative| {
+        host.editor_state()
+            .editor_ui
+            .editor_chrome_motion
+            .keyboard_focus
+    };
+    let account_focus = Some(ax::desktop_command_focus(B::OpenAccount));
+    assert_eq!(focus(&host), account_focus);
+    key(&mut host, "Enter");
     for _ in 0..4 {
-        key(&mut host, "Tab");
-        visited.push(
-            host.editor_state()
-                .editor_ui
-                .editor_chrome_motion
-                .keyboard_focus,
-        );
+        key(&mut host, "ArrowDown");
     }
-    let theme = ax::desktop_command_focus(B::ToggleTheme);
-    assert!(visited.contains(&Some(theme)));
+    assert_eq!(
+        host.editor_state().editor_ui.account_menu_focus,
+        Some(AccountMenuRow::Theme)
+    );
     let theme_id = ax::desktop_command_id(B::ToggleTheme).unwrap();
-    assert!(host.apply_a11y_action(theme_id, true));
+    assert!(!host.apply_a11y_action(theme_id, false));
     assert_eq!(
         host.editor_state().editor_ui.effective_theme_mode(),
         ThemeMode::Dark
@@ -186,9 +217,10 @@ fn desktop_commands_keyboard_walk_changes_theme_and_locale_without_editing() {
         host.editor_state().editor_ui.effective_theme_mode(),
         ThemeMode::Light
     );
+    assert_eq!(focus(&host), account_focus);
 
-    let locale_id = ax::desktop_command_id(B::ToggleLocale).unwrap();
-    assert!(host.apply_a11y_action(locale_id, false));
+    key(&mut host, "Enter");
+    assert!(host.apply_a11y_action(account_ax::row_id(AccountMenuRow::Language), false));
     assert!(host.editor_state().editor_ui.locale_picker.open);
     assert!(
         !host.apply_a11y_action(theme_id, false),
@@ -204,6 +236,73 @@ fn desktop_commands_keyboard_walk_changes_theme_and_locale_without_editing() {
         Locale::ALL[next]
     );
     assert_eq!(host.editor_state().doc, doc);
+}
+
+#[test]
+fn account_menu_semantic_rows_share_geometry_and_restore_focus_on_escape() {
+    let mut host = host(state(), 640.0);
+    let (w, h) = viewport(640.0);
+    let trigger = ax::desktop_command_id(B::OpenAccount).unwrap();
+    assert!(host.apply_a11y_action(trigger, false));
+    assert!(!host.apply_a11y_action(ax::TOP_BAR_SIDEBAR_ID, false));
+    let export = account_ax::row_id(AccountMenuRow::Export);
+    assert!(host.apply_a11y_action(export, true));
+    let tree = host.accessibility_tree_update(w, h);
+    let node = &tree.nodes.iter().find(|(id, _)| id.0 == export).unwrap().1;
+    assert_eq!(node.role(), accesskit::Role::MenuItem);
+    assert!(node.supports_action(Action::Click) && node.supports_action(Action::Focus));
+    assert_eq!(tree.focus, NodeId(export));
+    let state = host.editor_state();
+    let menu = AccountMenu::for_editor(state).unwrap();
+    let panel = touch_overlay_geometry::account_menu_rect(state, &menu, w);
+    let (_, bounds) = menu
+        .placed_rows(panel)
+        .find(|(row, _)| *row == AccountMenuRow::Export)
+        .unwrap();
+    assert_eq!(node.bounds().unwrap().y0, f64::from(bounds.origin.y));
+
+    // Mouse movement over blank menu chrome must not drop keyboard focus.
+    host.apply_cursor_move(panel.origin.x + 8.0, panel.origin.y + 2.0);
+    assert_eq!(
+        host.editor_state().editor_ui.account_menu_focus,
+        Some(AccountMenuRow::Export)
+    );
+    key(&mut host, "Escape");
+    assert_eq!(host.accessibility_tree_update(w, h).focus, NodeId(trigger));
+    assert!(!host.apply_a11y_action(export, false));
+
+    key(&mut host, "Enter");
+    assert!(host.apply_a11y_action(export, false));
+    let export_rect = host.export_quick_menu_rect(w);
+    assert_eq!(export_rect.origin.y, panel.origin.y);
+    assert_eq!(
+        export_rect.origin.x + export_rect.size.x,
+        panel.origin.x + panel.size.x
+    );
+    assert!(host.editor_state().editor_ui.export_quick_menu_open);
+    key(&mut host, "Enter");
+    assert!(!host.editor_state().editor_ui.export_quick_menu_open);
+    assert_eq!(
+        host.editor_state().editor_ui.pending_file_action,
+        Some(FileAction::ExportImage)
+    );
+}
+
+#[test]
+fn account_menu_opens_collaboration_management_instead_of_shortcutting_to_share() {
+    let mut host = host(state(), W);
+    press(&mut host, W, B::OpenAccount);
+    press_row(&mut host, W, AccountMenuRow::Collaboration);
+    let collab = &host.editor_state().editor_ui.collab;
+    assert!(collab.panel.open);
+    assert_eq!(collab.panel.view, CollabPanelView::Home);
+    assert!(collab.pending_action.is_none());
+    key(&mut host, "Escape");
+    press(&mut host, W, B::OpenCollaboration);
+    assert_eq!(
+        host.editor_state().editor_ui.collab.panel.view,
+        CollabPanelView::Create
+    );
 }
 
 #[cfg(not(target_os = "windows"))]

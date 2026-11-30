@@ -262,6 +262,14 @@ impl WidgetHostNative {
         match hit {
             TopBarHit::Account => {
                 self.editor_state.editor_ui.dismiss_top_bar_tip();
+                if op_editor_ui::widgets::account_press_flow::open_workspace_account_menu(
+                    &mut self.editor_state,
+                    self.now_ms,
+                ) {
+                    self.release_property_keyboard_owner();
+                    self.mark_dirty();
+                    return Some(true);
+                }
                 return Some(self.open_account_entry());
             }
             TopBarHit::ToggleFullscreen => {

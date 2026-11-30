@@ -70,7 +70,6 @@ impl WidgetHostNative {
 
     pub(super) fn finish_account_menu_press(&mut self, action: AccountMenuPress) {
         match action {
-            AccountMenuPress::Vanished => return,
             AccountMenuPress::OpenMcpTokens => {
                 // Desktop never emits this: the "MCP Tokens" row is gated
                 // behind `account_mcp_tokens_entry`, which only the online
@@ -87,14 +86,11 @@ impl WidgetHostNative {
                 // Outside click — blank press: dismiss + blur inputs.
                 self.blur_text_inputs_on_blank_press();
             }
-            AccountMenuPress::Handled => {
-                // The only handled account-menu row opens Settings. The shared
-                // flow has already made that modal visible, so release every
-                // Property-owned input now before the next keyboard event can
-                // reach a field hidden underneath it.
+            AccountMenuPress::Handled if self.editor_state.editor_ui.agent_settings_open => {
+                // Settings now owns input above the inspector.
                 self.release_property_keyboard_owner();
             }
-            AccountMenuPress::Ignored => {}
+            AccountMenuPress::Handled | AccountMenuPress::Ignored | AccountMenuPress::Vanished => {}
         }
         self.mark_dirty();
     }

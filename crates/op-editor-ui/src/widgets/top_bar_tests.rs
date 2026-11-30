@@ -616,6 +616,7 @@ fn account_button_gate_on_restores_hit_target_and_layout_slot() {
 #[test]
 fn for_editor_ui_carries_signed_in_account() {
     let ui = EditorUiState {
+        account_ui_available: true,
         account: op_editor_core::AccountState::SignedIn {
             display_name: "Fini".to_string(),
             username: "fini".to_string(),

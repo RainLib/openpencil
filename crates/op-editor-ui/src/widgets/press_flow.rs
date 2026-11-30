@@ -19,6 +19,7 @@ pub use super::layer_context_flow::{
 };
 #[path = "press_flow_top_bar.rs"]
 mod top_bar_flow;
+pub(super) use top_bar_flow::toggle_collaboration_panel;
 pub use top_bar_flow::{apply_shared_top_bar_hit, TopBarPress};
 
 pub use super::prompt_center_press_flow::press_prompt_center;

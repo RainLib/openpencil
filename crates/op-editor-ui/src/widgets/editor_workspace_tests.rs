@@ -30,7 +30,11 @@ fn measured_wide_geometry_and_nonoverlap_at_narrow_widths() {
     assert_eq!(rail, Rect::xywh(394.0, 312.5, 36.0, 404.0));
     assert_eq!(
         Toolbar::for_editor(&state).sidebar_button_rect(rail),
-        Rect::xywh(398.0, 316.5, 28.0, 28.0)
+        if cfg!(target_arch = "wasm32") {
+            Rect::xywh(398.0, 316.5, 28.0, 28.0)
+        } else {
+            Rect::ZERO
+        }
     );
 
     for w in [820.0, 710.0] {
@@ -369,17 +373,24 @@ fn halfway_motion_uses_one_clock_for_hit_boxes_composer_and_camera() {
         let rail = geometry::toolbar_rect_for(&state, 1298.0, 1029.0);
         assert_eq!(rail.origin.x, dock.canvas.origin.x + INSET);
         let toolbar = Toolbar::for_editor(&state);
-        let control = toolbar.sidebar_button_rect(rail);
-        let point = control.origin + control.size * 0.5;
+        let point = rail.origin + Point2D::splat(18.0);
         assert_eq!(
-            toolbar.hit_test(rail, point),
-            Some(super::super::ToolbarHit::Action(
-                op_editor_core::ToolbarAction::ToggleSidebar
-            ))
+            geometry::over_canvas(&state, point.x, point.y, 1298.0, 1029.0),
+            !cfg!(target_arch = "wasm32")
         );
-        assert!(!geometry::over_canvas(
-            &state, point.x, point.y, 1298.0, 1029.0
-        ));
+        let expected_hit = cfg!(target_arch = "wasm32").then_some(
+            super::super::ToolbarHit::Action(op_editor_core::ToolbarAction::ToggleSidebar),
+        );
+        assert_eq!(toolbar.hit_test(rail, point), expected_hit);
+        let top = top_bar_rect(1298.0);
+        let bar = super::super::TopBar::for_editor(&state);
+        let control = bar
+            .button_rect(top, op_editor_core::TopBarButton::ToggleSidebar)
+            .unwrap();
+        assert_eq!(
+            bar.hit_test(top, control.origin + control.size * 0.5),
+            Some(super::super::TopBarHit::ToggleSidebar)
+        );
         assert_eq!(dock.stage.origin, Point2D::ZERO);
         assert_eq!(
             geometry::canvas_doc_point_unclamped(&state, 388.0, 310.0),

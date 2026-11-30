@@ -83,7 +83,7 @@ impl TopBar {
                 })
                 .sum::<f32>();
         let compact = if self.desktop_commands {
-            self.desktop_command_floor(top.size.x, STRIP_PAD, COMMAND_GROUP_GAP)
+            self.desktop_command_width(STRIP_PAD, COMMAND_GROUP_GAP)
         } else {
             COMMANDS_WIDTH.max(needed)
         };
@@ -98,7 +98,11 @@ impl TopBar {
         };
         // When there is plenty of unused file-strip room, let real status
         // chips grow from icons back to their full labels and avatars.
-        let free = (available - identity_w - compact - FILE_SPACE_BEFORE_DETAIL).max(0.0);
+        let free = if self.desktop_commands {
+            0.0
+        } else {
+            (available - identity_w - compact - FILE_SPACE_BEFORE_DETAIL).max(0.0)
+        };
         let right_w = (compact + free.min(260.0)).min(available * 0.52);
         let y = top.origin.y + BAR_TOP;
         let x = top.origin.x + margin;
@@ -117,6 +121,15 @@ impl TopBar {
             ),
             commands: Rect::xywh(x + inner - right_w, y, right_w, BAR_HEIGHT),
         }
+    }
+
+    /// AppKit uses this top-left, logical-point slot to position the real
+    /// buttons inside the same capsule painted by `workspace_bars`.
+    #[cfg(target_os = "macos")]
+    pub fn macos_window_control_slot() -> Rect {
+        let left = BAR_INSET + 12.0;
+        let right = BAR_INSET + IDENTITY_PAD + TRAFFIC_CLUSTER_W - 3.0;
+        Rect::xywh(left, BAR_TOP, right - left, BAR_HEIGHT)
     }
 
     /// Native file-menu anchor, including the window-control reservation.
@@ -259,7 +272,7 @@ impl TopBar {
         let pad = STRIP_PAD.min(panel.size.x / 8.0);
         let gap = COMMAND_GROUP_GAP.min(panel.size.x / 8.0);
         if self.desktop_commands {
-            return self.desktop_command_rect(top, panel, target, pad, gap);
+            return self.desktop_command_rect(panel, target, pad, gap);
         }
         let n = self.command_buttons().count() as f32;
         let n_primary = self

@@ -1,10 +1,12 @@
 //! Native keyboard and semantic activation of the painted workspace commands.
 
 use crate::widget_host::WidgetHostNative;
-use op_editor_core::{AccountMenuRow, EmbedHost, Locale, TopBarButton as B};
+use op_editor_core::{EmbedHost, Locale, TopBarButton as B};
 use op_editor_ui::widgets::{
-    account_press_flow as account, collab_ui, editor_workspace, locale_picker::LocalePicker,
-    press_flow, touch_overlay_geometry, CollabPanel, CollabPanelHit, TopBar,
+    account_menu::{accessibility as account_ax, AccountMenu},
+    account_press_flow as account, collab_ui, editor_workspace,
+    locale_picker::LocalePicker,
+    press_flow, touch_overlay_geometry, CollabPanel, CollabPanelHit, ExportQuickMenu, TopBar,
 };
 use op_editor_ui::workspace_accessibility as ax;
 
@@ -13,6 +15,23 @@ use op_editor_ui::workspace_accessibility as ax;
 mod tests;
 
 impl WidgetHostNative {
+    pub(super) fn desktop_account_menu_access(&mut self, id: u64, focus: bool) -> Option<bool> {
+        let row = account_ax::row_for_id(id)?;
+        if !account_ax::open_workspace_menu(&self.editor_state)
+            .is_some_and(|menu| menu.rows().any(|item| item == row))
+        {
+            return Some(false);
+        }
+        self.editor_state.editor_ui.account_menu_focus = Some(row);
+        if !focus {
+            let action =
+                account::activate_account_menu_row(&mut self.editor_state, row, self.now_ms);
+            self.finish_account_menu_press(action);
+        }
+        self.mark_dirty();
+        Some(true)
+    }
+
     pub(in crate::widget_host) fn desktop_command_access(
         &mut self,
         target: u64,
@@ -53,6 +72,7 @@ impl WidgetHostNative {
         ui.scene_template_center.chrome_focus = Default::default();
         ui.editor_chrome_motion.keyboard_focus = Some(ax::desktop_command_focus(button));
         if focus {
+            ui.account_menu_focus = None;
             self.mark_dirty();
             return true;
         }
@@ -131,33 +151,10 @@ impl WidgetHostNative {
                 "Enter" | " " if !reverse => self.begin_login_from_modal(),
                 _ => {}
             }
-        } else if ui.account_ui_available && ui.account_menu_open && ui.account.is_signed_in() {
-            const ROWS: [AccountMenuRow; 2] = [AccountMenuRow::Settings, AccountMenuRow::SignOut];
-            match key {
-                "Escape" => account::close_account_menu(&mut self.editor_state),
-                "Enter" | " " if !reverse => {
-                    let row = ui.account_menu_hover.unwrap_or(AccountMenuRow::Settings);
-                    let action = account::activate_account_menu_row(
-                        &mut self.editor_state,
-                        row,
-                        self.now_ms,
-                    );
-                    self.finish_account_menu_press(action);
-                }
-                "Tab" | "ArrowUp" | "ArrowDown" => {
-                    let current = ROWS
-                        .iter()
-                        .position(|row| ui.account_menu_hover == Some(*row));
-                    ui.account_menu_hover = Some(
-                        ROWS[step(
-                            current,
-                            ROWS.len(),
-                            key == "ArrowUp" || (key == "Tab" && reverse),
-                        )],
-                    );
-                }
-                _ => {}
-            }
+        } else if AccountMenu::is_open(ui) {
+            return self.account_command_key(key, reverse);
+        } else if ui.export_quick_menu_open {
+            return self.export_command_key(key, reverse);
         } else if ui.collab.panel.open {
             return self.collaboration_command_key(key, reverse);
         } else if ui.locale_picker.open {
@@ -192,6 +189,58 @@ impl WidgetHostNative {
             }
         } else {
             return false;
+        }
+        self.mark_dirty();
+        true
+    }
+
+    fn account_command_key(&mut self, key: &str, reverse: bool) -> bool {
+        let Some(menu) = account_ax::open_workspace_menu(&self.editor_state) else {
+            return false;
+        };
+        let rows: Vec<_> = menu.rows().collect();
+        let ui = &mut self.editor_state.editor_ui;
+        let current = rows
+            .iter()
+            .position(|row| ui.account_menu_focus == Some(*row));
+        match key {
+            "Escape" => account::close_account_menu(&mut self.editor_state),
+            "Enter" | " " if !reverse => {
+                let row = rows[current.unwrap_or(0)];
+                let action =
+                    account::activate_account_menu_row(&mut self.editor_state, row, self.now_ms);
+                self.finish_account_menu_press(action);
+            }
+            "Tab" | "ArrowUp" | "ArrowDown" | "Home" | "End" => {
+                let next = menu_index(key, current, rows.len(), reverse);
+                ui.account_menu_hover = None;
+                ui.account_menu_focus = Some(rows[next]);
+            }
+            _ => return true,
+        }
+        self.mark_dirty();
+        true
+    }
+
+    fn export_command_key(&mut self, key: &str, reverse: bool) -> bool {
+        let ui = &mut self.editor_state.editor_ui;
+        let menu = ExportQuickMenu::for_editor_ui(ui);
+        let rows = menu.rows();
+        let current = rows
+            .iter()
+            .position(|row| ui.export_quick_menu_hover == Some(*row));
+        match key {
+            "Escape" => op_editor_core::host_press_transitions::close_export_quick_menu(ui),
+            "Enter" | " " if !reverse => {
+                if let Some(row) = rows.get(current.unwrap_or(0)).copied() {
+                    press_flow::apply_export_quick_row(&mut self.editor_state, row);
+                }
+            }
+            "Tab" | "ArrowUp" | "ArrowDown" | "Home" | "End" if !rows.is_empty() => {
+                let next = menu_index(key, current, rows.len(), reverse);
+                ui.export_quick_menu_hover = Some(rows[next]);
+            }
+            _ => return true,
         }
         self.mark_dirty();
         true
@@ -255,6 +304,14 @@ impl WidgetHostNative {
                 collab_ui::apply_panel_hit(&mut self.editor_state.editor_ui, hit);
             }
         }
+    }
+}
+
+fn menu_index(key: &str, current: Option<usize>, len: usize, reverse: bool) -> usize {
+    match key {
+        "Home" => 0,
+        "End" => len - 1,
+        _ => step(current, len, key == "ArrowUp" || (key == "Tab" && reverse)),
     }
 }
 

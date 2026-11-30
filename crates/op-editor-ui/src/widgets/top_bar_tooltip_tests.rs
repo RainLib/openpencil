@@ -159,7 +159,7 @@ fn an_open_menu_suppresses_its_own_buttons_tooltip() {
 type OpenSurface = fn(&mut EditorUiState);
 
 #[test]
-fn every_open_surface_suppresses_exactly_its_own_button() {
+fn every_open_surface_suppresses_its_button_and_any_shared_anchor() {
     let cases: [(TopBarButton, OpenSurface); 9] = [
         (TopBarButton::ToggleFileMenu, |ui| ui.file_menu_open = true),
         (TopBarButton::OpenImportMenu, |ui| {
@@ -192,9 +192,16 @@ fn every_open_surface_suppresses_exactly_its_own_button() {
         );
         for other in ALL_TOP_BAR_BUTTONS {
             if other != button {
-                assert!(
-                    !top_bar_tooltip::suppressed(&ui, other),
-                    "{button:?}'s open surface must not suppress {other:?}"
+                let shared = other == TopBarButton::OpenAccount
+                    && super::top_bar_commands::desktop_style(&ui)
+                    && matches!(
+                        button,
+                        TopBarButton::OpenExportMenu | TopBarButton::ToggleLocale
+                    );
+                assert_eq!(
+                    top_bar_tooltip::suppressed(&ui, other),
+                    shared,
+                    "{button:?}'s open surface, hover on {other:?}"
                 );
             }
         }

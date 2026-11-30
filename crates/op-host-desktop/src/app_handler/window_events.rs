@@ -71,6 +71,9 @@ impl DesktopApp {
             self.host.editor_state_mut().editor_ui.window_fullscreen = fullscreen;
             self.host.mark_editor_state_dirty();
         }
+        if let Some(window) = self.window.as_ref() {
+            crate::macos_app::sync_traffic_lights(window);
+        }
         self.request_redraw(true);
     }
 

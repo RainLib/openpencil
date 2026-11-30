@@ -101,10 +101,8 @@ impl WidgetHostNative {
             }
             return Some(changed);
         }
-        // Signed-in account dropdown — owns the cursor while open.
-        if self.editor_state.editor_ui.account_ui_available
-            && self.editor_state.editor_ui.account_menu_open
-        {
+        // Account dropdown — owns the cursor while open.
+        if op_editor_ui::widgets::account_menu::AccountMenu::is_open(&self.editor_state.editor_ui) {
             let changed = hover_flow::account_menu_hover(
                 &mut self.editor_state,
                 self.last_viewport_w,

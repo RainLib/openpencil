@@ -447,6 +447,8 @@ pub fn editor_tree_update(
             viewport_height,
         );
     }
+    #[cfg(not(target_arch = "wasm32"))]
+    crate::widgets::account_menu::accessibility::extend(&mut tree, state, viewport_width);
     tree
 }
 

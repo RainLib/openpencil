@@ -601,6 +601,9 @@ impl DesktopApp {
         // flips, so the `Resized` handler alone could miss
         // the exit. Polling here self-corrects so the
         // TopBar's traffic-light reservation is restored.
+        if let Some(window) = self.window.as_ref() {
+            crate::macos_app::sync_traffic_lights(window);
+        }
         let fullscreen = self
             .window
             .as_ref()

@@ -72,8 +72,17 @@ fn topbar_modal_takes_input_ownership_from_image_search() {
         .search_query
         .set_text("hero query");
     *host.editor_state_mut() = state;
-    let point = topbar_point(&mut host, TopBarHit::OpenAgentSettings);
-
+    let point = topbar_point(&mut host, TopBarHit::Account);
+    assert!(host.apply_press(point.x, point.y, VIEWPORT_W, VIEWPORT_H));
+    let state = host.editor_state();
+    let menu = op_editor_ui::widgets::account_menu::AccountMenu::for_editor(state).unwrap();
+    let panel =
+        op_editor_ui::widgets::touch_overlay_geometry::account_menu_rect(state, &menu, VIEWPORT_W);
+    let (_, settings) = menu
+        .placed_rows(panel)
+        .find(|(row, _)| *row == op_editor_core::AccountMenuRow::Settings)
+        .unwrap();
+    let point = settings.origin + settings.size / 2.0;
     assert!(host.apply_press(point.x, point.y, VIEWPORT_W, VIEWPORT_H));
     assert!(host.editor_state().editor_ui.agent_settings_open);
     assert!(!host.editor_state().editor_ui.image_panel.search_open);

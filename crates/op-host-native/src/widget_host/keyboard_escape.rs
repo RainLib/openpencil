@@ -98,6 +98,15 @@ impl WidgetHostNative {
             self.mark_dirty();
             return true;
         }
+        let ui = &self.editor_state.editor_ui;
+        if !ui.agent_settings_open
+            && !ui.login_modal_open
+            && op_editor_ui::widgets::account_menu::AccountMenu::is_open(ui)
+        {
+            op_editor_ui::widgets::account_press_flow::close_account_menu(&mut self.editor_state);
+            self.mark_dirty();
+            return true;
+        }
         if self.editor_state.editor_ui.escape_scene_template_center() {
             self.mark_dirty();
             return true;

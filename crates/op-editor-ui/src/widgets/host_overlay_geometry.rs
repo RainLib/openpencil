@@ -216,6 +216,8 @@ pub fn locale_picker_rect(state: &EditorState, viewport_w: f32) -> Rect {
     let ui = &state.editor_ui;
     let globe = if ui.home.visible {
         super::home_surface::layout::language_button_rect(viewport_w, ui.compact_layout())
+    } else if super::top_bar_commands::desktop_style(ui) {
+        super::touch_overlay_geometry::account_anchor(state, viewport_w)
     } else {
         TopBar::for_editor(state).globe_rect(top_bar_rect(viewport_w))
     };
@@ -227,11 +229,14 @@ pub fn locale_picker_rect(state: &EditorState, viewport_w: f32) -> Rect {
     }
 }
 
-/// Export quick-menu dropdown rect — hangs under the TopBar download
-/// button, right-aligned to it and clamped inside the viewport.
+/// Export options hang from the desktop account trigger or the legacy
+/// download button, right-aligned and clamped to the viewport.
 pub fn export_quick_menu_rect(state: &EditorState, viewport_w: f32) -> Rect {
-    let bar = top_bar_rect(viewport_w);
-    let anchor = TopBar::for_editor(state).export_button_rect(bar);
+    let anchor = if super::top_bar_commands::desktop_style(&state.editor_ui) {
+        super::touch_overlay_geometry::account_anchor(state, viewport_w)
+    } else {
+        TopBar::for_editor(state).export_button_rect(top_bar_rect(viewport_w))
+    };
     ExportQuickMenu::for_editor_ui(&state.editor_ui).rect_at(anchor, viewport_w)
 }
 

@@ -360,8 +360,8 @@ impl TopBar {
                 );
                 return;
             }
-            B::OpenCollaboration if self.desktop_share_label.is_some() => {
-                self.paint_live_share(cx, rect);
+            B::OpenCollaboration if self.desktop_commands => {
+                self.paint_desktop_collaboration(cx, rect);
                 return;
             }
             B::OpenCollaboration if rect.size.x > ICON_BUTTON => {

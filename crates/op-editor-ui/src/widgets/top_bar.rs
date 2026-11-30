@@ -57,13 +57,8 @@ pub(super) const COLLAB_AVATAR_OVERLAP: f32 = 5.0;
 pub(super) const TRAFFIC_DOT: f32 = 12.0;
 /// Centre-to-centre spacing of the 3 window-control dots.
 pub(super) const TRAFFIC_STEP: f32 = 20.0;
-/// Horizontal span the window-control cluster reserves at the
-/// TopBar's left edge before the app's own icons. macOS uses the
-/// *native* traffic-light buttons — they sit at the system
-/// position and end ~x=70, so reserve enough that the app icons
-/// clear them with a comfortable gap. Windows / Linux paint the
-/// custom dots from `PAD`, so the reservation is just the dot
-/// cluster + a small gap.
+/// Space before the first app action. macOS positions its real controls
+/// in this slot. Windows/Linux paint their equivalents from `PAD`.
 pub(super) const TRAFFIC_CLUSTER_W: f32 = if cfg!(target_os = "macos") {
     66.0
 } else {
@@ -114,8 +109,7 @@ pub enum TopBarHit {
     BrowserSidebar,
     /// Replay the current screen's authored motion.
     ReplayMotion,
-    /// User-avatar button — open the sign-in modal (signed out) or the
-    /// account dropdown (signed in).
+    /// Open the workspace account dropdown, or the legacy account entry.
     Account,
 }
 
@@ -187,13 +181,11 @@ pub struct TopBar {
     /// outline when signed out, profile image with an initial fallback when
     /// signed in).
     pub account: op_editor_core::AccountState,
-    /// Whether the avatar button paints at all. Follows the host-set
-    /// runtime release gate (`EditorUiState::account_ui_available`):
-    /// desktop enables it when an auth backend is linked, web when the
-    /// serving daemon reports one over `/api/auth/status`.
+    /// The desktop utility dropdown remains available without auth. On
+    /// other surfaces, the avatar follows the host's account release gate.
     pub account_button_visible: bool,
+    pub(super) account_menu_open: bool,
     pub(super) desktop_commands: bool,
-    pub(super) desktop_sign_in_label: &'static str,
     pub(super) desktop_share_label: Option<&'static str>,
     pub(super) asset_trigger_focused: bool,
     /// Which embedding container the chrome renders inside. `VsCode` hides
@@ -240,8 +232,8 @@ impl TopBar {
             chip_text_w: None,
             account: op_editor_core::AccountState::Anonymous,
             account_button_visible: false,
+            account_menu_open: false,
             desktop_commands: false,
-            desktop_sign_in_label: "Sign in",
             desktop_share_label: None,
             asset_trigger_focused: false,
             embed: op_editor_core::EmbedHost::None,
@@ -274,6 +266,7 @@ impl TopBar {
             .iter()
             .filter(|&&e| e)
             .count() as u32;
+        let desktop_commands = super::top_bar_commands::desktop_style(ui);
         Self {
             id: WidgetId::new(5000),
             file_name,
@@ -291,7 +284,11 @@ impl TopBar {
             agent_count,
             connected,
             mcp_count,
-            collab: CollabTopBarModel::for_editor_ui(ui),
+            collab: if desktop_commands {
+                CollabTopBarModel::for_account_control(ui)
+            } else {
+                CollabTopBarModel::for_editor_ui(ui)
+            },
             theme: theme_for(ui),
             label_home: translate(ui, "topbar.home"),
             label_edited: translate(ui, "topbar.edited"),
@@ -322,10 +319,14 @@ impl TopBar {
             },
             chrome_motion: ui.editor_chrome_motion,
             chip_text_w: None,
-            account: ui.account.clone(),
-            account_button_visible: ui.account_ui_available,
-            desktop_commands: super::top_bar_commands::desktop_style(ui),
-            desktop_sign_in_label: translate(ui, "settings.account.signIn"),
+            account: if desktop_commands && !ui.account_ui_available {
+                op_editor_core::AccountState::Anonymous
+            } else {
+                ui.account.clone()
+            },
+            account_button_visible: desktop_commands || ui.account_ui_available,
+            account_menu_open: ui.account_menu_open,
+            desktop_commands,
             desktop_share_label: None,
             asset_trigger_focused: ui.scene_template_center.chrome_focus
                 == op_editor_core::editor_ui_state::AssetCenterFocus::Trigger,

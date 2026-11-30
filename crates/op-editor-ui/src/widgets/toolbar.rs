@@ -127,15 +127,24 @@ impl<'a> Toolbar<'a> {
         self.bands().last().map_or(HEIGHT, |&(y, h)| y + h)
     }
 
+    fn hides_sidebar_circle(&self) -> bool {
+        super::top_bar_commands::desktop_style(self.ui)
+    }
+
     fn bands(&self) -> &[(f32, f32)] {
         if !self.comments_available {
             &BUNDLE_BANDS
         } else if self.read_only_canvas {
             &REVIEW_BANDS
-        } else if self.browser_available {
-            &EDIT_BANDS
         } else {
-            &EDIT_BANDS_WITHOUT_BROWSER
+            let bands = if self.browser_available {
+                &EDIT_BANDS
+            } else {
+                &EDIT_BANDS_WITHOUT_BROWSER
+            };
+            // Remove only the standalone circle; preserve the established
+            // positions of the main rail and the separate command palette.
+            &bands[usize::from(self.hides_sidebar_circle())..]
         }
     }
 
@@ -186,6 +195,10 @@ impl<'a> Toolbar<'a> {
         let count = TOOL_COUNT - usize::from(!self.browser_available);
         let top = TOOLBAR_WIDTH + GAP + INSET;
         std::array::from_fn(|i| match i {
+            0 if self.hides_sidebar_circle() => Slot {
+                hit: Action(ToggleSidebar),
+                rect: Rect::ZERO,
+            },
             0 => slot(Action(ToggleSidebar), INSET, BUTTON),
             2 => slot(ToggleMoveTools, top + BUTTON, DISCLOSURE),
             4 => slot(
@@ -309,7 +322,7 @@ impl<'a> Toolbar<'a> {
     pub(super) fn navigation_action_rect(&self, rect: Rect, action: ToolbarAction) -> Option<Rect> {
         self.slots(rect)
             .into_iter()
-            .find(|slot| slot.hit == ToolbarHit::Action(action))
+            .find(|slot| slot.rect.size.y > 0.0 && slot.hit == ToolbarHit::Action(action))
             .map(|slot| slot.rect)
     }
 
@@ -322,6 +335,9 @@ impl<'a> Toolbar<'a> {
     pub fn consumes_press(&self, rect: Rect, point: Point2D) -> bool {
         if self.read_only_canvas {
             self.owns_surface(rect, point)
+        } else if self.hides_sidebar_circle() {
+            let main = self.band(rect, 0.0, TOOLBAR_WIDTH + GAP, TOOLBAR_WIDTH, COLUMN_HEIGHT);
+            point.y >= main.origin.y && rect.contains(point)
         } else {
             rect.contains(point)
         }

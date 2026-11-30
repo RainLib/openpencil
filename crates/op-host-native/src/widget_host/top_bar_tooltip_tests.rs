@@ -14,6 +14,7 @@ const VIEWPORT_H: f32 = 900.0;
 
 fn hosted() -> WidgetHostNative {
     let mut host = WidgetHostNative::new();
+    host.editor_state_mut().editor_ui.home.hide();
     host.last_viewport_w = VIEWPORT_W;
     host.last_viewport_h = VIEWPORT_H;
     host
@@ -61,7 +62,7 @@ fn hovering_a_chrome_button_starts_the_dwell_clock() {
 fn a_dwelling_tooltip_asks_the_scheduler_to_wake_for_it() {
     let mut host = hosted();
     host.set_now_ms(1_000);
-    let point = button_centre(&host, TopBarButton::OpenExportMenu);
+    let point = button_centre(&host, TopBarButton::OpenAccount);
     host.apply_cursor_move(point.x, point.y);
 
     assert_eq!(
@@ -81,7 +82,7 @@ fn the_dwell_wake_is_still_recognisable_after_the_clock_passes_it() {
     let mut host = hosted();
     host.editor_state_mut().editor_ui.reduced_motion = true;
     host.set_now_ms(1_000);
-    let point = button_centre(&host, TopBarButton::OpenExportMenu);
+    let point = button_centre(&host, TopBarButton::OpenAccount);
     host.apply_cursor_move(point.x, point.y);
 
     host.set_now_ms(1_000 + TOOLTIP_DWELL_MS);
@@ -101,7 +102,7 @@ fn leaving_the_bar_takes_the_tooltip_with_it() {
     let mut host = hosted();
     host.editor_state_mut().editor_ui.reduced_motion = true;
     host.set_now_ms(1_000);
-    let point = button_centre(&host, TopBarButton::OpenExportMenu);
+    let point = button_centre(&host, TopBarButton::OpenAccount);
     host.apply_cursor_move(point.x, point.y);
     host.set_now_ms(1_000 + TOOLTIP_DWELL_MS);
     assert!(host.top_bar_tooltip_showing());
@@ -117,16 +118,16 @@ fn leaving_the_bar_takes_the_tooltip_with_it() {
 fn sliding_along_the_bar_swaps_labels_without_waiting_again() {
     let mut host = hosted();
     host.set_now_ms(1_000);
-    let export = button_centre(&host, TopBarButton::OpenExportMenu);
-    host.apply_cursor_move(export.x, export.y);
+    let account = button_centre(&host, TopBarButton::OpenAccount);
+    host.apply_cursor_move(account.x, account.y);
     host.set_now_ms(1_000 + TOOLTIP_DWELL_MS + 150);
     assert!(host.top_bar_tooltip_showing());
 
-    let theme = button_centre(&host, TopBarButton::ToggleTheme);
-    host.apply_cursor_move(theme.x, theme.y);
+    let goodies = button_centre(&host, TopBarButton::OpenAssetCenter);
+    host.apply_cursor_move(goodies.x, goodies.y);
     assert_eq!(
         host.editor_state().editor_ui.topbar_button_hover,
-        Some(TopBarButton::ToggleTheme)
+        Some(TopBarButton::OpenAssetCenter)
     );
     assert!(
         host.top_bar_tooltip_showing(),

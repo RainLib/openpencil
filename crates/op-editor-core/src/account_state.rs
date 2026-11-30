@@ -97,12 +97,18 @@ mod tests {
     }
 }
 
-/// One row in the signed-in account dropdown (anchored under the topbar
-/// avatar button).
+/// One row in the account dropdown anchored under the top bar avatar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AccountMenuRow {
-    /// Opens the settings modal on the Account tab.
+    SignIn,
+    Account,
     Settings,
+    Fonts,
+    Export,
+    Theme,
+    Language,
+    Collaboration,
+    Fullscreen,
     /// Opens the hub portal's MCP-token page in a new tab. Only shown in
     /// the online/hub-served web editor (gated host-side); native never
     /// paints it.
@@ -112,10 +118,18 @@ pub enum AccountMenuRow {
 }
 
 impl AccountMenuRow {
-    pub const ALL: [AccountMenuRow; 3] = [
-        AccountMenuRow::Settings,
-        AccountMenuRow::McpToken,
-        AccountMenuRow::SignOut,
+    pub const ALL: [Self; 11] = [
+        Self::SignIn,
+        Self::Account,
+        Self::Settings,
+        Self::Fonts,
+        Self::Export,
+        Self::Theme,
+        Self::Language,
+        Self::Collaboration,
+        Self::Fullscreen,
+        Self::McpToken,
+        Self::SignOut,
     ];
 }
 

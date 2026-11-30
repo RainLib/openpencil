@@ -240,13 +240,11 @@ fn home_hit_test_still_routes_the_sheet_under_the_new_chip() {
     );
 }
 
-/// Both avatars — Home's and the professional TopBar's — must open the
-/// same thing, or a first-run user finds a way in on one screen and a
-/// different one on the other.
+/// Home's legacy avatar still opens the gated account entry.
 #[test]
-fn home_and_top_bar_avatars_open_the_same_account_entry() {
+fn home_avatar_keeps_its_existing_sign_in_entry() {
     let mut host = WidgetHostNative::new();
-    // Without the host's account gate neither entry does anything.
+    // Without the host's account gate Home offers no sign-in action.
     assert!(!host.open_account_entry());
     assert!(!host.editor_state().editor_ui.login_modal_open);
 

@@ -118,25 +118,12 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
         #[cfg(target_os = "macos")]
         {
             use winit::platform::macos::WindowAttributesExtMacOS;
-            // Push the traffic lights down so their centre lines up with
-            // the `TopBar`'s app icon GLYPHS. The icon buttons paint their
-            // glyph centred at `TOP_BAR_HEIGHT / 2` = 20 px below the
-            // window top (the 28 px hit box top+8 is wider than the glyph
-            // and is NOT the visual centre). AppKit's default button centre
-            // for a fullsize-content / transparent titlebar window is
-            // `casement`'s `reposition_traffic_lights` lowers the button
-            // by `inset` points from AppKit's default baseline. The
-            // geometric centre is ~6, but by eye the user wants more top
-            // margin so the dots drop onto the icon row. The casement
-            // fork now applies this on `windowDidBecomeKey` (it was a
-            // no-op at window creation — the buttons didn't exist yet,
-            // so the inset only took effect after a resize). 4 px lands
-            // the dots on the icon-glyph row (tuned by eye with the user).
+            // The old relative inset could not follow the floating pill
+            // or move the close button away from its curved border.
             attrs = attrs
                 .with_titlebar_transparent(true)
                 .with_fullsize_content_view(true)
-                .with_title_hidden(true)
-                .with_traffic_light_inset(4.0);
+                .with_title_hidden(true);
         }
         #[cfg(not(target_os = "macos"))]
         {
@@ -176,6 +163,7 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
         if !crate::macos_app::configure_srgb_window(&window) {
             tracing::warn!("could not configure the AppKit window colour space as sRGB");
         }
+        crate::macos_app::sync_traffic_lights(&window);
         // IME starts disabled. Once a logical text input takes focus,
         // `sync_native_ime` publishes its caret area before enabling IME so
         // the first macOS candidate window never observes the zero anchor.
@@ -497,8 +485,16 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
                 button: MouseButton::Left,
                 ..
             } => self.on_left_release(event_loop),
-            WindowEvent::Focused(false) => self.on_focus_lost(),
+            WindowEvent::Focused(false) => {
+                if let Some(window) = self.window.as_ref() {
+                    crate::macos_app::sync_traffic_lights(window);
+                }
+                self.on_focus_lost();
+            }
             WindowEvent::Focused(true) | WindowEvent::Occluded(false) => {
+                if let Some(window) = self.window.as_ref() {
+                    crate::macos_app::sync_traffic_lights(window);
+                }
                 self.refresh_reduced_motion();
                 self.on_window_shown();
             }

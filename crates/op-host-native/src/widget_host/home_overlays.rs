@@ -11,6 +11,7 @@
 
 use super::WidgetHostNative;
 use crate::backend::NativeFrameBackend;
+use op_editor_ui::widgets::account_menu::AccountMenu;
 use op_editor_ui::widgets::ai_chat_model_picker::{
     fit_picker_to_bounds, model_picker_hit, paint_model_picker, search_clear_hit, SelectHit,
 };
@@ -122,11 +123,10 @@ impl WidgetHostNative {
         _viewport_height: f32,
     ) {
         let ui = &self.editor_state.editor_ui;
-        if !ui.account_ui_available || !ui.account_menu_open {
+        if !AccountMenu::is_open(ui) {
             return;
         }
-        use op_editor_ui::widgets::account_menu::AccountMenu;
-        let Some(menu) = AccountMenu::for_editor_ui(ui) else {
+        let Some(menu) = AccountMenu::for_editor(&self.editor_state) else {
             return;
         };
         let menu_rect = op_editor_ui::widgets::touch_overlay_geometry::account_menu_rect(

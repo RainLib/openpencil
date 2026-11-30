@@ -272,14 +272,13 @@ pub struct EditorUiState {
     /// login flow (browser pairing + WebSocket push) — see
     /// `AccountState::dev_fake_signed_in` for the dev-only fast path.
     pub account: crate::account_state::AccountState,
-    /// TopBar avatar-button dropdown (signed-in state) open.
+    /// TopBar account dropdown open.
     pub account_menu_open: bool,
     /// Which account-dropdown row the cursor is over.
     pub account_menu_hover: Option<crate::account_state::AccountMenuRow>,
-    /// Show the "MCP Tokens" row in the signed-in account dropdown. Set
-    /// true only by the online/hub-served web host (a `?tenant=` page);
-    /// native desktop and self-hosted serve-web leave it false so the row
-    /// — which opens the hub portal's token page — never appears there.
+    /// The account dropdown's keyboard target, independent of pointer hover.
+    pub account_menu_focus: Option<crate::account_state::AccountMenuRow>,
+    /// Show the hub-only "MCP Tokens" row in the signed-in account dropdown.
     pub account_mcp_tokens_entry: bool,
     /// Sign-in modal (signed-out state) open.
     pub login_modal_open: bool,

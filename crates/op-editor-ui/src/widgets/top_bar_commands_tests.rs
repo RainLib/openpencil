@@ -6,8 +6,8 @@ use crate::{Point2D, Rect};
 use op_editor_core::{
     editor_ui_state::document_tabs::{DocumentTab, DocumentTabId, DocumentTabStrip},
     AccountState, AuthenticatedCollabSession, CollabAvailability, CollabConnectionPhase,
-    CollabShareEndpoint, CollabUiAction, CollabUiRole, EditorState, EmbedHost, Locale,
-    TopBarButton as B,
+    CollabParticipantUi, CollabShareEndpoint, CollabUiAction, CollabUiRole, EditorState, EmbedHost,
+    Locale, TopBarButton as B,
 };
 
 fn editable() -> EditorState {
@@ -45,8 +45,8 @@ fn desktop_commands_keep_trailing_tools_clear_of_account_and_the_file_capsule() 
             let bars = bar.workspace_bars(top);
             if cfg!(target_os = "macos") && !fullscreen && width == 1280.0 {
                 assert_eq!(bars.identity, Rect::xywh(8.0, 7.0, 199.0, 38.0));
-                assert_eq!(bars.files, Rect::xywh(215.0, 7.0, 827.0, 38.0));
-                assert_eq!(bars.commands, Rect::xywh(1050.0, 7.0, 222.0, 38.0));
+                assert_eq!(bars.files, Rect::xywh(215.0, 7.0, 860.0, 38.0));
+                assert_eq!(bars.commands, Rect::xywh(1083.0, 7.0, 189.0, 38.0));
             }
             assert!(bars.files.origin.x + bars.files.size.x + 8.0 <= bars.commands.origin.x);
             assert!(bar
@@ -54,10 +54,6 @@ fn desktop_commands_keep_trailing_tools_clear_of_account_and_the_file_capsule() 
                 .is_some());
             let mut last_x = bars.commands.origin.x + bars.commands.size.x;
             for b in DESKTOP_BUTTONS {
-                if b == B::ToggleFullscreen && cfg!(target_os = "macos") && !fullscreen {
-                    assert!(bar.button_rect(top, b).is_none());
-                    continue;
-                }
                 let rect = bar
                     .button_rect(top, b)
                     .unwrap_or_else(|| panic!("{width}: {b:?}"));
@@ -76,6 +72,15 @@ fn desktop_commands_keep_trailing_tools_clear_of_account_and_the_file_capsule() 
                 );
                 assert!(!bar.window_drag_at(top, center, |_, _| 0.0));
                 last_x = rect.origin.x;
+            }
+            for hidden in [
+                B::ToggleTheme,
+                B::ToggleLocale,
+                B::OpenAgentSettings,
+                B::OpenExportMenu,
+                B::ToggleFullscreen,
+            ] {
+                assert!(bar.button_rect(top, hidden).is_none(), "{hidden:?}");
             }
             for (b, trailing) in [
                 (B::BrowserSidebar, 42.0),
@@ -198,21 +203,19 @@ fn desktop_commands_paint_authorized_share_and_real_identity_without_plan_chrome
     };
     let wide = paint(&bar, 1280.0);
     assert!(wide.texts.iter().any(|(label, _)| label == "R"));
-    if cfg!(target_os = "macos") {
-        let share = bar.collaboration_chip_rect_estimated(top_bar_rect(1280.0));
-        assert!(wide
-            .texts
-            .iter()
-            .any(|(label, p)| label == "Share" && share.contains(*p)));
-    }
+    let share = bar.collaboration_chip_rect_estimated(top_bar_rect(1280.0));
+    assert!(wide
+        .texts
+        .iter()
+        .any(|(label, p)| label == "Share" && share.contains(*p)));
     assert!(wide.texts.iter().all(|(label, _)| label != "Free"));
     assert_eq!(
         command_label(&state.editor_ui, &bar, B::OpenCollaboration),
         "Share live session"
     );
-    let narrow = paint(&bar, 640.0);
+    let narrow = paint(&bar, 320.0);
     assert!(narrow.texts.iter().all(|(label, _)| label != "Share"));
-    let share = bar.collaboration_chip_rect_estimated(top_bar_rect(640.0));
+    let share = bar.collaboration_chip_rect_estimated(top_bar_rect(320.0));
     let origin = share.origin + (share.size - Point2D::splat(14.0)) * 0.5;
     assert!(narrow.svg_strokes.iter().any(|(path, p, size, _, _)| {
         super::icons::Icon::Share.paths().contains(&path.as_str()) && *p == origin && *size == 14.0
@@ -222,4 +225,95 @@ fn desktop_commands_paint_authorized_share_and_real_identity_without_plan_chrome
         .texts
         .iter()
         .all(|(label, _)| label != "Share" && label != "Free"));
+}
+
+#[test]
+fn collapsed_account_projects_only_current_peers_and_keeps_the_chevron() {
+    let mut state = editable();
+    let set_roster = |state: &mut EditorState, n: usize| {
+        let people = (0..=n)
+            .map(|i| {
+                CollabParticipantUi::new(
+                    format!("client-{i}"),
+                    char::from(b'A' + i as u8).to_string(),
+                    0x3B82F6FF,
+                    CollabUiRole::Owner,
+                    i == 0,
+                )
+            })
+            .collect();
+        state.editor_ui.collab.set_authenticated_session(
+            CollabConnectionPhase::Active,
+            AuthenticatedCollabSession {
+                session_name: "Local fixture".into(),
+                role: CollabUiRole::Owner,
+                share_endpoint: None,
+            },
+            people,
+        );
+    };
+    let capture = |bar: &TopBar, w| {
+        let mut backend = CaptureBackend::default();
+        bar.paint_chrome(
+            &mut PaintCx {
+                backend: &mut backend,
+            },
+            top_bar_rect(w),
+        );
+        backend
+    };
+    set_roster(&mut state, 0);
+    let bar = TopBar::for_editor(&state);
+    assert!(bar.collab.avatars.is_empty());
+    assert!(capture(&bar, 640.0)
+        .texts
+        .iter()
+        .any(|(text, _)| text == "R"));
+
+    set_roster(&mut state, 5);
+    let bar = TopBar::for_editor(&state);
+    assert_eq!(bar.collab.avatars.len(), 3);
+    assert_eq!(bar.collab.participant_overflow, 2);
+    assert!(bar.collab.avatars.iter().all(|peer| !peer.is_self));
+    let rect = bar.account_button_rect(top_bar_rect(640.0));
+    let trace = capture(&bar, 640.0);
+    for label in ["B", "C", "D", "+2"] {
+        assert!(
+            trace
+                .texts
+                .iter()
+                .any(|(text, p)| text == label && rect.contains(*p)),
+            "{label}"
+        );
+    }
+    assert!(trace.svg_strokes.iter().any(|(path, p, _, _, _)| {
+        rect.contains(*p)
+            && super::icons::Icon::ChevronDown
+                .paths()
+                .contains(&path.as_str())
+    }));
+    assert!(trace
+        .texts
+        .iter()
+        .all(|(text, _)| text != "A" && text != "R"));
+    let narrow = capture(&bar, 320.0);
+    let rect = bar.account_button_rect(top_bar_rect(320.0));
+    assert!(narrow
+        .texts
+        .iter()
+        .any(|(text, p)| text == "B" && rect.contains(*p)));
+
+    state
+        .editor_ui
+        .collab
+        .set_phase(CollabConnectionPhase::Idle);
+    state.editor_ui.account = AccountState::Anonymous;
+    state.editor_ui.account_ui_available = false;
+    let bar = TopBar::for_editor(&state);
+    assert!(bar.collab.avatars.is_empty());
+    let rect = bar.account_button_rect(top_bar_rect(640.0));
+    let trace = capture(&bar, 640.0);
+    assert!(trace.svg_strokes.iter().any(|(path, p, _, _, _)| {
+        rect.contains(*p) && super::icons::Icon::User.paths().contains(&path.as_str())
+    }));
 }
