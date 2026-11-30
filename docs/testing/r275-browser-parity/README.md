@@ -37,6 +37,13 @@ Run `python3 docs/testing/r275-browser-parity/session-fixture.py` and use the pr
 
 Before integration, the generated fixture passed direct HTTP checks and a Chrome DPR 2 replay at 390 × 844. The replay navigated to a second mount, typed a draft, incremented twice, and verified the originating mount and count on submission. The existing R151 Browser presentation also passed both viewport lanes against the R274 Web package (SHA-256 `e486cb2a8aa44d4164297b7630bec5abd55bca31ed2bbda613f4a8395dc42b2a`). These are fixture and regression baselines, not sidebar implementation acceptance.
 
+The independent sidebar replay opens a fresh design with no selection, navigates the fixture using the real sidebar toolbar, and checks focus return and unchanged design bytes. Its `before` mode confirmed the independent globe was absent in the R274 package at both 1298 × 900 and 760 × 760, DPR 2.
+
+```sh
+node docs/testing/r275-browser-parity/web-sidebar-replay.mjs \
+  "$OUT" "$WEB_PACKAGE" "$WEB_SERVER" candidate
+```
+
 ## Integration
 
 The native sidebar implementation and shared/Web Browser authoring are split into independent child worktrees. The coordinator combines them with the same fixed Cargo target and WASM staging, preserving the existing preview servers. Existing R9, R148, R151 and R152 checks remain regression inputs. Worktrees are reclaimed only after their changes are safely integrated and checked. See `docs/pen-dev-alignment-todo.md` for the live progress.
