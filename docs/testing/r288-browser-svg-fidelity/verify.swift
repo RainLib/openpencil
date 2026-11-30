@@ -27,6 +27,7 @@ private func script(picked: Bool, allowRefetch: Bool) throws -> String {
     let adapter = try source("\(host)/capture_source.rs")
     let fontRust = try source("\(host)/macos/font_capture.rs")
     let fontJS = try source("\(host)/macos/font_capture.js")
+        + source("\(host)/macos/svg_asset_capture.js")
     let extractor = try source("crates/op-html/assets/snapshot-extractor.js")
     guard let snapshot = adapter.components(separatedBy: "r#\"").dropFirst().first?
         .components(separatedBy: "\"#").first,
@@ -43,9 +44,10 @@ private func script(picked: Bool, allowRefetch: Bool) throws -> String {
     }
     let rootStatement = picked ? "const root = \(root); if (!root?.isConnected) return null;" : "const root = null;"
     let svg = try source("\(host)/capture_svg.js")
+    let backdrop = try source("\(host)/capture_backdrop.js")
     let marker = "  var target = requestedRoot || document.body;"
     try check(body.contains(marker), "Production SVG capture marker changed")
-    let joined = body.replacingOccurrences(of: marker, with: "\n\(svg)\n\(marker)")
+    let joined = body.replacingOccurrences(of: marker, with: "\n\(svg)\n\(backdrop)\n\(marker)")
     let capture = unescape(snapshot).replacingOccurrences(of: "{target}", with: rootStatement)
         .replacingOccurrences(of: "{body}", with: joined)
     // Substitute placeholders before adding raw JS, which also contains braces.

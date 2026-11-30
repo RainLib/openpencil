@@ -2,6 +2,7 @@
 
 pub(super) const PICKED_ROOT: &str = "globalThis.__openPencilPick?.element";
 const SVG_CAPTURE: &str = include_str!("capture_svg.js");
+const BACKDROP_CAPTURE: &str = include_str!("capture_backdrop.js");
 const CAPTURE_ROOT: &str = "  var target = requestedRoot || document.body;";
 
 pub(super) fn editable_script(extractor: &str, selection: bool) -> Option<String> {
@@ -10,7 +11,8 @@ pub(super) fn editable_script(extractor: &str, selection: bool) -> Option<String
         .split_once("  var output = JSON.stringify(snapshot")?
         .0;
     let (before_root, after_root) = body.split_once(CAPTURE_ROOT)?;
-    let body = format!("{before_root}\n{SVG_CAPTURE}\n{CAPTURE_ROOT}{after_root}");
+    let body =
+        format!("{before_root}\n{SVG_CAPTURE}\n{BACKDROP_CAPTURE}\n{CAPTURE_ROOT}{after_root}");
     let target = if selection {
         format!("const root = {PICKED_ROOT}; if (!root?.isConnected) return null;")
     } else {

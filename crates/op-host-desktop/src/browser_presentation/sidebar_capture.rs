@@ -2,6 +2,7 @@
 //! WebKit returns data on the main thread; conversion does not block drawing.
 
 use std::sync::mpsc::{self, Receiver, TryRecvError};
+use std::time::{Duration, Instant};
 
 use base64::Engine as _;
 use jian_ops_schema::node::PenNode;
@@ -26,6 +27,7 @@ pub(super) struct CaptureJob {
     epoch: u64,
     page: PaintedPageIdentity,
     phase: CapturePhase,
+    progress: CaptureProgress,
 }
 
 type CaptureResult<T> = Result<T, CaptureError>;
@@ -33,6 +35,41 @@ type CaptureResult<T> = Result<T, CaptureError>;
 enum CapturePhase {
     Snapshot(Receiver<CaptureResult<CaptureData>>),
     Conversion(Receiver<CaptureResult<Converted>>),
+    Placement(Option<CaptureResult<Converted>>),
+}
+
+// Fast captures can finish before AppKit draws a single loading frame.
+// This only gives genuine capture phases time to paint and has no effect on
+// the page or on work that already takes longer.
+const MIN_PROGRESS_PHASE: Duration = Duration::from_millis(150);
+
+#[derive(Default)]
+struct CaptureProgress {
+    until: Option<Instant>,
+    wake_pending: bool,
+}
+
+impl CaptureProgress {
+    fn start(&mut self, now: Instant) {
+        self.until = Some(now + MIN_PROGRESS_PHASE);
+        self.wake_pending = false;
+    }
+
+    fn waiting(&mut self, now: Instant, wake: impl FnOnce(Duration) -> bool) -> bool {
+        let Some(remaining) = self
+            .until
+            .and_then(|until| until.checked_duration_since(now))
+        else {
+            return false;
+        };
+        if remaining.is_zero() {
+            return false;
+        }
+        if !self.wake_pending {
+            self.wake_pending = wake(remaining);
+        }
+        self.wake_pending
+    }
 }
 
 impl CaptureJob {
@@ -91,11 +128,16 @@ impl DesktopApp {
                 "Capturing screenshot…"
             });
             browser.native.set_capture_busy(true);
+            let mut progress = CaptureProgress::default();
+            if kind == CaptureKind::Editable {
+                progress.start(Instant::now());
+            }
             self.browser_presentation.sidebar.capture = Some(CaptureJob {
                 id,
                 epoch,
                 page,
                 phase: CapturePhase::Snapshot(receive),
+                progress,
             });
         }
     }
@@ -119,10 +161,25 @@ impl DesktopApp {
                 .status("Capture not added because the active design changed.");
             return;
         }
-        let result = match &job.phase {
+        if job.progress.waiting(Instant::now(), |remaining| {
+            self.mcp_wake_proxy.clone().is_some_and(|proxy| {
+                std::thread::Builder::new()
+                    .name("op-browser-progress".into())
+                    .spawn(move || {
+                        std::thread::sleep(remaining);
+                        let _ = proxy.send_event(DesktopEvent::BrowserCaptureReady);
+                    })
+                    .is_ok()
+            })
+        }) {
+            self.browser_presentation.sidebar.capture = Some(job);
+            return;
+        }
+        let result = match &mut job.phase {
             CapturePhase::Snapshot(receive) => match poll(receive, CaptureError::WebKit) {
                 Some(Ok(data)) => {
-                    if matches!(&data, CaptureData::Editable { .. }) {
+                    let editable = matches!(&data, CaptureData::Editable { .. });
+                    if editable {
                         browser.native.status("Converting editable layers…");
                     }
                     // Publish the native phase on the main thread before the
@@ -130,6 +187,9 @@ impl DesktopApp {
                     match self.start_capture_conversion(data) {
                         Ok(phase) => {
                             job.phase = phase;
+                            if editable {
+                                job.progress.start(Instant::now());
+                            }
                             self.browser_presentation.sidebar.capture = Some(job);
                             return;
                         }
@@ -139,7 +199,23 @@ impl DesktopApp {
                 Some(Err(error)) => Some(Err(error)),
                 None => None,
             },
-            CapturePhase::Conversion(receive) => poll(receive, CaptureError::NoLayers),
+            CapturePhase::Conversion(receive) => {
+                let converted = poll(receive, CaptureError::NoLayers);
+                if matches!(&converted, Some(Ok(Converted::Editable { .. }))) {
+                    browser.native.status("Placing the design on your canvas…");
+                    job.phase = CapturePhase::Placement(converted);
+                    // Re-enter on the event loop now so the same wake rule
+                    // applies even when conversion is already finished.
+                    job.progress.start(Instant::now());
+                    self.browser_presentation.sidebar.capture = Some(job);
+                    if let Some(proxy) = &self.mcp_wake_proxy {
+                        let _ = proxy.send_event(DesktopEvent::BrowserCaptureReady);
+                    }
+                    return;
+                }
+                converted
+            }
+            CapturePhase::Placement(result) => result.take(),
         };
         let Some(result) = result else {
             self.browser_presentation.sidebar.capture = Some(job);

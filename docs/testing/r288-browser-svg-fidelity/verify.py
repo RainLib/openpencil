@@ -21,7 +21,7 @@ ART = (
     ("Inline gradient", "gradient", ["rectangle"]),
     ("symbol and use", "symbol", ["image"]),
     ("Mask and transform", "mask", ["image"]),
-    ("External SVG img", "external", ["image"]),
+    ("External SVG img", "external", ["rectangle", "ellipse"]),
     ("Animated SVG", "animated", ["image"]),
     ("Inherited CSS fill", "cssfill", ["path"]),
 )
@@ -76,7 +76,8 @@ def import_snapshot(binary, output, scope):
 
 
 def normalized(rgb_crop):
-    return list(rgb_crop.getdata())
+    return (rgb_crop.get_flattened_data() if hasattr(rgb_crop, "get_flattened_data")
+            else list(rgb_crop.getdata()))
 
 
 def validate(output, documents):

@@ -251,16 +251,19 @@ impl SidebarToolbar {
         if start {
             self.start.sync(recent, can_enter);
         }
-        self.feedback.show(surface, can_enter);
+        let stage =
+            (capture_busy && matches!(surface, Surface::Page)).then_some(if status.0.is_empty() {
+                "Processing webpage…"
+            } else {
+                status.0
+            });
+        self.feedback.show(surface, can_enter, stage);
         let (text, warning) = if start || matches!(surface, Surface::Page | Surface::Failed(_)) {
             status
         } else {
             ("", false)
         };
-        self.notice.show(
-            text,
-            warning,
-            capture_busy && matches!(surface, Surface::Page),
-        );
+        self.notice
+            .show(if stage.is_some() { "" } else { text }, warning);
     }
 }

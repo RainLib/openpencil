@@ -62,12 +62,18 @@ pub(super) fn script(
                 }})]);
                 clearTimeout(timer);
             }}
-            const snapshot = {snapshot_script};
+            let snapshot = {snapshot_script};
             if (typeof snapshot !== "string") return null;
             if (snapshot.length > {max_snapshot_bytes}) return "too large";
+            try {{ snapshot = await promoteLinkedSvg(snapshot, {allow_refetch}, {max_snapshot_bytes}); }}
+            catch (_) {{ /* Keep the ordinary image data when promotion fails. */ }}
+            if (snapshot === "too large") return snapshot;
             try {{ return await captureFonts(snapshot, {allow_refetch}); }}
             catch (_) {{ return '{{"incomplete":true}}\n' + snapshot; }}"#,
-        include_str!("font_capture.js")
+        concat!(
+            include_str!("font_capture.js"),
+            include_str!("svg_asset_capture.js")
+        )
     )
 }
 

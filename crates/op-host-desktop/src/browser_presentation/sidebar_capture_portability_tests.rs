@@ -40,6 +40,82 @@ fn stage(wire: &str, assets: &mut BrowserFonts) -> (PenNode, usize, bool) {
     (frame, outcome.staged, outcome.incomplete)
 }
 
+/// Optional headless replay of a browser witness supplied by the maintainer.
+/// It exercises the same asset staging, insertion and save path after capture.
+#[test]
+fn replay_live_browser_witness_into_saved_design() {
+    let Some(input) = std::env::var_os("OP_BROWSER_CAPTURE_REPLAY_WIRE") else {
+        return;
+    };
+    let output =
+        std::env::var_os("OP_BROWSER_CAPTURE_REPLAY_OP").expect("explicit scratch destination");
+    let wire = std::fs::read_to_string(input).expect("captured manifest and snapshot");
+    let mut state = EditorState::new();
+    state.doc.format_version = Some(jian_ops_schema::version::FORMAT_VERSION_CURRENT.to_owned());
+    let (frame, fonts, incomplete) = stage(&wire, &mut state.browser_fonts);
+    let scene = op_pen_loader::editor_state_to_active_page_layout_scene(&state);
+    assert!(insert_editable(&mut state, &scene, frame).is_some());
+    op_host_services::doc_io::save_to_path(&state, Path::new(&output)).unwrap();
+    eprintln!("Saved Browser witness with {fonts} font assets; fonts incomplete: {incomplete}");
+}
+
+#[test]
+fn replay_live_browser_witness_cold_font() {
+    let (Some(input), Ok(sample)) = (
+        std::env::var_os("OP_BROWSER_CAPTURE_REPLAY_OP"),
+        std::env::var("OP_BROWSER_CAPTURE_REPLAY_TEXT"),
+    ) else {
+        return;
+    };
+    let state = load_desktop_editor_state_with_report(Path::new(&input), Locale::EnUs)
+        .unwrap()
+        .state;
+    let mut host = WidgetHostNative::new();
+    assert!(host.replace_editor_state(state));
+    let mut backend = NativeBackend::with_dpi(1.0);
+    paint(&mut host, &mut backend);
+    let state = host.editor_state();
+    let mut pending: Vec<_> = state.active_children().iter().collect();
+    while let Some(node) = pending.pop() {
+        pending.extend(node.children().into_iter().flatten());
+        let PenNode::Text(text) = node else { continue };
+        if text.content != TextContent::Plain(sample.clone()) {
+            continue;
+        }
+        let Some(stack) = text.font_family.as_deref() else {
+            continue;
+        };
+        let Some((id, _)) = browser_fonts::reference(stack) else {
+            continue;
+        };
+        let weight = match text.font_weight {
+            Some(FontWeight::Number(weight)) => u16::try_from(weight).unwrap(),
+            _ => 400,
+        };
+        let size = text.font_size_px().unwrap() as f32;
+        let actual = backend.measure_text_family_styled(&sample, size, stack, weight, false);
+        let bytes = state
+            .browser_fonts
+            .iter()
+            .find(|(key, _)| *key == id)
+            .unwrap()
+            .1;
+        let reference = jian_skia::with_font_lock(|| {
+            let face = skia_safe::FontMgr::new()
+                .new_from_data(bytes, None)
+                .unwrap();
+            assert_eq!(*face.font_style().weight(), i32::from(weight));
+            skia_safe::Font::new(&face, size)
+                .measure_str(&sample, None)
+                .0
+        });
+        assert!((actual - reference).abs() < 0.1);
+        eprintln!("Cold native editor resolved a document-owned weight {weight} face");
+        return;
+    }
+    panic!("the witness has no editable text bound to the requested document font");
+}
+
 fn staged_state() -> EditorState {
     let mut state = EditorState::new();
     state.doc.format_version = Some(jian_ops_schema::version::FORMAT_VERSION_CURRENT.to_owned());

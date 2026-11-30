@@ -14,6 +14,7 @@ const svgStrokeKeys = ["stroke-width", "stroke-opacity", "stroke-linecap", "stro
 const svgGradientKeys = ["gradientUnits", "gradientTransform", "x1", "y1", "x2", "y2",
     "cx", "cy", "r", "fx", "fy", "fr", "spreadMethod"];
 let svgMarkupBytes = 0;
+const linkedSvgCandidates = (globalThis.__openPencilLinkedSvg = new Map());
 
 function captureInlineSvg(root, computed, box) {
     const unsupported = () => { throw new Error("SVG paint requires a browser crop"); };
@@ -197,7 +198,23 @@ function captureInlineSvg(root, computed, box) {
 }
 
 buildImage = function (element, computed, box) {
-    if (tagOf(element) !== "svg") return originalBuildImage(element, computed, box);
+    const tag = tagOf(element);
+    if (tag !== "svg") {
+        const result = originalBuildImage(element, computed, box);
+        const source = tag === "img" && element.currentSrc;
+        if (result && source && element.complete && element.naturalWidth > 0 &&
+            (/^data:image\/svg\+xml[;,]/i.test(source) || /\.svg(?:[?#]|$)/i.test(source)) &&
+            linkedSvgCandidates.size < 96 && computed.transform === "none") {
+            // The resource addresses stay with the live guest. Only the
+            // inert, validated vector result can be sent to the editor.
+            const key = linkedSvgCandidates.size + 1;
+            linkedSvgCandidates.set(key, {
+                source, w: element.naturalWidth, h: element.naturalHeight
+            });
+            result.linkedSvg = key;
+        }
+        return result;
+    }
     if (!takeNode()) return null;
     const node = { kind: "image", tag: "svg", rect: pageRect(box), styles: elementStyles(computed) };
     try {

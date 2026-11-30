@@ -60,16 +60,26 @@ impl Feedback {
         bind(&self.enter, target, sel!(focusBrowserAddress:));
     }
 
-    pub(super) fn show(&self, surface: Surface<'_>, can_enter: bool) {
-        let (title, detail, loading, failure) = match surface {
-            Surface::Preparing => ("Preparing Browser…", "", true, false),
-            Surface::Loading => ("Loading page…", "", true, false),
-            Surface::Failed(message) => ("Page unavailable", message, false, true),
+    pub(super) fn show(&self, surface: Surface<'_>, can_enter: bool, capture_stage: Option<&str>) {
+        let (title, detail, loading, failure) = match (surface, capture_stage) {
+            (Surface::Page, Some(stage)) => (
+                if stage.starts_with("Capturing screenshot") {
+                    "Capturing screenshot"
+                } else {
+                    "Importing from the web"
+                },
+                stage,
+                true,
+                false,
+            ),
+            (Surface::Preparing, _) => ("Preparing Browser…", "", true, false),
+            (Surface::Loading, _) => ("Loading page…", "", true, false),
+            (Surface::Failed(message), _) => ("Page unavailable", message, false, true),
             _ => ("", "", false, false),
         };
         self.view.setHidden(!loading && !failure);
         self.error.setHidden(!failure);
-        self.detail.setHidden(!failure);
+        self.detail.setHidden(detail.is_empty());
         self.enter.setHidden(!failure || !can_enter);
         // SAFETY: these are the retained controls of the current panel.
         unsafe {

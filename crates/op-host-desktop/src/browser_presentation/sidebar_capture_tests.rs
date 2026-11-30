@@ -204,6 +204,7 @@ fn duplicate_capture_is_ignored_during_snapshot_and_conversion() {
             duplicate_index: None,
         },
         phase: CapturePhase::Snapshot(receive),
+        progress: CaptureProgress::default(),
     };
     assert!(job.matches(11, |epoch| epoch == 7));
     assert!(!job.matches(11, |epoch| epoch == 8));
@@ -229,6 +230,19 @@ fn duplicate_capture_is_ignored_during_snapshot_and_conversion() {
         poll(receive, CaptureError::NoLayers),
         Some(Err(CaptureError::NoLayers))
     ));
+}
+
+#[test]
+fn quick_capture_progress_stays_visible_without_rescheduling_an_existing_wake() {
+    let start = Instant::now();
+    let mut progress = CaptureProgress::default();
+    assert!(!progress.waiting(start, |_| panic!("screenshots need no phase delay")));
+    progress.start(start);
+    assert!(progress.waiting(start, |duration| duration == MIN_PROGRESS_PHASE));
+    assert!(progress.waiting(start, |_| panic!("only one wake per phase")));
+    assert!(!progress.waiting(start + MIN_PROGRESS_PHASE, |_| panic!("already elapsed")));
+    progress.start(start + MIN_PROGRESS_PHASE);
+    assert!(progress.waiting(start + MIN_PROGRESS_PHASE, |_| true));
 }
 
 #[test]

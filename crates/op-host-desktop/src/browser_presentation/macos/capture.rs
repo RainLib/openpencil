@@ -10,8 +10,10 @@ use objc2_app_kit::{
     NSBitmapImageFileType, NSBitmapImageRep, NSDeviceRGBColorSpace, NSGraphicsContext, NSImage,
     NSPDFImageRep,
 };
-use objc2_foundation::{MainThreadMarker, NSData, NSDictionary, NSError, NSRect, NSString};
-use objc2_web_kit::{WKPDFConfiguration, WKWebView};
+use objc2_foundation::{
+    MainThreadMarker, NSData, NSDictionary, NSError, NSNumber, NSRect, NSString,
+};
+use objc2_web_kit::{WKPDFConfiguration, WKSnapshotConfiguration, WKWebView};
 use std::{cell::RefCell, ptr, rc::Rc};
 
 use super::{
@@ -22,6 +24,8 @@ use super::{
     picker::{self, PickState},
 };
 
+#[path = "capture_backdrop.rs"]
+mod backdrop;
 #[path = "capture_svg_raster.rs"]
 mod svg_raster;
 
@@ -114,7 +118,22 @@ fn dispatch(
             let guest = web.clone();
             evaluate(web, &script, true, move |out| {
                 match out.and_then(editable_data) {
-                    Ok(data) => svg_raster::resolve(&owner, &guest, epoch, data, &done),
+                    Ok(data) => {
+                        let next_owner = owner.clone();
+                        let next_guest = guest.clone();
+                        let next_done = done.clone();
+                        let next: Done = Rc::new(move |result| match result {
+                            Ok(data) => svg_raster::resolve(
+                                &next_owner,
+                                &next_guest,
+                                epoch,
+                                data,
+                                &next_done,
+                            ),
+                            Err(error) => next_done(Err(error)),
+                        });
+                        backdrop::resolve(&owner, &guest, epoch, data, &next);
+                    }
                     Err(error) => done(Err(error)),
                 }
             });
@@ -203,6 +222,25 @@ fn evaluate(
 }
 
 fn visible(web: &WKWebView, done: Done) {
+    raster_view(web, None, "Website screenshot — visible", done);
+}
+
+fn composited_crop(web: &WKWebView, region: NSRect, done: Done) {
+    // SAFETY: this is a bounded view-relative rectangle in the same guest.
+    unsafe {
+        let config = WKSnapshotConfiguration::new();
+        config.setRect(region);
+        config.setSnapshotWidth(Some(&NSNumber::numberWithDouble(region.size.width)));
+        raster_view(web, Some(&config), "Web backdrop (snapshot)", done);
+    }
+}
+
+fn raster_view(
+    web: &WKWebView,
+    config: Option<&WKSnapshotConfiguration>,
+    name: &'static str,
+    done: Done,
+) {
     let completed = RcBlock::new(move |image: *mut NSImage, error: *mut NSError| {
         if MainThreadMarker::new().is_none() {
             return;
@@ -213,11 +251,11 @@ fn visible(web: &WKWebView, done: Done) {
             .and_then(|image| unsafe { image.TIFFRepresentation() })
             .and_then(|tiff| unsafe { NSBitmapImageRep::imageRepWithData(&tiff) })
             .ok_or(CaptureError::WebKit)
-            .and_then(|bitmap| png(&bitmap, "Website screenshot — visible"));
+            .and_then(|bitmap| png(&bitmap, name));
         done(output);
     });
     // SAFETY: WebKit snapshots just this WebView's visible content.
-    unsafe { web.takeSnapshotWithConfiguration_completionHandler(None, &completed) };
+    unsafe { web.takeSnapshotWithConfiguration_completionHandler(config, &completed) };
 }
 
 fn capture_rect_script(selection: bool) -> String {

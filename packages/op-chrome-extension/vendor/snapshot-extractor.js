@@ -369,7 +369,11 @@
       if (end <= start) break;
       range.setStart(textNode, start);
       range.setEnd(textNode, end);
-      var rect = range.getBoundingClientRect();
+      // WebKit can return a zero-width caret on the previous line at a soft wrap.
+      // Use the same painted fragments as lineBands, not the range's raw union.
+      var bounds = Array.prototype.reduce.call(range.getClientRects(), function (box, fragment) {
+        return fragment.width < 0.5 || fragment.height < 0.5 ? box : unionBox(box, fragment);
+      }, null);
       var text = content.slice(start, end).replace(/\s+/g, " ");
       // Interior line edges are collapsed wrap points and always trim; the
       // run's outer boundaries follow the same sibling rule as the
@@ -377,11 +381,11 @@
       if (start > 0 || !textNode.previousSibling) text = text.replace(/^ /, "");
       if (end < content.length || !textNode.nextSibling) text = text.replace(/ $/, "");
       start = end;
-      if (!text.trim() || rect.width < 0.5 || rect.height < 0.5) continue;
+      if (!text.trim() || !bounds) continue;
       if (!takeNode()) return [];
       out.push({
         kind: "text",
-        rect: pageRect(rect),
+        rect: pageRect({left: bounds.x, top: bounds.y, width: bounds.width, height: bounds.height}),
         text: text,
         lines: 1,
         styles: styles,
@@ -1187,6 +1191,13 @@
         : "OpenPencil snapshot: the page has no visible body",
     );
     return;
+  }
+  // A styled body can be exactly 100vh while its scrollable document and
+  // the already measured descendants extend for many screens.
+  if (!requestedRoot) {
+    var page = document.scrollingElement || document.documentElement;
+    root.rect.w = Math.max(root.rect.w, page.scrollWidth - root.rect.x);
+    root.rect.h = Math.max(root.rect.h, page.scrollHeight - root.rect.y);
   }
   // The page's own backdrop. A subtree capture (element pick) usually starts
   // below the element that carries it, and a dark-theme page rendered onto
