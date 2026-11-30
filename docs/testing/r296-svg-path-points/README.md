@@ -28,3 +28,7 @@ anchor markers from screenshots, sends trusted clicks, drags an existing
 point, and verifies Undo and Redo against the authored `d`. It uses the
 real Save action, checks the on-disk document, then opens it in a fresh
 daemon and Chrome profile. It does not reconfigure an open user document.
+The production-bundle run distinguished 66 separated on-screen anchor
+markers (nearby markers can touch), dragged one with no contour loss,
+confirmed exact Undo and Redo, and re-entered the point editor after a
+cold open. The shared overlay test counts all 73 rendered anchors.

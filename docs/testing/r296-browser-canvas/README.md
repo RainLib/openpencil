@@ -43,8 +43,23 @@ same inert, click-through iframe and unchanged viewport on Escape. That
 guest stayed visible on deselection, hid when clipped and resumed with
 the same identity. A form receipt after sidebar/Present still reported one
 tap, the input text and nonzero scroll, with only one initial page GET.
-The denial fixture still rejected framing. This is not evidence that the
-packaged Wasm or the native window has been run.
+The denial fixture still rejected framing.
+
+The production bundle passed at 6,273,469 gzip bytes and zero `env.*`
+imports. Its Chromium replay passed at 1298 × 900 and 760 × 760. It drew
+the centered editor, then separated empty-slot creation from address entry
+in Undo. A trusted drag moved the wide slot without opening the page. A
+stationary body click reopened the same guest without moving the camera.
+Ordinary Play and Browser Present retained the form and the exact 243 / 352
+CSS px scroll positions. A cold open restored the saved address and
+device without fetching it. The live viewport's controls no longer
+compete with a canvas size label or a second expansion affordance.
+
+On macOS, the fresh desktop build passed three native canvas input/cache
+tests and 53 Browser presentation tests. The native replay saved and
+rendered the captured RainLib page in an isolated profile. Stage Manager
+reduced the independent background app to a thumbnail, so this did not
+verify full-size native window input or appearance.
 
 ```sh
 node --test crates/op-host-web/tests/live_browser_presentation.test.mjs
@@ -60,7 +75,7 @@ focus, capture controls, and handoff to Sidebar/Present.
 ```sh
 bash scripts/cargo-local-verify.sh test --locked -p op-editor-core browser_layer
 bash scripts/cargo-local-verify.sh test --locked -p op-editor-ui browser_canvas
-bash scripts/cargo-local-verify.sh test --locked -p op-host-native browser_canvas_input_tests
+bash scripts/cargo-local-verify.sh test --locked -p op-host-native --features gl-host --lib browser_canvas_input_tests
 bash scripts/cargo-local-verify.sh test --locked -p op-host-desktop browser_presentation
 node docs/testing/r275-browser-canvas/replay.mjs "$NEW_EDITOR_OUTPUT" "$WEB_PACKAGE" "$WEB_SERVER"
 ```
