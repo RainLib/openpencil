@@ -55,9 +55,10 @@ impl Delegate {
                         .as_ref()
                         .map(|url| NSString::from_str(url.as_str()))
                 });
-                toolbar
-                    .address
-                    .setStringValue(&address.unwrap_or_else(|| NSString::from_str("")));
+                let address = address.unwrap_or_else(|| NSString::from_str(""));
+                if toolbar.address.stringValue() != address {
+                    toolbar.address.setStringValue(&address);
+                }
             }
         }
         self.sync_surface(web);
@@ -83,6 +84,10 @@ impl Delegate {
 
     pub(super) fn set_phase(&self, web: &WKWebView, phase: Phase) {
         let state = self.ivars();
+        if *state.phase.borrow() == phase {
+            self.sync_navigation(web);
+            return;
+        }
         state.phase.replace(phase);
         state.notice.replace((String::new(), false));
         self.sync_navigation(web);
@@ -95,7 +100,7 @@ impl Delegate {
         }
     }
 
-    pub(super) fn sync_surface(&self, web: &WKWebView) {
+    pub(super) fn sync_surface(&self, _web: &WKWebView) {
         let Some(toolbar) = self.toolbar() else {
             return;
         };
@@ -107,31 +112,31 @@ impl Delegate {
             Phase::Preparing if sidebar && state.initial.borrow().is_none() => Surface::Start,
             Phase::Preparing => Surface::Preparing,
             Phase::Start => Surface::Start,
+            Phase::Loading if sidebar && state.displayed_page.get() => Surface::Page,
             Phase::Loading => Surface::Loading,
             Phase::Failed(message) => Surface::Failed(message),
             Phase::Page => Surface::Page,
         };
         let notice = state.notice.borrow();
-        let hide_web = sidebar
-            && matches!(
-                surface,
-                Surface::Preparing | Surface::Start | Surface::Failed(_)
-            );
-        // Hiding a native surface only changes visibility. The existing
-        // native view, navigation list, form state and private store survive.
-        if unsafe { web.isHidden() } != hide_web {
-            web.setHidden(hide_web);
-        }
+        // Keep the remote WebKit layer attached and visible to its compositor.
+        // Start/error surfaces cover it rather than suspending and resuming it.
+        // Once a page has rendered, provisional navigation only updates chrome.
+        let loading_page = matches!(*phase, Phase::Loading) && matches!(surface, Surface::Page);
+        let notice = if loading_page {
+            ("Loading…", false)
+        } else {
+            (notice.0.as_str(), notice.1)
+        };
         toolbar.show(
             surface,
             &state.recent.borrow(),
             self.address_enabled(),
-            (&notice.0, notice.1),
+            notice,
         );
     }
 
     pub(super) fn focus_web(&self, web: &WKWebView) {
-        if !unsafe { web.isHidden() } {
+        if self.mode() == Some(Mode::Present) || self.page_visible() {
             if let Some(window) = web.window() {
                 window.makeFirstResponder(Some(web));
             }

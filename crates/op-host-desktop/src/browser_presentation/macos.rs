@@ -378,6 +378,11 @@ fn install_events(
             {
                 return event.as_ptr();
             }
+            let mods = key.modifierFlags()
+                & (NSEventModifierFlags::NSEventModifierFlagCommand
+                    | NSEventModifierFlags::NSEventModifierFlagControl
+                    | NSEventModifierFlags::NSEventModifierFlagOption
+                    | NSEventModifierFlags::NSEventModifierFlagShift);
             if mode == Mode::Sidebar {
                 let point = key.locationInWindow();
                 use objc2_app_kit::NSEventType;
@@ -412,18 +417,18 @@ fn install_events(
                     NSEventType::LeftMouseUp if dragging.take().is_some() => {
                         return ptr::null_mut()
                     }
-                    NSEventType::KeyDown if owns_focus(&window, &panel, &delegate) => {}
+                    NSEventType::KeyDown
+                        if owns_focus(&window, &panel, &delegate)
+                            || (mods == NSEventModifierFlags::NSEventModifierFlagCommand
+                                && key
+                                    .charactersIgnoringModifiers()
+                                    .is_some_and(|key| key.to_string() == "l")) => {}
                     _ => return event.as_ptr(),
                 }
                 if key.r#type() != NSEventType::KeyDown {
                     return event.as_ptr();
                 }
             }
-            let mods = key.modifierFlags()
-                & (NSEventModifierFlags::NSEventModifierFlagCommand
-                    | NSEventModifierFlags::NSEventModifierFlagControl
-                    | NSEventModifierFlags::NSEventModifierFlagOption
-                    | NSEventModifierFlags::NSEventModifierFlagShift);
             if mods.is_empty() && key.keyCode() == 53 {
                 if !delegate.clear_pick() {
                     delegate.send(BrowserAction::Close);

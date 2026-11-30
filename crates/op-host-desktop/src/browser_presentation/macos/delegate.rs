@@ -2,6 +2,8 @@
 
 #[path = "delegate_menus.rs"]
 mod menus;
+#[path = "delegate_navigation.rs"]
+mod navigation;
 #[path = "delegate_preview.rs"]
 mod preview;
 #[path = "delegate_surface.rs"]
@@ -18,8 +20,8 @@ use objc2_app_kit::{NSButton, NSMenuItem, NSView};
 use objc2_foundation::{
     MainThreadMarker, NSArray, NSError, NSHTTPURLResponse, NSKeyValueObservingOptions, NSObject,
     NSObjectNSKeyValueObserverRegistration, NSObjectProtocol, NSRect, NSString,
-    NSURLAuthenticationChallenge, NSURLCredential, NSURLErrorCancelled, NSURLErrorDomain,
-    NSURLRequest, NSURLSessionAuthChallengeDisposition as AuthDisposition, NSURL,
+    NSURLAuthenticationChallenge, NSURLCredential,
+    NSURLSessionAuthChallengeDisposition as AuthDisposition, NSURL,
 };
 use objc2_web_kit::{
     WKContentRuleList, WKDownload, WKFrameInfo, WKMediaCaptureType, WKNavigation,
@@ -55,6 +57,7 @@ enum History {
     Reload,
 }
 
+#[derive(PartialEq, Eq)]
 enum Phase {
     Preparing,
     Start,
@@ -76,6 +79,7 @@ pub(super) struct State {
     ready: Cell<bool>,
     initial: RefCell<Option<Url>>,
     requested: RefCell<Option<Retained<NSURL>>>,
+    navigation: Cell<Option<usize>>,
     phase: RefCell<Phase>,
     notice: RefCell<(String, bool)>,
     show_start: Cell<bool>,
@@ -84,6 +88,7 @@ pub(super) struct State {
     zoom: Cell<f64>,
     initial_scroll: Cell<Option<(f64, f64)>>,
     page_loaded: Cell<bool>,
+    displayed_page: Cell<bool>,
     page_epoch: Cell<u64>,
     bounds: Cell<NSRect>,
     picker: Picker,
@@ -113,7 +118,6 @@ declare_class!(
                 Ok(address) => {
                     if self.accepting_navigation() {
                         self.load_address(&web, &address);
-                        self.focus_web(&web);
                         self.sync_navigation(&web);
                     } else if self.address_enabled() {
                         state.initial.replace(Some(address));
@@ -338,8 +342,9 @@ declare_class!(
         }
 
         #[method(webView:didStartProvisionalNavigation:)]
-        fn started(&self, web: &WKWebView, _navigation: Option<&WKNavigation>) {
+        fn started(&self, web: &WKWebView, navigation: Option<&WKNavigation>) {
             if self.accepting_navigation() {
+                self.remember_navigation(navigation);
                 self.reset_page();
                 self.ivars().show_start.set(false);
                 self.set_phase(web, Phase::Loading);
@@ -347,9 +352,10 @@ declare_class!(
         }
 
         #[method(webView:didFinishNavigation:)]
-        fn finished(&self, web: &WKWebView, _navigation: Option<&WKNavigation>) {
-            if self.accepting_navigation() {
+        fn finished(&self, web: &WKWebView, navigation: Option<&WKNavigation>) {
+            if self.accepting_navigation() && self.current_navigation(navigation) {
                 self.ivars().page_loaded.set(true);
+                self.ivars().displayed_page.set(true);
                 self.restore_initial_scroll(web);
                 self.record_recent(web);
                 self.set_phase(web, Phase::Page);
@@ -357,19 +363,24 @@ declare_class!(
         }
 
         #[method(webView:didFailProvisionalNavigation:withError:)]
-        fn failed_provisional(&self, web: &WKWebView, _nav: Option<&WKNavigation>, error: &NSError) {
-            self.load_failed(web, error);
+        fn failed_provisional(&self, web: &WKWebView, nav: Option<&WKNavigation>, error: &NSError) {
+            if self.current_navigation(nav) {
+                self.load_failed(web, error);
+            }
         }
 
         #[method(webView:didFailNavigation:withError:)]
-        fn failed_navigation(&self, web: &WKWebView, _nav: Option<&WKNavigation>, error: &NSError) {
-            self.load_failed(web, error);
+        fn failed_navigation(&self, web: &WKWebView, nav: Option<&WKNavigation>, error: &NSError) {
+            if self.current_navigation(nav) {
+                self.load_failed(web, error);
+            }
         }
 
         #[method(webViewWebContentProcessDidTerminate:)]
         fn terminated(&self, web: &WKWebView) {
             if self.accepting_navigation() {
                 self.reset_page();
+                self.ivars().displayed_page.set(false);
                 self.set_phase(web, Phase::Failed("WebKit stopped. Reload to restore the page.".into()));
             }
         }
@@ -466,6 +477,7 @@ impl Delegate {
             ready: Cell::new(false),
             initial: RefCell::new(initial),
             requested: RefCell::new(None),
+            navigation: Cell::new(None),
             phase: RefCell::new(Phase::Preparing),
             notice: RefCell::new((String::new(), false)),
             show_start: Cell::new(false),
@@ -474,6 +486,7 @@ impl Delegate {
             zoom: Cell::new(preview.zoom),
             initial_scroll: Cell::new(preview.scroll),
             page_loaded: Cell::new(false),
+            displayed_page: Cell::new(false),
             page_epoch: Cell::new(0),
             bounds: Cell::new(NSRect::ZERO),
             picker: Picker::default(),
@@ -618,7 +631,12 @@ impl Delegate {
     pub(super) fn select_address(&self) {
         if let Some(toolbar) = self.toolbar().filter(|_| self.address_enabled()) {
             // SAFETY: select the actual native field, independently of WebKit.
-            unsafe { toolbar.address.selectText(None) };
+            unsafe {
+                if let Some(window) = toolbar.address.window() {
+                    window.makeFirstResponder(Some(&toolbar.address));
+                    toolbar.address.selectText(None);
+                }
+            };
         }
     }
 
@@ -654,94 +672,6 @@ impl Delegate {
     fn accepting_navigation(&self) -> bool {
         let state = self.ivars();
         state.live.get() && state.ready.get()
-    }
-
-    fn load_address(&self, web: &WKWebView, address: &Url) {
-        // SAFETY: Foundation receives a normalized HTTP(S) URL, not raw
-        // user input, a file URL, or a base URL.
-        let url = unsafe { NSURL::URLWithString(&NSString::from_str(address.as_str())) };
-        if let Some(url) = url {
-            self.load_url(web, url);
-        } else {
-            self.set_phase(
-                web,
-                Phase::Failed("This address could not be opened.".into()),
-            );
-        }
-    }
-
-    fn load_url(&self, web: &WKWebView, url: Retained<NSURL>) {
-        if !self.accepting_navigation() {
-            return;
-        }
-        if let Err(reason) = self.check_frame(Some(&url), true) {
-            self.set_notice(&reason.to_string(), true);
-            return;
-        }
-        self.ivars().requested.replace(Some(url.clone()));
-        self.ivars().show_start.set(false);
-        self.set_phase(web, Phase::Loading);
-        // SAFETY: WebKit retains the request as needed and revalidates it
-        // through our delegate. No extra headers or host credentials.
-        if unsafe { web.loadRequest(&NSURLRequest::requestWithURL(&url)) }.is_none() {
-            self.set_phase(
-                web,
-                Phase::Failed("This address could not be opened.".into()),
-            );
-        }
-    }
-
-    fn check_frame(&self, url: Option<&NSURL>, main: bool) -> Result<(), NavigationDenial> {
-        let url = url.ok_or(NavigationDenial::InvalidAddress)?;
-        // SAFETY: inspect Foundation's parsed components as well as the
-        // canonical serialization, since WebKit supplied this NSURL.
-        unsafe {
-            if url.user().is_some() || url.password().is_some() {
-                return Err(NavigationDenial::Credentials);
-            }
-            let address = url
-                .absoluteString()
-                .ok_or(NavigationDenial::InvalidAddress)?;
-            self.ivars().policy.frame(&address.to_string(), main)
-        }
-    }
-
-    fn report_denial(
-        &self,
-        web: &WKWebView,
-        result: &Result<(), NavigationDenial>,
-        visible: bool,
-        main: bool,
-    ) {
-        if visible && self.accepting_navigation() {
-            if let Err(reason) = result {
-                let loading = matches!(*self.ivars().phase.borrow(), Phase::Loading);
-                if main && loading {
-                    self.set_phase(web, Phase::Failed(reason.to_string()));
-                } else {
-                    self.set_notice(&reason.to_string(), true);
-                }
-            }
-        }
-    }
-
-    fn load_failed(&self, web: &WKWebView, error: &NSError) {
-        if !self.accepting_navigation() {
-            return;
-        }
-        // SAFETY: only inspect the domain and code. Never expose or log an
-        // error description that includes a private navigation URL.
-        let expected_cancel = unsafe {
-            error.domain().as_ref() == NSURLErrorDomain && error.code() == NSURLErrorCancelled
-        };
-        if !expected_cancel {
-            self.set_phase(
-                web,
-                Phase::Failed("Page could not be loaded. Try another address or reload.".into()),
-            );
-        } else {
-            self.sync_navigation(web);
-        }
     }
 
     pub(super) fn status(&self, text: &str) {
