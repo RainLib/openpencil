@@ -4,6 +4,7 @@
 mod capture;
 mod controls;
 mod delegate;
+mod font_capture;
 mod picker;
 
 use block2::RcBlock;
@@ -36,6 +37,7 @@ use controls::{rect, BrowserView, PresentationView, Toolbar};
 use delegate::Delegate;
 
 pub(super) use capture::{CaptureData, CaptureError};
+pub(super) use font_capture::CaptureFonts;
 mod window_dock;
 pub(super) use window_dock::WindowDock;
 

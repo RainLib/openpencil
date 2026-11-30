@@ -48,6 +48,7 @@ use super::{
         BrowserAction, CaptureKind,
     },
     controls::{RecentPage, Toolbar, ZOOMS},
+    font_capture,
     picker::{self, Picker},
     Mode,
 };
@@ -96,6 +97,7 @@ pub(super) struct State {
     displayed_page: Cell<bool>,
     capture_busy: Cell<bool>,
     page_epoch: Cell<u64>,
+    font_refetch_epoch: Cell<Option<u64>>,
     bounds: Cell<NSRect>,
     picker: Picker,
 }
@@ -340,6 +342,11 @@ declare_class!(
                         Ok(())
                     }
                 });
+                if main && result.is_ok() && self.accepting_navigation() {
+                    self.ivars().font_refetch_epoch.set(
+                        font_capture::response_allows_refetch(&headers).then_some(self.page_epoch()),
+                    );
+                }
                 (result, main)
             };
             self.report_denial(web, &result, main, main);
@@ -499,6 +506,7 @@ impl Delegate {
             displayed_page: Cell::new(false),
             capture_busy: Cell::new(false),
             page_epoch: Cell::new(0),
+            font_refetch_epoch: Cell::new(None),
             bounds: Cell::new(NSRect::ZERO),
             picker: Picker::default(),
         });
@@ -688,6 +696,10 @@ impl Delegate {
 
     pub(super) fn status(&self, text: &str) {
         self.set_notice(text, false);
+    }
+
+    pub(super) fn font_refetch_allowed(&self) -> bool {
+        self.ivars().font_refetch_epoch.get() == Some(self.page_epoch())
     }
 
     pub(super) fn set_capture_busy(&self, busy: bool) {

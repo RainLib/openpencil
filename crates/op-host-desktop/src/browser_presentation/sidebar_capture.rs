@@ -16,9 +16,10 @@ use op_editor_ui::{
 };
 
 use super::{
-    macos::{CaptureData, CaptureError},
+    macos::{CaptureData, CaptureError, CaptureFonts},
     BrowserAction, CaptureKind, DesktopApp, Mode,
 };
+use crate::fonts::FontStore;
 use crate::{DesktopEvent, PaintedPageIdentity};
 
 pub(super) struct CaptureJob {
@@ -42,7 +43,11 @@ impl CaptureJob {
 }
 
 enum Converted {
-    Editable { frame: PenNode, incomplete: bool },
+    Editable {
+        frame: PenNode,
+        incomplete: bool,
+        fonts: CaptureFonts,
+    },
     Screenshot(PenNode),
 }
 
@@ -116,7 +121,7 @@ impl DesktopApp {
         let result = match &job.phase {
             CapturePhase::Snapshot(receive) => match poll(receive, CaptureError::WebKit) {
                 Some(Ok(data)) => {
-                    if matches!(&data, CaptureData::Editable(_)) {
+                    if matches!(&data, CaptureData::Editable { .. }) {
                         browser.native.status("Converting editable layers…");
                     }
                     // Publish the native phase on the main thread before the
@@ -140,17 +145,34 @@ impl DesktopApp {
             return;
         };
         let status = match result {
-            Ok(Converted::Editable { frame, incomplete }) => {
+            Ok(Converted::Editable {
+                mut frame,
+                incomplete,
+                fonts,
+            }) => {
+                let store = fonts
+                    .needs_store()
+                    .then(FontStore::user)
+                    .and_then(Result::ok);
+                let fonts = fonts.install(&mut frame, store.as_ref());
+                if fonts.installed != 0 {
+                    self.host.refresh_imported_fonts();
+                }
                 let (state, scene) = self.host.editor_state_mut_and_layout_scene();
                 if let Some(bounds) = insert_editable(state, scene, frame) {
                     self.reveal_browser_import(job.id, bounds);
                     self.host.mark_editor_state_dirty();
                     self.request_redraw(true);
-                    if incomplete {
-                        "Editable layers added. Some web content could not be reproduced.".into()
-                    } else {
-                        "Editable layers added to the canvas.".into()
+                    match (incomplete, fonts.incomplete, fonts.installed != 0) {
+                        (true, true, _) => "Layers added. Some content and fonts were unavailable.",
+                        (_, true, _) => "Editable layers added. Some web fonts were unavailable.",
+                        (true, false, _) => {
+                            "Editable layers added. Some web content could not be reproduced."
+                        }
+                        (_, _, true) => "Editable layers added. Web fonts saved to this profile.",
+                        _ => "Editable layers added to the canvas.",
                     }
+                    .into()
                 } else {
                     CaptureError::NoLayers.to_string()
                 }
@@ -246,14 +268,16 @@ fn writable(state: &EditorState) -> bool {
 
 fn convert_capture(data: CaptureData) -> Result<Converted, CaptureError> {
     match data {
-        CaptureData::Editable(json) => {
-            let imported = op_html::import_snapshot(&json, &op_html::HtmlImportOptions::default());
+        CaptureData::Editable { snapshot, fonts } => {
+            let imported =
+                op_html::import_snapshot(&snapshot, &op_html::HtmlImportOptions::default());
             let Some(frame @ PenNode::Frame(_)) = imported.nodes.into_iter().next() else {
                 return Err(CaptureError::NoLayers);
             };
             Ok(Converted::Editable {
                 frame,
                 incomplete: !imported.warnings.is_empty(),
+                fonts: CaptureFonts::decode(&fonts),
             })
         }
         CaptureData::Png {
