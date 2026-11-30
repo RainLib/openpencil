@@ -650,6 +650,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "htmlImport.warn.snapshot.tainted_images" => {
             "रिमोट URL के रूप में रखी गईं {{count}} CORS-दूषित छवियाँ उपलब्ध नहीं हैं।"
         }
+        "htmlImport.warn.snapshot.svg_rasterized" => "कुछ SVG इमेज के रूप में आयात हुए।",
+        "htmlImport.warn.snapshot.svg_unavailable" => "कुछ SVG कैप्चर नहीं हो सके।",
         "htmlImport.warn.snapshot.invalid_rect" => {
             "अनुपस्थित या अमान्य रेक्ट वाले स्नैपशॉट नोड को हटा दिया गया।"
         }

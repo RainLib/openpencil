@@ -626,6 +626,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "htmlImport.warn.snapshot.tainted_images" => {
             "{{count}} imágenes contaminadas por CORS, conservadas como URL remotas, no están disponibles."
         }
+        "htmlImport.warn.snapshot.svg_rasterized" => "Algunos SVG se importaron como imágenes.",
+        "htmlImport.warn.snapshot.svg_unavailable" => "No se pudieron capturar algunos SVG.",
         "htmlImport.warn.snapshot.invalid_rect" => {
             "Se descartó un nodo de la captura con un rectángulo ausente o no válido."
         }

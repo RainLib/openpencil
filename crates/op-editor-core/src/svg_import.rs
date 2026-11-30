@@ -188,47 +188,28 @@ impl EditorState {
         group_name: Option<&str>,
         placement: SvgLinearPlacement,
     ) -> Result<usize, IdAllocError> {
-        let Some((body, mut root_attrs)) = extract_svg_root(svg) else {
-            return Ok(0);
-        };
-        let mut stylesheet = stylesheet::Stylesheet::default();
-        let Some(mut tree) = parse_svg_tree(body, 64, &mut stylesheet) else {
-            return Ok(0);
-        };
-        stylesheet.apply("svg", &mut root_attrs);
-        if extract_style_or_attr(&root_attrs, "display").as_deref() == Some("none") {
-            return Ok(0);
-        }
         let file_layout = group_name.is_some();
         let local = if file_layout { (0.0, 0.0) } else { offset };
-        let Some(view) = affine::root_viewport(&root_attrs, local) else {
-            return Ok(0);
-        };
-        stylesheet.apply_tree(&mut tree);
-        let style = merge_style_ctx(&StyleCtx::default(), &root_attrs);
-        let root = affine::transform(extract_style_or_attr(&root_attrs, "transform").as_deref());
-        let origin = glam::DAffine2::from_translation(glam::DVec2::new(local.0, local.1));
-        let world = origin * root * origin.inverse() * view.world;
         let mut taken = self.collect_node_ids();
-        let mut builder = Builder {
-            user_size: view.user_size,
-            file_layout,
+        let Some(scene) = project_svg(
+            svg,
+            local,
+            Some(SVG_MAX_DIM),
             placement,
-            gradients: gradients::Gradients::from_tree(&tree, placement),
+            file_layout,
             allocator,
-            taken: &mut taken,
-        };
-        let children = builder.siblings(&tree, &style, world)?;
-        let count = children.len();
-        if count == 0 {
+            &mut taken,
+        )?
+        else {
             return Ok(0);
-        }
+        };
+        let count = scene.children.len();
         let group_id = allocator.allocate(&mut taken)?;
         let mut node = match group_name {
-            Some(name) => file_frame(&group_id, name, children, view.frame_size, offset),
-            None => group(group_id.clone(), "Imported SVG", children),
+            Some(name) => file_frame(&group_id, name, scene.children, scene.size, offset),
+            None => group(group_id.clone(), "Imported SVG", scene.children),
         };
-        set_opacity(&mut node, opacity(&root_attrs, "opacity"));
+        set_opacity(&mut node, scene.opacity);
         let pre = self.snapshot_for_history();
         if file_layout {
             // File drops follow the canvas creation order and must not land
@@ -241,4 +222,83 @@ impl EditorState {
         self.history_push_past(pre);
         Ok(count)
     }
+}
+
+struct ProjectedSvg {
+    children: Vec<PenNode>,
+    size: glam::DVec2,
+    opacity: Option<f32>,
+}
+
+fn project_svg(
+    svg: &str,
+    local: (f64, f64),
+    viewport_limit: Option<f64>,
+    placement: SvgLinearPlacement,
+    file_layout: bool,
+    allocator: &mut dyn IdAllocator,
+    taken: &mut std::collections::HashSet<NodeId>,
+) -> Result<Option<ProjectedSvg>, IdAllocError> {
+    let Some((body, mut root_attrs)) = extract_svg_root(svg) else {
+        return Ok(None);
+    };
+    let mut stylesheet = stylesheet::Stylesheet::default();
+    let Some(mut tree) = parse_svg_tree(body, 64, &mut stylesheet) else {
+        return Ok(None);
+    };
+    stylesheet.apply("svg", &mut root_attrs);
+    if extract_style_or_attr(&root_attrs, "display").as_deref() == Some("none") {
+        return Ok(None);
+    }
+    let Some(view) = affine::root_viewport(&root_attrs, local, viewport_limit) else {
+        return Ok(None);
+    };
+    stylesheet.apply_tree(&mut tree);
+    let style = merge_style_ctx(&StyleCtx::default(), &root_attrs);
+    let root = affine::transform(extract_style_or_attr(&root_attrs, "transform").as_deref());
+    let origin = glam::DAffine2::from_translation(glam::DVec2::new(local.0, local.1));
+    let world = origin * root * origin.inverse() * view.world;
+    let mut builder = Builder {
+        user_size: view.user_size,
+        file_layout,
+        placement,
+        gradients: gradients::Gradients::from_tree(&tree, placement),
+        allocator,
+        taken,
+    };
+    let children = builder.siblings(&tree, &style, world)?;
+    Ok((!children.is_empty()).then_some(ProjectedSvg {
+        children,
+        size: view.frame_size,
+        opacity: opacity(&root_attrs, "opacity"),
+    }))
+}
+
+/// Project a bounded, normalized SVG captured from a browser's live DOM. The
+/// caller assigns final document IDs and positions the returned viewport.
+/// Unlike ordinary SVG file drops, the captured viewport keeps its CSS size.
+pub fn captured_svg_frame(svg: &str, clip: bool) -> Option<PenNode> {
+    if svg.len() > 128 * 1024 {
+        return None;
+    }
+    let mut allocator = SequentialIdAllocator::new(1);
+    let mut taken = std::collections::HashSet::new();
+    let scene = project_svg(
+        svg,
+        (0.0, 0.0),
+        None,
+        SvgLinearPlacement::SvgAppearance,
+        true,
+        &mut allocator,
+        &mut taken,
+    )
+    .ok()??;
+    let id = allocator.allocate(&mut taken).ok()?;
+    let mut frame = file_frame(&id, "SVG", scene.children, scene.size, (0.0, 0.0));
+    let PenNode::Frame(body) = &mut frame else {
+        unreachable!("the SVG viewport is a frame");
+    };
+    body.container.clip_content = Some(clip);
+    set_opacity(&mut frame, scene.opacity);
+    Some(frame)
 }

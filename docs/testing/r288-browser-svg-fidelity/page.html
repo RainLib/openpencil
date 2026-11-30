@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Browser SVG Import | OpenPencil witness</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:20px;background:#edf2f7;font:16px system-ui,sans-serif;color:#18253c}
+main{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:620px}header{width:620px;margin-bottom:14px}h1{font-size:22px;margin:0 0 4px}p{margin:0}section{background:#fff;border:1px solid #c4cbd7;border-radius:8px;padding:10px;height:145px;overflow:hidden}section p{font-size:13px;margin-bottom:8px;line-height:18px}svg,img{display:block;width:116px;height:82px;background:transparent;color:#941760}
+</style></head><body>
+<header><h1>SVG fidelity samples</h1><p id="state">Same live page. Each card has one artwork.</p></header>
+<main id="picked">
+<section id="flat"><p>Flat colors</p><svg id="flatArt" viewBox="0 0 116 82"><rect x="8" y="14" width="86" height="50" fill="#1463c7"/><circle cx="80" cy="40" r="21" fill="#f49527"/></svg></section>
+<section id="stroke"><p>currentColor stroke</p><svg id="strokeArt" viewBox="0 0 116 82" fill="none" stroke="currentColor" stroke-width="7"><path d="M10 58L39 20L67 49L102 13" stroke-linecap="round" stroke-linejoin="round"/></svg></section>
+<section id="gradient"><p>Inline gradient</p><svg id="gradientArt" viewBox="0 0 116 82"><defs><linearGradient id="g"><stop stop-color="#046047"/><stop offset="1" stop-color="#80e3c3"/></linearGradient></defs><rect x="8" y="14" width="92" height="52" fill="url(#g)"/></svg></section>
+<section id="symbol"><p>symbol and use</p><svg id="symbolArt" viewBox="0 0 116 82"><defs><symbol id="diamond" viewBox="0 0 116 82"><path fill="#562db3" d="M58 9l43 32-43 32-43-32z"/></symbol></defs><use href="#diamond" width="116" height="82"/></svg></section>
+<section id="mask"><p>Mask and transform</p><svg id="maskArt" viewBox="0 0 116 82"><defs><mask id="hole"><rect width="116" height="82" fill="#fff"/><circle cx="58" cy="41" r="15" fill="#000"/></mask></defs><g transform="translate(4 0)" mask="url(#hole)"><rect x="6" y="12" width="98" height="58" fill="#ec4d45"/></g></svg></section>
+<section id="external"><p>External SVG img</p><img id="externalArt" src="/sign.svg" alt="External icon"></section>
+<section id="animated"><p>Animated SVG</p><svg id="animatedArt" viewBox="0 0 116 82"><circle cx="24" cy="41" r="13" fill="#14734c"><animate attributeName="cx" values="24;90;24" dur="2s" repeatCount="indefinite"/></circle></svg></section>
+<section id="cssfill"><p>Inherited CSS fill</p><svg id="cssArt" viewBox="0 0 116 82" fill="currentColor"><path d="M10 20h95v40H10z"/></svg></section>
+</main><script>document.querySelector('#state').textContent='Live witness updated at runtime';</script></body></html>

@@ -636,6 +636,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "htmlImport.warn.snapshot.tainted_images" => {
             "{{count}} ảnh bị nhiễm CORS, giữ dưới dạng URL từ xa, không khả dụng."
         }
+        "htmlImport.warn.snapshot.svg_rasterized" => "Một số SVG được nhập dưới dạng ảnh.",
+        "htmlImport.warn.snapshot.svg_unavailable" => "Không thể chụp một số SVG.",
         "htmlImport.warn.snapshot.invalid_rect" => {
             "Một nút ảnh chụp có khung chữ nhật bị thiếu hoặc không hợp lệ đã bị loại bỏ."
         }

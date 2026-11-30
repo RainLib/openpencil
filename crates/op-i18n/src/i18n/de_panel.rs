@@ -634,6 +634,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "htmlImport.warn.snapshot.tainted_images" => {
             "{{count}} durch CORS belastete Bilder wurden als entfernte URLs beibehalten und sind nicht verfügbar."
         }
+        "htmlImport.warn.snapshot.svg_rasterized" => "Einige SVGs wurden als Bilder importiert.",
+        "htmlImport.warn.snapshot.svg_unavailable" => "Einige SVGs konnten nicht erfasst werden.",
         "htmlImport.warn.snapshot.invalid_rect" => {
             "Ein Knoten der Momentaufnahme mit fehlendem oder ungültigem Rechteck wurde verworfen."
         }

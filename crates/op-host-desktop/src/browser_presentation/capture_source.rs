@@ -1,12 +1,16 @@
 //! Adapt the shared console extractor to an isolated, return-only host call.
 
 pub(super) const PICKED_ROOT: &str = "globalThis.__openPencilPick?.element";
+const SVG_CAPTURE: &str = include_str!("capture_svg.js");
+const CAPTURE_ROOT: &str = "  var target = requestedRoot || document.body;";
 
 pub(super) fn editable_script(extractor: &str, selection: bool) -> Option<String> {
     let body = extractor
         .strip_prefix("(function (options) {")?
         .split_once("  var output = JSON.stringify(snapshot")?
         .0;
+    let (before_root, after_root) = body.split_once(CAPTURE_ROOT)?;
+    let body = format!("{before_root}\n{SVG_CAPTURE}\n{CAPTURE_ROOT}{after_root}");
     let target = if selection {
         format!("const root = {PICKED_ROOT}; if (!root?.isConnected) return null;")
     } else {
@@ -14,7 +18,8 @@ pub(super) fn editable_script(extractor: &str, selection: bool) -> Option<String
     };
     // Do not let a page turn the editor's asset loaders into a second
     // transport. Only self-contained raster data from the extractor crosses
-    // this boundary. A native SVG path still uses the extracted vectors.
+    // this boundary. The SVG adapter supplies a bounded vector description
+    // or a crop request, never the site's serialized markup or resource URL.
     Some(format!(
         r#"(() => {{
             {target}
@@ -55,6 +60,7 @@ mod tests {
         let script = editable_script(EXTRACTOR, false).unwrap();
         assert!(script.contains("var snapshot = {"));
         assert!(script.contains("delete snapshot.source"));
+        assert!(script.contains("captureInlineSvg"));
         assert!(script.contains("return JSON.stringify(snapshot)"));
         assert!(!script.contains("navigator.clipboard"));
         assert!(!script.contains("download.click()"));

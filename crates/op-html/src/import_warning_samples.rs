@@ -190,6 +190,8 @@ pub(crate) fn sample_fixed_variants() -> Vec<ImportWarning> {
         ImportWarning::TableIndefiniteWidthApproximated,
         ImportWarning::SnapshotTruncated,
         ImportWarning::SnapshotNodeLimit,
+        ImportWarning::SnapshotSvgRasterized,
+        ImportWarning::SnapshotSvgUnavailable,
         ImportWarning::SnapshotInvalidRect,
         ImportWarning::SnapshotUnknownKind,
         ImportWarning::SnapshotUnsupportedTransform,

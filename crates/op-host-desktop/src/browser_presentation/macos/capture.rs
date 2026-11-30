@@ -2,7 +2,10 @@
 //! uses the shared DOM snapshot format. Raster capture never sees editor pixels.
 
 use block2::RcBlock;
-use objc2::{rc::Weak, runtime::AnyObject};
+use objc2::{
+    rc::{Retained, Weak},
+    runtime::AnyObject,
+};
 use objc2_app_kit::{
     NSBitmapImageFileType, NSBitmapImageRep, NSDeviceRGBColorSpace, NSGraphicsContext, NSImage,
     NSPDFImageRep,
@@ -18,6 +21,9 @@ use super::{
     font_capture,
     picker::{self, PickState},
 };
+
+#[path = "capture_svg_raster.rs"]
+mod svg_raster;
 
 const MAX_DATA: usize = 48 * 1024 * 1024;
 const MAX_EDGE: f64 = 16_000.0;
@@ -88,7 +94,7 @@ pub(super) fn start(
 
 fn dispatch(
     delegate: &Delegate,
-    web: &WKWebView,
+    web: &Retained<WKWebView>,
     kind: CaptureKind,
     epoch: u64,
     selection: bool,
@@ -104,8 +110,13 @@ fn dispatch(
                 return;
             };
             let script = font_capture::script(&script, MAX_DATA, delegate.font_refetch_allowed());
+            let owner = Weak::new(delegate);
+            let guest = web.clone();
             evaluate(web, &script, true, move |out| {
-                done(out.and_then(editable_data));
+                match out.and_then(editable_data) {
+                    Ok(data) => svg_raster::resolve(&owner, &guest, epoch, data, &done),
+                    Err(error) => done(Err(error)),
+                }
             });
         }
         CaptureKind::Visible if !selection => visible(web, done),
@@ -226,8 +237,11 @@ fn capture_rect_script(selection: bool) -> String {
 }
 
 fn capture_rect(json: &str, zoom: f64) -> Result<NSRect, CaptureError> {
-    let [x, y, w, h] =
-        serde_json::from_str::<[f64; 4]>(json).map_err(|_| CaptureError::NoContent)?;
+    let values = serde_json::from_str::<[f64; 4]>(json).map_err(|_| CaptureError::NoContent)?;
+    capture_rect_values(values, zoom)
+}
+
+fn capture_rect_values([x, y, w, h]: [f64; 4], zoom: f64) -> Result<NSRect, CaptureError> {
     let (x, y, w, h) = (x * zoom, y * zoom, w * zoom, h * zoom);
     if ![x, y, w, h].into_iter().all(f64::is_finite) || w < 1.0 || h < 1.0 {
         return Err(CaptureError::NoContent);

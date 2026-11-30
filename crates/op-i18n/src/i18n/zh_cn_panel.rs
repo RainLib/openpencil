@@ -589,6 +589,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "htmlImport.warn.snapshot.tainted_images" => {
             "{{count}} 张受 CORS 污染的图片以远程 URL 保留，不可用。"
         }
+        "htmlImport.warn.snapshot.svg_rasterized" => "部分 SVG 图形已作为图片导入。",
+        "htmlImport.warn.snapshot.svg_unavailable" => "部分 SVG 图形无法采集。",
         "htmlImport.warn.snapshot.invalid_rect" => "矩形缺失或无效的快照节点已丢弃。",
         "htmlImport.warn.snapshot.unknown_kind" => "类型未知的快照节点已丢弃。",
         "htmlImport.warn.snapshot.rejected" => "浏览器快照（{{reason}}）已丢弃。",

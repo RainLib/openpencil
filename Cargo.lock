@@ -4889,6 +4889,7 @@ dependencies = [
  "html5ever",
  "jian-ops-schema",
  "markup5ever_rcdom",
+ "op-editor-core",
  "op-util",
  "serde_json",
  "url",

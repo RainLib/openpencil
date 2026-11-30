@@ -496,6 +496,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "htmlImport.warn.snapshot.tainted_images" => {
             "CORS で汚染された画像 {{count}} 件はリモート URL のまま保持され、利用できません。"
         }
+        "htmlImport.warn.snapshot.svg_rasterized" => "一部の SVG を画像として読み込みました。",
+        "htmlImport.warn.snapshot.svg_unavailable" => "一部の SVG をキャプチャできませんでした。",
         "htmlImport.warn.snapshot.invalid_rect" => "矩形が欠落または無効なスナップショットノードを破棄しました。",
         "htmlImport.warn.snapshot.unknown_kind" => "種類が不明なスナップショットノードを破棄しました。",
         "htmlImport.warn.snapshot.rejected" => "ブラウザースナップショット（{{reason}}）を破棄しました。",

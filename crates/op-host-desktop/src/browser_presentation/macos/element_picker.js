@@ -435,6 +435,11 @@ function hit(x, y) {
     if (!child || child === element || child.getRootNode() !== root) break;
     element = child;
   }
+  // Capture the SVG viewport. A picked path or <use> on its own loses the
+  // original SVG's coordinate system, inherited paint, and local defs.
+  while (element instanceof SVGElement && element.ownerSVGElement) {
+    element = element.ownerSVGElement;
+  }
   return element;
 }
 

@@ -3,7 +3,7 @@
 
 use glam::{DAffine2, DMat2, DVec2};
 
-use super::{scan_numbers, SVG_MAX_DIM};
+use super::scan_numbers;
 use crate::geometry::DocRect;
 
 pub(super) struct Viewport {
@@ -31,7 +31,11 @@ pub(super) fn length(raw: &str, percent_base: f64) -> Option<f64> {
     value.is_finite().then_some(value)
 }
 
-pub(super) fn root_viewport(attrs: &[(String, String)], offset: (f64, f64)) -> Option<Viewport> {
+pub(super) fn root_viewport(
+    attrs: &[(String, String)],
+    offset: (f64, f64),
+    limit: Option<f64>,
+) -> Option<Viewport> {
     let args = attr(attrs, "viewbox").map(scan_numbers);
     let view = match args.as_deref() {
         Some([x, y, w, h]) if w.is_finite() && h.is_finite() && *w > 0.0 && *h > 0.0 => {
@@ -51,7 +55,7 @@ pub(super) fn root_viewport(attrs: &[(String, String)], offset: (f64, f64)) -> O
         return None;
     }
     let origin = DVec2::new(offset.0, offset.1);
-    let cap = (SVG_MAX_DIM / viewport.max_element()).min(1.0);
+    let cap = limit.map_or(1.0, |limit| (limit / viewport.max_element()).min(1.0));
     let mut scale = DVec2::splat(cap);
     let mut shift = origin;
     let size = view.map_or(viewport, |(_, size)| size);
@@ -188,11 +192,11 @@ mod tests {
             ("width".into(), "200".into()),
             ("height".into(), "100".into()),
         ];
-        let a = root_viewport(&attrs, (5.0, 7.0)).unwrap();
+        let a = root_viewport(&attrs, (5.0, 7.0), None).unwrap();
         let start = DVec2::new(50.0, 25.0);
         assert_eq!(a.world.transform_point2(start), DVec2::new(55.0, 7.0));
         attrs.push(("preserveaspectratio".into(), "none".into()));
-        let a = root_viewport(&attrs, (5.0, 7.0)).unwrap();
+        let a = root_viewport(&attrs, (5.0, 7.0), None).unwrap();
         assert_eq!(a.world.transform_point2(start), DVec2::new(5.0, 7.0));
         assert_eq!(
             a.world.transform_point2(start + DVec2::new(100.0, 100.0)),

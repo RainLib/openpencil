@@ -623,6 +623,8 @@ english_shard! {
         "htmlImport.warn.snapshot.tainted_images" => {
             "{{count}} CORS-tainted images, kept as remote URLs, are unavailable."
         }
+        "htmlImport.warn.snapshot.svg_rasterized" => "Some SVG artwork was imported as images.",
+        "htmlImport.warn.snapshot.svg_unavailable" => "Some SVG artwork could not be captured.",
         "htmlImport.warn.snapshot.invalid_rect" => {
             "A snapshot node with a missing or invalid rect was dropped."
         }

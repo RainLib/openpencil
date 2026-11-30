@@ -628,6 +628,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "htmlImport.warn.snapshot.tainted_images" => {
             "Изображений с ограничениями CORS, сохранённых как удалённые URL и недоступных: {{count}}."
         }
+        "htmlImport.warn.snapshot.svg_rasterized" => "Некоторые SVG стали изображениями.",
+        "htmlImport.warn.snapshot.svg_unavailable" => "Не все SVG удалось захватить.",
         "htmlImport.warn.snapshot.invalid_rect" => {
             "Узел снимка с отсутствующим или недопустимым прямоугольником отброшен."
         }

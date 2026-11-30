@@ -325,3 +325,61 @@ fn camera_capture_adds_only_an_image_and_does_not_switch_to_the_layers_rail() {
     assert_eq!(state.doc, original);
     assert!(!state.history.can_undo());
 }
+
+#[test]
+fn live_svg_capture_can_be_placed_twice_and_edited_after_saving() {
+    const SVG_WITNESS: &str =
+        include_str!("../../../../docs/testing/r288-browser-svg-fidelity/full.snapshot.json");
+    let convert = || {
+        let Converted::Editable {
+            frame,
+            svg_rasterized: true,
+            incomplete: false,
+            ..
+        } = convert_capture(capture(SVG_WITNESS)).unwrap()
+        else {
+            panic!("the full WebKit sample contains distinct vector and raster SVG art");
+        };
+        frame
+    };
+    let mut state = EditorState::starter();
+    let first = land(&mut state, convert());
+    let root = state.selection.anchor.clone();
+    let after_first = state.doc.clone();
+    let second = land(&mut state, convert());
+    assert_eq!(second.x - (first.x + first.w), BOARD_GAP);
+    assert!(state.undo());
+    assert_eq!(state.doc, after_first);
+
+    let board = find_node(state.active_children(), &root).unwrap();
+    let cards = child_named(board, "main").children().unwrap();
+    let art = cards
+        .iter()
+        .flat_map(|card| card.children().into_iter().flatten());
+    assert_eq!(
+        art.clone()
+            .filter(|node| node.base().name.as_deref() == Some("SVG (raster capture)"))
+            .count(),
+        3
+    );
+    let path = art
+        .flat_map(|svg| svg.children().into_iter().flatten())
+        .find(|leaf| matches!(leaf, PenNode::Path(path) if path.stroke.is_some()))
+        .expect("the imported stroke is a distinct editable path");
+    let path = NodeId::new(path.id_str());
+    assert!(state.apply(EditorCommand::SetNodeStrokeWidth {
+        node_id: path.clone(),
+        width: 11.0,
+    }));
+    let bytes = canonical_document_bytes(&state.doc, op_pen_loader::EditorMeta::from_state(&state))
+        .unwrap();
+    let reopened =
+        load_editor_state_from_source(std::str::from_utf8(&bytes).unwrap(), Locale::EnUs).unwrap();
+    let Some(PenNode::Path(path)) = find_node(reopened.active_children(), &path) else {
+        panic!("the saved path must reopen as an editable layer");
+    };
+    assert!(matches!(
+        path.stroke.as_ref().map(|stroke| &stroke.thickness),
+        Some(jian_ops_schema::style::StrokeThickness::Uniform(11.0))
+    ));
+}

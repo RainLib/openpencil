@@ -616,6 +616,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "htmlImport.warn.snapshot.tainted_images" => {
             "Uzak URL olarak tutulan {{count}} adet CORS kirlenmiş görüntü kullanılamıyor."
         }
+        "htmlImport.warn.snapshot.svg_rasterized" => "Bazı SVG öğeleri resim olarak içe aktarıldı.",
+        "htmlImport.warn.snapshot.svg_unavailable" => "Bazı SVG öğeleri yakalanamadı.",
         "htmlImport.warn.snapshot.invalid_rect" => {
             "Dikdörtgeni eksik veya geçersiz olan bir anlık görüntü düğümü atıldı."
         }

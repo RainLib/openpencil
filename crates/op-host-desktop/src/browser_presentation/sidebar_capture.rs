@@ -45,6 +45,7 @@ enum Converted {
     Editable {
         frame: PenNode,
         incomplete: bool,
+        svg_rasterized: bool,
         fonts: CaptureFonts,
     },
     Screenshot(PenNode),
@@ -148,6 +149,7 @@ impl DesktopApp {
             Ok(Converted::Editable {
                 mut frame,
                 incomplete,
+                svg_rasterized,
                 fonts,
             }) if !self.host.has_linked_pen_projection() => {
                 let (state, scene) = self.host.editor_state_mut_and_layout_scene();
@@ -158,7 +160,7 @@ impl DesktopApp {
                     self.reveal_browser_import(job.id, bounds);
                     self.host.mark_editor_state_dirty();
                     self.request_redraw(true);
-                    match (incomplete, fonts.incomplete, fonts.staged != 0) {
+                    let status = match (incomplete, fonts.incomplete, fonts.staged != 0) {
                         (true, true, _) => "Layers added. Some content and fonts were unavailable.",
                         (_, true, _) => "Editable layers added. Some web fonts were unavailable.",
                         (true, false, _) => {
@@ -168,8 +170,12 @@ impl DesktopApp {
                             "Editable layers added. Save this .op file to keep its web fonts."
                         }
                         _ => "Editable layers added to the canvas.",
+                    };
+                    if svg_rasterized {
+                        format!("{status} Some SVG artwork was added as images.")
+                    } else {
+                        status.into()
                     }
-                    .into()
                 } else {
                     CaptureError::NoLayers.to_string()
                 }
@@ -274,9 +280,23 @@ fn convert_capture(data: CaptureData) -> Result<Converted, CaptureError> {
             let Some(frame @ PenNode::Frame(_)) = imported.nodes.into_iter().next() else {
                 return Err(CaptureError::NoLayers);
             };
+            let svg_rasterized = imported
+                .diagnostics
+                .contains(&op_html::ImportWarning::SnapshotSvgRasterized);
+            if frame.children().is_some_and(|children| children.is_empty())
+                && imported
+                    .diagnostics
+                    .contains(&op_html::ImportWarning::SnapshotSvgUnavailable)
+            {
+                return Err(CaptureError::NoLayers);
+            }
             Ok(Converted::Editable {
                 frame,
-                incomplete: !imported.warnings.is_empty(),
+                incomplete: imported
+                    .diagnostics
+                    .iter()
+                    .any(|warning| *warning != op_html::ImportWarning::SnapshotSvgRasterized),
+                svg_rasterized,
                 fonts: CaptureFonts::decode(&fonts),
             })
         }

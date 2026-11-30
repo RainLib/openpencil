@@ -634,6 +634,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "htmlImport.warn.snapshot.tainted_images" => {
             "ภาพที่ติดข้อจำกัด CORS {{count}} ภาพ ซึ่งเก็บไว้เป็น URL ระยะไกล ไม่พร้อมใช้งาน"
         }
+        "htmlImport.warn.snapshot.svg_rasterized" => "นำเข้า SVG บางส่วนเป็นรูปภาพแล้ว",
+        "htmlImport.warn.snapshot.svg_unavailable" => "จับภาพ SVG บางส่วนไม่ได้",
         "htmlImport.warn.snapshot.invalid_rect" => {
             "โหนดสแนปช็อตที่ไม่มีกรอบสี่เหลี่ยมหรือกรอบไม่ถูกต้อง ถูกตัดออก"
         }

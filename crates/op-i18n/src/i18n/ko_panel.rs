@@ -512,6 +512,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "htmlImport.warn.snapshot.tainted_images" => {
             "원격 URL로 유지된 CORS 오염 이미지 {{count}}개를 사용할 수 없습니다."
         }
+        "htmlImport.warn.snapshot.svg_rasterized" => "일부 SVG를 이미지로 가져왔습니다.",
+        "htmlImport.warn.snapshot.svg_unavailable" => "일부 SVG를 캡처하지 못했습니다.",
         "htmlImport.warn.snapshot.invalid_rect" => "사각형 정보가 없거나 잘못된 스냅샷 노드가 제거되었습니다.",
         "htmlImport.warn.snapshot.unknown_kind" => "알 수 없는 종류의 스냅샷 노드가 제거되었습니다.",
         "htmlImport.warn.snapshot.rejected" => "브라우저 스냅샷({{reason}})이 제거되었습니다.",

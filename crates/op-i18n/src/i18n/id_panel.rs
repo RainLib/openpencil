@@ -614,6 +614,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "htmlImport.warn.snapshot.tainted_images" => {
             "{{count}} gambar ternoda CORS, dipertahankan sebagai URL jarak jauh, tidak tersedia."
         }
+        "htmlImport.warn.snapshot.svg_rasterized" => "Sebagian SVG diimpor sebagai gambar.",
+        "htmlImport.warn.snapshot.svg_unavailable" => "Sebagian SVG tidak dapat ditangkap.",
         "htmlImport.warn.snapshot.invalid_rect" => {
             "Node cuplikan dengan kotak batas yang hilang atau tidak valid dibuang."
         }

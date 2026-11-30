@@ -10,6 +10,8 @@
 
 use crate::css::MediaQueryError;
 
+pub use super::import_warning_display::diagnostic_parts;
+
 /// One non-fatal degradation recorded while importing HTML.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ImportWarning {
@@ -304,6 +306,10 @@ pub enum ImportWarning {
     SnapshotNodeLimit,
     /// `snapshot.tainted_images` — {count} images kept as remote URLs (CORS-tainted)
     SnapshotTaintedImages { count: usize },
+    /// `snapshot.svg_rasterized` — unsupported SVG imported as a raster crop.
+    SnapshotSvgRasterized,
+    /// `snapshot.svg_unavailable` — SVG could not be captured or projected.
+    SnapshotSvgUnavailable,
     /// `snapshot.invalid_rect` — snapshot node with missing or invalid rect was skipped
     SnapshotInvalidRect,
     /// `snapshot.unknown_kind` — snapshot node with unknown kind was skipped
@@ -522,6 +528,8 @@ impl ImportWarning {
             Self::SnapshotTruncated => ident_pair!("snapshot.truncated"),
             Self::SnapshotNodeLimit => ident_pair!("snapshot.node_limit"),
             Self::SnapshotTaintedImages { .. } => ident_pair!("snapshot.tainted_images"),
+            Self::SnapshotSvgRasterized => ident_pair!("snapshot.svg_rasterized"),
+            Self::SnapshotSvgUnavailable => ident_pair!("snapshot.svg_unavailable"),
             Self::SnapshotInvalidRect => ident_pair!("snapshot.invalid_rect"),
             Self::SnapshotUnknownKind => ident_pair!("snapshot.unknown_kind"),
             Self::SnapshotRejected { .. } => ident_pair!("snapshot.rejected"),
@@ -629,29 +637,6 @@ pub fn render_warnings(warnings: &[ImportWarning]) -> Vec<String> {
 /// through `html_import_diagnostics::rows_from_parts`, so the mapping from
 /// `ImportWarning` to a row exists exactly once instead of once per host.
 pub type ImportDiagnosticParts = (String, String, Vec<(String, String)>, String);
-
-/// Convert typed warnings into [`ImportDiagnosticParts`], owning every field.
-///
-/// Callers pair this with `op_editor_core::html_import_diagnostics::rows_from_parts`
-/// to get the overlay's rows in one line; see [`ImportDiagnosticParts`] for why
-/// the conversion is split across the two crates.
-pub fn diagnostic_parts(warnings: &[ImportWarning]) -> Vec<ImportDiagnosticParts> {
-    warnings
-        .iter()
-        .map(|warning| {
-            (
-                warning.code().to_string(),
-                warning.i18n_key().to_string(),
-                warning
-                    .args()
-                    .into_iter()
-                    .map(|(name, value)| (name.to_string(), value))
-                    .collect(),
-                warning.to_string(),
-            )
-        })
-        .collect()
-}
 
 /// Every code this crate can emit, for catalog and key-coverage tests.
 pub const ALL_IMPORT_WARNING_CODES: &[&str] = &[
@@ -785,6 +770,8 @@ pub const ALL_IMPORT_WARNING_CODES: &[&str] = &[
     "snapshot.truncated",
     "snapshot.node_limit",
     "snapshot.tainted_images",
+    "snapshot.svg_rasterized",
+    "snapshot.svg_unavailable",
     "snapshot.invalid_rect",
     "snapshot.unknown_kind",
     "snapshot.rejected",
