@@ -75,6 +75,14 @@ impl<'a> AIChatPlaceholder<'a> {
         if !(rect).contains(point) {
             return None;
         }
+        if let Some(row) = self.mention_row_bounds(rect) {
+            if let Some((_, hit, _)) = self
+                .mention_chips(row)
+                .find(|(chip, _, _)| chip.contains(point))
+            {
+                return Some(hit);
+            }
+        }
         if self.docks_as_card(rect) {
             return Some(super::editor_composer_card::hit(self, rect, point));
         }

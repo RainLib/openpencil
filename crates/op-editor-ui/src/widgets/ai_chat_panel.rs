@@ -5,7 +5,7 @@ pub(crate) use crate::widgets::ai_chat_panel_controls::chat_neutral_feedback_col
 // Re-exported for paint tests that verify hover tint colours.
 #[cfg(test)]
 pub(crate) use crate::widgets::ai_chat_panel_controls::chat_neutral_hover_color;
-use crate::widgets::ai_chat_panel_controls::{paint_attachment_row, ATTACHMENT_ROW_HEIGHT};
+use crate::widgets::ai_chat_panel_controls::paint_attachment_row;
 use crate::widgets::ai_chat_panel_footer::paint_bottom_toolbar;
 use crate::widgets::ai_chat_panel_header::{
     paint_header_tabs, paint_new_chat_tooltip, MAXIMIZE_GAP, MAXIMIZE_W, NEW_CHAT_D,
@@ -146,6 +146,7 @@ pub struct AIChatPlaceholder<'a> {
     pub(crate) examples: [ExampleCard; 4],
     /// Active UI locale.
     pub(crate) locale: op_editor_core::Locale,
+    pub(super) mention_ui: &'a op_editor_core::EditorUiState,
     /// What the next generation will style itself with, or `None` when there
     /// is nothing true to report. See `ai_chat_style_receipt`.
     pub(crate) style_receipt: Option<crate::widgets::ai_chat_style_receipt::StyleReceipt>,
@@ -231,6 +232,7 @@ impl<'a> AIChatPlaceholder<'a> {
             theme: theme_for(ui),
             state: &state.chat,
             now_ms,
+            mention_ui: ui,
             label_start_with_ai: workspace_copy
                 .as_ref()
                 .map(|c| c.hint.clone())
@@ -328,15 +330,6 @@ impl<'a> AIChatPlaceholder<'a> {
         self
     }
 
-    /// Height of the staged-attachment row — `0` when none is staged.
-    pub(crate) fn attachment_row_h(&self) -> f32 {
-        if self.state.pending_attachments.is_empty() {
-            0.0
-        } else {
-            ATTACHMENT_ROW_HEIGHT
-        }
-    }
-
     /// Height of the context-chip row — `0` when neither chip is live, so a
     /// user with nothing pinned and nothing selected gets no empty band
     /// above the input at all.
@@ -378,7 +371,7 @@ impl<'a> AIChatPlaceholder<'a> {
     /// The input block with the notice row (if any) already taken off the top,
     /// so every row below it lands in the same place whether or not the notice
     /// is showing.
-    fn input_rows_rect(&self, rect: Rect) -> Rect {
+    pub(super) fn input_rows_rect(&self, rect: Rect) -> Rect {
         let input = self.input_rect(rect);
         let offset = self.mcp_notice_row_h();
         Rect {
@@ -677,6 +670,7 @@ impl<'a> AIChatPlaceholder<'a> {
             && !self.is_streaming()
             && self.state.input.effective_text().trim().is_empty()
             && self.state.pending_attachments.is_empty()
+            && self.mention_row_h() == 0.0
             && self.mcp_notice.is_none()
             && self.style_receipt.is_none()
             && !self.model_picker.open
@@ -699,7 +693,7 @@ impl<'a> AIChatPlaceholder<'a> {
 
     pub fn input_text_rect(&self, rect: Rect) -> Rect {
         if self.floating_draft() {
-            return super::editor_composer_card::draft_input(rect);
+            return super::editor_composer_card::draft_input(self.floating_text_card(rect));
         }
         if self.docks_as_card(rect) && self.state.has_inline_layer_context() {
             return super::editor_composer_card::resting_inline_input(rect);

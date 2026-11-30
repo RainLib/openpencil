@@ -164,6 +164,19 @@ fn clear_departed_chrome(state: &mut EditorState) {
 }
 
 impl DesktopApp {
+    /// The saved bindings OpenPencil already owns. This does not enumerate
+    /// the filesystem, and untitled/library tabs do not invent file paths.
+    pub(crate) fn chat_document_bindings(&self) -> impl Iterator<Item = (u32, &Path)> {
+        self.document_tabs.slots.iter().filter_map(|slot| {
+            let path = if self.document_tabs.active == Some(slot.id) {
+                self.current_path.as_deref()
+            } else {
+                slot.parked.as_ref().and_then(|tab| tab.path.as_deref())
+            }?;
+            Some((slot.id.0, path))
+        })
+    }
+
     /// Publish actual tab identities only. A clean redraw with the same
     /// names and dirty bits does not allocate or invalidate any scene.
     pub(crate) fn sync_document_tab_view(&mut self) {
@@ -171,6 +184,7 @@ impl DesktopApp {
             self.document_tabs.add_active();
         }
         self.sync_linked_library_picker();
+        crate::chat_attachment::sync_mention_sources(self);
         let state = self.host.editor_state();
         let active = self.document_tabs.active;
         let slots = &self.document_tabs.slots;

@@ -273,6 +273,7 @@ fn stream_chat_route_passes_history_and_attachments_to_provider() {
         agent_team_size: None,
         history: history.clone(),
         attachments: attachments.clone(),
+        font_families: Vec::new(),
         transient_builtin: None,
         launch_route: op_editor_core::LaunchRoute::Auto,
         iteration_mode: Default::default(),
@@ -293,6 +294,34 @@ fn stream_chat_route_passes_history_and_attachments_to_provider() {
     assert_eq!(captured.user_message, "current request");
     assert_eq!(captured.history, history);
     assert_eq!(captured.attachments, attachments);
+}
+
+#[test]
+fn r279_web_standard_resolves_selected_skill_and_passes_font_and_file_to_runtime() {
+    let mut request = parse_standard_turn_body(&serde_json::json!({
+        "user": "Fixture request",
+        "skills": ["dashboard"],
+        "fontFamilies": ["Fixture Sans"],
+        "attachments": [{"name":"fixture.txt","media_type":"text/plain","data_base64":"Zml4dHVyZQ=="}],
+    }).to_string()).unwrap();
+    let context = request.resolve_mention_context().unwrap();
+    let seen = Arc::new(Mutex::new(None));
+    let provider = context.wrap(Box::new(CaptureProvider { seen: seen.clone() }));
+    stream_chat_route(
+        &mut Vec::new(),
+        &request,
+        &EditorState::new(),
+        provider.as_ref(),
+        None,
+    )
+    .unwrap();
+    let captured = seen.lock().unwrap();
+    let captured = captured.as_ref().unwrap();
+    let skill = op_ai_skills::loader::get_skill_by_name("dashboard").unwrap();
+    assert_eq!(captured.user_message, "Fixture request");
+    assert!(captured.system_prompt.contains(&skill.content));
+    assert!(captured.system_prompt.contains("Fixture Sans"));
+    assert_eq!(captured.attachments[0].data.as_slice(), b"fixture");
 }
 
 #[test]

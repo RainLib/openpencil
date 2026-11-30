@@ -92,9 +92,7 @@ pub(super) fn stream_variants_route<W: Write>(
         count as usize,
     );
     localize_variant_plans(&mut plans, locale);
-    // Reference pages and screenshots feed one design's skeleton; a
-    // variants run has no single skeleton to feed (desktop parity), so the
-    // turn's attachments are simply not used here.
+    // The caller binds the user-selected context to this run's providers.
     let provider_arc: Arc<dyn ChatProvider> = Arc::from(provider);
     let llm = ChatProviderLlmClient::new(provider_arc.clone()).with_model(request.model.clone());
     let sequential = iteration_mode.is_some();

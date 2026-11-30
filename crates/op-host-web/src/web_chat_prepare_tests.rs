@@ -236,6 +236,40 @@ fn prepare_turn_carries_staged_attachments_on_the_wire() {
 }
 
 #[test]
+fn r279_standard_carries_structured_skill_font_and_real_file_bytes() {
+    use op_editor_core::chat::composer_mentions::{ChatSkillRef, MentionChoice};
+    use op_editor_core::chat::ChatAttachment;
+
+    let mut state = EditorState::new();
+    let chat = &mut state.chat;
+    chat.focus_input_at_end(0);
+    chat.insert_input_text("/", 1);
+    assert!(chat.accept_mention(
+        MentionChoice::Skill(ChatSkillRef::Bundled("dashboard".into())),
+        2
+    ));
+    chat.insert_input_text("@", 3);
+    assert!(chat.accept_mention(MentionChoice::Font("Fixture Sans".into()), 4));
+    chat.insert_input_text("Synthetic draft", 5);
+    assert!(chat.add_attachment(ChatAttachment {
+        name: "fixture.md".into(),
+        media_type: "text/markdown".into(),
+        data: vec![1, 2, 3]
+    }));
+    assert!(chat.begin_send());
+    let prepared = prepare_turn(&mut state).expect("pending turn");
+    let body: serde_json::Value = serde_json::from_str(&prepared.body_json).unwrap();
+    assert_eq!(body["skills"], serde_json::json!(["dashboard"]));
+    assert_eq!(body["fontFamilies"], serde_json::json!(["Fixture Sans"]));
+    assert_eq!(body["user"], "Synthetic draft");
+    assert_eq!(body["attachments"][0]["data_base64"], "AQID");
+    assert_eq!(body["attachments"][0]["name"], "fixture.md");
+    assert!(state.chat.pending_attachments.is_empty());
+    assert!(state.chat.draft_context.skill.is_none());
+    assert!(state.chat.draft_context.font_families.is_empty());
+}
+
+#[test]
 fn streamed_events_fold_into_streaming_bubble() {
     let mut chat = chat_with_queued_send("hello");
     assert!(!apply_event_to_chat(

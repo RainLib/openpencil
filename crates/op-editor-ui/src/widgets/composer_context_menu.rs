@@ -65,7 +65,19 @@ impl Item {
 
     fn enabled(self, panel: &AIChatPlaceholder<'_>) -> bool {
         match self {
-            Self::Workspace | Self::Skill => false,
+            Self::Workspace => false,
+            Self::Skill => {
+                panel
+                    .mention_ui
+                    .chat_mention_sources
+                    .bundled_skills
+                    .is_some()
+                    || panel
+                        .mention_ui
+                        .chat_mention_sources
+                        .installed_skills
+                        .is_some()
+            }
             Self::Attachment => !panel.editor_column || !panel.is_streaming(),
             _ => true,
         }
@@ -140,6 +152,7 @@ pub(super) fn toggle(state: &mut EditorState, keyboard: bool, now: u64) {
     }
     state.editor_ui.close_chat_model_picker();
     state.editor_ui.close_parallel_agents_picker();
+    state.chat.close_mention_menu();
     state.chat.focused = false;
     let panel = AIChatPlaceholder::from_editor(state);
     let first = keyboard
@@ -178,7 +191,11 @@ fn activate(state: &mut EditorState, index: usize, now: u64) {
             dismiss(state, now);
             apply_chat_hit(state, hit, now);
         }
-        Some(Item::Workspace | Item::Skill) | None => {}
+        Some(Item::Skill) => {
+            dismiss(state, now);
+            state.chat.open_skill_menu(now);
+        }
+        Some(Item::Workspace) | None => {}
     }
 }
 

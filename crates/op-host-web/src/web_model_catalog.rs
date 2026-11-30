@@ -17,7 +17,34 @@ const DAEMON_BROWSER_BUILTIN_PREFIX: &str = "web-credential:builtin:";
 
 /// Fetch the daemon catalog once and populate the browser model picker.
 pub(crate) fn fetch_models<C: RepaintContext + 'static>(inner: &Rc<RefCell<C>>) {
-    let url = crate::daemon_base::daemon_url("/api/ai/models");
+    fetch_catalog(inner, "/api/ai/models", |state, text| {
+        let models = parse_models_json(text);
+        if models.is_empty() {
+            return false;
+        }
+        apply_model_entries(state, &models);
+        true
+    });
+}
+
+pub(crate) fn fetch_skills<C: RepaintContext + 'static>(inner: &Rc<RefCell<C>>) {
+    fetch_catalog(inner, "/api/ai/skills", |state, text| {
+        let Ok(rows) = serde_json::from_str::<
+            Vec<op_editor_core::chat::composer_mentions::BundledChatSkill>,
+        >(text) else {
+            return false;
+        };
+        state.editor_ui.chat_mention_sources.bundled_skills = Some(std::sync::Arc::new(rows));
+        true
+    });
+}
+
+fn fetch_catalog<C: RepaintContext + 'static>(
+    inner: &Rc<RefCell<C>>,
+    route: &str,
+    install: impl FnOnce(&mut EditorState, &str) -> bool + 'static,
+) {
+    let url = crate::daemon_base::daemon_url(route);
     let Ok(xhr) = web_sys::XmlHttpRequest::new() else {
         return;
     };
@@ -28,19 +55,19 @@ pub(crate) fn fetch_models<C: RepaintContext + 'static>(inner: &Rc<RefCell<C>>) 
     let xhr_cb = xhr.clone();
     let inner_cb = inner.clone();
     let onloadend = Closure::<dyn FnMut()>::once_into_js(move || {
+        if !matches!(xhr_cb.status(), Ok(200)) {
+            return;
+        }
         let Ok(Some(text)) = xhr_cb.response_text() else {
             return;
         };
-        let models = parse_models_json(&text);
-        if models.is_empty() {
-            return;
-        }
         let Ok(mut host) = inner_cb.try_borrow_mut() else {
             return;
         };
-        apply_model_entries(host.host_mut().editor_state_mut(), &models);
-        host.host_mut().mark_editor_state_dirty();
-        let _ = host.repaint();
+        if install(host.host_mut().editor_state_mut(), &text) {
+            host.host_mut().mark_editor_state_dirty();
+            let _ = host.repaint();
+        }
     });
     xhr.set_onloadend(Some(onloadend.unchecked_ref()));
     let _ = xhr.send();

@@ -20,7 +20,6 @@ use std::rc::Rc;
 
 use wasm_bindgen::JsValue;
 
-use op_editor_core::chat::{ChatAttachment, MAX_ATTACHMENT_BYTES};
 use op_editor_core::figma_import_state::ImportSource;
 use op_editor_core::svg_import::SvgLinearPlacement;
 use op_editor_core::KitIoRequest;
@@ -30,6 +29,7 @@ use crate::listener::{add_listener, Listener};
 use crate::repaint_ctx::RepaintContext;
 
 mod browser_files;
+mod chat_attachments;
 mod document_io;
 mod drop_entries;
 mod figma_clipboard;
@@ -47,6 +47,7 @@ mod unified_mp4;
 pub(crate) use browser_files::try_open_file_picker;
 use browser_files::{html_project_file_path, open_html_project_picker};
 pub(crate) use browser_files::{js_bytes, open_file_picker, read_file, ReadMode};
+pub(crate) use chat_attachments::drain_pending_attachment_pick;
 pub(crate) use document_io::drain_pending_file_action;
 use document_io::read_open_document_file;
 use figma_import::{import_figma, ingest_figma_file};
@@ -65,66 +66,6 @@ fn console_error(msg: &str) {
 
 fn console_warn(msg: &str) {
     web_sys::console::warn_1(&JsValue::from_str(msg));
-}
-
-/// Consume a chat attachment-pick request raised by the chat footer.
-/// Browser parity for desktop `chat_attachment::drain_attachment_pick`:
-/// open an image picker, read the file bytes, then stage a
-/// `ChatAttachment` on the current chat draft.
-pub(crate) fn drain_pending_attachment_pick<C: RepaintContext + 'static>(inner: &InnerRc<C>) {
-    let pending = std::mem::take(
-        &mut inner
-            .borrow_mut()
-            .host_mut()
-            .editor_state_mut()
-            .chat
-            .pending_attachment_pick,
-    );
-    if !pending {
-        return;
-    }
-    let inner = inner.clone();
-    open_file_picker(
-        ".png,.jpg,.jpeg,.gif,.webp,.svg",
-        Box::new(move |file| {
-            let raw_name = file.name();
-            if file.size() > MAX_ATTACHMENT_BYTES as f64 {
-                console_warn(&format!(
-                    "[chat-attachment] {raw_name}: file exceeds 5 MiB limit"
-                ));
-                return;
-            }
-            let name = file_actions::attachment_file_name(&raw_name);
-            let media_type = file_actions::attachment_media_type_for_name(&name);
-            let inner2 = inner.clone();
-            read_file(
-                file,
-                ReadMode::Bytes,
-                Box::new(move |value| {
-                    let Some(data) = js_bytes(&value) else {
-                        console_error("[chat-attachment] file read produced no bytes");
-                        return;
-                    };
-                    let mut b = inner2.borrow_mut();
-                    let added =
-                        b.host_mut()
-                            .editor_state_mut()
-                            .chat
-                            .add_attachment(ChatAttachment {
-                                name,
-                                media_type,
-                                data,
-                            });
-                    if added {
-                        b.host_mut().mark_editor_state_dirty();
-                        let _ = b.repaint();
-                    } else {
-                        console_warn("[chat-attachment] attachment rejected by chat state");
-                    }
-                }),
-            );
-        }),
-    );
 }
 
 /// Consume a Component-Browser kit import/export request raised by

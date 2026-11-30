@@ -24,6 +24,7 @@ use super::reference;
 use super::sink::WebDesignDocSink;
 use super::{admit_document_write, design_request_for, CanvasWriteTarget, WebStandardTurnRequest};
 use crate::chat_provider_llm::ChatProviderLlmClient;
+use crate::chat_turn_context::ResolvedChatContext;
 use crate::pre_validator::LintPreValidator;
 use crate::web_canvas_server::{SseHub, WebCanvasState};
 
@@ -162,11 +163,21 @@ pub(super) fn stream_new_design_route<W: Write>(
     provider: Box<dyn ChatProvider>,
     model: Option<String>,
     target: CanvasWriteTarget<'_>,
+    context: &ResolvedChatContext,
 ) -> std::io::Result<()> {
     let prompt = req.ai.user.clone();
     let mut request = design_request_for(&req, &snapshot, model.clone());
     let provider_arc: Arc<dyn ChatProvider> = Arc::from(provider);
-    let llm = ChatProviderLlmClient::new(provider_arc.clone()).with_model(model.clone());
+    let context = context.clone().with_files(
+        req.attachments
+            .iter()
+            .filter(|file| !file.is_image())
+            .cloned()
+            .collect(),
+    );
+    let llm = ChatProviderLlmClient::new(context.wrap_shared(provider_arc.clone()))
+        .with_model(model.clone());
+    let reference_llm = ChatProviderLlmClient::new(provider_arc.clone()).with_model(model.clone());
     let mut sink = WebDesignDocSink::new(target.state, target.hub, target.write_barrier, snapshot);
     let abort = AbortFlag::new();
     let _team_lease = crate::web_chat_team_control::begin(out, target.state, &abort, false)?;
@@ -174,7 +185,7 @@ pub(super) fn stream_new_design_route<W: Write>(
     let image_provider = request.provider.clone();
     let reference_result = crate::chat_runtime::block_on_anywhere(
         crate::reference_context::resolve_reference_context(
-            &llm,
+            &reference_llm,
             &prompt,
             request.model.clone(),
             request.provider.clone(),

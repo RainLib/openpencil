@@ -22,6 +22,7 @@
 //! - `messages` — `impl ChatState` per-message card state, per-turn
 //!   selectors and attachments
 
+pub mod composer_mentions;
 mod draft_layers;
 mod instance;
 pub mod message;
@@ -212,6 +213,12 @@ pub struct ChatState {
     /// Plain UTF-8 input. Inline layer atoms never enter this string.
     pub input: TextInputState,
     pub(crate) draft_layers: draft_layers::DraftLayers,
+    pub draft_context: composer_mentions::ChatTurnContext,
+    mention_menu: Option<composer_mentions::MentionMenu>,
+    pub(crate) pending_context: composer_mentions::ChatTurnContext,
+    /// `@` opens the same file chooser as the paperclip, without its image filter.
+    pub pending_any_attachment_pick: bool,
+    pub pending_chat_document_file: Option<u32>,
     pub focused: bool,
     /// Text selection inside a visible transcript user message.
     pub transcript_selection: Option<ChatTranscriptSelection>,
@@ -404,6 +411,11 @@ impl Default for ChatState {
             variant_models: Default::default(),
             agents_running: (0, 0),
             pending_attachments: Vec::new(),
+            draft_context: Default::default(),
+            mention_menu: None,
+            pending_context: Default::default(),
+            pending_any_attachment_pick: false,
+            pending_chat_document_file: None,
             pending_attachment_pick: false,
             pending_subtask_retry: None,
             input_scroll: 0.0,

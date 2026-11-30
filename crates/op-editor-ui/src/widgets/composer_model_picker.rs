@@ -128,8 +128,15 @@ pub(crate) fn paint(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, picker:
 /// The child uses the host's viewport to flip sides without changing the
 /// chevron anchor or inventing a wider hit box across the gap.
 impl AIChatPlaceholder<'_> {
-    pub fn paint_with_model_child(&self, cx: &mut PaintCx<'_>, dock: Rect, width: f32) {
+    pub fn paint_with_model_child(
+        &self,
+        cx: &mut PaintCx<'_>,
+        dock: Rect,
+        width: f32,
+        height: f32,
+    ) {
         self.paint(cx, dock);
+        super::ai_chat_mention_picker::paint(self, cx, dock, height);
         if self.uses_composer_picker() {
             if let Some(card) = self.model_picker_bounds(dock) {
                 let bands = Bands::new(card);

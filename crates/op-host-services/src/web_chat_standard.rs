@@ -13,6 +13,9 @@ use base64::Engine as _;
 #[cfg(test)]
 use op_ai::chat_provider::StopReason;
 use op_ai::chat_provider::{ChatAttachment, ChatHistoryRole};
+use op_editor_core::chat::composer_mentions::{
+    ChatSkillRef, ChatTurnContext, MAX_CHAT_FONT_REFERENCES,
+};
 use op_editor_core::chat::BuiltinVariantModel;
 use op_editor_core::chat::MAX_ATTACHMENT_BYTES;
 #[cfg(test)]
@@ -24,6 +27,7 @@ use op_orchestrator::DocSink;
 use serde_json::Value;
 
 use crate::ai_proxy::AiStreamRequest;
+use crate::chat_turn_context::ResolvedChatContext;
 use crate::web_canvas_server::{SseHub, WebCanvasState};
 
 #[path = "web_chat_standard_error.rs"]
@@ -76,6 +80,7 @@ pub struct WebStandardTurnRequest {
     agent_team_size: Option<u32>,
     history: Vec<(ChatHistoryRole, String)>,
     attachments: Vec<ChatAttachment>,
+    font_families: Vec<String>,
     transient_builtin: Option<BuiltinAgentConfig>,
     /// Browser-pinned route (Studio Home / draft refine); `Auto` classifies as before.
     launch_route: op_editor_core::LaunchRoute,
@@ -84,6 +89,18 @@ pub struct WebStandardTurnRequest {
     /// The browser's UI locale (`"locale"`, BCP-47): a variants run stamps
     /// localized direction names (`方案 A`) on the boards it lands.
     locale: Option<op_editor_core::Locale>,
+}
+
+impl WebStandardTurnRequest {
+    fn resolve_mention_context(
+        &mut self,
+    ) -> Result<ResolvedChatContext, crate::chat_turn_context::UnavailableSkill> {
+        let context = ChatTurnContext {
+            skill: self.ai.skills.first().cloned().map(ChatSkillRef::Bundled),
+            font_families: std::mem::take(&mut self.font_families),
+        };
+        ResolvedChatContext::resolve(&context, |_, _| None)
+    }
 }
 
 pub fn parse_standard_turn_body(body: &str) -> Option<WebStandardTurnRequest> {
@@ -120,6 +137,17 @@ pub fn parse_standard_turn_body(body: &str) -> Option<WebStandardTurnRequest> {
         .map(|n| (n as u32).clamp(1, 6));
     let history = parse_chat_history(obj.get("history"));
     let attachments = parse_chat_attachments(obj.get("attachments"));
+    let font_families = obj
+        .get("fontFamilies")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(str::trim)
+        .filter(|name| !name.is_empty() && name.len() <= 256 && !name.chars().any(char::is_control))
+        .take(MAX_CHAT_FONT_REFERENCES)
+        .map(str::to_owned)
+        .collect();
     let transient_builtin = match obj.get("credential") {
         None | Some(Value::Null) => None,
         Some(value) => Some(crate::web_credentials::parse_transient_builtin(value)?),
@@ -159,6 +187,7 @@ pub fn parse_standard_turn_body(body: &str) -> Option<WebStandardTurnRequest> {
         agent_team_size,
         history,
         attachments,
+        font_families,
         transient_builtin,
     })
 }
@@ -266,6 +295,10 @@ pub fn stream_standard_turn<W: Write>(
     let mode = state.lock().unwrap_or_else(|p| p.into_inner()).mode;
     let route = route_for_mode(req.launch_route, mode);
     crate::ai_proxy::write_sse_headers(out, cors_origin)?;
+    let context = match req.resolve_mention_context() {
+        Ok(context) => context,
+        Err(error) => return write_error_event(out, &error.to_string()),
+    };
     // Validate explicit model choices against the daemon's current scope
     // before importing a supplied document or starting any model call.
     let resolved_versions = match variant_models::resolve(state, &req) {
@@ -361,7 +394,7 @@ pub fn stream_standard_turn<W: Write>(
         write_barrier,
     };
     if let Some(count) = req.launch_route.variant_count() {
-        let (provider, model, models) = match resolved_versions {
+        let (provider, model, mut models) = match resolved_versions {
             Some(resolved) => (
                 resolved.main_provider,
                 Some(resolved.main_model),
@@ -372,6 +405,10 @@ pub fn stream_standard_turn<W: Write>(
                 Err(error) => return write_error_event(out, &error.to_string()),
             },
         };
+        let context = context.with_files(std::mem::take(&mut req.attachments));
+        for slot in models.iter_mut().flatten() {
+            slot.provider = context.wrap_shared(std::sync::Arc::clone(&slot.provider));
+        }
         let run = variants::WebVariantsRun {
             request: design_request_for(&req, &snapshot, model),
             count,
@@ -382,7 +419,7 @@ pub fn stream_standard_turn<W: Write>(
                 .is_sequential_variants()
                 .then_some(req.iteration_mode),
         };
-        return variants::stream_variants_route(out, run, snapshot, provider, target);
+        return variants::stream_variants_route(out, run, snapshot, context.wrap(provider), target);
     }
     let providers = (|| -> Result<_, WebChatStandardError> {
         Ok((resolve(false)?, resolve(true)?, resolve(false)?))
@@ -406,22 +443,22 @@ pub fn stream_standard_turn<W: Write>(
     });
     let intent = resolve_standard_route(classified, page_children_empty, modify_plan.is_some());
     match intent {
-        crate::chat_intent::DesignIntent::Chat => {
-            stream_chat_route(out, &req, &snapshot, chat_provider.as_ref(), model)
-        }
+        crate::chat_intent::DesignIntent::Chat => stream_chat_route(
+            out,
+            &req,
+            &snapshot,
+            context.wrap(chat_provider).as_ref(),
+            model,
+        ),
         crate::chat_intent::DesignIntent::Modify => {
             let plan = modify_plan.expect("route checked has_modify_plan");
-            stream_modify_route(
-                out,
-                plan,
-                design_provider.as_ref(),
-                state,
-                hub,
-                write_barrier,
-            )
+            let provider = context
+                .with_files(std::mem::take(&mut req.attachments))
+                .wrap(design_provider);
+            stream_modify_route(out, plan, provider.as_ref(), state, hub, write_barrier)
         }
         crate::chat_intent::DesignIntent::New => {
-            stream_new_design_route(out, req, snapshot, design_provider, model, target)
+            stream_new_design_route(out, req, snapshot, design_provider, model, target, &context)
         }
     }
 }

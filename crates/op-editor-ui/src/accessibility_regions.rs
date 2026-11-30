@@ -99,6 +99,10 @@ pub use crate::widgets::ai_chat_workspace_header::{
 };
 pub use crate::widgets::composer_context_menu as composer_context_a11y;
 
+pub fn is_chat_mention_suggestion(id: u64) -> bool {
+    crate::widgets::ai_chat_mention_picker::is_suggestion(id)
+}
+
 /// Host-resolved placement of the floating / band regions.
 ///
 /// The fixed rails (top bar, layer panel, property panel) are derived
@@ -382,6 +386,12 @@ pub fn editor_tree_update(
                 );
                 composer_model_a11y::extend(&mut tree, &chat, state, rect, viewport_width);
                 composer_context_a11y::extend(&mut tree, &chat, rect);
+                crate::widgets::ai_chat_mention_picker::extend(
+                    &mut tree,
+                    &chat,
+                    rect,
+                    viewport_height,
+                );
                 crate::widgets::ai_chat_pinned_composer::input::extend(&mut tree, &chat, rect);
                 chat.append_inline_layers_to_access_tree(&mut tree, rect);
                 crate::widgets::ai_chat_workspace_header::extend(&mut tree, &chat, state, rect);
@@ -561,6 +571,7 @@ pub fn editor_control_action<H: crate::widgets::slides_panel_accessibility::Host
     crate::widgets::ai_chat_pinned_composer::input::host_action(host, id, focus)
         .or_else(|| header::host_action(host, id, focus))
         .or_else(|| composer_context_a11y::host_action(host, id, focus))
+        .or_else(|| crate::widgets::ai_chat_mention_picker::host_action(host, id, focus))
         .or_else(|| composer_model_a11y::host_action(host, id, focus))
         .or_else(|| team::host_action(host, chat_owner, id, focus))
         .or_else(|| host.apply_run_settings_a11y(id, focus))

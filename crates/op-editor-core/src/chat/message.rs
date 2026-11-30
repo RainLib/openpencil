@@ -69,6 +69,9 @@ pub struct ChatMessage {
     pub completion: Option<ChatCompletion>,
     /// Images the user attached to this message.
     pub images: Vec<ChatImage>,
+    /// Skill and font references selected for this user turn. The authored
+    /// transcript text stays separate from runtime instructions.
+    pub context: super::composer_mentions::ChatTurnContext,
     /// Collapsed state of the thinking block (default collapsed).
     pub thinking_collapsed: bool,
     /// Collapsed state of the tool-calls panel (default collapsed).
@@ -122,6 +125,7 @@ impl ChatMessage {
             open_team_member: None,
             completion: None,
             images: Vec::new(),
+            context: Default::default(),
             thinking_collapsed: true,
             tools_collapsed: true,
             tool_call_expanded_overrides: Vec::new(),
@@ -150,6 +154,7 @@ impl ChatMessage {
             open_team_member: None,
             completion: None,
             images: Vec::new(),
+            context: Default::default(),
             thinking_collapsed: true,
             tools_collapsed: true,
             tool_call_expanded_overrides: Vec::new(),

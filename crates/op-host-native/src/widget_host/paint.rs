@@ -454,7 +454,7 @@ impl WidgetHostNative {
             let mut cx = PaintCx {
                 backend: &mut *frame,
             };
-            chat.paint_with_model_child(&mut cx, chat_rect, viewport_width);
+            chat.paint_with_model_child(&mut cx, chat_rect, viewport_width, viewport_height);
         }
         {
             self.paint_rail_canvas_edge(frame, viewport_height);

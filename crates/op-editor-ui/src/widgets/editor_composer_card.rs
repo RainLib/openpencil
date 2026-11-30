@@ -30,6 +30,16 @@ impl AIChatPlaceholder<'_> {
         !self.state.available_models.is_empty()
             && !self.state.input.effective_text().trim().is_empty()
     }
+
+    pub(super) fn floating_text_card(&self, rect: Rect) -> Rect {
+        let h = self.mention_row_h();
+        Rect::xywh(
+            rect.origin.x,
+            rect.origin.y + h,
+            rect.size.x,
+            (rect.size.y - h).max(0.0),
+        )
+    }
 }
 
 struct Layout {
@@ -50,12 +60,13 @@ fn layout(rect: Rect) -> Layout {
 }
 
 pub(super) fn draft_height(panel: &AIChatPlaceholder<'_>, width: f32) -> f32 {
-    if inline::line_count(panel, (width - 141.0).max(0.0)) == 1 {
+    let height = if inline::line_count(panel, (width - 141.0).max(0.0)) == 1 {
         COMPOSER_REST_HEIGHT
     } else {
         let rows = inline::line_count(panel, (width - 24.0).max(0.0)).max(2);
         DRAFT_STACK_TRIM + rows as f32 * inline::LINE_H
-    }
+    };
+    height + panel.mention_row_h()
 }
 
 fn stacked(rect: Rect) -> bool {
@@ -108,7 +119,7 @@ pub(super) fn context_trigger(rect: Rect) -> Rect {
 pub(super) fn run_trigger(panel: &AIChatPlaceholder<'_>, rect: Rect) -> Rect {
     use super::run_settings_layout::{TRIGGER_H, TRIGGER_W};
     if panel.floating_draft() {
-        let send = draft_layout(rect).send;
+        let send = draft_layout(panel.floating_text_card(rect)).send;
         return Rect::xywh(
             send.origin.x - 59.0,
             send.origin.y - 2.0,
@@ -128,11 +139,14 @@ pub(super) fn run_trigger(panel: &AIChatPlaceholder<'_>, rect: Rect) -> Rect {
 pub(super) fn hit(panel: &AIChatPlaceholder<'_>, rect: Rect, point: Point2D) -> AIChatHit {
     let floating = panel.floating_draft();
     let controls = if floating {
-        draft_layout(rect)
+        draft_layout(panel.floating_text_card(rect))
     } else {
         layout(rect)
     };
-    if floating && (panel.model_picker.open || model_trigger(rect).contains(point)) {
+    if floating
+        && (panel.model_picker.open
+            || model_trigger(panel.floating_text_card(rect)).contains(point))
+    {
         AIChatHit::ToggleModelPicker
     } else if controls.add.contains(point) && floating {
         AIChatHit::ToggleComposerContext
@@ -173,8 +187,9 @@ pub(super) fn paint(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, rect: R
     cx.backend.stroke_round_rect(rect, radius, stroke, 1.0);
     cx.backend.save();
     cx.backend.clip_round_rect(rect, radius);
+    let text_card = panel.floating_text_card(rect);
     let Layout { add, input, send } = if floating {
-        draft_layout(rect)
+        draft_layout(text_card)
     } else {
         layout(rect)
     };
@@ -220,10 +235,13 @@ pub(super) fn paint(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, rect: R
         1.4,
     );
     if floating {
-        if stacked(rect) {
+        if let Some(row) = panel.mention_row_bounds(rect) {
+            panel.paint_mention_chips(cx, row);
+        }
+        if stacked(text_card) {
             inline::measure_compact_width(panel, (rect.size.x - 141.0).max(0.0), &mut *cx.backend);
         }
-        let trigger = model_trigger(rect);
+        let trigger = model_trigger(text_card);
         let active = panel.model_picker.open
             || panel.footer_hover == Some(op_editor_core::ChatFooterButton::ModelPicker);
         if active {

@@ -366,6 +366,8 @@ pub(crate) mod ai_chat_chip_row;
 mod ai_chat_hit;
 pub(crate) mod ai_chat_input_text;
 pub mod ai_chat_mcp_notice;
+mod ai_chat_mention_chips;
+pub(crate) mod ai_chat_mention_picker;
 pub mod ai_chat_model_picker;
 #[cfg(test)]
 mod ai_chat_model_picker_tests;

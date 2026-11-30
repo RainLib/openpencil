@@ -142,6 +142,9 @@ impl ChatState {
     }
 
     pub fn move_draft_caret_to(&mut self, offset: usize, extend: bool, now: u64) {
+        if extend || offset != self.draft_selection().focus {
+            self.close_mention_menu();
+        }
         if self.has_inline_layer_context() {
             let inline = &mut self.draft_layers.inline;
             let focus = inline.clamp(self.input.text(), offset);
@@ -204,13 +207,17 @@ impl ChatState {
         if text.is_empty() {
             return self.set_draft_preedit("", 0, 0, now);
         }
-        if self.has_inline_layer_context() {
+        let changed = if self.has_inline_layer_context() {
             let (start, end) = self.draft_selection().ordered();
             self.replace_draft_range(start, end, text, now)
         } else {
             self.input.commit_text(text, now);
             true
+        };
+        if changed {
+            self.update_mention_after_insert(text);
         }
+        changed
     }
 
     pub(super) fn splice_draft_selection(&mut self, text: &str, now: u64) -> bool {
@@ -231,6 +238,7 @@ impl ChatState {
     }
 
     pub fn delete_forward_input(&mut self, now: u64) -> bool {
+        self.close_mention_menu();
         if !self.has_inline_layer_context() {
             return self.delete_input_selection(now);
         }
@@ -273,6 +281,31 @@ impl ChatState {
         true
     }
 
+    pub(super) fn delete_mention_text(&mut self, a: usize, b: usize, now: u64) {
+        if self.has_inline_layer_context() {
+            let before = self.draft_snapshot();
+            let layers = &mut self.draft_layers;
+            let inline = &mut layers.inline;
+            // Rebase each atom in plain-byte space. Even an atom inside the
+            // token collapses onto the caret rather than being removed.
+            for (index, atom) in inline.atoms.iter_mut().enumerate() {
+                let byte = atom.offset - index;
+                atom.offset = if byte > b {
+                    byte - (b - a)
+                } else {
+                    byte.min(a)
+                } + index;
+            }
+            self.input.replace_range(a, b, "", now);
+            inline.range = Selection::caret(inline.before_atoms(a));
+            inline.sync_text_selection(&mut self.input, now);
+            push_history(&mut layers.undo, before);
+            layers.redo.clear();
+            return;
+        }
+        self.input.replace_range(a, b, "", now);
+    }
+
     fn draft_snapshot(&self) -> DraftSnapshot {
         DraftSnapshot {
             text: self.input.text().to_owned(),
@@ -284,6 +317,7 @@ impl ChatState {
         if self.input.composition().is_some() {
             return false;
         }
+        self.close_mention_menu();
         let current = self.draft_snapshot();
         let d = &mut self.draft_layers;
         let (from, to) = if redo {
@@ -404,6 +438,7 @@ impl EditorState {
 
 pub struct PendingChatTurn {
     pub prompt: String,
+    pub context: super::composer_mentions::ChatTurnContext,
     /// `None` is a legacy turn. `Some([])` explicitly targets no layers.
     pub layer_targets: Option<Vec<NodeId>>,
 }

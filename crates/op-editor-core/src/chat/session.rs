@@ -106,6 +106,8 @@ impl ChatState {
         // attachments are dropped here (the backend can't draw them);
         // the host still drains `pending_attachments` for the request.
         let mut user_msg = ChatMessage::user(trimmed.clone());
+        self.pending_context = std::mem::take(&mut self.draft_context);
+        user_msg.context = self.pending_context.clone();
         for att in &self.pending_attachments {
             if att.is_image() {
                 let id = alloc_image_id();
@@ -134,10 +136,12 @@ impl ChatState {
 
     pub fn take_pending_turn(&mut self) -> Option<PendingChatTurn> {
         let layer_targets = self.pending_layer_targets.take();
+        let context = std::mem::take(&mut self.pending_context);
         let prompt = self.pending_send.take()?;
         Some(PendingChatTurn {
             prompt,
             layer_targets,
+            context,
         })
     }
 
@@ -252,6 +256,9 @@ impl ChatState {
         self.transcript_scroll.offset = 0.0;
         self.pending_attachments.clear();
         self.pending_attachment_pick = false;
+        self.pending_any_attachment_pick = false;
+        self.pending_chat_document_file = None;
+        self.draft_context = Default::default();
         self.pending_new_chat = true;
     }
 
@@ -293,6 +300,7 @@ impl ChatState {
     }
 
     pub fn set_input_text(&mut self, text: impl Into<String>) {
+        self.close_mention_menu();
         self.reset_layers();
         self.input.set_text(text);
     }
@@ -304,6 +312,7 @@ impl ChatState {
     }
 
     pub fn blur_input(&mut self, now_ms: u64) {
+        self.close_mention_menu();
         self.focused = false;
         // A marked candidate belongs to the focused platform session. Once
         // focus leaves, discard only that transient preedit; the durable
@@ -325,6 +334,7 @@ impl ChatState {
     }
 
     pub fn select_all_input(&mut self, now_ms: u64) {
+        self.close_mention_menu();
         if self.has_inline_layer_context() {
             self.move_draft_caret_to(0, false, now_ms);
             self.move_draft_caret_to(self.draft_end(), true, now_ms);
@@ -361,14 +371,20 @@ impl ChatState {
         if text.is_empty() {
             return false;
         }
-        if self.has_inline_layer_context() {
-            return self.splice_draft_selection(text, now_ms);
+        let changed = if self.has_inline_layer_context() {
+            self.splice_draft_selection(text, now_ms)
+        } else {
+            self.input.insert_str(text, now_ms);
+            true
+        };
+        if changed {
+            self.update_mention_after_insert(text);
         }
-        self.input.insert_str(text, now_ms);
-        true
+        changed
     }
 
     pub fn delete_input_selection(&mut self, now_ms: u64) -> bool {
+        self.close_mention_menu();
         if self.has_inline_layer_context() {
             return self.splice_draft_selection("", now_ms);
         }
@@ -381,12 +397,17 @@ impl ChatState {
     }
 
     pub fn backspace_input(&mut self, now_ms: u64) -> bool {
-        if self.has_inline_layer_context() {
-            return self.backspace_draft(now_ms);
+        let changed = if self.has_inline_layer_context() {
+            self.backspace_draft(now_ms)
+        } else {
+            let before = (self.input.text().to_owned(), self.input.selection());
+            self.input.backspace(now_ms);
+            before != (self.input.text().to_owned(), self.input.selection())
+        };
+        if changed {
+            self.reset_mention_highlight();
         }
-        let before = (self.input.text().to_owned(), self.input.selection());
-        self.input.backspace(now_ms);
-        before != (self.input.text().to_owned(), self.input.selection())
+        changed
     }
 
     /// Whether the input viewport should ignore [`ChatState::input_scroll`]

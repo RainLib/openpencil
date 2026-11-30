@@ -23,6 +23,7 @@ mod builtin_model_refresh_host;
 mod bundled_fonts;
 mod chat_acp;
 mod chat_attachment;
+mod chat_mentions;
 mod chat_session;
 mod clipboard;
 mod codegen_export;

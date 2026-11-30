@@ -1,6 +1,5 @@
-//! Common routing for the two professional-editor hosts. The trait methods
-//! at the end of the pipeline keep platform focus, clipboard, and history
-//! ownership with the hosts.
+//! Common routing for the two professional-editor hosts.
+use super::ai_chat_mention_picker as mentions;
 use super::ai_chat_model_picker::composer as model_picker;
 use super::ai_chat_pinned_composer as pinned_composer;
 use super::ai_chat_run_settings as run_settings;
@@ -283,6 +282,14 @@ pub trait NavigationHost {
             return false;
         }
         if let Some(composer) = composer {
+            let mention_open = self.navigation_state().chat.mention_query().is_some();
+            if mentions::press(self.navigation_state(), composer, h, point, now) {
+                self.navigation_invalidate();
+                return true;
+            }
+            if mention_open && self.navigation_state().chat.mention_query().is_none() {
+                self.navigation_invalidate();
+            }
             if add_context::press(self.navigation_state(), composer, point, now) {
                 self.navigation_invalidate();
                 return true;
@@ -416,6 +423,12 @@ pub trait NavigationHost {
             return Some(changed);
         }
         if let Some(composer) = self.navigation_composer(w, h) {
+            if let Some(changed) = mentions::hover(self.navigation_state(), composer, h, point) {
+                if changed {
+                    self.navigation_invalidate();
+                }
+                return Some(changed);
+            }
             if let Some(changed) = add_context::hover(self.navigation_state(), composer, point) {
                 if changed {
                     self.navigation_invalidate();
@@ -463,6 +476,14 @@ pub trait NavigationHost {
             return Some(changed);
         }
         if let Some(composer) = self.navigation_composer(w, h) {
+            if let Some(changed) =
+                mentions::scroll(self.navigation_state(), composer, h, point, delta)
+            {
+                if changed {
+                    self.navigation_invalidate();
+                }
+                return Some(changed);
+            }
             if let Some(changed) =
                 run_settings::scroll(self.navigation_state(), composer, (w, h), point, delta, now)
             {
@@ -606,6 +627,14 @@ pub trait NavigationHost {
             return Some(handled);
         }
         if let Some(composer) = self.navigation_composer(w, h) {
+            if let Some(handled) =
+                mentions::key(self.navigation_state(), composer, h, key, modifiers, now)
+            {
+                if handled {
+                    self.navigation_invalidate();
+                }
+                return Some(handled);
+            }
             if let Some(handled) = add_context::key(self.navigation_state(), key, modifiers, now) {
                 if handled {
                     self.navigation_invalidate();

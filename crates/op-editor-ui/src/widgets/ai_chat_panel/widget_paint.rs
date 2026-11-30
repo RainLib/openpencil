@@ -369,15 +369,19 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
         // Staged-attachment strip — between the textarea and the
         // controls row, present only when attachments are staged.
         let attach_h = self.attachment_row_h();
-        if attach_h > 0.0 {
+        let file_row_h = attach_h - self.mention_row_h();
+        if file_row_h > 0.0 {
             let attach_rect = Rect {
                 origin: Point2D::new(
                     input_block_rect.origin.x,
                     input_rect.origin.y + input_area_h,
                 ),
-                size: Point2D::new(input_block_rect.size.x, attach_h),
+                size: Point2D::new(input_block_rect.size.x, file_row_h),
             };
             paint_attachment_row(cx, &self.theme, attach_rect, self.state, self.editor_column);
+        }
+        if let Some(row) = self.mention_row_bounds(rect) {
+            self.paint_mention_chips(cx, row);
         }
 
         // Bottom toolbar (#27) — single row:

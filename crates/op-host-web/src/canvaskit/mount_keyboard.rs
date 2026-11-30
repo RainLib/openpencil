@@ -115,8 +115,9 @@ pub(super) fn register_keyboard_listeners(
                 composer_context_a11y as context, composer_model_a11y as model,
             };
             let context_open = context::open(b.host.editor_state());
-            let overlay_owned_enter =
-                key == "Enter" && (context_open || model::owns_keyboard(b.host.editor_state()));
+            let mentions_open = b.host.editor_state().chat.mention_query().is_some();
+            let overlay_owned_enter = key == "Enter"
+                && (context_open || mentions_open || model::owns_keyboard(b.host.editor_state()));
             if let Some(consumed) = b.host.apply_editor_navigation_key(
                 &key,
                 &evt.code(),
@@ -138,7 +139,7 @@ pub(super) fn register_keyboard_listeners(
                 if daemon_bound && b.host.has_pending_web_pen_pick() {
                     drop(b);
                     crate::dom_io::drain_pending_web_pen_pick(&inner);
-                } else if daemon_bound && context_open {
+                } else if daemon_bound && b.host.editor_state().chat.pending_attachment_pick {
                     drop(b);
                     crate::dom_io::drain_pending_attachment_pick(&inner);
                 } else if consumed
