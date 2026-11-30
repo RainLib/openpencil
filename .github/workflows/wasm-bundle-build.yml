@@ -149,10 +149,11 @@ jobs:
           gzip --version | head -n1
           google-chrome --version || chromium --version || chromium-browser --version
 
-      - name: Test + validate runtime i18n catalog exporter
+      - name: Test staged editor text and runtime i18n catalog exporters
         run: |
           python3 tools/test_export_i18n_catalogs.py
           python3 tools/export-i18n-catalogs.py --check
+          node --test crates/op-host-web/tests/editor_text_assets.test.mjs
 
       # Single source of truth: run the local gate script verbatim. It performs
       # cargo build (canvaskit) -> wasm-bindgen --target web -> 0-env-import

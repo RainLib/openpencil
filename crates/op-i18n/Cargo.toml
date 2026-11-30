@@ -11,8 +11,12 @@ runtime-locale-catalog = []
 # Only consumers with the full editor's first-paint loader can externalize
 # the default zh-CN table. The CanvasKit backend-only SDK keeps its embed.
 runtime-zh-cn-catalog = ["runtime-locale-catalog"]
+# The full editor already loads the staged text module synchronously. Other
+# wasm consumers retain the embedded English table.
+browser-text-assets = ["runtime-locale-catalog", "dep:wasm-bindgen"]
 
-[dependencies]
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = { version = "=0.2.117", optional = true }
 
 [dev-dependencies]
 # Test-only: the HTML-import warning key guard reads the importer's code list
