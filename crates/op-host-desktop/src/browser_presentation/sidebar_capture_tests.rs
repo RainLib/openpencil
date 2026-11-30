@@ -152,6 +152,36 @@ fn browser_font_capture_reopens_editable_text_with_real_regular_and_bold_faces()
         text: "BABA".into(),
     }));
 
+    // A Browser-installed family is an actual composer choice, not only
+    // an authored font-family string on the imported text layer.
+    let mut host = op_host_native::WidgetHostNative::new();
+    host.replace_editor_state(reopened);
+    host.refresh_imported_fonts();
+    let state = host.editor_state_mut();
+    state.editor_ui.enter_chat_tab();
+    state.editor_ui.chat_mention_sources.attach_file = true;
+    state.chat.expand();
+    state.chat.focus_input_at_end(1);
+    state.chat.insert_input_text("Use this family ", 2);
+    state.chat.insert_input_text("@", 3);
+    state.chat.insert_input_text(FAMILY, 4);
+    let tree = host.accessibility_tree_update(1200.0, 800.0);
+    let choice = tree
+        .nodes
+        .iter()
+        .find(|(id, node)| {
+            op_editor_ui::accessibility_regions::is_chat_mention_suggestion(id.0)
+                && node.label() == Some(FAMILY)
+        })
+        .expect("the installed Browser face is a real @ option")
+        .0;
+    assert!(host.apply_a11y_action(choice.0, false));
+    let chat = &mut host.editor_state_mut().chat;
+    assert!(chat.begin_send());
+    let turn = chat.take_pending_turn().expect("a staged offline turn");
+    assert_eq!(turn.prompt, "Use this family");
+    assert_eq!(turn.context.font_families, [FAMILY]);
+
     let (whole_page, outcome) = import(FULL);
     assert_eq!(
         outcome.installed, 5,

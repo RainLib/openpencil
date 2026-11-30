@@ -22,12 +22,6 @@ impl DesktopApp {
         if self.host.linked_library_locate_owns_input() {
             return;
         }
-        if self.host.chat_input_owns_keyboard_pub()
-            && self.host.editor_state().chat.input.composition().is_some()
-            && matches!(logical_key, Key::Named(NamedKey::Enter | NamedKey::Escape))
-        {
-            return; // The IME commits or cancels its candidate, not the editor.
-        }
         let transaction = self.collab_runtime.begin_local_edit(&mut self.host);
         let changed = self.host.apply_ime_commit(text);
         if transaction {
@@ -74,6 +68,12 @@ impl DesktopApp {
             }
             self.sync_native_ime();
             return;
+        }
+        if self.host.chat_input_owns_keyboard_pub()
+            && self.host.editor_state().chat.input.composition().is_some()
+            && matches!(logical_key, Key::Named(NamedKey::Enter | NamedKey::Escape))
+        {
+            return; // The IME commits or cancels its candidate, not the editor.
         }
         // After a composer menu choice, a held Enter must not send the
         // draft that just regained focus. A fresh press still acts normally.

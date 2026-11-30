@@ -5,6 +5,7 @@ use op_editor_core::editor_ui_state::pickers::ComposerModelFocus as Focus;
 use op_editor_core::{host_ui_transitions, EditorState};
 
 use super::{hit_in_layout, walk_rows, PickerLayout, Row, SelectHit};
+use crate::widgets::ai_chat_mention_picker;
 use crate::widgets::chat_click_flow::apply_chat_hit;
 use crate::widgets::editor_navigation_host::NavigationHost;
 use crate::widgets::{AIChatHit, AIChatPlaceholder, PaintCx, Widget, TOP_BAR_HEIGHT};
@@ -136,7 +137,7 @@ impl AIChatPlaceholder<'_> {
         height: f32,
     ) {
         self.paint(cx, dock);
-        super::ai_chat_mention_picker::paint(self, cx, dock, height);
+        ai_chat_mention_picker::paint(self, cx, dock, height);
         if self.uses_composer_picker() {
             if let Some(card) = self.model_picker_bounds(dock) {
                 let bands = Bands::new(card);

@@ -6,6 +6,7 @@ use super::super::tests_paint::{assert_close, color_close, rect_close};
 use super::super::*;
 use super::support::*;
 use crate::widgets::ai_chat_hit::{AIChatHit, ChatResizeEdge};
+use crate::widgets::ai_chat_panel_controls::ATTACHMENT_ROW_HEIGHT;
 
 #[test]
 fn hit_test_resolves_input_focus() {
