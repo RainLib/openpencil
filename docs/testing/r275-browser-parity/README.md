@@ -17,7 +17,7 @@ Use the same generated site at both editors and start in fresh readable document
 
 | Flow | Evidence required |
 | --- | --- |
-| Globe with no selection | A real full-height sidebar in the existing window, with document tabs retaining a usable band. Record empty, active, loading and failure states; measure width, inner gutters, toolbar, close and resize behavior with wide and narrow windows. Verify navigation, selecting, and editing the design outside the sidebar. |
+| Globe with no selection | A full-height Browser dock in the existing desktop window with its own right column. When there is room, opening extends the window without compressing the editor, and closing restores its exact pre-open width. On a narrow or fullscreen display, check a real in-window split with no canvas overlay. Record empty, active, loading and failure states, width, gutter, toolbar and editor hit isolation. |
 | Sidebar navigation and device preview | Use URL, Back, Forward and Reload on a two-page site. Verify the actual resulting address and network receipt. Switch supported laptop, phone and tablet sizes and browser zoom, check the site's viewport and media-query results, and distinguish page zoom from canvas zoom. |
 | Element pick, import, capture | Pick an element on a loaded page after changing the site's own state. Import it as editable nodes and separately capture an image. Do the same for the visible area and full page. Edit a resulting text layer, Undo once, Save, and verify in a fresh editor. An independent re-fetch of the original HTML does not prove that the loaded state was captured. |
 | Create and edit the Browser layer | Start from the real drawing tool, place an empty Browser, submit an address, edit URL/device/zoom and save/reopen. Check an existing native `.pen` Browser with URL, device, zoom and scroll metadata. Don't count loading a bare fallback frame as passing. |
@@ -25,6 +25,10 @@ Use the same generated site at both editors and start in fresh readable document
 | Canvas → sidebar → Present | Bring the current page to the sidebar without replacing its loaded state with the authored URL. Use Present and Exit, check both address/control focus and design selection, and prove unrelated document bytes are unchanged. Check document-switch and close while loading. |
 
 For desktop, an AppKit/WebKit test or Rust unit test alone does not satisfy an actual window interaction. On Web, compare real iframe behavior and state on supported pages. Site restrictions on embedding and cross-origin state observation must be surfaced, not bypassed. A native, isolated WebKit view is not evidence that an ordinary Web tab offers the same capabilities. Document which behavior works on each host and leave the rest unchecked.
+
+### Desktop right-dock behavior
+
+The requested WeChat-style window behavior is a deliberate difference from the Pen version used as the visual reference. Start with an ordinary, non-fullscreen editor whose position and width allow a 480-point Browser and 8-point gutter. Record the absolute editor window frame and the usable editor band before opening, while the native Browser is visible, and after close. The overall frame gains 488 points when possible, the canvas and Inspector use the original editor width, and close restores that width. If the app shifts left automatically to fit the screen, close reverses that shift. If the user moves the window or changes its height while the dock is open, close retains the manual position and height. Repeat at a screen edge, with a narrow display, and in maximized or fullscreen mode. Open a temporary editor modal and verify it does not toggle the dock geometry. Quitting with the dock expanded must not save the temporary width as the next-launch geometry.
 
 ## Shared session fixture
 

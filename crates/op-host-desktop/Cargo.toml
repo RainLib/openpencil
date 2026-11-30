@@ -336,6 +336,7 @@ objc2-app-kit = { version = "0.2", default-features = false, features = [
   "NSPDFImageRep",
   "NSPopUpButton",
   "NSResponder",
+  "NSScreen",
   "NSText",
   "NSTextField",
   "NSView",

@@ -20,6 +20,8 @@ mod sidebar;
 mod sidebar_capture;
 #[cfg(any(target_os = "macos", test))]
 mod sidebar_layout;
+#[cfg(any(target_os = "macos", test))]
+mod sidebar_window_geometry;
 
 #[cfg(target_os = "macos")]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -338,6 +340,10 @@ impl DesktopApp {
 
     pub(crate) fn update_browser_viewport(&mut self) -> bool {
         #[cfg(target_os = "macos")]
+        if !self.sync_sidebar_window_frame() {
+            return false;
+        }
+        #[cfg(target_os = "macos")]
         let width = self
             .browser_sidebar_partition()
             .map_or(self.window_content_width, |split| split.editor);
@@ -346,6 +352,19 @@ impl DesktopApp {
         let changed = self.viewport_width != width;
         self.viewport_width = width;
         changed
+    }
+
+    pub(crate) fn persistent_window_state(&self) -> crate::window_state::WindowState {
+        #[cfg(target_os = "macos")]
+        if let Some(geometry) = self.browser_presentation.sidebar.dock.saved_state() {
+            return geometry.clone();
+        }
+        crate::window_state::WindowState::from_window_physical(
+            self.win_pos,
+            self.win_size,
+            self.dpi,
+            self.win_maximized,
+        )
     }
 
     pub(crate) fn layout_browser_after_paint(&mut self) {

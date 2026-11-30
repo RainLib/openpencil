@@ -36,6 +36,8 @@ use controls::{rect, BrowserView, PresentationView, Toolbar};
 use delegate::Delegate;
 
 pub(super) use capture::{CaptureData, CaptureError};
+mod window_dock;
+pub(super) use window_dock::WindowDock;
 
 struct Attachment {
     stage: Retained<NSView>,

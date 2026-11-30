@@ -5,8 +5,9 @@ use op_editor_core::browser_layer::BrowserSidebarRequest;
 use winit::event::{ElementState, WindowEvent};
 
 use super::{
+    macos::WindowDock,
     sidebar_capture::CaptureJob,
-    sidebar_layout::{Partition, DEFAULT_WIDTH},
+    sidebar_layout::{preferred_width, Partition, DEFAULT_WIDTH, GUTTER},
     ActiveBrowser, BrowserAction, BrowserPresentationError as Error, DesktopApp, LayerBinding,
     Mode,
 };
@@ -17,6 +18,7 @@ pub(super) struct Sidebar {
     pub(super) return_after_present: bool,
     pub(super) session: Option<(u64, ActiveBrowser)>,
     pub(super) capture: Option<CaptureJob>,
+    pub(super) dock: WindowDock,
     split: Option<Partition>,
     preferred_width: f32,
     focus_address: Option<bool>,
@@ -30,6 +32,7 @@ impl Default for Sidebar {
             return_after_present: false,
             session: None,
             capture: None,
+            dock: WindowDock::default(),
             split: None,
             preferred_width: DEFAULT_WIDTH,
             focus_address: None,
@@ -38,6 +41,38 @@ impl Default for Sidebar {
 }
 
 impl DesktopApp {
+    pub(super) fn sync_sidebar_window_frame(&mut self) -> bool {
+        let Some(window) = self.window.as_ref() else {
+            return true;
+        };
+        let sidebar = &mut self.browser_presentation.sidebar;
+        let dock_width = f64::from(preferred_width(sidebar.preferred_width).floor() + GUTTER);
+        let restored = sidebar.dock.sync(
+            window,
+            sidebar.open || sidebar.return_after_present,
+            dock_width,
+            || {
+                let pos = window.outer_position().ok().map(|pos| (pos.x, pos.y));
+                let size = window.inner_size();
+                crate::window_state::WindowState::from_window_physical(
+                    pos.or(self.win_pos),
+                    Some((size.width, size.height)),
+                    window.scale_factor() as f32,
+                    false,
+                )
+            },
+        );
+        if restored {
+            self.win_pos = window.outer_position().ok().map(|pos| (pos.x, pos.y));
+            let size = window.inner_size();
+            self.win_size = Some((size.width, size.height));
+            self.win_maximized = false;
+        }
+        sidebar
+            .dock
+            .viewport_ready(window, self.window_content_width, self.dpi)
+    }
+
     pub(super) fn consume_sidebar_request(&mut self, request: Option<BrowserSidebarRequest>) {
         use BrowserSidebarRequest::{Show, Toggle};
         if !self.browser_presentation.sidebar.available || self.browser_presentation.active() {
@@ -157,29 +192,35 @@ impl DesktopApp {
     }
 
     pub(super) fn browser_sidebar_partition(&mut self) -> Option<Partition> {
-        let eligible = self.sidebar_eligible() && !self.browser_presentation.active();
+        let presenting = self.browser_presentation.active();
+        let eligible = self.sidebar_eligible();
         let sidebar = &mut self.browser_presentation.sidebar;
-        let split = (sidebar.open && eligible)
+        let split = (sidebar.open && !presenting)
             .then(|| Partition::new(self.window_content_width, sidebar.preferred_width))
-            .filter(|split| split.browser >= 270.0)
-            .filter(|_| {
-                sidebar
+            .filter(|split| split.browser >= 270.0);
+        // An editor modal may temporarily take focus away from Browser, but
+        // does not widen the editing column or close the separate dock.
+        sidebar.split = split.filter(|_| {
+            eligible
+                && sidebar
                     .session
                     .as_ref()
                     .is_some_and(|(_, browser)| !browser.native.modal_is_open())
-            });
-        if split.is_none() {
+        });
+        if sidebar.split.is_none() {
             if let Some((_, browser)) = sidebar.session.as_mut() {
                 browser.native.unmount(true);
             }
             sidebar.capture.take();
         }
-        sidebar.split = split;
         split
     }
 
     pub(super) fn mount_browser_sidebar(&mut self) {
         let sidebar = &mut self.browser_presentation.sidebar;
+        if !sidebar.open {
+            return;
+        }
         let (Some(split), Some((_, browser))) = (sidebar.split, sidebar.session.as_mut()) else {
             return;
         };

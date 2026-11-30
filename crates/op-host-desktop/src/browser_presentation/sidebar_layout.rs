@@ -9,11 +9,14 @@ pub(super) struct Partition {
 pub(super) const GUTTER: f32 = 8.0;
 pub(super) const DEFAULT_WIDTH: f32 = 480.0;
 
+pub(super) fn preferred_width(width: f32) -> f32 {
+    width.clamp(360.0, 1200.0)
+}
+
 impl Partition {
     pub(super) fn new(width: f32, preferred: f32) -> Self {
         let width = width.max(0.0);
-        let browser = preferred
-            .clamp(360.0, 1200.0)
+        let browser = preferred_width(preferred)
             .min((width - 320.0 - GUTTER).max(0.0))
             .floor();
         Self {

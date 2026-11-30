@@ -587,12 +587,7 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
         // having existed — a failed startup reaches `exiting` with
         // unseeded geometry and would clobber the previous good save.
         if self.window.is_some() {
-            window_state::save(&window_state::WindowState::from_window_physical(
-                self.win_pos,
-                self.win_size,
-                self.dpi,
-                self.win_maximized,
-            ));
+            window_state::save(&self.persistent_window_state());
         }
         if let Some(mut ctx) = self.ctx.take() {
             if let Err(err) = ctx.teardown() {
