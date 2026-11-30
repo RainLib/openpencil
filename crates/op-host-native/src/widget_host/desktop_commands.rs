@@ -15,7 +15,11 @@ use op_editor_ui::workspace_accessibility as ax;
 mod tests;
 
 impl WidgetHostNative {
-    pub(super) fn desktop_account_menu_access(&mut self, id: u64, focus: bool) -> Option<bool> {
+    pub(in crate::widget_host) fn desktop_account_menu_access(
+        &mut self,
+        id: u64,
+        focus: bool,
+    ) -> Option<bool> {
         let row = account_ax::row_for_id(id)?;
         if !account_ax::open_workspace_menu(&self.editor_state)
             .is_some_and(|menu| menu.rows().any(|item| item == row))
