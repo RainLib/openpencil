@@ -218,7 +218,12 @@ fn unsupported_layers_are_diagnosed_at_source_indices_without_losing_neighbors()
     assert_eq!(issues.len(), 5);
     assert_eq!(at("chart").issue, ScriptFrame);
     assert_eq!(at("chart").path, "/children/0/children/1");
-    assert_eq!(at("live").issue, BrowserFrame);
+    assert_eq!(
+        at("live").issue,
+        BrowserProjection {
+            unsupported: vec!["zoom (kept, clamped for preview)"]
+        }
+    );
     assert_eq!(
         at("external").issue,
         ExternalComponentNotLoaded {
@@ -232,7 +237,12 @@ fn unsupported_layers_are_diagnosed_at_source_indices_without_losing_neighbors()
             node_type: "future_widget".into()
         }
     );
-    assert_eq!(at("embedded").issue, BrowserFrame);
+    assert_eq!(
+        at("embedded").issue,
+        BrowserProjection {
+            unsupported: vec!["url (kept, not loadable)"]
+        }
+    );
     assert_eq!(
         at("embedded").path,
         "/children/0/children/9/descendants/slot~1nested~0icon"
@@ -264,8 +274,11 @@ fn unsupported_layers_are_diagnosed_at_source_indices_without_losing_neighbors()
     assert_eq!(chart["width"], 100.0);
     assert_eq!(chart["children"][0]["id"], "cached-bar");
     assert!(chart.get("scriptUri").is_none() && chart.get("inputs").is_none());
-    assert_eq!(value("live")["type"], "frame");
-    assert!(value("live").get("url").is_none());
+    assert_eq!(value("live")["type"], "rectangle");
+    let meta: serde_json::Value =
+        serde_json::from_str(value("live")["explain"].as_str().unwrap()).unwrap();
+    assert_eq!(meta["url"], "https://example.invalid");
+    assert_eq!(meta["zoom"].as_f64(), Some(2.0));
     assert_eq!(value("future")["children"][0]["content"], "Keep me");
     assert_eq!(value("buttons")["children"][0]["reusable"], true);
     assert_eq!(value("buttons")["children"][1]["id"], "large");
@@ -302,14 +315,90 @@ fn deep_loader_reports_the_same_unsupported_layer_fallback() {
 
     let loaded = load_canonical_with_compatibility(&source).expect("deep pen.dev document loads");
     let diagnostic = &loaded.compatibility.pen_dev_diagnostics[0];
-    assert_eq!(diagnostic.issue, PenDevImportIssue::BrowserFrame);
+    assert_eq!(
+        diagnostic.issue,
+        PenDevImportIssue::BrowserProjection {
+            unsupported: vec![]
+        }
+    );
     assert_eq!(diagnostic.path, "/children/0".repeat(depth + 2));
     let mut node = &loaded.loaded.value.pages.as_ref().unwrap()[0].children[0];
     for _ in 0..depth {
         node = &node.children().unwrap()[0];
     }
-    assert!(matches!(node, PenNode::Frame(_)));
+    let PenNode::Rectangle(rect) = node else {
+        panic!("authored Browser instead of a static frame")
+    };
+    assert!(op_editor_core::browser_layer::is_authored(rect));
     assert_eq!(node.id_str(), "live");
+}
+
+#[test]
+fn native_browser_fields_survive_canonical_reopen_without_loading_the_site() {
+    use op_editor_core::browser_layer::{is_authored, properties, source, BrowserField};
+    let input = include_str!("../../../../docs/testing/r275-browser-canvas/native-browser.pen");
+    let loaded = load_canonical_with_compatibility(input).unwrap();
+    let warnings = &loaded.compatibility.pen_dev_diagnostics;
+    assert_eq!(warnings.len(), 3);
+    assert!(warnings
+        .iter()
+        .any(|warning| warning.to_string().contains("scrollX (kept, not applied)")));
+    assert!(warnings.iter().any(|warning| warning
+        .to_string()
+        .contains("deviceId (kept, uses Responsive)")));
+    assert!(!loaded.compatibility.needs_schema_upgrade());
+    let mut state = EditorState::from_document(loaded.loaded.value);
+    state.editor_ui.home.hide();
+    let observe = |state: &EditorState, id: &str| {
+        let PenNode::Rectangle(rect) = state
+            .active_children()
+            .iter()
+            .find(|n| n.id_str() == id)
+            .unwrap()
+        else {
+            panic!("native Browser projected as an authored Browser");
+        };
+        assert!(is_authored(rect));
+        (
+            properties(rect).unwrap(),
+            source(rect),
+            rect.base.x,
+            rect.base.y,
+        )
+    };
+    let (phone, address, x, y) = observe(&state, "known-browser");
+    assert_eq!((x, y), (Some(20.0), Some(40.0)));
+    assert_eq!(address.unwrap().url(), "https://example.invalid/desk");
+    assert_eq!(phone.device().unwrap().width, 390);
+    assert_eq!(phone.page_zoom(), 1.25);
+    assert_eq!((phone.scroll_x, phone.scroll_y), (Some(12.0), Some(118.0)));
+    let (relative, address, ..) = observe(&state, "relative-browser");
+    assert_eq!(relative.url.as_deref(), Some("./desk.html"));
+    assert!(address.is_none());
+    assert_eq!(relative.device().unwrap().width, 1180);
+    let (unsupported, address, ..) = observe(&state, "unavailable-browser");
+    assert!(address.is_none());
+    assert_eq!(
+        unsupported.url.as_deref(),
+        Some("https://example.invalid/desk?mode=test#top")
+    );
+    assert_eq!(unsupported.device_id.as_deref(), Some("future-device"));
+    assert_eq!(
+        unsupported.pen_corner_radius.as_deref(),
+        Some(r#"[8,"$radius",4,2]"#)
+    );
+
+    state.set_single_selection(op_editor_core::NodeId::new("known-browser"));
+    assert!(state.begin_browser_edit(BrowserField::Zoom, 0));
+    state.browser_draft_mut().unwrap().insert("90", 1);
+    assert!(state.commit_browser_draft());
+    let canonical = serde_json::to_string(&state.doc).unwrap();
+    let reopened = EditorState::from_document(load_canonical(&canonical).unwrap().value);
+    let (edited, ..) = observe(&reopened, "known-browser");
+    assert_eq!(edited.zoom, Some(0.9));
+    assert_eq!(edited.scroll_y, phone.scroll_y);
+    assert_eq!(observe(&reopened, "relative-browser").0, relative);
+    assert_eq!(observe(&reopened, "unavailable-browser").0, unsupported);
 }
 
 #[test]

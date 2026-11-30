@@ -237,12 +237,18 @@ impl LayerRepair<'_> {
                 .is_some_and(|set| pen_dev_variants::convert_group(map, set));
         self.changed |= native_group;
         let kind = map.get("type").and_then(Value::as_str);
+        if kind == Some("browser") {
+            let issue = super::pen_dev_browser::project(map);
+            self.warn(map, path, issue);
+            self.changed = true;
+            self.changed |= super::pen_dev_compat::convert_stroke(map, true);
+            return;
+        }
         // Keep the native kind, not a Frame synthesized for an unsupported
         // layer. Linked overrides arrive here after the component is resolved.
         let fit_box = native_group || matches!(kind, Some("rectangle" | "frame"));
         let issue = match kind {
             Some("script") => Some(PenDevImportIssue::ScriptFrame),
-            Some("browser") => Some(PenDevImportIssue::BrowserFrame),
             Some("variants") => Some(PenDevImportIssue::VariantsFrame),
             Some(node_type) if !is_supported_layer(node_type) => {
                 Some(PenDevImportIssue::UnsupportedNodeFrame {

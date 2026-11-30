@@ -1,0 +1,151 @@
+{
+  "scope": "production overlay JS with stub host, not editor authoring",
+  "overlaySha256": "005abf6a8a12518f68c626098e12bd6ff05bf36994cd39f7ea6ad7afe9880c3d",
+  "lanes": {
+    "wide": {
+      "window": [
+        1298,
+        900
+      ],
+      "initial": {
+        "left": 68,
+        "top": 142,
+        "width": 720,
+        "height": 400,
+        "doc": [
+          720,
+          450
+        ],
+        "src": "http://127.0.0.1:60574/desk.html",
+        "same": false,
+        "opaque": true,
+        "modal": false
+      },
+      "sidebar": {
+        "left": 846,
+        "top": 146,
+        "width": 440,
+        "height": 742,
+        "doc": [
+          440,
+          742
+        ],
+        "src": "http://127.0.0.1:60574/desk.html",
+        "same": true,
+        "opaque": true,
+        "modal": false
+      },
+      "present": {
+        "left": 0,
+        "top": 37,
+        "width": 1298,
+        "height": 863,
+        "doc": [
+          1298,
+          863
+        ],
+        "src": "http://127.0.0.1:60574/desk.html",
+        "same": true,
+        "opaque": true,
+        "modal": true
+      },
+      "resumed": {
+        "left": 68,
+        "top": 142,
+        "width": 720,
+        "height": 400,
+        "doc": [
+          720,
+          450
+        ],
+        "src": "http://127.0.0.1:60574/desk.html",
+        "same": true,
+        "opaque": true,
+        "modal": false
+      },
+      "receipt": {
+        "path": "/receipt.html",
+        "query": "?label=R275-wide&taps=1&scroll=250",
+        "cookie": false,
+        "referrer": false
+      },
+      "deskRequests": 1,
+      "focusedBlankAddress": true,
+      "canvasFocusAfterClose": true,
+      "embeddingRefusal": "Log.entryAdded"
+    },
+    "narrow": {
+      "window": [
+        760,
+        760
+      ],
+      "initial": {
+        "left": 68,
+        "top": 142,
+        "width": 636,
+        "height": 400,
+        "doc": [
+          720,
+          450
+        ],
+        "src": "http://127.0.0.1:60574/desk.html",
+        "same": false,
+        "opaque": true,
+        "modal": false
+      },
+      "sidebar": {
+        "left": 308,
+        "top": 146,
+        "width": 440,
+        "height": 602,
+        "doc": [
+          440,
+          602
+        ],
+        "src": "http://127.0.0.1:60574/desk.html",
+        "same": true,
+        "opaque": true,
+        "modal": false
+      },
+      "present": {
+        "left": 0,
+        "top": 37,
+        "width": 760,
+        "height": 723,
+        "doc": [
+          760,
+          723
+        ],
+        "src": "http://127.0.0.1:60574/desk.html",
+        "same": true,
+        "opaque": true,
+        "modal": true
+      },
+      "resumed": {
+        "left": 68,
+        "top": 142,
+        "width": 636,
+        "height": 400,
+        "doc": [
+          720,
+          450
+        ],
+        "src": "http://127.0.0.1:60574/desk.html",
+        "same": true,
+        "opaque": true,
+        "modal": false
+      },
+      "receipt": {
+        "path": "/receipt.html",
+        "query": "?label=R275-narrow&taps=1&scroll=281",
+        "cookie": false,
+        "referrer": false
+      },
+      "deskRequests": 1,
+      "focusedBlankAddress": true,
+      "canvasFocusAfterClose": true,
+      "embeddingRefusal": "Log.entryAdded"
+    }
+  },
+  "browser": "Chrome/158.0.8127.37"
+}

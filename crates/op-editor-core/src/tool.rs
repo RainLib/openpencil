@@ -21,6 +21,7 @@ pub enum Tool {
     Text,
     Frame,
     Hand,
+    Browser,
     // --- Form widgets (Phase D2) -------------------------------------
     TextInput,
     TextArea,
@@ -37,7 +38,7 @@ pub enum Tool {
 impl Tool {
     /// All tools, in toolbar display order. Single source of truth for
     /// the toolbar build path.
-    pub const ALL: [Tool; 20] = [
+    pub const ALL: [Tool; 21] = [
         Tool::Select,
         Tool::Scale,
         Tool::Rect,
@@ -48,6 +49,7 @@ impl Tool {
         Tool::Text,
         Tool::Frame,
         Tool::Hand,
+        Tool::Browser,
         Tool::TextInput,
         Tool::TextArea,
         Tool::NumberInput,
@@ -90,6 +92,7 @@ impl Tool {
             Tool::Text => "text",
             Tool::Frame => "frame",
             Tool::Hand => "hand",
+            Tool::Browser => "browser",
             Tool::TextInput => "text_input",
             Tool::TextArea => "text_area",
             Tool::NumberInput => "number_input",

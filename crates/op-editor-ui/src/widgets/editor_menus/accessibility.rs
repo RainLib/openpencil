@@ -30,7 +30,7 @@ pub fn is_rail_menu_root(id: u64) -> bool {
     matches!(id, MOVE_TOOLS_MENU_ID | PRIMITIVES_MENU_ID | LAYER_MENU_ID)
 }
 
-const RAIL_CONTROLS: [(MenuFocus, u64); 10] = [
+const RAIL_CONTROLS: [(MenuFocus, u64); 11] = [
     (MenuFocus::MoveTools, MOVE_TOOLS_TRIGGER_ID),
     (MenuFocus::Primitives, PRIMITIVES_TRIGGER_ID),
     (MenuFocus::MainShape, MAIN_SHAPE_ID),
@@ -38,6 +38,7 @@ const RAIL_CONTROLS: [(MenuFocus, u64); 10] = [
     (MenuFocus::RailTool(Tool::Pen), 71_005),
     (MenuFocus::RailTool(Tool::Text), 71_006),
     (MenuFocus::RailTool(Tool::Frame), 71_007),
+    (MenuFocus::RailTool(Tool::Browser), 71_016),
     (MenuFocus::RailTool(Tool::Hand), 71_008),
     (MenuFocus::RailAction(ToolbarAction::ToggleComments), 71_009),
     (

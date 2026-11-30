@@ -30,6 +30,8 @@ pub enum Action {
     Delete,
     MotionTimeline,
     PresentBrowser,
+    OpenBrowserSidebar,
+    EditBrowser(op_editor_core::browser_layer::BrowserField),
     ZoomPercent(u16),
     ZoomStep(bool),
     ZoomFit,
@@ -62,13 +64,15 @@ pub fn available(state: &EditorState) -> bool {
 
 pub fn owns_text(state: &EditorState) -> bool {
     search_available(state)
-        && matches!(
+        && (op_editor_core::browser_layer::draft(state).is_some_and(|draft| {
+            draft.field != op_editor_core::browser_layer::BrowserField::Device
+        }) || matches!(
             state.editor_ui.editor_navigation.view,
             Some(View::Layers | View::Commands)
-        )
+        ))
 }
 
-pub(super) fn search_available(state: &EditorState) -> bool {
+pub(crate) fn search_available(state: &EditorState) -> bool {
     available(state)
         && !state.editor_ui.home.dashboard.interactive()
         && !state.editor_ui.scene_template_center.open
@@ -133,6 +137,10 @@ fn visual_view(state: &EditorState, now: u64) -> Option<View> {
 }
 
 pub fn text(state: &mut EditorState, value: &str, now: u64) -> bool {
+    if let Some(draft) = state.browser_draft_mut() {
+        draft.insert(value, now);
+        return true;
+    }
     if !owns_text(state) {
         return false;
     }
@@ -188,7 +196,15 @@ pub fn action_at(state: &EditorState, point: Point2D, w: f32, h: f32, now: u64) 
 }
 
 pub fn press(state: &mut EditorState, point: Point2D, w: f32, h: f32, now: u64) -> Outcome {
+    if search_available(state) && super::browser_layer_ui::prompt_press(state, point, w, h) {
+        return Outcome::Handled;
+    }
     let Some((surface, motion)) = input_surface(state, w, h, now) else {
+        if search_available(state) && !state.editor_ui.file_menu_open {
+            if let Some(action) = super::browser_layer_ui::inspector_press(state, point, w, h) {
+                return Outcome::Run(action);
+            }
+        }
         return Outcome::Ignored;
     };
     let point = surface.unscale(point, motion);
@@ -259,6 +275,13 @@ pub fn key(
     (w, h): (f32, f32),
     now: u64,
 ) -> Outcome {
+    if search_available(state) {
+        if let Some(outcome) =
+            super::browser_layer_ui::prompt_key(state, key, value, modifiers, dom_text, now)
+        {
+            return outcome;
+        }
+    }
     let Some(view) = state
         .editor_ui
         .editor_navigation
@@ -467,6 +490,9 @@ pub fn select_result(state: &mut EditorState, scene: &LayoutScene, id: NodeId, w
 }
 
 pub fn ime_anchor(state: &EditorState, w: f32, h: f32, now: u64) -> Option<Rect> {
+    if let Some(rect) = super::browser_layer_ui::ime_anchor(state, w, h) {
+        return Some(Rect::xywh(rect.origin.x, rect.origin.y, 1.5, rect.size.y));
+    }
     let (surface, motion) = input_surface(state, w, h, now)?;
     let rect = surface.scale_rect(surface.input_rect(), motion.scale);
     owns_text(state).then(|| Rect::xywh(rect.origin.x, rect.origin.y, 1.5, rect.size.y))

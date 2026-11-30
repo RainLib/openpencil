@@ -1,0 +1,28 @@
+{
+  "version": "2.26",
+  "children": [
+    {
+      "type": "page",
+      "id": "page",
+      "children": [
+        {
+          "type": "browser", "id": "known-browser", "name": "Phone Browser",
+          "x": 20, "y": 40, "width": 640, "height": 480,
+          "url": "https://example.invalid/desk", "deviceId": "phone", "zoom": 1.25,
+          "scrollX": 12, "scrollY": 118
+        },
+        {
+          "type": "browser", "id": "relative-browser", "name": "Local Browser",
+          "x": 690, "y": 40, "width": 700, "height": 480,
+          "url": "./desk.html", "deviceId": "tablet-landscape", "zoom": 0.1
+        },
+        {
+          "type": "browser", "id": "unavailable-browser", "name": "Future Browser",
+          "x": 20, "y": 580, "width": 640, "height": 480,
+          "url": "https://example.invalid/desk?mode=test#top", "deviceId": "future-device", "zoom": 3,
+          "cornerRadius": [8, "$radius", 4, 2]
+        }
+      ]
+    }
+  ]
+}

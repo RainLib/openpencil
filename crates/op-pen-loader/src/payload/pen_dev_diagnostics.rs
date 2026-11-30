@@ -13,7 +13,7 @@ pub struct PenDevImportDiagnostic {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum PenDevImportIssue {
     ScriptFrame,
-    BrowserFrame,
+    BrowserProjection { unsupported: Vec<&'static str> },
     VariantsFrame,
     VariantMemberAxesIgnored,
     VariantSelectionIgnored { target: String },
@@ -32,9 +32,13 @@ impl fmt::Display for PenDevImportDiagnostic {
             PenDevImportIssue::ScriptFrame => f.write_str(
                 "script imported as a static frame; the pen.dev pencil.input and returned-layer interface is not supported. The script URI stays as inert metadata. JavaScript is not loaded or executed, and input overrides are not imported",
             ),
-            PenDevImportIssue::BrowserFrame => f.write_str(
-                "browser imported as a static frame; only placement and authored layers are kept, and the page is not loaded",
-            ),
+            PenDevImportIssue::BrowserProjection { unsupported } => {
+                f.write_str("browser imported as an authored OpenPencil Browser layer. No page was loaded during import and writing back the native Pen Browser type is not supported")?;
+                if !unsupported.is_empty() {
+                    write!(f, ". Preview/import limits: {}", unsupported.join(", "))?;
+                }
+                Ok(())
+            }
             PenDevImportIssue::VariantsFrame => f.write_str(
                 "could not import the variant rules; their source layers are kept in a static frame",
             ),

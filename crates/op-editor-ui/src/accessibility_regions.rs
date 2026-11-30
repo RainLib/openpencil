@@ -276,6 +276,11 @@ pub fn editor_tree_update(
     if let Some(panel) = ascii_motion {
         crate::widgets::property_panel::ascii_motion::extend(&mut tree, panel, property_rect);
     } else if let Some(panel) = property_panel.as_ref() {
+        if state.inspector_presentation_at(viewport_width)
+            == op_editor_core::editor_ui_state::inspector_presentation::InspectorPresentation::Full
+        {
+            crate::widgets::browser_layer_ui::extend_inspector(&mut tree, panel, property_rect);
+        }
         crate::widgets::property_panel::scale_accessibility::extend(
             &mut tree,
             state,
@@ -427,6 +432,14 @@ pub fn editor_tree_update(
         (viewport_width, viewport_height),
         now_ms,
     );
+    if crate::widgets::editor_navigation::search_available(state) {
+        crate::widgets::browser_layer_ui::extend_prompt(
+            &mut tree,
+            state,
+            viewport_width,
+            viewport_height,
+        );
+    }
     tree
 }
 

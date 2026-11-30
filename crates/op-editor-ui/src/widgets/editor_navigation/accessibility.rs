@@ -203,6 +203,13 @@ pub(crate) fn action_for_node(
     h: f32,
     now: u64,
 ) -> Option<Outcome> {
+    if search_available(state) {
+        if let Some(outcome) =
+            crate::widgets::browser_layer_ui::accessibility_action(state, target, focus, w, h)
+        {
+            return Some(outcome);
+        }
+    }
     let view = state.editor_ui.editor_navigation.view?;
     if !search_available(state) {
         return None;

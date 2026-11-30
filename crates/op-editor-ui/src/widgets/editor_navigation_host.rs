@@ -176,7 +176,7 @@ pub trait NavigationHost {
                     let hit = match button {
                         B::ToggleSidebar => TopBarHit::ToggleSidebar,
                         B::NewFile => TopBarHit::NewFile,
-                        B::PresentBrowser => TopBarHit::PresentBrowser,
+                        B::BrowserSidebar => TopBarHit::BrowserSidebar,
                         #[cfg(not(target_arch = "wasm32"))]
                         B::ActivateDocumentTab(id) => TopBarHit::ActivateDocumentTab(id),
                         #[cfg(not(target_arch = "wasm32"))]
@@ -730,6 +730,14 @@ pub trait NavigationHost {
             return None;
         }
         let (modified, shift, alt) = modifiers;
+        if shift
+            && !modified
+            && !alt
+            && key == "Enter"
+            && op_editor_core::browser_layer::can_open_selected_in_sidebar(self.navigation_state())
+        {
+            return self.finish_editor_navigation(Outcome::Run(Action::OpenBrowserSidebar), w, h);
+        }
         if modified && !shift && !alt {
             let view = if key.eq_ignore_ascii_case("p") {
                 Some(View::Commands)
@@ -748,45 +756,7 @@ pub trait NavigationHost {
     }
 
     fn finish_editor_navigation(&mut self, outcome: Outcome, w: f32, h: f32) -> Option<bool> {
-        let (_, _, now) = self.navigation_metrics();
-        match outcome {
-            Outcome::Ignored => return None,
-            Outcome::DeferText => return Some(false),
-            Outcome::Handled => {}
-            Outcome::Run(action) => match action {
-                Action::Toolbar(button) => self.navigation_toolbar(button),
-                Action::Tool(tool) => self.navigation_tool(tool),
-                Action::Dashboard => {
-                    super::dashboard::open(self.navigation_state(), now);
-                }
-                Action::Duplicate => self.navigation_duplicate(),
-                Action::Delete => self.navigation_delete(),
-                Action::MotionTimeline => self.navigation_state().toggle_motion_timeline(),
-                Action::PresentBrowser => {
-                    op_editor_core::browser_layer::request_presentation(self.navigation_state());
-                }
-                Action::ZoomPercent(percent) => {
-                    nav::zoom_percent(self.navigation_state(), percent, w, h)
-                }
-                Action::ZoomStep(increase) => super::host_overlay_geometry::status_bar_zoom(
-                    self.navigation_state(),
-                    increase,
-                    w,
-                    h,
-                ),
-                _ => {
-                    let (state, scene) = self.navigation_scene();
-                    match action {
-                        Action::ZoomFit => nav::zoom_fit(state, scene, w, h),
-                        Action::ZoomSelection => nav::zoom_selection(state, scene, w, h),
-                        Action::SelectLayer(id) => nav::select_result(state, scene, id, w, h),
-                        _ => unreachable!(),
-                    }
-                }
-            },
-        }
-        self.navigation_invalidate();
-        Some(true)
+        rail::finish_navigation(self, outcome, w, h)
     }
 }
 

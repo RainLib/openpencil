@@ -318,7 +318,7 @@ pub fn topbar_button_hover(
         W::ToggleGitPanel => O::ToggleGitPanel,
         W::ToggleFullscreen => O::ToggleFullscreen,
         W::TogglePreview => O::TogglePreview,
-        W::PresentBrowser => O::PresentBrowser,
+        W::BrowserSidebar => O::BrowserSidebar,
         W::ReplayMotion => O::ReplayMotion,
         W::Account => O::OpenAccount,
     }

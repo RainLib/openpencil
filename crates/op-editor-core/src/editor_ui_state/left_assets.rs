@@ -264,6 +264,12 @@ impl LeftAssetsState {
         self.set_link_picker(None);
     }
 
+    pub(crate) fn has_linked_projection(&self, generation: u64) -> bool {
+        self.linked
+            .as_ref()
+            .is_some_and(|(owner, _)| *owner == generation)
+    }
+
     pub fn set_link_picker(&mut self, scope: Option<LinkedLibraryPickScope>) -> bool {
         if self.link_picker == scope {
             return false;

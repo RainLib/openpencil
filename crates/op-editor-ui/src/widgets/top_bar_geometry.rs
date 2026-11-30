@@ -16,7 +16,7 @@ const MIN_COMMAND_WIDTH: f32 = 20.0;
 const FILE_SPACE_BEFORE_DETAIL: f32 = 840.0;
 
 pub(super) const COMMAND_BUTTONS: [B; 11] = [
-    B::PresentBrowser,
+    B::BrowserSidebar,
     B::TogglePreview,
     B::ReplayMotion,
     B::OpenAssetCenter,
@@ -47,7 +47,7 @@ fn empty(top: Rect) -> Rect {
 fn primary(button: B) -> bool {
     matches!(
         button,
-        B::PresentBrowser | B::TogglePreview | B::ReplayMotion | B::OpenAssetCenter
+        B::BrowserSidebar | B::TogglePreview | B::ReplayMotion | B::OpenAssetCenter
     )
 }
 
@@ -194,7 +194,7 @@ impl TopBar {
 
     fn command_buttons(&self) -> impl Iterator<Item = B> + '_ {
         COMMAND_BUTTONS.into_iter().filter(|button| match button {
-            B::PresentBrowser => self.browser_available && !self.preview_active,
+            B::BrowserSidebar => self.browser_available && !self.preview_active,
             B::TogglePreview => self.preview_button_visible(),
             B::ReplayMotion => self.preview_button_visible() && self.preview_active,
             B::OpenAccount => self.account_button_visible,

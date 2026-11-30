@@ -1,5 +1,5 @@
-// CanvasKit still paints the document. This overlay owns one transient, opaque
-// browsing context for the currently selected Browser slot.
+// CanvasKit paints the document. This overlay owns one transient, opaque
+// browsing context and can resize it across canvas, sidebar and presentation.
 const DENIED = [
   "camera", "microphone", "geolocation", "clipboard-read", "clipboard-write",
   "fullscreen", "payment", "publickey-credentials-get", "publickey-credentials-create",
@@ -34,11 +34,11 @@ export function browserAddress(value, editorOrigin, daemonOrigin, transient = fa
 // toolbar belong to its history, never redirects or in-page navigations.
 export class BrowserAddressHistory {
   constructor(initial) {
-    this.entries = [initial];
-    this.index = 0;
+    this.entries = initial ? [initial] : [];
+    this.index = this.entries.length - 1;
   }
 
-  get current() { return this.entries[this.index]; }
+  get current() { return this.entries[this.index] ?? ""; }
   get canBack() { return this.index > 0; }
   get canForward() { return this.index + 1 < this.entries.length; }
 
@@ -57,6 +57,20 @@ export class BrowserAddressHistory {
   }
 }
 
+// Responsive uses the layer dimensions at 100%. Fixed devices retain their
+// CSS viewport and are fitted/letterboxed; zoom changes display scale, not UA,
+// permissions or the frame's live document.
+export function browserViewport(width, height, zoom = 1, device = null) {
+  if (!device) return {width: width / zoom, height: height / zoom, scale: zoom, left: 0, top: 0};
+  const [w, h] = device;
+  const scale = Math.min(width / w, height / h) * zoom;
+  return {
+    width: w, height: h, scale,
+    left: Math.max(0, (width - w * scale) / 2),
+    top: Math.max(0, (height - h * scale) / 2),
+  };
+}
+
 class LiveBrowserOverlay {
   constructor(canvas, edit, daemonOrigin) {
     this.canvas = canvas;
@@ -66,6 +80,9 @@ class LiveBrowserOverlay {
     this.view = null;
     this.frame = null;
     this.addresses = null;
+    this.session = null;
+    this.sidebarBound = false;
+    this.covered = false;
     this.cancelFragmentRestore = null;
     this.mode = "design";
     // The same root and iframe serve both modes. Closing and reopening the
@@ -98,8 +115,19 @@ class LiveBrowserOverlay {
     this.status = this.doc.createElement("div");
     this.status.setAttribute("role", "status");
     this.status.style.cssText = "padding:3px 4px;max-width:100%;overflow-wrap:anywhere";
+    this.activate = this.button("", () => {
+      if (this.view?.url) this.browse();
+      else if (this.view?.authorable) this.canEdit("edit");
+    });
+    this.activate.dataset.browserActivate = "";
+    this.activate.style.cssText = [
+      "position:fixed", "pointer-events:auto", "box-sizing:border-box",
+      "background:transparent", "border:0", "color:#324863", "cursor:pointer",
+      "font:500 14px system-ui", "overflow:hidden", "text-overflow:ellipsis",
+    ].join(";");
+    this.activate.hidden = true;
     // The site is first in the tab order, followed by a safe exit in the host.
-    this.root.append(this.clip, this.toolbar);
+    this.root.append(this.clip, this.activate, this.toolbar);
     this.doc.body.append(this.root);
 
     this.root.addEventListener("cancel", (event) => {
@@ -112,8 +140,16 @@ class LiveBrowserOverlay {
     for (const event of ["keydown", "keyup", "copy", "cut", "paste", "drop", "contextmenu"]) {
       this.root.addEventListener(event, (e) => e.stopPropagation());
     }
+    this.root.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && (this.mode === "sidebar" || this.mode === "browse")) {
+        e.preventDefault();
+        this.toDesign(true);
+        this.edit("", "ui", "");
+      }
+    });
     this.outsidePress = (e) => {
-      if (e.button === 0 && this.mode !== "design" && !this.root.contains(e.target)) {
+      if (e.button === 0 && ["browse", "address"].includes(this.mode)
+        && !this.root.contains(e.target)) {
         this.toDesign(false);
       }
     };
@@ -133,6 +169,7 @@ class LiveBrowserOverlay {
     this.frame?.remove();
     this.frame = null;
     this.addresses = null;
+    this.session = null;
   }
 
   focusCanvas() {
@@ -142,7 +179,10 @@ class LiveBrowserOverlay {
 
   toDesign(restoreFocus) {
     const wasPresenting = this.mode === "present";
+    const discard = this.mode === "sidebar" && !this.sidebarBound;
     this.mode = "design";
+    this.sidebarBound = false;
+    if (discard) this.destroyFrame();
     if (wasPresenting) {
       this.root.close();
       this.root.setAttribute("open", "");
@@ -150,9 +190,9 @@ class LiveBrowserOverlay {
       this.root.removeAttribute("aria-label");
       this.root.style.background = "transparent";
       this.root.style.pointerEvents = "none";
-      this.toolbar.style.width = "max-content";
-      this.toolbar.style.borderRadius = "7px";
     }
+    this.toolbar.style.width = "max-content";
+    this.toolbar.style.borderRadius = "7px";
     this.renderControls();
     this.place();
     if (restoreFocus) this.focusCanvas();
@@ -218,11 +258,11 @@ class LiveBrowserOverlay {
     this.toolbar.replaceChildren();
     this.status.textContent = "";
     this.toolbar.setAttribute("aria-label", "Browser layer controls");
-    if (!this.view) return;
-    if (this.mode === "present") {
-      this.renderPresentationControls();
+    if (this.mode === "present" || this.mode === "sidebar") {
+      this.renderNavigationControls(this.mode === "sidebar");
       return;
     }
+    if (!this.view) return;
     if (this.mode === "address") {
       this.renderAddressForm();
       return;
@@ -238,6 +278,32 @@ class LiveBrowserOverlay {
       link.textContent = "open source separately";
       link.style.color = "#bde7ff";
       this.status.append(link);
+      this.toolbar.append(this.status);
+      return;
+    }
+
+    if (this.view.authored) {
+      const canEmbed = this.resolveAddress(this.view.url);
+      this.activate.textContent = canEmbed
+        ? (this.frame ? "Resume Browser" : "Click to activate Browser")
+        : this.view.configured ? "Browser address unavailable" : "Enter Browser URL";
+      if (canEmbed) {
+        this.toolbar.append(this.button(this.frame ? "Resume browsing" : "Browse", () => this.browse()));
+      }
+      if (!canEmbed && this.view.authorable) {
+        this.toolbar.append(this.button("Edit URL", () => this.canEdit("edit")));
+      }
+      if (this.frame) {
+        this.toolbar.append(this.button("End session", () => {
+          this.destroyFrame();
+          this.toDesign(true);
+        }));
+      }
+      if (this.view.configured && !canEmbed) {
+        this.status.textContent = "This address is stored, but cannot be embedded here.";
+      } else if (!this.isolatedEmbeddingAvailable()) {
+        this.status.textContent = "This host does not support credentialless embedding.";
+      }
       this.toolbar.append(this.status);
       return;
     }
@@ -269,15 +335,16 @@ class LiveBrowserOverlay {
     this.toolbar.append(this.status);
   }
 
-  renderPresentationControls() {
-    this.toolbar.setAttribute("aria-label", "Browser presentation controls");
+  renderNavigationControls(sidebar) {
+    this.toolbar.setAttribute("aria-label", sidebar ? "Browser sidebar controls" : "Browser presentation controls");
     const address = this.doc.createElement("input");
     address.type = "url";
     address.required = true;
     address.maxLength = 2048;
     address.autocomplete = "off";
     address.spellcheck = false;
-    address.setAttribute("aria-label", "Presentation address");
+    address.setAttribute("aria-label", sidebar ? "Browser sidebar address" : "Presentation address");
+    address.placeholder = "https://example.com/";
     address.value = this.addresses.current;
     address.style.cssText = "min-width:56px;flex:1 1 auto;box-sizing:border-box;font:inherit;padding:4px";
     const go = this.doc.createElement("form");
@@ -289,7 +356,8 @@ class LiveBrowserOverlay {
     const load = (next, reload = false) => {
       if (!next) return;
       address.value = next;
-      this.loadAddress(next, reload);
+      if (!this.frame) this.ensureFrame(next);
+      else this.loadAddress(next, reload);
       back.disabled = !this.addresses.canBack;
       forward.disabled = !this.addresses.canForward;
       this.place();
@@ -302,9 +370,12 @@ class LiveBrowserOverlay {
     back.title = "Back through entered addresses";
     forward.title = "Forward through entered addresses";
     reload.title = "Reload the address shown here";
-    const exit = this.button("Exit to design", () => this.toDesign(true));
+    const exit = this.button(sidebar ? "Close sidebar" : "Exit to design", () => {
+      this.toDesign(true);
+      if (sidebar) this.edit("", "ui", "");
+    });
     exit.title = "Return to the selected layer. Esc works from this toolbar.";
-    exit.autofocus = true;
+    exit.autofocus = !sidebar;
     go.addEventListener("submit", (event) => {
       event.preventDefault();
       const next = this.resolveAddress(address.value, true);
@@ -316,8 +387,10 @@ class LiveBrowserOverlay {
       load(this.addresses.visit(next));
     });
     const hint = this.doc.createElement("span");
-    hint.textContent = "Address history follows this bar";
-    hint.style.cssText = "color:#aab6c2;white-space:nowrap";
+    hint.textContent = sidebar
+      ? "Sites may refuse embedding. Web sidebar does not capture pages."
+      : "Address history follows this bar";
+    hint.style.cssText = "color:#aab6c2;overflow-wrap:anywhere";
     this.toolbar.append(back, forward, reload, go, exit, hint, this.status);
   }
 
@@ -370,7 +443,13 @@ class LiveBrowserOverlay {
     frame.src = url;
     this.clip.append(frame);
     this.frame = frame;
-    this.addresses = new BrowserAddressHistory(url);
+    this.addresses ??= new BrowserAddressHistory(url);
+  }
+
+  ensureLayerFrame(url) {
+    if (this.session?.key !== this.view.key || this.session.url !== url) this.destroyFrame();
+    this.ensureFrame(url);
+    this.session = {key: this.view.key, url};
   }
 
   browse() {
@@ -383,8 +462,8 @@ class LiveBrowserOverlay {
       this.status.textContent = "This browser lacks isolated embedding. Keep the placeholder or use a compatible browser.";
       return;
     }
-    if (!this.canEdit("activate")) return;
-    this.ensureFrame(url);
+    if (!this.canEdit("activate", url)) return;
+    this.ensureLayerFrame(url);
     this.mode = "browse";
     this.renderControls();
     this.place();
@@ -395,7 +474,8 @@ class LiveBrowserOverlay {
     const url = this.resolveAddress(this.view?.url);
     if (!url || !this.supportsPresentation()) return false;
     if (this.mode === "present") return true;
-    this.ensureFrame(url);
+    this.ensureLayerFrame(url);
+    this.sidebarBound = false;
     this.mode = "present";
     this.root.hidden = false;
     this.root.style.display = "block";
@@ -410,27 +490,60 @@ class LiveBrowserOverlay {
     return true;
   }
 
-  placePresentation(bounds) {
-    this.toolbar.style.left = px(bounds.left);
-    this.toolbar.style.top = px(bounds.top);
-    this.toolbar.style.width = px(bounds.width);
-    this.toolbar.style.maxWidth = px(bounds.width);
-    this.toolbar.style.borderRadius = "0";
+  openSidebar(bound) {
+    if (!this.isolatedEmbeddingAvailable() || this.mode === "present") return;
+    if (bound) {
+      const url = this.resolveAddress(this.view?.url);
+      if (!url) return;
+      this.ensureLayerFrame(url);
+    } else {
+      this.destroyFrame();
+      this.addresses = new BrowserAddressHistory("");
+    }
+    this.mode = "sidebar";
+    this.sidebarBound = bound;
+    this.renderControls();
+    this.place();
+    this.toolbar.querySelector("input")?.focus({preventScroll: true});
+  }
+
+  placeNavigation(bounds, sidebar) {
+    const width = sidebar ? Math.max(0, Math.min(440, bounds.width * 0.60, bounds.width - 24)) : bounds.width;
+    const left = sidebar ? bounds.right - width - 12 : bounds.left;
+    const header = sidebar ? bounds.top + 61 : bounds.top;
+    const bottom = sidebar ? bounds.bottom - 12 : bounds.bottom;
+    this.toolbar.style.left = px(left);
+    this.toolbar.style.top = px(header);
+    this.toolbar.style.width = px(width);
+    this.toolbar.style.maxWidth = px(width);
+    this.toolbar.style.borderRadius = sidebar ? "8px 8px 0 0" : "0";
     const top = this.toolbar.getBoundingClientRect().bottom;
-    const height = Math.max(0, bounds.bottom - top);
-    position(this.clip, bounds.left, top, bounds.width, height);
-    position(this.frame, 0, 0, bounds.width, height);
-    this.frame.style.transform = "none";
+    const height = Math.max(0, bottom - top);
+    position(this.clip, left, top, width, height);
+    if (!this.frame) return;
+    const settings = !sidebar || this.sidebarBound ? this.view : null;
+    this.placeFrame(0, 0, width, height, 1, 1, settings);
+  }
+
+  placeFrame(x, y, width, height, sx, sy, settings) {
+    const p = browserViewport(width, height, settings?.pageZoom, settings?.device);
+    position(this.frame, x + p.left * sx, y + p.top * sy, p.width, p.height);
+    this.frame.style.transform = "scale(" + sx * p.scale + ", " + sy * p.scale + ")";
   }
 
   place() {
     const view = this.view;
     const presenting = this.mode === "present" && !!view && !!this.frame;
-    this.root.hidden = !presenting && !view?.clip;
+    const sidebar = this.mode === "sidebar" && !this.covered;
+    const inline = this.mode !== "sidebar" && !!view?.clip;
+    this.root.hidden = !presenting && !sidebar && !inline;
     this.root.style.display = this.root.hidden ? "none" : "block";
-    const visible = presenting || (!this.root.hidden && this.mode === "browse" && !!this.frame);
+    const visible = presenting || sidebar || (inline && this.mode === "browse" && !!this.frame);
+    this.activate.hidden = !inline || !view?.authored || this.mode !== "design";
     this.clip.hidden = !visible;
     this.clip.inert = !visible;
+    this.clip.style.pointerEvents = sidebar ? "auto" : "none";
+    this.clip.style.background = sidebar ? "#191e26" : "transparent";
     if (this.frame) {
       this.frame.tabIndex = visible ? 0 : -1;
       this.frame.style.pointerEvents = visible ? "auto" : "none";
@@ -438,8 +551,8 @@ class LiveBrowserOverlay {
     if (this.root.hidden) return;
 
     const bounds = this.canvas.getBoundingClientRect();
-    if (presenting) {
-      this.placePresentation(bounds);
+    if (presenting || sidebar) {
+      this.placeNavigation(bounds, sidebar);
       return;
     }
     const sx = bounds.width / view.logicalWidth;
@@ -450,25 +563,40 @@ class LiveBrowserOverlay {
     this.toolbar.style.top = px(Math.max(bounds.top + view.toolbarTopLimit * sy,
       bounds.top + box.top * sy - this.toolbar.getBoundingClientRect().height - 8 * sy));
 
+    if (!this.activate.hidden) {
+      // Leave the layer edge and its selection handles to the editor.
+      const inset = 8;
+      position(this.activate, bounds.left + box.left * sx + inset, bounds.top + box.top * sy + inset,
+        Math.max(0, box.width * sx - inset * 2), Math.max(0, box.height * sy - inset * 2));
+    }
     if (!visible) return;
     position(this.clip, bounds.left + box.left * sx, bounds.top + box.top * sy,
       box.width * sx, box.height * sy);
-    position(this.frame, (view.rect.left - box.left) * sx, (view.rect.top - box.top) * sy,
-      view.documentWidth, view.documentHeight);
-    this.frame.style.transform = `scale(${view.rect.width * sx / view.documentWidth}, ${view.rect.height * sy / view.documentHeight})`;
+    this.placeFrame((view.rect.left - box.left) * sx, (view.rect.top - box.top) * sy,
+      view.documentWidth, view.documentHeight,
+      view.rect.width * sx / view.documentWidth, view.rect.height * sy / view.documentHeight, view);
   }
 
-  sync(view) {
+  sync({view, sidebarRequest, sidebarAllowed, covered}) {
     const previous = this.view;
     this.view = view;
-    if (view?.key !== previous?.key || view?.url !== previous?.url
-      || view?.configured !== previous?.configured) {
+    this.covered = covered;
+    const blankSidebar = this.mode === "sidebar" && !this.sidebarBound;
+    const selectionChanged = view?.key !== previous?.key || view?.url !== previous?.url
+      || view?.configured !== previous?.configured;
+    if ((!blankSidebar && selectionChanged) || (this.mode === "sidebar" && !sidebarAllowed)) {
       const ownedFocus = this.root.contains(this.doc.activeElement);
       this.destroyFrame();
       this.toDesign(ownedFocus);
     }
     if (view?.presentationRequested && this.present()) return;
-    if (!view?.clip && this.mode !== "design" && this.mode !== "present") {
+    if (sidebarAllowed && sidebarRequest === "toggle") {
+      if (this.mode === "sidebar") this.toDesign(true);
+      else this.openSidebar(false);
+    } else if (sidebarAllowed && sidebarRequest === "show") {
+      this.openSidebar(true);
+    }
+    if (!view?.clip && (this.mode === "browse" || this.mode === "address")) {
       // Hiding via modal/window clipping must not leave the hidden document
       // holding focus. Modal inputs already owned by the editor keep focus.
       this.toDesign(this.root.contains(this.doc.activeElement));
@@ -488,6 +616,14 @@ export function syncLiveBrowserOverlay(overlay, payload) {
 
 export function supportsLiveBrowserPresentation(overlay) {
   return overlay.supportsPresentation();
+}
+
+export function supportsLiveBrowserSidebar(overlay) {
+  return overlay.isolatedEmbeddingAvailable();
+}
+
+export function isLiveBrowserSidebarOpen(overlay) {
+  return overlay.mode === "sidebar";
 }
 
 export function disposeLiveBrowserOverlay(overlay) {

@@ -67,14 +67,14 @@ impl ChromeButton {
             for button in [
                 TopBarButton::ToggleSidebar,
                 TopBarButton::NewFile,
-                TopBarButton::PresentBrowser,
+                TopBarButton::BrowserSidebar,
             ] {
                 #[cfg(not(target_arch = "wasm32"))]
                 if button == TopBarButton::NewFile {
                     document_tabs::append_controls(&mut buttons, &bar, top, ui);
                 }
-                if button == TopBarButton::PresentBrowser
-                    && !op_editor_core::browser_layer::can_present_selected(state)
+                if button == TopBarButton::BrowserSidebar
+                    && !op_editor_core::browser_layer::can_toggle_sidebar(state)
                 {
                     continue;
                 }
@@ -84,7 +84,13 @@ impl ChromeButton {
                         rect,
                         top_bar_tooltip::tooltip_for(ui, button).label,
                     );
-                    control.expanded = button == TopBarButton::ToggleSidebar && ui.sidebar_open;
+                    control.expanded = match button {
+                        TopBarButton::ToggleSidebar => ui.sidebar_open,
+                        TopBarButton::BrowserSidebar => {
+                            ui.editor_navigation.browser_presentation.sidebar_open
+                        }
+                        _ => false,
+                    };
                     buttons.push(control);
                 }
             }
@@ -150,7 +156,7 @@ pub fn control_for_id(target: u64) -> Option<ChromeControl> {
         TOP_BAR_PLAY_ID => ChromeControl::Play,
         TOP_BAR_SIDEBAR_ID => ChromeControl::TopBar(TopBarButton::ToggleSidebar),
         TOP_BAR_NEW_FILE_ID => ChromeControl::TopBar(TopBarButton::NewFile),
-        TOP_BAR_BROWSER_ID => ChromeControl::TopBar(TopBarButton::PresentBrowser),
+        TOP_BAR_BROWSER_ID => ChromeControl::TopBar(TopBarButton::BrowserSidebar),
         3010 => ChromeControl::Sidebar,
         2010 => ChromeControl::Inspector,
         1010 => ChromeControl::WorkspaceTab(LeftPanelTab::Chat),
@@ -168,7 +174,7 @@ fn control_id(control: ChromeControl) -> WidgetId {
         ChromeControl::Play => TOP_BAR_PLAY_ID,
         ChromeControl::TopBar(TopBarButton::ToggleSidebar) => TOP_BAR_SIDEBAR_ID,
         ChromeControl::TopBar(TopBarButton::NewFile) => TOP_BAR_NEW_FILE_ID,
-        ChromeControl::TopBar(TopBarButton::PresentBrowser) => TOP_BAR_BROWSER_ID,
+        ChromeControl::TopBar(TopBarButton::BrowserSidebar) => TOP_BAR_BROWSER_ID,
         #[cfg(not(target_arch = "wasm32"))]
         ChromeControl::TopBar(button) if document_tabs::owns(button) => document_tabs::id(button),
         ChromeControl::TopBar(_) => unreachable!("unregistered top-bar semantic control"),
@@ -205,12 +211,12 @@ impl Widget for ChromeButton {
         node.add_action(Action::Focus);
         if let Some(shortcut) = self.shortcut {
             node.set_keyboard_shortcut(shortcut);
-        } else if self.control == ChromeControl::Inspector {
-            node.set_expanded(self.expanded);
-        } else if !matches!(
+        } else if matches!(
             self.control,
-            ChromeControl::TopBar(TopBarButton::NewFile | TopBarButton::PresentBrowser)
+            ChromeControl::Inspector | ChromeControl::TopBar(TopBarButton::BrowserSidebar)
         ) {
+            node.set_expanded(self.expanded);
+        } else if !matches!(self.control, ChromeControl::TopBar(TopBarButton::NewFile)) {
             node.set_toggled(if self.expanded {
                 accesskit::Toggled::True
             } else {

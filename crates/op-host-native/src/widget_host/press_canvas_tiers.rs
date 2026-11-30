@@ -96,6 +96,13 @@ impl WidgetHostNative {
             size: Point2D::new(cw, ch),
         };
         let doc_point = canvas_geometry::canvas_doc_point_unclamped(&self.editor_state, x, y);
+        if self
+            .editor_state
+            .begin_browser_creation(doc_point, self.now_ms)
+        {
+            self.mark_dirty();
+            return Some(true);
+        }
         if self.editor_state.tool.is_selection() {
             return Some(self.press_canvas_select_tier(&CanvasPressCtx {
                 canvas_gradient: ctx.canvas_gradient,

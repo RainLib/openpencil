@@ -254,7 +254,7 @@ impl TopBar {
             B::OpenExportMenu => Icon::Download,
             B::ToggleFullscreen => Icon::Maximize,
             B::ToggleLocale => Icon::Type,
-            B::PresentBrowser => Icon::Globe,
+            B::BrowserSidebar => Icon::Globe,
             B::OpenAccount => {
                 paint_account_in_rect(
                     cx,
@@ -330,7 +330,7 @@ impl TopBar {
             if self.chrome_motion.keyboard_focus == Some(ChromeControl::Play) {
                 crate::workspace_accessibility::paint_focus(cx.backend, rect, 6.0, &self.theme);
             }
-        } else if button == B::PresentBrowser && !self.browser_enabled {
+        } else if button == B::BrowserSidebar && !self.browser_enabled {
             draw_icon(
                 cx.backend,
                 icon,
