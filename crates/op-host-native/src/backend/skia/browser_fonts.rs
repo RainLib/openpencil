@@ -2,7 +2,12 @@
 //! Never add them to the process-wide imported/user font registry.
 
 use op_editor_core::browser_fonts::{BrowserFonts, ALIAS_PREFIX};
-use skia_safe::{textlayout::TypefaceFontProvider, utils::OrderedFontMgr, FontMgr};
+use skia_safe::{
+    font_arguments::{variation_position::Coordinate, VariationPosition},
+    textlayout::TypefaceFontProvider,
+    utils::OrderedFontMgr,
+    FontArguments, FontMgr, FourByteTag, Typeface,
+};
 
 use super::NativeBackend;
 
@@ -13,10 +18,18 @@ pub(crate) fn browser_font_manager(fonts: &BrowserFonts) -> Option<FontMgr> {
     jian_skia::with_font_lock(|| {
         let system = FontMgr::new();
         let mut provider = TypefaceFontProvider::new();
-        for (id, bytes) in fonts.iter() {
+        for (id, bytes, variable) in fonts.faces() {
             if let Some(face) = system.new_from_data(bytes, None) {
                 let alias = format!("{ALIAS_PREFIX}{id}");
-                provider.register_typeface(face, Some(alias.as_str()));
+                if let Some(variable) = variable {
+                    for weight in variable.instances() {
+                        if let Some(instance) = weight_instance(&face, weight) {
+                            provider.register_typeface(instance, Some(alias.as_str()));
+                        }
+                    }
+                } else {
+                    provider.register_typeface(face, Some(alias.as_str()));
+                }
             }
         }
         let mut ordered = OrderedFontMgr::new();
@@ -28,6 +41,19 @@ pub(crate) fn browser_font_manager(fonts: &BrowserFonts) -> Option<FontMgr> {
         ordered.append(provider);
         Some(ordered.into())
     })
+}
+
+fn weight_instance(face: &Typeface, weight: u16) -> Option<Typeface> {
+    let coordinates = [Coordinate {
+        axis: FourByteTag::from_chars('w', 'g', 'h', 't'),
+        value: weight.into(),
+    }];
+    let args = FontArguments::new();
+    let args = args.set_variation_design_position(VariationPosition {
+        coordinates: &coordinates,
+    });
+    face.clone_with_arguments(&args)
+        .filter(|instance| *instance.font_style().weight() == i32::from(weight))
 }
 
 impl NativeBackend {

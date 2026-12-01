@@ -101,9 +101,7 @@ fn replay_live_browser_witness_cold_font() {
             .unwrap()
             .1;
         let reference = jian_skia::with_font_lock(|| {
-            let face = skia_safe::FontMgr::new()
-                .new_from_data(bytes, None)
-                .unwrap();
+            let face = face_at_weight(bytes, weight);
             assert_eq!(*face.font_style().weight(), i32::from(weight));
             skia_safe::Font::new(&face, size)
                 .measure_str(&sample, None)
@@ -114,6 +112,104 @@ fn replay_live_browser_witness_cold_font() {
         return;
     }
     panic!("the witness has no editable text bound to the requested document font");
+}
+
+fn face_at_weight(bytes: &[u8], weight: u16) -> skia_safe::Typeface {
+    use skia_safe::font_arguments::{variation_position::Coordinate, VariationPosition};
+    let face = skia_safe::FontMgr::new()
+        .new_from_data(bytes, None)
+        .unwrap();
+    let tag = skia_safe::FourByteTag::from_chars('w', 'g', 'h', 't');
+    let Some(axes) = face.variation_design_parameters() else {
+        return face;
+    };
+    if !axes.iter().any(|axis| axis.tag == tag) {
+        return face;
+    }
+    let coordinates = [Coordinate {
+        axis: tag,
+        value: weight.into(),
+    }];
+    let args = skia_safe::FontArguments::new();
+    let args = args.set_variation_design_position(VariationPosition {
+        coordinates: &coordinates,
+    });
+    face.clone_with_arguments(&args).unwrap()
+}
+
+#[test]
+fn browser_font_capture_uses_exact_variable_instances_after_reopening() {
+    use base64::Engine as _;
+    use serde_json::json;
+    let bytes = include_bytes!("../../../../docs/testing/r300-orca-workspaces/variable.woff2");
+    let weight_cases = [(400, "AAAA"), (430, "ABAB"), (700, "BBBB")];
+    let bindings = weight_cases.iter().map(|(weight, _)| {
+        (format!("vf-{weight}"), json!({
+            "asset": 0, "stack": "Captured Variable, monospace", "family": "Captured Variable",
+            "weight": weight, "italic": false, "variable": true
+        }))
+    }).collect::<serde_json::Map<String, Value>>();
+    let children = weight_cases.iter().enumerate().map(|(index, (weight, text))| json!({
+        "kind": "text", "text": text, "rect": {"x":5,"y":index * 40,"w":90,"h":34},
+        "styles": { "font-family": format!("vf-{weight}"), "font-size":"32px", "font-weight":weight.to_string() }
+    })).collect::<Vec<_>>();
+    let manifest = json!({
+        "assets": [base64::engine::general_purpose::STANDARD.encode(bytes)], "bindings": bindings
+    });
+    let snapshot = json!({
+        "version": 1, "title": "Variable webfont", "viewport":{"width":200,"height":200},
+        "root": { "kind":"element", "tag":"main", "rect":{"x":0,"y":0,"w":200,"h":200}, "children":children },
+    });
+    let mut state = EditorState::new();
+    state.doc.format_version = Some(jian_ops_schema::version::FORMAT_VERSION_CURRENT.to_owned());
+    let (frame, staged, incomplete) =
+        stage(&format!("{manifest}\n{snapshot}"), &mut state.browser_fonts);
+    assert_eq!(staged, 1, "all three weights share the same original WOFF2");
+    assert!(!incomplete);
+    let scene = op_pen_loader::editor_state_to_active_page_layout_scene(&state);
+    assert!(insert_editable(&mut state, &scene, frame).is_some());
+    let scratch = Scratch(scratch());
+    let file = scratch.0.join("variable.op");
+    op_host_services::doc_io::save_to_path(&state, &file).unwrap();
+    let state = load_desktop_editor_state_with_report(&file, Locale::EnUs)
+        .unwrap()
+        .state;
+    assert_eq!(state.browser_fonts.len(), 1);
+    let mut host = WidgetHostNative::new();
+    assert!(host.replace_editor_state(state));
+    let mut backend = NativeBackend::with_dpi(1.0);
+    paint(&mut host, &mut backend);
+    let mut pending: Vec<_> = host.editor_state().active_children().iter().collect();
+    let mut checked = 0;
+    while let Some(node) = pending.pop() {
+        pending.extend(node.children().into_iter().flatten());
+        let PenNode::Text(text) = node else { continue };
+        let TextContent::Plain(sample) = &text.content else {
+            continue;
+        };
+        let Some((weight, _)) = weight_cases
+            .iter()
+            .find(|(_, needle)| *needle == sample.as_str())
+        else {
+            continue;
+        };
+        let stack = text.font_family.as_deref().unwrap();
+        assert!(browser_fonts::reference(stack).is_some());
+        let reference = jian_skia::with_font_lock(|| {
+            let instance = face_at_weight(bytes, *weight);
+            assert_eq!(*instance.font_style().weight(), i32::from(*weight));
+            skia_safe::Font::new(instance, 32.0)
+                .measure_str(sample, None)
+                .0
+        });
+        let actual = backend.measure_text_family_styled(sample, 32.0, stack, *weight, false);
+        assert!(
+            (actual - reference).abs() < 0.1,
+            "{weight}: {actual} != {reference}"
+        );
+        checked += 1;
+    }
+    assert_eq!(checked, 3);
 }
 
 fn staged_state() -> EditorState {

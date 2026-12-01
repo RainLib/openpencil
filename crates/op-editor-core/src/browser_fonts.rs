@@ -3,10 +3,13 @@
 //! The digest alias is a concrete first family in an ordinary CSS stack. Other
 //! hosts can skip it and use the remaining authored families without a codec.
 
-use std::{collections::BTreeMap, sync::Arc};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::Arc,
+};
 
 use jian_ops_schema::{
-    node::{PenNode, TextContent},
+    node::{text::FontWeight, PenNode, TextContent},
     PenDocument,
 };
 
@@ -17,7 +20,37 @@ pub const MAX_FACES: usize = 16;
 pub const MAX_FACE_BYTES: usize = 4 * 1024 * 1024;
 pub const MAX_TOTAL_BYTES: usize = 12 * 1024 * 1024;
 
-type Assets = BTreeMap<String, Arc<[u8]>>;
+const MAX_CUSTOM_WEIGHTS: usize = 16;
+
+#[derive(Clone)]
+struct Asset {
+    bytes: Arc<[u8]>,
+    variable: Option<VariableWeights>,
+}
+
+type Assets = BTreeMap<String, Asset>;
+
+/// The renderer can use the common editor weights and the exact nonstandard
+/// weights seen at import. These are derived runtime data, not extra blobs
+/// in the saved file.
+#[derive(Clone)]
+pub struct VariableWeights {
+    range: [u16; 2],
+    custom: BTreeSet<u16>,
+}
+
+impl VariableWeights {
+    pub fn instances(&self) -> impl Iterator<Item = u16> + '_ {
+        (100..=900)
+            .step_by(100)
+            .filter(|weight| self.contains(*weight))
+            .chain(self.custom.iter().copied())
+    }
+
+    fn contains(&self, weight: u16) -> bool {
+        (self.range[0]..=self.range[1]).contains(&weight)
+    }
+}
 
 #[derive(Clone, Default)]
 pub struct BrowserFonts {
@@ -42,10 +75,14 @@ impl BrowserFonts {
     }
 
     pub fn iter(&self) -> impl Iterator<Item = (&str, &[u8])> {
+        self.faces().map(|(id, bytes, _)| (id, bytes))
+    }
+
+    pub fn faces(&self) -> impl Iterator<Item = (&str, &[u8], Option<&VariableWeights>)> {
         self.assets
             .iter()
             .flat_map(|assets| assets.iter())
-            .map(|(id, bytes)| (id.as_str(), bytes.as_ref()))
+            .map(|(id, asset)| (id.as_str(), asset.bytes.as_ref(), asset.variable.as_ref()))
     }
 
     pub fn contains(&self, id: &str) -> bool {
@@ -64,23 +101,70 @@ impl BrowserFonts {
 
     /// Store renderer-validated bytes. The host verifies the actual digest
     /// and container before calling this, including on reopen of untrusted files.
-    pub fn insert_validated(&mut self, id: String, bytes: Vec<u8>) -> bool {
+    pub fn insert_validated(
+        &mut self,
+        id: String,
+        bytes: Vec<u8>,
+        variable_range: Option<[u16; 2]>,
+    ) -> bool {
         if !valid_id(&id) || bytes.is_empty() || bytes.len() > MAX_FACE_BYTES {
             return false;
         }
         if let Some(assets) = &self.assets {
             if let Some(existing) = assets.get(&id) {
-                return existing.as_ref() == bytes.as_slice();
+                return existing.bytes.as_ref() == bytes.as_slice();
             }
             if assets.len() == MAX_FACES
-                || assets.values().map(|asset| asset.len()).sum::<usize>() + bytes.len()
+                || assets
+                    .values()
+                    .map(|asset| asset.bytes.len())
+                    .sum::<usize>()
+                    + bytes.len()
                     > MAX_TOTAL_BYTES
             {
                 return false;
             }
         }
         let assets = self.assets.get_or_insert_with(|| Arc::new(Assets::new()));
-        Arc::make_mut(assets).insert(id, bytes.into());
+        Arc::make_mut(assets).insert(
+            id,
+            Asset {
+                bytes: bytes.into(),
+                variable: variable_range.map(|range| VariableWeights {
+                    range,
+                    custom: BTreeSet::new(),
+                }),
+            },
+        );
+        true
+    }
+
+    /// A bound request may not silently resolve to a nearby weight. The
+    /// capture falls back if another exact custom instance would exceed the
+    /// per-face bound. Standard weights need no extra state.
+    pub fn track_variable_weight(&mut self, id: &str, weight: u16) -> bool {
+        let Some(assets) = self.assets.as_mut() else {
+            return false;
+        };
+        let Some(variants) = assets.get(id).and_then(|asset| asset.variable.as_ref()) else {
+            return false;
+        };
+        if !variants.contains(weight) {
+            return false;
+        }
+        if ((100..=900).contains(&weight) && weight % 100 == 0) || variants.custom.contains(&weight)
+        {
+            return true;
+        }
+        if variants.custom.len() == MAX_CUSTOM_WEIGHTS {
+            return false;
+        }
+        Arc::make_mut(assets)
+            .get_mut(id)
+            .and_then(|asset| asset.variable.as_mut())
+            .expect("validated variable face")
+            .custom
+            .insert(weight);
         true
     }
 
@@ -92,8 +176,8 @@ impl BrowserFonts {
         };
         let mut used = Assets::new();
         visit_references(doc, |id| {
-            if let Some((key, bytes)) = assets.get_key_value(id) {
-                used.entry(key.clone()).or_insert_with(|| Arc::clone(bytes));
+            if let Some((key, asset)) = assets.get_key_value(id) {
+                used.entry(key.clone()).or_insert_with(|| asset.clone());
             }
         });
         Self {
@@ -120,22 +204,39 @@ pub fn reference(stack: &str) -> Option<(&str, &str)> {
 /// This also visits component definitions stored in the document tree and
 /// inactive pages. Arbitrary metadata, URLs, and linked documents never opt in.
 pub fn visit_references(doc: &PenDocument, mut visit: impl FnMut(&str)) {
+    visit_weighted_references(doc, |id, _| visit(id));
+}
+
+/// Rehydrate the instances used by the saved editable text from ordinary
+/// node/run weights. The digest continues to name only the original bytes.
+pub fn visit_weighted_references(doc: &PenDocument, mut visit: impl FnMut(&str, u16)) {
     let mut pending: Vec<_> = doc
         .children
         .iter()
         .chain(doc.pages.iter().flatten().flat_map(|page| &page.children))
         .collect();
-    let mut stack = |family: Option<&str>| {
+    let mut stack = |family: Option<&str>, weight| {
         if let Some((id, _)) = family.and_then(reference) {
-            visit(id);
+            visit(id, weight);
         }
     };
     while let Some(node) = pending.pop() {
         if let PenNode::Text(text) = node {
-            stack(text.font_family.as_deref());
+            let family = text.font_family.as_deref();
+            let weight = match text.font_weight.as_ref() {
+                Some(FontWeight::Number(value)) => u16::try_from(*value).unwrap_or(400),
+                Some(FontWeight::Keyword(value)) => value.parse().unwrap_or(400),
+                None => 400,
+            };
+            stack(family, weight);
             if let TextContent::Styled(segments) = &text.content {
                 for run in segments {
-                    stack(run.font_family.as_deref());
+                    stack(
+                        run.font_family.as_deref().or(family),
+                        run.font_weight
+                            .and_then(|n| u16::try_from(n).ok())
+                            .unwrap_or(weight),
+                    );
                 }
             }
         }

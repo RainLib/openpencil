@@ -6,6 +6,7 @@ const SVG_CAPTURE: &str = include_str!("capture_svg.js");
 const BACKDROP_CAPTURE: &str = include_str!("capture_backdrop.js");
 const COMPACT_CAPTURE: &str = include_str!("capture_compact.js");
 const RENDERED_GEOMETRY: &str = include_str!("capture_rendered_geometry.js");
+const MOUNT_CAPTURE: &str = include_str!("capture_mounts.js");
 const CAPTURE_ROOT: &str = "  var target = requestedRoot || document.body;";
 
 pub(super) fn editable_script(extractor: &str, selection: bool) -> Option<String> {
@@ -15,7 +16,9 @@ pub(super) fn editable_script(extractor: &str, selection: bool) -> Option<String
         .0;
     let (before_root, after_root) = body.split_once(CAPTURE_ROOT)?;
     let body = format!(
-        "{before_root}\n{RENDERED_GEOMETRY}\n{SVG_REFERENCES}\n{SVG_CAPTURE}\n{BACKDROP_CAPTURE}\n{COMPACT_CAPTURE}\n{CAPTURE_ROOT}{after_root}"
+        "{before_root}\n{RENDERED_GEOMETRY}\n{SVG_REFERENCES}\n{SVG_CAPTURE}\n{BACKDROP_CAPTURE}\n{COMPACT_CAPTURE}\n{MOUNT_CAPTURE}\n\
+         if (!await prepareBrowserSnapshot(requestedRoot, recordBrowserMount)) return null;\n\
+         prepareBrowserBackdrops(requestedRoot || document.body);\n{CAPTURE_ROOT}{after_root}"
     );
     let target = if selection {
         format!("const root = {PICKED_ROOT}; if (!root?.isConnected) return null;")
@@ -27,11 +30,12 @@ pub(super) fn editable_script(extractor: &str, selection: bool) -> Option<String
     // this boundary. The SVG adapter supplies bounded rebuilt geometry or a
     // crop request, never the site's serialized markup or resource URL.
     Some(format!(
-        r#"(() => {{
+        r#"(async () => {{
             {target}
-            return (function (options) {{
+            return (async function (options) {{
                 {body}
                 compactBrowserSnapshot(snapshot, !requestedRoot, /^https?:$/.test(location.protocol) ? location.hostname : "");
+                if (browserMountPaintIncomplete) snapshot.truncated = true;
                 delete snapshot.source;
                 const pending = [snapshot.root];
                 while (pending.length) {{

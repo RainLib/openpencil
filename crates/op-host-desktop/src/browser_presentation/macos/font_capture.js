@@ -110,7 +110,8 @@ async function captureFonts(snapshotJSON, allowRefetch) {
     if (points.length > 256) { incomplete = true; return null; }
     const requestedWeight = weight(styles["font-weight"] || inherited["font-weight"]);
     const requestedStyle = style(styles["font-style"] || inherited["font-style"]);
-    const signature = JSON.stringify([family, requestedWeight, requestedStyle, points]);
+    const hasOverride = styles["--op-font-override"] === "true";
+    const signature = JSON.stringify([family, requestedWeight, requestedStyle, hasOverride, points]);
     if (runCache.has(signature)) return runCache.get(signature);
     const matches = new Map();
     for (const face of faces) {
@@ -120,10 +121,12 @@ async function captureFonts(snapshotJSON, allowRefetch) {
         matches.set(face.key, face);
       }
     }
-    // More than one subset, variable axes or a CSS-only weight override do
-    // not map to one verified static native face for the complete text run.
+    // Bind only when one loaded face can cover the entire run. The native
+    // side checks the real wght axis before using a CSS variable range.
     const face = matches.size === 1 ? matches.values().next().value : null;
-    const supported = face && face.lo === face.hi && points.every(cp => covers(face, cp));
+    const supported = face && Number.isInteger(requestedWeight) && requestedWeight >= 1 &&
+        requestedWeight <= 1000 && points.every(cp => covers(face, cp)) &&
+        (face.lo === face.hi || (!hasOverride && (requestedStyle === "normal" || requestedStyle === "italic")));
     if (!supported) incomplete = true;
     runCache.set(signature, supported ? face : null);
     return supported ? face : null;
@@ -139,6 +142,9 @@ async function captureFonts(snapshotJSON, allowRefetch) {
         const styles = run.styles;
         const face = usedFace(run.text, styles, base);
         if (!face) continue;
+        // Preserve the actual family and weight even when an optional
+        // stylistic set has no equivalent in editable layer text.
+        if (styles["--op-font-features-partial"] === "true") incomplete = true;
         if (!needs.has(face.key)) needs.set(face.key, { face, runs: [] });
         needs.get(face.key).runs.push({ styles, base });
       }
@@ -212,7 +218,14 @@ async function captureFonts(snapshotJSON, allowRefetch) {
         const key = faceKey(descriptor(family, get("font-weight"), get("font-style"),
           get("font-stretch"), get("unicode-range")));
         if (!needs.has(key)) continue;
-        const url = source(get("src"), base);
+        const need = needs.get(key);
+        const variable = need.face.lo !== need.face.hi;
+        const overrides = ["ascent-override", "descent-override", "line-gap-override",
+          "font-variation-settings", "font-feature-settings"];
+        const sizeAdjust = get("size-adjust");
+        const nativeMetrics = !variable || ((!sizeAdjust || sizeAdjust === "100%") &&
+          overrides.every(name => !get(name) || get(name) === "normal"));
+        const url = nativeMetrics ? source(get("src"), base) : null;
         if (!found.has(key)) found.set(key, new Set());
         found.get(key).add(url);
       } else if (rule.type === CSSRule.IMPORT_RULE) {
@@ -274,7 +287,10 @@ async function captureFonts(snapshotJSON, allowRefetch) {
         for (const { face, runs } of entries) {
           for (const { styles, base } of runs) {
             const stack = styles["font-family"] || base["font-family"];
-            const binding = { asset, stack, family: face.family, weight: face.lo, italic: face.style !== "normal" };
+            const binding = {
+              asset, stack, family: face.family, weight: weight(styles["font-weight"] || base["font-weight"]),
+              italic: face.style !== "normal", variable: face.lo !== face.hi,
+            };
             const key = JSON.stringify(binding);
             let id = bindingIds.get(key);
             if (!id) {
@@ -300,7 +316,8 @@ async function captureFonts(snapshotJSON, allowRefetch) {
     // No privileged transport. The existing guest's origin, CORS, content
     // blockers, mixed-content and TLS checks still apply.
     const response = await fetch(url, {
-      credentials: "omit", mode: "cors", redirect: "error", referrerPolicy: "no-referrer", signal,
+      credentials: "omit", mode: "cors", redirect: "error", referrerPolicy: "no-referrer",
+      cache: "force-cache", signal,
     });
     if (!response.ok || !response.body || Number(response.headers.get("content-length")) > limit) {
       response.body?.cancel().catch(() => {});

@@ -6,6 +6,46 @@ const browserScales = new WeakMap();
 const unscaledTextPaint = textPaintStyles;
 const visibleBrowserBox = visibleElement;
 const browserSettledFades = new WeakSet();
+const buildBrowserBoxWithActualVisibility = buildElement;
+const browserTextOutsideFlow = segmentTextHidden;
+
+segmentTextHidden = function (owner, stop) {
+    // The shared inline walker folds text before visiting each child as a
+    // box. Keep hidden inline siblings out of a revealed row's editable text.
+    const visibility = getComputedStyle(owner).visibility;
+    if (visibility === "hidden" || visibility === "collapse") return true;
+    for (let element = owner; element && element !== stop; element = element.parentElement) {
+        if (Number(getComputedStyle(element).opacity) === 0) return true;
+    }
+    return browserTextOutsideFlow(owner, stop);
+};
+
+buildElement = function (element) {
+    if (!requestedRoot && getComputedStyle(element).visibility === "hidden") {
+        for (const transition of element.getAnimations?.() || []) {
+            if (transition.transitionProperty !== "visibility" || transition.playState !== "running" ||
+                transition.effect?.target !== element || transition.effect.pseudoElement) continue;
+            const timing = transition.effect.getComputedTiming();
+            const frames = transition.effect.getKeyframes();
+            const prior = transition.currentTime;
+            if (typeof prior !== "number" || prior > Math.max(0, timing.delay) + 0.01 ||
+                timing.endTime > 2000 || !(timing.activeDuration > 0) || frames.length !== 2 ||
+                frames[0].visibility !== "hidden" || frames[1].visibility !== "visible") continue;
+            const midpoint = timing.delay + timing.activeDuration / 2;
+            if (!(midpoint > prior && midpoint < timing.endTime)) continue;
+            // CSS visibility jumps to visible *inside* the active interval.
+            // Sample there synchronously without finishing the transition or
+            // overriding authored rules on children. Restore before yielding.
+            transition.currentTime = midpoint;
+            try {
+                return buildBrowserBoxWithActualVisibility(element);
+            } finally {
+                transition.currentTime = prior;
+            }
+        }
+    }
+    return buildBrowserBoxWithActualVisibility(element);
+};
 
 visibleElement = function (element, computed, rect) {
     if (visibleBrowserBox(element, computed, rect)) return true;
@@ -81,6 +121,16 @@ function browserLocalScale(style) {
 
 textPaintStyles = function (computed, keys, element) {
     const styles = unscaledTextPaint(computed, keys);
+    // The native importer represents weight, not arbitrary CSS feature or
+    // variation overrides. Do not misidentify such a run as an exact face.
+    const stretch = computed.getPropertyValue("font-stretch");
+    const variation = computed.getPropertyValue("font-variation-settings");
+    const features = computed.getPropertyValue("font-feature-settings");
+    if ((stretch && stretch !== "normal" && !/^100(?:\.0+)?%$/.test(stretch)) ||
+        (variation && variation !== "normal")) {
+        styles["--op-font-override"] = "true";
+    }
+    if (features && features !== "normal") styles["--op-font-features-partial"] = "true";
     const scale = browserUniformScale(element);
     if (scale === null || Math.abs(scale - 1) < 1e-6) return styles;
     for (const key of ["font-size", "line-height", "letter-spacing"]) {

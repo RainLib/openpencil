@@ -1,7 +1,7 @@
 // Read local SVG references without cloning into the live page. A use
 // instance inherits its paint from the use host, not the sprite's ancestors.
 const svgRefXlink = "http://www.w3.org/1999/xlink";
-const svgSpriteSources = typeof browserSvgSprites === "undefined" ? null : browserSvgSprites;
+const svgSpriteSources = () => typeof browserSvgSprites === "undefined" ? null : browserSvgSprites;
 let svgReferenceRules;
 const svgInstanceDefaults = {
     color: "rgb(0, 0, 0)", fill: "rgb(0, 0, 0)", "fill-opacity": "1", "fill-rule": "nonzero",
@@ -14,7 +14,7 @@ const svgInstanceDefaults = {
 function localSvgReference(value, el) {
     if (!value) return null;
     try {
-        const sprite = svgSpriteSources?.owners.get(el.ownerDocument);
+        const sprite = svgSpriteSources()?.owners.get(el.ownerDocument);
         const address = new URL(value.trim(), sprite || el.baseURI);
         const page = new URL(sprite || el.ownerDocument.URL);
         const match = /^#([\w.:-]+)$/.exec(address.hash);
@@ -36,7 +36,7 @@ function svgReferenceTarget(el, id) {
 
 function svgUseTarget(el) {
     const href = el.getAttribute("href") ?? el.getAttributeNS(svgRefXlink, "href");
-    return svgReferenceTarget(el, localSvgReference(href, el)) || svgSpriteSources?.lookup(el);
+    return svgReferenceTarget(el, localSvgReference(href, el)) || svgSpriteSources()?.lookup(el);
 }
 
 function svgRefLength(raw, basis, defaultValue, unsupported) {

@@ -31,47 +31,66 @@ pub struct ValidatedFace {
     pub family: String,
     pub weight: u16,
     pub italic: bool,
+    pub variable_weight: Option<[u16; 2]>,
 }
 
 /// The exact native parser used when building the document's render manager.
 /// Do not claim synthesized weight/slant or a non-normal width was captured.
 pub fn validate_face(bytes: &[u8]) -> Option<ValidatedFace> {
-    let (family, weight, italic) = face_metadata(bytes)?;
+    let face = face_metadata(bytes)?;
     Some(ValidatedFace {
         id: format!("{:x}", Sha256::digest(bytes)),
-        family,
-        weight,
-        italic,
+        family: face.family,
+        weight: face.weight,
+        italic: face.italic,
+        variable_weight: face.variable_weight,
     })
 }
 
 pub fn document_families(fonts: &BrowserFonts) -> Vec<String> {
     fonts
         .iter()
-        .filter_map(|(_, bytes)| face_metadata(bytes).map(|(family, _, _)| family))
+        .filter_map(|(_, bytes)| face_metadata(bytes).map(|face| face.family))
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect()
 }
 
-fn face_metadata(bytes: &[u8]) -> Option<(String, u16, bool)> {
+struct FaceMetadata {
+    family: String,
+    weight: u16,
+    italic: bool,
+    variable_weight: Option<[u16; 2]>,
+}
+
+fn face_metadata(bytes: &[u8]) -> Option<FaceMetadata> {
     if bytes.len() > MAX_FACE_BYTES {
         return None;
     }
     format::font_extension(bytes)?;
-    let (family, weight, italic) = jian_skia::with_font_lock(|| {
+    let face = jian_skia::with_font_lock(|| {
         use skia_safe::font_style::{Slant, Width};
         let face = skia_safe::FontMgr::new().new_from_data(bytes, None)?;
         let style = face.font_style();
         if style.width() != Width::NORMAL || style.slant() == Slant::Oblique {
             return None;
         }
-        Some((
-            face.family_name(),
-            u16::try_from(*style.weight()).ok()?,
-            style.slant() == Slant::Italic,
-        ))
+        let variable_weight = face.variation_design_parameters().and_then(|axes| {
+            let wght = skia_safe::FourByteTag::from_chars('w', 'g', 'h', 't');
+            let axis = axes.iter().find(|axis| axis.tag == wght)?;
+            let lo = axis.min.ceil().max(1.0);
+            let hi = axis.max.floor().min(1000.0);
+            (axis.min.is_finite() && axis.max.is_finite() && lo <= hi)
+                .then_some([lo as u16, hi as u16])
+        });
+        Some(FaceMetadata {
+            family: face.family_name(),
+            weight: u16::try_from(*style.weight()).ok()?,
+            italic: style.slant() == Slant::Italic,
+            variable_weight,
+        })
     })?;
+    let family = &face.family;
     if family.len() > 512
         || family.trim().is_empty()
         || family.chars().any(char::is_control)
@@ -81,11 +100,11 @@ fn face_metadata(bytes: &[u8]) -> Option<(String, u16, bool)> {
             .is_some_and(|prefix| {
                 prefix.eq_ignore_ascii_case(browser_fonts::ALIAS_PREFIX.as_bytes())
             })
-        || !(1..=1000).contains(&weight)
+        || !(1..=1000).contains(&face.weight)
     {
         return None;
     }
-    Some((family, weight, italic))
+    Some(face)
 }
 
 pub(crate) fn is_op(path: &Path) -> bool {
@@ -137,10 +156,18 @@ pub(super) fn load(src: &str, state: &mut EditorState) {
             continue;
         }
         read_bytes += bytes.len();
-        if format!("{:x}", Sha256::digest(&bytes)) == id && face_metadata(&bytes).is_some() {
-            state.browser_fonts.insert_validated(id.to_owned(), bytes);
+        if format!("{:x}", Sha256::digest(&bytes)) != id {
+            continue;
+        }
+        if let Some(face) = face_metadata(&bytes) {
+            state
+                .browser_fonts
+                .insert_validated(id.to_owned(), bytes, face.variable_weight);
         }
     }
+    browser_fonts::visit_weighted_references(&state.doc, |id, weight| {
+        state.browser_fonts.track_variable_weight(id, weight);
+    });
 }
 
 #[cfg(test)]

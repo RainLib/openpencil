@@ -1,7 +1,7 @@
 // Warm the current document before a whole-page import. This runs in the
 // private WKWebView world and lets the page load its own visible resources.
 // It does not navigate, open a new guest, or issue any application fetches.
-async function warmWholeBrowserPage() {
+async function warmWholeBrowserPage(sample) {
     const html = document.documentElement;
     const body = document.body;
     const scroller = document.scrollingElement || html;
@@ -28,6 +28,8 @@ async function warmWholeBrowserPage() {
     const controller = new AbortController();
     let interrupted = false;
     let complete = false;
+    const mounts = sample && observeBrowserMounts(body, sample);
+    let mountsIncomplete = false;
     const whileHere = () => !interrupted && location.href === url;
     const go = (top) => window.scrollTo({left: origin.left, top, behavior: "instant"});
     const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
@@ -56,11 +58,13 @@ async function warmWholeBrowserPage() {
         for (let step = 0; step <= maxSteps + 2 && whileHere() && performance.now() < deadline; step++) {
             await wait(200);
             if (!whileHere()) break;
+            mounts?.collect();
             if (scrollY >= bottom() - 1) {
                 // Feed and lazy-image observers may run after the scroll
                 // event. Recheck against the new document height.
                 await wait(500);
                 if (!whileHere()) break;
+                mounts?.collect();
                 if (scrollY >= bottom() - 1) {
                     complete = true;
                     break;
@@ -72,6 +76,7 @@ async function warmWholeBrowserPage() {
             go(Math.min(bottom(), position + stride));
         }
     } finally {
+        mountsIncomplete = mounts?.stop() || false;
         try {
             if (whileHere()) {
                 go(origin.top);
@@ -102,7 +107,7 @@ async function warmWholeBrowserPage() {
     } else {
         delete globalThis.__openPencilLastBoundedSweep;
     }
-    return {heightLimit: grewPastBound ? baseline : null, incomplete: grewPastBound || !complete};
+    return {heightLimit: grewPastBound ? baseline : null, incomplete: grewPastBound || !complete || mountsIncomplete};
 }
 
 function boundSweptImport(snapshotJSON, sweep) {

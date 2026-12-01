@@ -26,6 +26,7 @@ private func script(picked: Bool, allowRefetch: Bool, sweep: Bool = true) throws
     let adapter = try source("\(host)/capture_source.rs")
     let fontRust = try source("\(host)/macos/font_capture.rs")
     let fontJS = try source("\(host)/macos/capture_page_sweep.js")
+        + source("\(host)/macos/sweep_mount_observer.js")
         + source("\(host)/macos/font_capture.js") + source("\(host)/macos/svg_source_read.js")
         + source("\(host)/macos/svg_sprite_capture.js") + source("\(host)/macos/svg_asset_capture.js")
     let extractor = try source("crates/op-html/assets/snapshot-extractor.js")
@@ -47,9 +48,19 @@ private func script(picked: Bool, allowRefetch: Bool, sweep: Bool = true) throws
     let backdrop = try source("\(host)/capture_backdrop.js")
     let compact = try source("\(host)/capture_compact.js")
     let renderedGeometry = try source("\(host)/capture_rendered_geometry.js")
+    let mounts = try source("\(host)/capture_mounts.js")
     let marker = "  var target = requestedRoot || document.body;"
     try check(body.contains(marker), "Production SVG capture marker changed")
-    let joined = body.replacingOccurrences(of: marker, with: "\n\(renderedGeometry)\n\(svg)\n\(backdrop)\n\(compact)\n\(marker)")
+    let joined = body.replacingOccurrences(of: marker, with: """
+    \(renderedGeometry)
+    \(svg)
+    \(backdrop)
+    \(compact)
+    \(mounts)
+    if (!await prepareBrowserSnapshot(requestedRoot, recordBrowserMount)) return null;
+    prepareBrowserBackdrops(requestedRoot || document.body);
+    \(marker)
+    """)
     let capture = unescape(snapshot).replacingOccurrences(of: "{target}", with: rootStatement)
         .replacingOccurrences(of: "{body}", with: joined)
     // Substitute placeholders before adding raw JS, which also contains braces.
@@ -413,6 +424,15 @@ private final class Harness: NSObject, WKNavigationDelegate {
         if let value = ProcessInfo.processInfo.environment["OP_BROWSER_WITNESS_SCROLL"], let top = Int(value), top >= 0 {
             _ = try await call("window.scrollTo({top:\(top),behavior:'instant'});await new Promise(r=>setTimeout(r,160));return true;")
         }
+        let transient = CommandLine.arguments.contains("--transient")
+        let mountState = """
+            return JSON.stringify({ x: scrollX, y: scrollY,
+              htmlStyle: document.documentElement.getAttribute('style'),
+              bodyStyle: document.body.getAttribute('style'),
+              slots: [...document.querySelectorAll('#mount,#unstable')].map(e=>e.childElementCount),
+              stats: JSON.parse(document.body.dataset.witness || '{}'), hidden: document.hidden });
+            """
+        let beforeMount = transient ? try await call(mountState) as? String : nil
         try await metrics(output, name: "initial")
         try await capture(picked:false, to:output.appendingPathComponent("initial.wire"))
         if CommandLine.arguments.contains("--tree") {
@@ -421,6 +441,10 @@ private final class Harness: NSObject, WKNavigationDelegate {
                 return true;
                 """)
             try await capture(picked:true, to:output.appendingPathComponent("picked.wire"))
+        }
+        if transient, let beforeMount, let afterMount = try await call(mountState) as? String {
+            let receipt = "[\(beforeMount),\(afterMount)]"
+            try receipt.write(to: output.appendingPathComponent("mount-state.json"), atomically: true, encoding: .utf8)
         }
         let config = WKSnapshotConfiguration()
         config.snapshotWidth = NSNumber(value: Double(view.bounds.width))

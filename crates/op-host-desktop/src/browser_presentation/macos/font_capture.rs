@@ -56,25 +56,27 @@ pub(super) fn script(
     format!(
         r#"{}
             let sweep = {{}};
-            if ({whole_document}) {{
-                try {{ sweep = await warmWholeBrowserPage(); }}
-                catch (_) {{ sweep = {{incomplete:true}}; }}
-                if (sweep.abandoned) return null;
-            }}
-            void document.body?.offsetWidth;
-            if (document.fonts?.status === "loading") {{
-                let timer;
-                await Promise.race([document.fonts.ready, new Promise(resolve => {{
-                    timer = setTimeout(resolve, 500);
-                }})]);
-                clearTimeout(timer);
-            }}
             let browserSvgSprites = null;
-            try {{
-                const scope = {whole_document} ? document.body : globalThis.__openPencilPick?.element;
-                browserSvgSprites = await collectBrowserSvgSprites(scope, {allow_refetch});
-            }} catch (_) {{ /* Unresolved instances keep their browser crop. */ }}
-            let snapshot = {snapshot_script};
+            async function prepareBrowserSnapshot(root, sample) {{
+                if ({whole_document}) {{
+                    try {{ sweep = await warmWholeBrowserPage(sample); }}
+                    catch (_) {{ sweep = {{incomplete:true}}; }}
+                    if (sweep.abandoned) return false;
+                }}
+                void document.body?.offsetWidth;
+                if (document.fonts?.status === "loading") {{
+                    let timer;
+                    await Promise.race([document.fonts.ready, new Promise(resolve => {{
+                        timer = setTimeout(resolve, 500);
+                    }})]);
+                    clearTimeout(timer);
+                }}
+                try {{
+                    browserSvgSprites = await collectBrowserSvgSprites(root || document.body, {allow_refetch});
+                }} catch (_) {{ /* Unresolved instances keep their browser crop. */ }}
+                return true;
+            }}
+            let snapshot = await {snapshot_script};
             if (typeof snapshot !== "string") return null;
             if (snapshot.length > {max_snapshot_bytes}) return "too large";
             snapshot = boundSweptImport(snapshot, sweep);
@@ -85,6 +87,7 @@ pub(super) fn script(
             catch (_) {{ return '{{"incomplete":true}}\n' + snapshot; }}"#,
         concat!(
             include_str!("capture_page_sweep.js"),
+            include_str!("sweep_mount_observer.js"),
             include_str!("font_capture.js"),
             include_str!("svg_source_read.js"),
             include_str!("svg_sprite_capture.js"),
@@ -101,6 +104,8 @@ struct Binding {
     family: String,
     weight: u16,
     italic: bool,
+    #[serde(default)]
+    variable: bool,
 }
 
 #[derive(Default, Deserialize)]
@@ -126,13 +131,24 @@ impl Asset {
             }
         }
         let face = self.face.as_ref()?;
-        if face.weight != binding.weight || face.italic != binding.italic {
+        if face.italic != binding.italic {
+            return None;
+        }
+        if binding.variable {
+            let [lo, hi] = face.variable_weight?;
+            if !(lo..=hi).contains(&binding.weight) {
+                return None;
+            }
+        } else if face.weight != binding.weight {
             return None;
         }
         if let Some(bytes) = self.bytes.take() {
-            self.staged = assets.insert_validated(face.id.clone(), bytes);
+            self.staged = assets.insert_validated(face.id.clone(), bytes, face.variable_weight);
         }
-        self.staged.then_some(face)
+        (self.staged
+            && (face.variable_weight.is_none()
+                || assets.track_variable_weight(&face.id, binding.weight)))
+        .then_some(face)
     }
 }
 

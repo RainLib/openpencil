@@ -8,23 +8,25 @@ const backdropDocumentBox = element => {
 };
 const backdropSizeAllowed = box => box.width >= 80 && box.height >= 80 &&
     box.width <= 16000 && box.height <= 16000 && Math.ceil(box.width) * Math.ceil(box.height) <= 16_000_000;
-let checkedCanvases = 0;
-for (const canvas of ((requestedRoot || document.body)?.querySelectorAll("canvas") || [])) {
-    if (++checkedCanvases > 128 || backdropCandidates.size >= 8) break;
-    const box = canvas.getBoundingClientRect();
-    if (!backdropSizeAllowed(box) || getComputedStyle(canvas).pointerEvents !== "none") continue;
-    let best = null, current = canvas.parentElement;
-    for (let depth = 0; current && depth < 4; depth++, current = current.parentElement) {
-        if (requestedRoot && !requestedRoot.contains(current)) break;
-        const style = getComputedStyle(current);
-        if (style.position !== "absolute" || style.pointerEvents !== "none" ||
-            style.opacity !== "1" || style.transform !== "none" ||
-            !sameArea(box, current.getBoundingClientRect()) ||
-            current.textContent.trim() || current.querySelector("a,button,input,video,iframe,[contenteditable]") ||
-            current.querySelectorAll("canvas").length !== 1) break;
-        best = current;
+function prepareBrowserBackdrops(scope) {
+    let checkedCanvases = 0;
+    for (const canvas of (scope?.querySelectorAll("canvas") || [])) {
+        if (++checkedCanvases > 128 || backdropCandidates.size >= 8) break;
+        const box = canvas.getBoundingClientRect();
+        if (!backdropSizeAllowed(box) || getComputedStyle(canvas).pointerEvents !== "none") continue;
+        let best = null, current = canvas.parentElement;
+        for (let depth = 0; current && depth < 4; depth++, current = current.parentElement) {
+            if (requestedRoot && !requestedRoot.contains(current)) break;
+            const style = getComputedStyle(current);
+            if (style.position !== "absolute" || style.pointerEvents !== "none" ||
+                style.opacity !== "1" || style.transform !== "none" ||
+                !sameArea(box, current.getBoundingClientRect()) ||
+                current.textContent.trim() || current.querySelector("a,button,input,video,iframe,[contenteditable]") ||
+                current.querySelectorAll("canvas").length !== 1) break;
+            best = current;
+        }
+        if (best?.parentElement) backdropCandidates.set(best, backdropCandidates.size + 1);
     }
-    if (best?.parentElement) backdropCandidates.set(best, backdropCandidates.size + 1);
 }
 
 const originalBuildElement = buildElement;
