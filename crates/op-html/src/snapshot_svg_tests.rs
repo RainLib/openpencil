@@ -107,3 +107,23 @@ fn browser_crop_is_labeled_and_invalid_or_uncaptured_svg_is_not_a_placeholder() 
         ["snapshot.svg_unavailable", "snapshot.svg_rasterized"]
     );
 }
+
+#[test]
+fn live_svg_with_minified_arc_flags_survives_as_a_colored_path() {
+    let asset = r##"<svg width="16" height="16" viewBox="0 0 24 24">
+        <path fill="#d97757" d="M5 10a4 4 0 0110 0 4 4 0 01-10 0z"/>
+    </svg>"##;
+    let result = capture(json!([{
+        "kind":"image", "tag":"svg", "svgCapture":"vector", "svgMarkup":asset,
+        "rect":{"x":120,"y":220,"w":16,"h":16}
+    }]));
+    assert!(result.warnings.is_empty(), "{:?}", result.warnings);
+    let frame = &result.nodes[0].children().unwrap()[0];
+    assert!(matches!(frame, PenNode::Frame(_)));
+    let PenNode::Path(path) = &frame.children().unwrap()[0] else {
+        panic!("compact arc must be editable");
+    };
+    assert!(
+        matches!(path.fill.as_deref(), Some([PenFill::Solid(paint)]) if paint.color == "#d97757")
+    );
+}

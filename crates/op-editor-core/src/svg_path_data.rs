@@ -507,12 +507,13 @@ fn tokenize_path_impl(d: &str, strict: bool) -> Option<Vec<PathToken>> {
                 return None;
             }
             out.push(PathToken::Cmd(c));
-            arc_arg = (strict && matches!(c, b'A' | b'a')).then_some(0);
+            arc_arg = matches!(c, b'A' | b'a').then_some(0);
             i += 1;
         } else if starts_number(c) {
             // Arc flags are single digits, not numbers. SVG permits both
             // flags and the following x coordinate to be adjacent.
-            let numeric = if matches!(arc_arg, Some(3 | 4)) {
+            let is_arc_flag = matches!(arc_arg, Some(3 | 4));
+            let numeric = if is_arc_flag {
                 i += 1;
                 matches!(c, b'0' | b'1').then(|| f64::from(c - b'0'))
             } else {
@@ -522,7 +523,7 @@ fn tokenize_path_impl(d: &str, strict: bool) -> Option<Vec<PathToken>> {
                 out.push(PathToken::Num(n));
                 arc_arg = arc_arg.map(|n| (n + 1) % 7);
                 comma = false;
-            } else if strict {
+            } else if strict || is_arc_flag {
                 return None;
             }
         } else {
@@ -583,6 +584,20 @@ mod tests {
         assert_eq!(d.matches('M').count(), 2);
         assert_eq!(bounds.x, 5.0);
         assert_eq!(bounds.y, 5.0);
+    }
+
+    #[test]
+    fn compact_arc_flags_and_repeated_relative_arcs_match_expanded_paths() {
+        let expected = localize_svg_path("M5 10 a4 4 0 0 1 10 0 a4 4 0 0 1 -10 0 z").unwrap();
+        assert_eq!(
+            localize_svg_path("M5 10a4 4 0 0110 0 4 4 0 01-10 0z"),
+            Some(expected)
+        );
+        assert_eq!(
+            localize_svg_path("M5 10 A4 4 0 01.5 5"),
+            localize_svg_path("M5 10 A4 4 0 0 1 .5 5")
+        );
+        assert!(localize_svg_path("M5 10 A4 4 0 0210 0").is_none());
     }
 
     #[test]
