@@ -234,15 +234,11 @@ fn paint_top_bar(
             surface.ui.topbar_traffic_hover,
         );
     }
-    // Official mark, 34×34 (the PNG carries internal padding, so its
-    // layout box overshoots the visible glyph). 80 px in from the left:
+    // Product mark, 34×34 including clear space. 80 px in from the left:
     // the macOS traffic lights own the first ~70 px of a borderless
     // window, so the prototype's 30 px would put the mark under them.
     let mark = Rect::xywh(80.0, (HOME_TOPBAR_H - 34.0) / 2.0, 34.0, 34.0);
-    if !crate::widgets::login_modal::paint_brand_logo_png(cx.backend, mark) {
-        cx.backend
-            .fill_round_rect(mark, 7.0, fade(palette.blue, 0.25));
-    }
+    crate::widgets::product_mark::paint(cx.backend, mark);
     // OpenPencil, 20 px w700, −0.7 tracking.
     let name_x = mark.origin.x + mark.size.x + 10.0;
     let baseline = jian_widgets::centered_text_baseline_y(mark, 20.0);

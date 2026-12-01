@@ -199,10 +199,8 @@ fn paint_brand_badge(backend: &mut dyn RenderBackend, theme: &Theme, panel: Rect
         BRAND_BADGE_SIZE,
         BRAND_BADGE_SIZE,
     );
-    // The official application artwork already carries the white rounded
-    // tile and cyan Z/pencil mark. Keep its natural transparent padding;
-    // wrapping it in another coloured badge changes the brand silhouette.
-    let tile_inset = 5.0;
+    // The app export has its own tile; shadow the tile, not the clear space.
+    let tile_inset = 4.0;
     let shadow = Rect::xywh(
         badge.origin.x + tile_inset,
         badge.origin.y + tile_inset + 2.0,
@@ -217,17 +215,23 @@ fn paint_brand_badge(backend: &mut dyn RenderBackend, theme: &Theme, panel: Rect
     );
 
     if !paint_brand_logo_png(backend, badge) {
-        // One-frame decode fallback: preserve the official white tile without
-        // flashing the old generic pencil glyph.
-        backend.fill_round_rect(shadow, 11.0, Color::WHITE);
+        let tile = Rect::xywh(
+            shadow.origin.x,
+            shadow.origin.y - 2.0,
+            shadow.size.x,
+            shadow.size.y,
+        );
+        backend.fill_round_rect(tile, 11.0, Color::rgb_u8(30, 40, 67));
+        super::product_mark::paint(
+            backend,
+            Rect::xywh(badge.origin.x + 6.0, badge.origin.y + 5.0, 40.0, 40.0),
+        );
     }
 }
 
-/// Draw the official OpenPencil mark (`brand-logo-128.png`) into `rect`.
-/// Returns `false` for the one frame the raster is still decoding, so the
-/// caller can paint its own placeholder; the Home wordmark and the sign-in
-/// badge share this so the product never shows two different logos.
-pub fn paint_brand_logo_png(backend: &mut dyn RenderBackend, rect: Rect) -> bool {
+/// Paint the app tile with the same vector mark used by the editor chrome.
+/// Return false while the raster is loading so the badge can use vector art.
+fn paint_brand_logo_png(backend: &mut dyn RenderBackend, rect: Rect) -> bool {
     #[cfg(not(target_arch = "wasm32"))]
     let bytes = BRAND_LOGO_PNG;
     #[cfg(target_arch = "wasm32")]

@@ -81,20 +81,10 @@ impl TopBar {
     }
 
     fn paint_identity(&self, cx: &mut PaintCx<'_>, rect: Rect) {
-        let ink = self.button_ink(cx, rect, B::ToggleFileMenu);
         let mark = Rect::xywh(rect.origin.x + 2.0, rect.origin.y + 5.0, 18.0, 18.0);
         cx.backend.save();
         cx.backend.clip_rect(rect);
-        if !super::login_modal::paint_brand_logo_png(cx.backend, mark) {
-            draw_icon(
-                cx.backend,
-                Icon::Pencil,
-                icon_origin(mark, ICON_SIZE),
-                ICON_SIZE,
-                ink,
-                1.4,
-            );
-        }
+        super::product_mark::paint(cx.backend, mark);
         let x = mark.origin.x + mark.size.x + 3.0;
         let width = (rect.origin.x + rect.size.x - x - 2.0).max(0.0);
         let natural = text_metrics::measure_chrome(cx.backend, crate::PRODUCT_NAME, 11.5);

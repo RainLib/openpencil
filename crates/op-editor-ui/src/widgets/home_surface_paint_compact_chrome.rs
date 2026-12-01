@@ -111,10 +111,7 @@ pub(super) fn paint_top_bar(
     // Brand mark, 26 px, 16 in from the left (no desktop traffic
     // lights own a phone's first column).
     let mark = Rect::xywh(16.0, (HOME_TOPBAR_H - 26.0) / 2.0, 26.0, 26.0);
-    if !crate::widgets::login_modal::paint_brand_logo_png(cx.backend, mark) {
-        cx.backend
-            .fill_round_rect(mark, 6.0, fade(palette.blue, 0.25));
-    }
+    crate::widgets::product_mark::paint(cx.backend, mark);
     // Keep the compact wordmark out of the translated mode switch. The
     // brand icon remains visible even when a narrow header cannot fit both.
     let brand_x = mark.origin.x + mark.size.x + 8.0;

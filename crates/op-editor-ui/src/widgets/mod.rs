@@ -481,6 +481,7 @@ pub mod motion_timeline_layout;
 pub mod motion_timeline_paint;
 pub(crate) mod motion_timeline_rows;
 pub mod presentation_shell;
+mod product_mark;
 pub mod property_panel_color_variables;
 #[cfg(test)]
 mod property_panel_color_variables_tests;

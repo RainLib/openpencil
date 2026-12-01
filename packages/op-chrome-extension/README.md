@@ -589,13 +589,10 @@ docs/privacy-policy.md           The listing's privacy policy, EN + 中文
 docs/hub-inbox-api-proposal.md   The account-delivery API, as proposed to op-hub (now shipped)
 ```
 
-The icons are the **flat** cyan mark from
-`crates/op-host-desktop/assets/icon.png` (a 1024px master that is exactly two
-colours: the mark over a white plate), with the plate un-composited away, the
-mark cropped to its own bounds plus 10% padding, and the result box-filtered
-down to 16 / 48 / 128. Dropping the plate is what makes the mark legible at
-16px and keeps it readable on both a light and a dark toolbar; the gradient
-app-icon it replaced is not used anywhere in the extension.
+The 16 / 48 / 128 px toolbar icons render the same OpenPencil mark as the
+desktop application, without the launcher tile. Regenerate them from
+[`branding/openpencil-mark.svg`](../../branding/openpencil-mark.svg) with
+`uv run --script scripts/generate-brand-assets.py` from the repository root.
 
 ### Version
 
