@@ -29,6 +29,7 @@ private func script(picked: Bool, allowRefetch: Bool, sweep: Bool = true) throws
         + source("\(host)/macos/sweep_mount_observer.js")
         + source("\(host)/macos/font_capture.js") + source("\(host)/macos/svg_source_read.js")
         + source("\(host)/macos/svg_sprite_capture.js") + source("\(host)/macos/svg_asset_capture.js")
+        + source("\(host)/macos/capture_media_resolve.js")
     let extractor = try source("crates/op-html/assets/snapshot-extractor.js")
     guard let snapshot = adapter.components(separatedBy: "r#\"").dropFirst().first?
         .components(separatedBy: "\"#").first,
@@ -49,15 +50,19 @@ private func script(picked: Bool, allowRefetch: Bool, sweep: Bool = true) throws
     let compact = try source("\(host)/capture_compact.js")
     let renderedGeometry = try source("\(host)/capture_rendered_geometry.js")
     let mounts = try source("\(host)/capture_mounts.js")
+    let reveals = try source("\(host)/capture_reveals.js")
+    let media = try source("\(host)/capture_media.js")
     let marker = "  var target = requestedRoot || document.body;"
     try check(body.contains(marker), "Production SVG capture marker changed")
     let joined = body.replacingOccurrences(of: marker, with: """
     \(renderedGeometry)
+    \(reveals)
     \(svg)
+    \(media)
     \(backdrop)
     \(compact)
     \(mounts)
-    if (!await prepareBrowserSnapshot(requestedRoot, recordBrowserMount)) return null;
+    if (!await prepareBrowserSnapshot(requestedRoot, recordBrowserMount, observeBrowserReveals)) return null;
     prepareBrowserBackdrops(requestedRoot || document.body);
     \(marker)
     """)

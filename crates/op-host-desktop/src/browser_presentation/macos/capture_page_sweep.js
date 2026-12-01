@@ -1,7 +1,7 @@
 // Warm the current document before a whole-page import. This runs in the
 // private WKWebView world and lets the page load its own visible resources.
 // It does not navigate, open a new guest, or issue any application fetches.
-async function warmWholeBrowserPage(sample) {
+async function warmWholeBrowserPage(sample, observeReveals) {
     const html = document.documentElement;
     const body = document.body;
     const scroller = document.scrollingElement || html;
@@ -29,6 +29,8 @@ async function warmWholeBrowserPage(sample) {
     let interrupted = false;
     let complete = false;
     const mounts = sample && observeBrowserMounts(body, sample);
+    const recordReveals = observeReveals?.(body);
+    const lazyImages = warmPageImages(body, baseline);
     let mountsIncomplete = false;
     const whileHere = () => !interrupted && location.href === url;
     const go = (top) => window.scrollTo({left: origin.left, top, behavior: "instant"});
@@ -59,12 +61,14 @@ async function warmWholeBrowserPage(sample) {
             await wait(200);
             if (!whileHere()) break;
             mounts?.collect();
+            recordReveals?.();
             if (scrollY >= bottom() - 1) {
                 // Feed and lazy-image observers may run after the scroll
                 // event. Recheck against the new document height.
                 await wait(500);
                 if (!whileHere()) break;
                 mounts?.collect();
+                recordReveals?.();
                 if (scrollY >= bottom() - 1) {
                     complete = true;
                     break;
@@ -83,6 +87,9 @@ async function warmWholeBrowserPage(sample) {
                 await delay(150);
             }
         } finally {
+            for (const [image, original] of lazyImages) {
+                if (image.getAttribute("loading") === "eager") image.setAttribute("loading", original);
+            }
             for (const {style, key, temporary, value, priority} of overrides.reverse()) {
                 // Do not replace a concurrent change made by the page itself.
                 if (style.getPropertyValue(key) !== temporary ||
@@ -108,6 +115,24 @@ async function warmWholeBrowserPage(sample) {
         delete globalThis.__openPencilLastBoundedSweep;
     }
     return {heightLimit: grewPastBound ? baseline : null, incomplete: grewPastBound || !complete || mountsIncomplete};
+}
+
+function warmPageImages(body, initialHeight) {
+    const pending = [];
+    let scanned = 0;
+    for (const image of body.querySelectorAll('img[loading="lazy" i]')) {
+        if (++scanned > 384 || pending.length >= 64) break;
+        if (image.complete || image.closest('[hidden], [inert], dialog, [role="dialog"], [popover]')) continue;
+        const rect = image.getBoundingClientRect();
+        if (rect.width < 1 || rect.height < 1 || rect.top + scrollY >= initialHeight ||
+            getComputedStyle(image).visibility !== "visible") continue;
+        // Let the original HTML image load itself, with its authored srcset
+        // and policy. Background browsers may otherwise defer network for
+        // a lazy image until after the bounded sweep has reached its limit.
+        pending.push([image, image.getAttribute("loading")]);
+        image.setAttribute("loading", "eager");
+    }
+    return pending;
 }
 
 function boundSweptImport(snapshotJSON, sweep) {

@@ -7,6 +7,8 @@ const BACKDROP_CAPTURE: &str = include_str!("capture_backdrop.js");
 const COMPACT_CAPTURE: &str = include_str!("capture_compact.js");
 const RENDERED_GEOMETRY: &str = include_str!("capture_rendered_geometry.js");
 const MOUNT_CAPTURE: &str = include_str!("capture_mounts.js");
+const REVEAL_CAPTURE: &str = include_str!("capture_reveals.js");
+const MEDIA_CAPTURE: &str = include_str!("capture_media.js");
 const CAPTURE_ROOT: &str = "  var target = requestedRoot || document.body;";
 
 pub(super) fn editable_script(extractor: &str, selection: bool) -> Option<String> {
@@ -16,8 +18,8 @@ pub(super) fn editable_script(extractor: &str, selection: bool) -> Option<String
         .0;
     let (before_root, after_root) = body.split_once(CAPTURE_ROOT)?;
     let body = format!(
-        "{before_root}\n{RENDERED_GEOMETRY}\n{SVG_REFERENCES}\n{SVG_CAPTURE}\n{BACKDROP_CAPTURE}\n{COMPACT_CAPTURE}\n{MOUNT_CAPTURE}\n\
-         if (!await prepareBrowserSnapshot(requestedRoot, recordBrowserMount)) return null;\n\
+        "{before_root}\n{RENDERED_GEOMETRY}\n{REVEAL_CAPTURE}\n{SVG_REFERENCES}\n{SVG_CAPTURE}\n{MEDIA_CAPTURE}\n{BACKDROP_CAPTURE}\n{COMPACT_CAPTURE}\n{MOUNT_CAPTURE}\n\
+         if (!await prepareBrowserSnapshot(requestedRoot, recordBrowserMount, observeBrowserReveals)) return null;\n\
          prepareBrowserBackdrops(requestedRoot || document.body);\n{CAPTURE_ROOT}{after_root}"
     );
     let target = if selection {

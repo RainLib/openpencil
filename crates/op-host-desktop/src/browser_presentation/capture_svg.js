@@ -16,7 +16,7 @@ const svgGradientKeys = ["gradientUnits", "gradientTransform", "x1", "y1", "x2",
 let svgMarkupBytes = 0;
 const linkedSvgCandidates = (globalThis.__openPencilLinkedSvg = new Map());
 
-function captureInlineSvg(root, computed, box) {
+function captureInlineSvg(root, computed, box, raster = false) {
     const unsupported = () => { throw new Error("SVG paint requires a browser crop"); };
     // WebKit can return the legacy SVGMatrix without DOMMatrix.is2D.
     const screenMatrix = el => {
@@ -25,10 +25,18 @@ function captureInlineSvg(root, computed, box) {
         return new DOMMatrix([screen.a, screen.b, screen.c, screen.d, screen.e, screen.f]);
     };
     const viewport = screenMatrix(root);
+    const animations = root.getAnimations?.({subtree: true}) || [];
+    // Static image import can freeze compatible stroke animations at the
+    // current computed paint. Geometry, custom properties and external
+    // effects still belong to the guest compositor.
+    const strokeAnimationKeys = new Set(["offset", "computedOffset", "easing", "composite",
+        "strokeDasharray", "strokeDashoffset", "opacity", "strokeOpacity"]);
     if (!viewport || viewport.a <= 0 || viewport.d <= 0 ||
         Math.abs(viewport.b) > 1e-6 || Math.abs(viewport.c) > 1e-6 ||
         computed.transform !== "none" || box.width > 16000 || box.height > 16000 ||
-        root.getAnimations?.({subtree: true}).some(animation => animation.playState !== "idle")) {
+        animations.length > 128 || animations.some(animation => animation.playState !== "idle" &&
+            (!raster || !animation.effect || animation.effect.target === root || animation.effect.pseudoElement ||
+             !animation.effect.getKeyframes().every(frame => Object.keys(frame).every(key => strokeAnimationKeys.has(key)))))) {
         unsupported();
     }
     for (const side of ["top", "right", "bottom", "left"]) {
@@ -194,7 +202,7 @@ function captureInlineSvg(root, computed, box) {
         if (!keys || el.children.length) unsupported();
         if (read("visibility") !== "visible") return;
         const fill = clipPaint ? "#fff" : paint(read("fill"), el, true);
-        const stroke = clipPaint ? "none" : paint(read("stroke"), el, false);
+        const stroke = clipPaint ? "none" : paint(read("stroke"), el, raster);
         if (fill === "none" && stroke === "none") return;
         if (stroke !== "none") {
             const screen = viewport.multiply(matrix);
@@ -202,9 +210,9 @@ function captureInlineSvg(root, computed, box) {
             // vector-effect need a browser paint capture.
             const sx = Math.hypot(screen.a, screen.b);
             const sy = Math.hypot(screen.c, screen.d);
-            if (Math.abs(sx - sy) > 1e-6 ||
-                Math.abs(screen.a * screen.c + screen.b * screen.d) > 1e-6 ||
-                !["", "none"].includes(read("vector-effect")) ||
+            if ((!raster && (Math.abs(sx - sy) > 1e-6 ||
+                Math.abs(screen.a * screen.c + screen.b * screen.d) > 1e-6)) ||
+                !["", "none", ...(raster ? ["non-scaling-stroke"] : [])].includes(read("vector-effect")) ||
                 !["", "normal"].includes(read("paint-order")) ||
                 !["miter", "round", "bevel"].includes(read("stroke-linejoin"))) unsupported();
         }
@@ -213,6 +221,12 @@ function captureInlineSvg(root, computed, box) {
         copy.setAttribute("fill", fill);
         if (stroke !== "none") {
             copy.setAttribute("stroke", stroke);
+            if (raster && read("vector-effect") === "non-scaling-stroke") copy.setAttribute("vector-effect", "non-scaling-stroke");
+            if (el.hasAttribute("pathLength")) {
+                const length = el.getAttribute("pathLength");
+                if (!raster || !/^(?:\d+\.?\d*|\.\d+)$/.test(length) || !(Number(length) > 0)) unsupported();
+                copy.setAttribute("pathLength", length);
+            }
             for (const key of svgStrokeKeys) {
                 copy.setAttribute(key, reference ? instanceStroke(key, read(key), size) : read(key));
             }
@@ -269,6 +283,9 @@ function captureInlineSvg(root, computed, box) {
     };
     const effectScope = (el, parent, effect, matrix, depth) => {
         if (!effect) return parent;
+        // The editable path uses internal stencil tags. Those are not
+        // browser SVG; leave masked artwork to the existing guest crop.
+        if (raster) unsupported();
         const {target, mode} = effect;
         const bbox = el.getBBox();
         const {x, y, width: w, height: h} = bbox;
@@ -423,6 +440,13 @@ buildImage = function (element, computed, box) {
         node.svgCapture = "vector";
     } catch (_) {
         node.svgCapture = "raster";
+        // Prefer a transparent image of the SVG itself. Native PDF
+        // flattening can include the page behind the SVG and mispaint
+        // animated gradient strokes; keep the PDF as last resort.
+        try {
+            const markup = captureInlineSvg(element, computed, box, true);
+            rememberBrowserMedia(node, {kind: "svg", markup});
+        } catch (_) { /* Arbitrary SVG effects require the guest crop. */ }
     }
     return node;
 };

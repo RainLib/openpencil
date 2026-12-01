@@ -282,6 +282,38 @@ fn inline_svg_image_fills_its_box_and_keeps_percentage_radius() {
     ));
 }
 
+#[test]
+fn isolated_svg_raster_keeps_css_opacity_but_composited_page_crop_does_not_repeat_it() {
+    let image = |kind, y| {
+        serde_json::json!({
+            "kind":"image", "tag":"svg", "svgCapture":kind,
+            "src":"data:image/png;base64,iVBORw0KGgo=",
+            "rect":{"x":0,"y":y,"w":24,"h":10}, "styles":{"opacity":"0.45"}
+        })
+    };
+    let json = serde_json::json!({"version":1,"root":{
+        "kind":"element","tag":"div","rect":{"x":0,"y":0,"w":60,"h":40},
+        "children":[image("isolated-raster",0),image("rasterized",20)]
+    }});
+    let result = import_snapshot(&json.to_string(), &HtmlImportOptions::default());
+    let PenNode::Frame(root) = &result.nodes[0] else {
+        panic!()
+    };
+    let opacity_at = |y| {
+        root.children.as_ref().unwrap().iter().find_map(|node| {
+            let PenNode::Image(image) = node else {
+                return None;
+            };
+            (image.base.y == Some(y)).then(|| match &image.base.opacity {
+                Some(NumberOrExpression::Number(value)) => *value,
+                _ => 1.0,
+            })
+        })
+    };
+    assert_eq!(opacity_at(0.0), Some(0.45));
+    assert_eq!(opacity_at(20.0), Some(1.0));
+}
+
 /// The extractor omits computed values that equal the CSS initial value, so
 /// the importer must read a missing property as that default rather than as
 /// "unknown".

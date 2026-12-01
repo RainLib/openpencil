@@ -3,10 +3,14 @@
 const CAPTURE_SVG_MAX_BYTES = 96 * 1024;
 const CAPTURE_SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 
-function captureSvgReader(allowRefetch) {
+function captureRefetchAllowed(allowRefetch) {
     const meta = document.querySelectorAll('meta[http-equiv="content-security-policy" i]');
-    const canRead = allowRefetch && meta.length <= 64 && ![...meta].some(node =>
+    return allowRefetch && meta.length <= 64 && ![...meta].some(node =>
         /(?:^|[;,])\s*(?:connect-src|default-src)(?:\s|[;,]|$)/i.test(node.content));
+}
+
+function captureSvgReader(allowRefetch) {
+    const canRead = captureRefetchAllowed(allowRefetch);
     const abort = new AbortController();
     const timer = setTimeout(() => abort.abort(), 950);
     return {canRead, read, close};

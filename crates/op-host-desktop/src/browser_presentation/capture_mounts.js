@@ -54,10 +54,8 @@ buildElement = function (element) {
         if (part.svgCapture === "raster") {
             // A live crop cannot paint a box that no longer exists. Do not
             // mistake the pixels behind the unmounted SVG for that SVG.
-            delete part.svgCapture;
-            part.src = GRAY_PLACEHOLDER;
-            part.tainted = true;
-            incomplete = true;
+            part.svgCapture = "unavailable";
+            if (!part.mediaCapture) incomplete = true;
         }
         // Fixed UI belongs to the browser viewport, not the saved section.
         if (part.children) {

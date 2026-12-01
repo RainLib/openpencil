@@ -41,6 +41,22 @@ impl SnapshotCtx<'_> {
                     self.warn_once(ImportWarning::SnapshotSvgUnavailable);
                     return None;
                 }
+                Some("isolated-raster") => {
+                    if object
+                        .get("src")
+                        .and_then(Value::as_str)
+                        .is_some_and(|src| src.starts_with("data:image/png;base64,"))
+                    {
+                        self.warn_once(ImportWarning::SnapshotSvgRasterized);
+                        // The isolated PNG has only the SVG's own content.
+                        // Its outer CSS opacity, blend and filter still apply.
+                        let mut image = self.map_image(object, rect, parent_rect)?;
+                        image.base_mut().name = Some("SVG (raster capture)".into());
+                        return Some(image);
+                    }
+                    self.warn_once(ImportWarning::SnapshotSvgUnavailable);
+                    return None;
+                }
                 Some("raster" | "unavailable") => {
                     self.warn_once(ImportWarning::SnapshotSvgUnavailable);
                     return None;

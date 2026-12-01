@@ -57,9 +57,9 @@ pub(super) fn script(
         r#"{}
             let sweep = {{}};
             let browserSvgSprites = null;
-            async function prepareBrowserSnapshot(root, sample) {{
+            async function prepareBrowserSnapshot(root, sample, observeReveals) {{
                 if ({whole_document}) {{
-                    try {{ sweep = await warmWholeBrowserPage(sample); }}
+                    try {{ sweep = await warmWholeBrowserPage(sample, observeReveals); }}
                     catch (_) {{ sweep = {{incomplete:true}}; }}
                     if (sweep.abandoned) return false;
                 }}
@@ -83,6 +83,7 @@ pub(super) fn script(
             try {{ snapshot = await promoteLinkedSvg(snapshot, {allow_refetch}, {max_snapshot_bytes}); }}
             catch (_) {{ /* Keep the ordinary image data when promotion fails. */ }}
             if (snapshot === "too large") return snapshot;
+            snapshot = await resolveBrowserMedia(snapshot, {allow_refetch}, {max_snapshot_bytes});
             try {{ return await captureFonts(snapshot, {allow_refetch}); }}
             catch (_) {{ return '{{"incomplete":true}}\n' + snapshot; }}"#,
         concat!(
@@ -91,7 +92,8 @@ pub(super) fn script(
             include_str!("font_capture.js"),
             include_str!("svg_source_read.js"),
             include_str!("svg_sprite_capture.js"),
-            include_str!("svg_asset_capture.js")
+            include_str!("svg_asset_capture.js"),
+            include_str!("capture_media_resolve.js")
         )
     )
 }
