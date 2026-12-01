@@ -539,9 +539,7 @@ impl WidgetHostNative {
             &mut self.editor_state,
             Point2D::new(x, y),
         );
-        if browser_changed {
-            self.mark_dirty();
-        }
+        // Browser pointer affordances paint above the cached canvas.
         if let Some(changed) = self.update_prototype_link(x, y) {
             return changed || browser_changed;
         }
@@ -613,6 +611,20 @@ impl WidgetHostNative {
         // Tier 1 — modals / top-most overlays own the cursor outright.
         if let Some(consumed) = self.cursor_move_modal_tiers(x, y) {
             return consumed;
+        }
+        // A pressed canvas pan owns the pointer over non-modal chrome.
+        // Rail hover must not swallow motion and invalidate the bitmap.
+        if let Some(drag) = self.drag.as_mut() {
+            let (dx, dy) = (x - drag.last_x, y - drag.last_y);
+            drag.last_x = x;
+            drag.last_y = y;
+            if dx == 0.0 && dy == 0.0 {
+                return false;
+            }
+            self.editor_state.viewport.pan(dx, dy);
+            self.last_hover_probe = None;
+            self.note_viewport_gesture();
+            return true;
         }
         // The workspace chrome's hover — AFTER the modal tiers (its
         // chrome sits under the modals it opens) and BEFORE the chat /
@@ -727,7 +739,7 @@ impl WidgetHostNative {
         // returned and acted on by the base tier.
         let chat_owns_point = self.cursor_move_chat_hover(&mut ctx);
         // Tier 9 — late pointer-capture drags (rotate / handle / create /
-        // path / arc / marquee / layer / panel + chat resize / pan).
+        // path / arc / marquee / layer / panel + chat resize).
         if let Some(consumed) = self.cursor_move_late_drag_tiers(x, y) {
             return consumed || slides_hover.1;
         }

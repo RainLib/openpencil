@@ -35,7 +35,6 @@ impl WidgetHostNative {
                 && (TopBar::traffic_cluster_rect(tb_rect)).contains(Point2D::new(x, y));
             if over != self.editor_state.editor_ui.topbar_traffic_hover {
                 self.editor_state.editor_ui.topbar_traffic_hover = over;
-                self.mark_dirty();
                 if chat_surface_owns_point {
                     ctx.upper_hover_changed = true;
                 } else {
@@ -54,7 +53,7 @@ impl WidgetHostNative {
             };
             let pointer = (!chat_surface_owns_point).then(|| Point2D::new(x, y));
             if self.refresh_top_bar_button_hover(tb_rect, pointer) {
-                self.mark_dirty();
+                // The top bar paints separately from the cached canvas.
                 if chat_surface_owns_point {
                     ctx.upper_hover_changed = true;
                 } else {
@@ -241,6 +240,13 @@ impl WidgetHostNative {
         // the focus solid and all direct children dashed. Reads the
         // CURRENT layout scene without refreshing (same discipline as
         // layer-row hover — hover must not rebuild a stale scene).
+        if self.fast_interaction_active() && hover_eligible {
+            // Trackpad motion can emit cursor samples between pan ticks.
+            // Re-probe once deliberate pointer motion resumes after the
+            // gesture, instead of chasing every layer passing underneath.
+            self.last_hover_probe = None;
+            return ctx.cleared || ctx.upper_hover_changed;
+        }
         let new_canvas_hover = if hover_eligible {
             // Skip the (full-tree) hover hit-test for sub-3px jitter —
             // the outline can't visibly change inside that radius and

@@ -38,7 +38,11 @@ fn grid_document_json() -> String {
 }
 
 fn seed_grid(host: &mut WidgetHostNative, zoom: f32) {
-    let doc = jian_ops_schema::load_str(&grid_document_json())
+    seed_grid_with_source(host, zoom, &grid_document_json());
+}
+
+fn seed_grid_with_source(host: &mut WidgetHostNative, zoom: f32, source: &str) {
+    let doc = jian_ops_schema::load_str(source)
         .expect("fixture JSON parses")
         .value;
     let mut state = op_editor_core::EditorState::from_document(doc);
@@ -47,6 +51,48 @@ fn seed_grid(host: &mut WidgetHostNative, zoom: f32) {
     state.viewport.zoom = zoom;
     *host.editor_state_mut() = state;
     host.mark_paint_dirty_for_test();
+}
+
+#[test]
+fn a_settled_large_canvas_reuses_pixels_through_first_pan_turns_and_restore() {
+    let _indicator_guard = crate::agent_indicator_test_support::read();
+    let (zoom, dpi) = (1.0, 2.0);
+    let mut host = WidgetHostNative::new();
+    let mut doc: serde_json::Value = serde_json::from_str(&grid_document_json()).unwrap();
+    let nodes = doc["children"].as_array_mut().unwrap();
+    // An additional page-sized pile of objects stays outside this camera.
+    for i in 0..900 {
+        nodes.push(
+            serde_json::json!({"type":"rectangle", "id":format!("remote{i}"),
+            "x":3000 + i * 20, "y":3200, "width":24, "height":24,
+            "fill":[{"type":"solid","color":"#cc2211"}]}),
+        );
+    }
+    seed_grid_with_source(&mut host, zoom, &doc.to_string());
+    let mut backend = NativeBackend::with_dpi(dpi);
+    host.set_now_ms(1_000);
+    let cold = paint_frame(&mut host, &mut backend, dpi);
+    assert_matches_direct_paint(&host, &cold, zoom, dpi, "settled seed");
+    assert!(host.pan_cache.as_ref().unwrap().coverage.is_some());
+    let builds = host.pan_cache_builds_for_test();
+    let font_generation = jian_skia::font_generation();
+
+    for (dx, dy) in [(20.5, -36.0), (-38.0, 93.5), (214.0, -42.0), (23.0, -202.0)] {
+        pan(&mut host, dx, dy);
+        let visible = paint_frame(&mut host, &mut backend, dpi);
+        assert_matches_direct_paint(&host, &visible, zoom, dpi, "exposed seed edge");
+    }
+    if jian_skia::font_generation() == font_generation {
+        assert_eq!(host.pan_cache_builds_for_test(), builds);
+    }
+
+    host.set_now_ms(9_000);
+    for _ in 0..10 {
+        let _ = paint_frame(&mut host, &mut backend, dpi);
+    }
+    pan(&mut host, -62.0, -155.0);
+    let next = paint_frame(&mut host, &mut backend, dpi);
+    assert_matches_direct_paint(&host, &next, zoom, dpi, "seed restored between gestures");
 }
 
 /// Paint one frame the way the desktop runner does: a physical-pixel

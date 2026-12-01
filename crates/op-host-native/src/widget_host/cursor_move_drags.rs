@@ -299,16 +299,6 @@ impl WidgetHostNative {
             d.pos_y = y - d.grab_dy;
             return Some(true);
         }
-        if let Some(drag) = self.drag.as_mut() {
-            let dx = x - drag.last_x;
-            let dy = y - drag.last_y;
-            drag.last_x = x;
-            drag.last_y = y;
-            self.editor_state.viewport.pan(dx, dy);
-            self.note_viewport_gesture();
-            // Canvas pan only translates the viewport; keep layout cache intact.
-            return Some(true);
-        }
         None
     }
 }

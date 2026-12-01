@@ -44,6 +44,10 @@ pub(in crate::widget_host) struct CanvasPanCache {
     /// progressive gesture-end restore repaints it tile by tile).
     /// Degraded content only ever shows mid-gesture.
     pub sharp: bool,
+    /// A settled paint can seed the cache with only the viewport. Outside
+    /// these bounds no pixels have been painted yet. `None` means the whole
+    /// expanded surface is available (the usual gesture-built cache).
+    pub coverage: Option<Rect>,
     /// Installed-raster generation baked into the layer. Image decodes
     /// land on a worker AFTER the frame that queued them, and they
     /// mutate no editor state, so nothing else would ever invalidate
@@ -74,8 +78,11 @@ impl WidgetHostNative {
     /// Conservative: any time-driven canvas animation opts out so a
     /// blitted frame can never freeze it visibly.
     pub(in crate::widget_host) fn pan_cache_usable(&self) -> bool {
-        self.fast_interaction_active()
-            && !op_editor_ui::widgets::editor_pixel_grid_active(&self.editor_state)
+        self.fast_interaction_active() && self.pan_cache_content_static()
+    }
+
+    pub(in crate::widget_host) fn pan_cache_content_static(&self) -> bool {
+        !op_editor_ui::widgets::editor_pixel_grid_active(&self.editor_state)
             && self.preview.is_none()
             && self
                 .layout_transition
@@ -85,6 +92,7 @@ impl WidgetHostNative {
             && self.node_drag.is_none()
             && self.move_selection.is_none()
             && self.marquee_drag.is_none()
+            && self.editor_state.ui.text_editing.is_none()
             && self.editor_state.editor_ui.starter_ghost.is_none()
             // A blitted layer would freeze an animated shader fill, or the
             // canvas under a playing motion timeline.
@@ -92,6 +100,37 @@ impl WidgetHostNative {
             && !op_editor_ui::widgets::canvas_paint_scene::motion_timeline_playing(
                 &self.editor_state,
             )
+    }
+
+    /// For a large static scene, keep the settled paint and reuse that same
+    /// work on the first gesture. Pay for the margins only as they appear.
+    pub(in crate::widget_host) fn should_seed_pan_cache(&self, rect: Rect, dpi: f32) -> bool {
+        use op_editor_ui::layout_scene::SceneNode;
+        if self.pan_cache.is_some()
+            || self.canvas_fast_interaction_active()
+            || !self.pan_cache_content_static()
+            || (rect.size.x + 2.0 * PAN_CACHE_MARGIN)
+                * (rect.size.y + 2.0 * PAN_CACHE_MARGIN)
+                * dpi
+                * dpi
+                > 16_000_000.0
+        {
+            return false;
+        }
+        // This is an inexpensive bounded probe, made only on cache misses.
+        // Small documents don't need a second resident surface at rest.
+        fn consume(nodes: &[SceneNode], remaining: &mut usize) -> bool {
+            for node in nodes.iter().filter(|node| !node.hidden) {
+                *remaining -= 1;
+                if *remaining == 0 || consume(&node.children, remaining) {
+                    return true;
+                }
+            }
+            false
+        }
+        self.layout_scene
+            .active_page()
+            .is_some_and(|page| consume(&page.children, &mut 900))
     }
 
     /// Blit offset for a cache hit: the pan delta since capture, if the
@@ -149,9 +188,24 @@ impl WidgetHostNative {
             dpi,
             // Layers are built mid-gesture in degrade mode.
             sharp: false,
+            coverage: None,
             raster_generation,
             hovered,
         });
+    }
+
+    pub(in crate::widget_host) fn store_pan_cache_seed(
+        &mut self,
+        surface: skia_safe::Surface,
+        rect: Rect,
+        dpi: f32,
+        raster_generation: u64,
+    ) {
+        self.store_pan_cache(surface, rect, dpi, raster_generation);
+        if let Some(cache) = self.pan_cache.as_mut() {
+            cache.coverage = Some(rect);
+            cache.sharp = true;
+        }
     }
 
     /// Approximate-zoom blit destination: when only the ZOOM differs
@@ -173,6 +227,20 @@ impl WidgetHostNative {
             return None;
         }
         let m = PAN_CACHE_MARGIN;
+        if let Some(coverage) = cache.coverage {
+            let at = |screen: f32, left: f32, pan: f32, previous_pan: f32| {
+                left + (screen - left - pan) / s + previous_pan
+            };
+            let x = at(rect.origin.x, rect.origin.x, viewport.pan_x, cache.pan.x);
+            let y = at(rect.origin.y, rect.origin.y, viewport.pan_y, cache.pan.y);
+            if x < coverage.origin.x
+                || y < coverage.origin.y
+                || x + rect.size.x / s > coverage.origin.x + coverage.size.x
+                || y + rect.size.y / s > coverage.origin.y + coverage.size.y
+            {
+                return None;
+            }
+        }
         Some(Rect {
             origin: Point2D::new(
                 rect.origin.x + viewport.pan_x + (-m - cache.pan.x) * s,

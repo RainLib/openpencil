@@ -227,6 +227,8 @@ impl WidgetHostNative {
                     let build_pan_cache = return_camera.is_none()
                         && self.pan_cache_usable()
                         && !self.last_gesture_was_zoom;
+                    let seed_pan_cache =
+                        return_camera.is_none() && self.should_seed_pan_cache(canvas_rect, dpi);
                     let cached_layer = {
                         // Mid layout transition and/or at the timeline playhead.
                         let draft = op_editor_ui::widgets::selection_move::canvas_selection_preview(
@@ -270,29 +272,20 @@ impl WidgetHostNative {
                         );
                         canvas.set_node_drag_overlay(self.node_drag_overlay_for_paint());
                         let mut rendered_layer = None;
-                        if build_pan_cache {
+                        if build_pan_cache || seed_pan_cache {
                             use super::canvas_pan_cache::PAN_CACHE_MARGIN as M;
-                            let expanded = Rect {
-                                origin: Point2D::new(
-                                    canvas_rect.origin.x - M,
-                                    canvas_rect.origin.y - M,
-                                ),
-                                size: Point2D::new(
-                                    canvas_rect.size.x + M * 2.0,
-                                    canvas_rect.size.y + M * 2.0,
-                                ),
+                            let area = if build_pan_cache {
+                                // Cancel the expanded rect's origin shift.
+                                canvas.offset_paint_origin(M, M);
+                                super::paint_pan_cache::expanded_rect(canvas_rect)
+                            } else {
+                                canvas_rect
                             };
-                            // The +M pan offset cancels the -M rect shift so
-                            // the doc↔logical mapping matches an on-window
-                            // paint exactly.
-                            canvas.offset_paint_origin(M, M);
                             rendered_layer = frame.render_offscreen_layer(canvas_rect, M, |off| {
                                 let mut cx = PaintCx { backend: off };
-                                canvas.paint(&mut cx, expanded);
+                                canvas.paint(&mut cx, area);
                             });
-                            if rendered_layer.is_none() {
-                                // Offscreen allocation failed — restore the
-                                // mapping and paint directly.
+                            if build_pan_cache && rendered_layer.is_none() {
                                 canvas.offset_paint_origin(-M, -M);
                             }
                         }
@@ -313,7 +306,11 @@ impl WidgetHostNative {
                             Point2D::new(0.0, 0.0),
                         );
                         let raster_generation = frame.raster_generation();
-                        self.store_pan_cache(surface, canvas_rect, dpi, raster_generation);
+                        if seed_pan_cache {
+                            self.store_pan_cache_seed(surface, canvas_rect, dpi, raster_generation);
+                        } else {
+                            self.store_pan_cache(surface, canvas_rect, dpi, raster_generation);
+                        }
                     }
                 }
             });

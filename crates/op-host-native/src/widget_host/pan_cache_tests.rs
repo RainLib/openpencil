@@ -64,6 +64,34 @@ fn fonts_stable_since(generation: u64) -> bool {
 }
 
 #[test]
+fn chrome_hover_keeps_the_canvas_cache_and_a_captured_pan_crosses_it() {
+    let _indicator_guard = crate::agent_indicator_test_support::read();
+    let mut host = WidgetHostNative::new();
+    seed_red_rect(&mut host);
+    let mut backend = NativeBackend::with_dpi(1.0);
+    host.set_now_ms(1_000);
+    let _ = paint_frame(&mut host, &mut backend);
+    assert!(host.apply_pan_press(155.0, 158.0));
+    assert!(host.apply_cursor_move(150.0, 148.0));
+    let _ = paint_frame(&mut host, &mut backend);
+    let builds = host.pan_cache_builds_for_test();
+    let fonts0 = jian_skia::font_generation();
+    let start = host.editor_state().viewport;
+    assert!(host.apply_cursor_move(80.0, 18.0));
+    assert_eq!(host.editor_state().viewport.pan_x, start.pan_x - 70.0);
+    assert_eq!(host.editor_state().viewport.pan_y, start.pan_y - 130.0);
+    let _ = paint_frame(&mut host, &mut backend);
+    if !fonts_stable_since(fonts0) {
+        return;
+    }
+    assert_eq!(host.pan_cache_builds_for_test(), builds);
+    host.apply_release_with_viewport(W as f32, H as f32);
+    // The top bar may now claim hover, but it paints outside the canvas.
+    host.apply_cursor_move(13.0, 14.0);
+    assert!(host.pan_cache_resident_for_test());
+}
+
+#[test]
 fn pan_gesture_frames_blit_the_cached_canvas_layer() {
     let _indicator_guard = crate::agent_indicator_test_support::read();
     let fonts0 = jian_skia::font_generation();

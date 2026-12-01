@@ -366,9 +366,8 @@ impl WidgetHostNative {
         } else {
             Hidden.hover(&mut self.editor_state, point)
         };
-        if changed {
-            self.mark_dirty();
-        }
+        // Pointer changes here repaint the rail, not the document canvas.
+        // The release path still invalidates on selection and reordering.
         (owns, changed || assets.1)
     }
 
