@@ -64,7 +64,7 @@ jobs:
         run: |
           {
             printf 'NIX_VENDOR_OVERRIDES=--no-write-lock-file'
-            printf ' --override-input jian github:ZSeven-W/jian/%s' \
+            printf ' --override-input jian github:RainLib/openpencil/%s' \
               "$(git -C vendor/jian rev-parse HEAD)"
             printf ' --override-input casement github:ZSeven-W/casement/%s' \
               "$(git -C vendor/casement rev-parse HEAD)"

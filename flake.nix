@@ -43,7 +43,7 @@
       flake = false;
     };
     jian = {
-      url = "github:ZSeven-W/jian/2edfc361cff3f6f33174746c048002607d691d1c";
+      url = "github:RainLib/openpencil/1a805367bda181d5cd73b433e4302517d49ce342";
       flake = false;
     };
   };
