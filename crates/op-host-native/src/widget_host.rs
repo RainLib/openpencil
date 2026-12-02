@@ -51,7 +51,9 @@ mod boolean_op;
 #[cfg(test)]
 mod canvas_drag_transition_tests;
 mod canvas_overview_pan;
+mod canvas_damage_tiles;
 mod canvas_pan_cache;
+mod canvas_rigid_drag;
 mod canvas_scene_patch;
 mod canvas_select_drag;
 #[cfg(test)]
@@ -514,6 +516,8 @@ pub struct WidgetHostNative {
     /// gesture. See `widget_host/canvas_pan_cache.rs`.
     pub(in crate::widget_host) pan_cache: Option<canvas_pan_cache::CanvasPanCache>,
     overview_pan: canvas_overview_pan::OverviewPan,
+    rigid_drag_raster: canvas_rigid_drag::DragRasterCache,
+    moving_raster_warmup: canvas_rigid_drag::MovingRasterWarmup,
     /// Progressive gesture-end quality restore over `pan_cache`.
     pub(in crate::widget_host) pan_cache_restore: Option<canvas_pan_cache::PanCacheRestore>,
     /// Frames served by a pan-cache blit (test observability).

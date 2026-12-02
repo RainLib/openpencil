@@ -22,6 +22,9 @@ use crate::walkers::{self, find_node, find_node_mut, reorder_in_children, Reorde
 use jian_ops_schema::node::PenNode;
 use std::collections::HashSet;
 
+#[path = "mutators/drag_translate.rs"]
+mod drag_translate;
+
 impl EditorState {
     // --- Active-page node access -------------------------------------
 
@@ -367,34 +370,14 @@ impl EditorState {
     /// offset to ensure the selected node's row exists in the flattened
     /// row list.
     pub fn expand_layer_ancestors(&mut self, node_id: &NodeId) -> bool {
-        if !node_id.is_real() {
+        if !node_id.is_real() || self.editor_ui.collapsed_layers.is_empty() {
             return false;
         }
 
-        let children = self.active_children();
-
-        // Walk the ancestor chain by repeatedly finding the parent of the
-        // current node, collecting all ancestor ids.
+        // Find the path once. A deep web import otherwise repeats the same
+        // search through preceding siblings for every parent in the chain.
         let mut ancestors = Vec::new();
-        let mut current = node_id.clone();
-
-        loop {
-            match walkers::find_parent_and_index(children, &current) {
-                Some((None, _)) => {
-                    // current is a top-level child; we've reached the root.
-                    break;
-                }
-                Some((Some(parent_id), _)) => {
-                    // current's parent exists in the tree.
-                    ancestors.push(parent_id.clone());
-                    current = parent_id;
-                }
-                None => {
-                    // current is not in the tree; stop walking.
-                    break;
-                }
-            }
-        }
+        walkers::collect_ancestor_ids(self.active_children(), node_id, &mut ancestors);
 
         // Remove all ancestors from the collapsed set.
         let mut changed = false;
@@ -426,50 +409,6 @@ impl EditorState {
     // Selection-handle resize lives in `drag_mutators.rs` — split out to
     // keep this file under the 800-line ceiling. It changes only the selected
     // node; descendants adapt through normal layout resolution.
-
-    /// Translate every node in the selection set by `(dx, dy)` doc
-    /// px. Containers carry their subtree (child coords are parent-
-    /// relative); an ancestor-already-in-set dedup stops descendants
-    /// shifting twice. A child of an auto-layout (flex) parent is
-    /// engine-positioned; materializing x/y here flips it to
-    /// `Position::Absolute` in jian-core and detaches it from flex
-    /// flow, so such a node is skipped (a free drag of it is a no-op).
-    ///
-    /// Single recursive walk over `active_children` (Task 10):
-    /// previously this ran three full-tree walks (`is_flow_child_of_flex`
-    /// / `is_ancestor_in_set` / `find_node_mut`) PER selected id —
-    /// O(|selection| × nodes), near-quadratic on select-all. The editable
-    /// set is collected once into a `HashSet<&str>` and
-    /// [`walkers::translate_editable_subtree`] threads both skip
-    /// conditions down the recursion as it descends, so the whole tree
-    /// is visited exactly once regardless of selection size.
-    pub fn translate_selected(&mut self, dx: f64, dy: f64) -> bool {
-        if self.selection.set.is_empty() || (dx == 0.0 && dy == 0.0) {
-            return false;
-        }
-        // Owned, not borrowed from `self.selection` — the `HashSet<&str>`
-        // built below borrows these local `NodeId`s instead, so it can
-        // coexist with the `&mut self` borrow `active_children_mut()`
-        // needs.
-        let editable: Vec<NodeId> = self
-            .selection
-            .set
-            .iter()
-            .filter(|id| self.is_editable(id))
-            .cloned()
-            .collect();
-        if editable.is_empty() {
-            return false;
-        }
-        let editable_set: HashSet<&str> = editable.iter().map(NodeId::as_str).collect();
-        let children = self.active_children_mut();
-        let translated =
-            walkers::translate_editable_subtree(children, &editable_set, dx, dy, false, false);
-        if translated {
-            self.mark_document_changed();
-        }
-        translated
-    }
 
     // --- Tree ops ----------------------------------------------------
 

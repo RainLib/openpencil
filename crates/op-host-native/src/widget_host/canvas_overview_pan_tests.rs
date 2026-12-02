@@ -1,7 +1,7 @@
 use super::{projected_texture, Point2D, Rect, WidgetHostNative};
 use crate::backend::NativeBackend;
 use crate::widget_host::pan_cache_scroll_tests::{diff_report, paint_frame, H, W};
-use op_editor_core::{agent_indicators, EditorState};
+use op_editor_core::{agent_indicators, EditorState, NodeId};
 use serde_json::json;
 
 fn compact_scene() -> EditorState {
@@ -41,6 +41,37 @@ fn install(host: &mut WidgetHostNative) {
 }
 
 #[test]
+fn a_low_zoom_drop_restores_tiles_without_building_a_whole_overview() {
+    let _guard = crate::agent_indicator_test_support::read();
+    let dpi = 2.0;
+    let mut host = WidgetHostNative::new();
+    install(&mut host);
+    host.editor_state.set_single_selection(NodeId::new("board"));
+    let mut backend = NativeBackend::with_dpi(dpi);
+    let _ = paint_frame(&mut host, &mut backend, dpi);
+    assert!(host.overview_pan_retained());
+    host.start_node_drag(362.0, 219.0);
+    host.set_now_ms(1017);
+    assert!(host.apply_cursor_move(374.0, 224.0));
+    let _ = paint_frame(&mut host, &mut backend, dpi);
+    assert!(host.apply_release_with_viewport(W as f32, H as f32));
+    host.set_now_ms(1034);
+    let _ = paint_frame(&mut host, &mut backend, dpi);
+    assert!(host
+        .pan_cache
+        .as_ref()
+        .is_some_and(|cache| cache.from_rigid_drop));
+    let builds = host.pan_cache_builds_for_test();
+    for tick in 0..20 {
+        host.set_now_ms(1051 + tick * 17);
+        let _ = paint_frame(&mut host, &mut backend, dpi);
+        assert!(!host.overview_pan_retained());
+        assert_eq!(host.pan_cache_builds_for_test(), builds);
+    }
+    assert!(host.pan_cache_sharp_for_test());
+}
+
+#[test]
 fn overview_matches_direct_paint_across_large_captured_drags_and_reversals() {
     let _guard = crate::agent_indicator_test_support::read();
     let dpi = 2.0;
@@ -76,6 +107,9 @@ fn overview_matches_direct_paint_across_large_captured_drags_and_reversals() {
 
         direct.editor_state_mut().viewport = camera;
         let _ = direct.layout_scene();
+        // Bypassing the overview alone still leaves the viewport bitmap
+        // from the previous direct-reference frame.
+        direct.drop_pan_cache();
         direct.overview_pan.extent = Some(None);
         direct.set_now_ms(ms);
         let expected = paint_frame(&mut direct, &mut direct_backend, dpi);
@@ -89,6 +123,72 @@ fn overview_matches_direct_paint_across_large_captured_drags_and_reversals() {
     assert!(host.apply_release_with_viewport(W as f32, H as f32));
     assert!(!host.canvas_pan_captured());
     assert_eq!(host.editor_state().document_generation(), generation);
+}
+
+#[test]
+fn selected_nested_layer_keeps_live_handles_during_cached_pan() {
+    let _guard = crate::agent_indicator_test_support::read();
+    let id = NodeId::new("shape-480");
+    let mut host = WidgetHostNative::new();
+    let mut direct = WidgetHostNative::new();
+    for candidate in [&mut host, &mut direct] {
+        install(candidate);
+        candidate.editor_state.set_single_selection(id.clone());
+    }
+    let mut cached_backend = NativeBackend::with_dpi(2.0);
+    let mut direct_backend = NativeBackend::with_dpi(2.0);
+    let _ = paint_frame(&mut host, &mut cached_backend, 2.0);
+    assert!(host.overview_pan_retained());
+    let builds = host.pan_cache_builds_for_test();
+    assert!(host.apply_pan_gesture(450.0, 240.0, 203.0, -72.0, W as f32, H as f32));
+    assert_eq!(host.editor_state().selection.anchor, id);
+    let actual = paint_frame(&mut host, &mut cached_backend, 2.0);
+    direct.editor_state.viewport = host.editor_state.viewport;
+    direct.overview_pan.extent = Some(None);
+    let expected = paint_frame(&mut direct, &mut direct_backend, 2.0);
+    if let Some(diff) = diff_report(&actual, &expected, 2.0) {
+        panic!("selected pan chrome diverged from the live painter: {diff}");
+    }
+    assert_eq!(host.pan_cache_builds_for_test(), builds);
+}
+
+#[test]
+fn arriving_rasters_share_one_bounded_overview_refresh() {
+    let _guard = crate::agent_indicator_test_support::read();
+    let dpi = 2.0;
+    let mut host = WidgetHostNative::new();
+    install(&mut host);
+    let mut backend = NativeBackend::with_dpi(dpi);
+    let _ = paint_frame(&mut host, &mut backend, dpi);
+    let builds = host.pan_cache_builds_for_test();
+    let stamped = host.overview_pan.raster.as_ref().unwrap().assets;
+    let mut pixel = skia_safe::surfaces::raster_n32_premul((4, 4)).unwrap();
+    pixel.canvas().clear(skia_safe::Color::WHITE);
+    let sample = pixel.image_snapshot();
+    for (i, now, due) in [
+        (0, 1_017, 1_089),
+        (1, 1_040, 1_112),
+        (2, 1_090, 1_162),
+        (3, 1_140, 1_167),
+    ] {
+        backend.install_raster_image(i, sample.clone(), 4);
+        host.set_now_ms(now);
+        let _ = paint_frame(&mut host, &mut backend, dpi);
+        assert_eq!(host.pan_cache_builds_for_test(), builds);
+        assert_eq!(host.overview_pan.raster.as_ref().unwrap().assets, stamped);
+        assert!(host.degraded_canvas_on_screen);
+        assert_eq!(host.overview_asset_refresh_deadline(), Some(due));
+        assert!(host.next_animation_deadline_ms().unwrap() <= due);
+    }
+    host.set_now_ms(1_167);
+    let _ = paint_frame(&mut host, &mut backend, dpi);
+    assert_eq!(host.pan_cache_builds_for_test(), builds + 1);
+    assert_eq!(
+        host.overview_pan.raster.as_ref().unwrap().assets,
+        backend.raster_generation()
+    );
+    assert!(!host.degraded_canvas_on_screen);
+    assert_eq!(host.overview_asset_refresh_deadline(), None);
 }
 
 #[test]
@@ -127,4 +227,68 @@ fn overview_rejects_large_or_invalid_backings() {
     assert!(plan(extent(2800.0, 55_000.0)).is_none());
     assert!(plan(extent(7100.0, 7100.0)).is_none());
     assert!(plan(extent(f32::INFINITY, 1000.0)).is_none());
+}
+
+#[test]
+fn hierarchy_hover_keeps_the_artwork_and_matches_the_direct_outline() {
+    use crate::NativeFrameBackend;
+    use op_editor_core::PenNodeExt;
+    use op_editor_ui::widgets::{CanvasViewport, PaintCx, Widget};
+
+    fn sample(host: &mut WidgetHostNative, backend: &mut NativeBackend, retain: bool) -> Vec<u8> {
+        let dpi = 2.0;
+        let rect = Rect::xywh(0.0, 0.0, W as f32, H as f32);
+        let mut surface = skia_safe::surfaces::raster_n32_premul((W * 2, H * 2)).unwrap();
+        surface.canvas().scale((dpi, dpi));
+        let mut frame = NativeFrameBackend::new(backend, surface.canvas());
+        frame.with_editor_scene_painters(host.editor_state.viewport.zoom, |frame| {
+            if retain {
+                assert!(host.paint_overview_pan(frame, rect, dpi));
+            } else {
+                let canvas = CanvasViewport::from_editor(&host.editor_state, &host.layout_scene);
+                canvas.paint(&mut PaintCx { backend: frame }, rect);
+            }
+        });
+        let info = skia_safe::ImageInfo::new(
+            (W * 2, H * 2),
+            skia_safe::ColorType::RGBA8888,
+            skia_safe::AlphaType::Premul,
+            None,
+        );
+        let mut bytes = vec![0; (W * H * 16) as usize];
+        assert!(surface.read_pixels(&info, &mut bytes, (W * 8) as usize, (0, 0)));
+        bytes
+    }
+
+    let _guard = crate::agent_indicator_test_support::read();
+    let mut state = compact_scene();
+    let node = serde_json::from_value(json!({
+        "type":"frame","id":"hover-focus","x":200,"y":1600,"width":530,"height":350,
+        "layout":"none","rotation":-12,"children":[
+            { "type":"rectangle","id":"hover-child","x":42,"y":45,"width":200,"height":150,
+              "rotation":19,"fill":[{"type":"solid","color":"#6980aa"}] },
+            { "type":"rectangle","id":"tiny-child","x":70,"y":45,"width":2,"height":1 },
+            { "type":"rectangle","id":"not-drawn","x":56,"y":95,"width":150,"height":120,"enabled":false }
+        ]
+    })).unwrap();
+    state.active_children_mut()[0]
+        .children_mut()
+        .unwrap()
+        .push(node);
+    let mut host = WidgetHostNative::new();
+    assert!(host.replace_editor_state(state));
+    host.refresh_layout_scene();
+    let mut backend = NativeBackend::with_dpi(2.0);
+    let quiet = sample(&mut host, &mut backend, true);
+    let builds = host.pan_cache_builds_for_test();
+    for id in ["hover-focus", "hover-child", "board"] {
+        host.editor_state.editor_ui.canvas_hover_node = Some(NodeId::new(id));
+        let cached = sample(&mut host, &mut backend, true);
+        let direct = sample(&mut host, &mut backend, false);
+        assert_ne!(&quiet, &cached, "the hover must be visible at {id}");
+        if let Some(diff) = diff_report(&cached, &direct, 2.0) {
+            panic!("cached hierarchy hover diverged at {id}: {diff}");
+        }
+        assert_eq!(host.pan_cache_builds_for_test(), builds);
+    }
 }

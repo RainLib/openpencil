@@ -8,10 +8,11 @@
 //! until the visible region is sharp again. All three are native-only
 //! (the browser has no offscreen GL layer of its own).
 
-use super::canvas_pan_cache::{CanvasPanCache, PAN_CACHE_MARGIN};
+use super::canvas_damage_tiles::damage_tiles;
+use super::canvas_pan_cache::{paint_pan_backing, CanvasPanCache, PAN_CACHE_MARGIN};
 use super::WidgetHostNative;
 use crate::backend::NativeFrameBackend;
-use op_editor_ui::widgets::{CanvasViewport, PaintCx, Widget};
+use op_editor_ui::widgets::{CanvasViewport, PaintCx};
 use op_editor_ui::{Point2D, Rect, RenderBackend};
 
 /// The layer-edge strips a shift of `shift` logical px scrolls into
@@ -52,8 +53,7 @@ fn exposed_strips(expanded: Rect, shift: Point2D, dpi: f32) -> Vec<Rect> {
     strips
 }
 
-pub(super) fn expanded_rect(rect: Rect) -> Rect {
-    let m = PAN_CACHE_MARGIN;
+pub(super) fn expanded_rect(rect: Rect, m: f32) -> Rect {
     Rect::xywh(
         rect.origin.x - m,
         rect.origin.y - m,
@@ -136,6 +136,17 @@ impl WidgetHostNative {
             self.drop_viewport_pan_cache();
             return false;
         }
+        if self
+            .pan_cache
+            .as_ref()
+            .is_some_and(|cache| cache.artwork.is_some())
+            && !CanvasViewport::from_editor(&self.editor_state, &self.layout_scene)
+                .can_cache_overview_artwork()
+        {
+            // An effect-driven hover or edit needs the ordinary live painter.
+            // The clean artwork is still valid for the next drag press.
+            return false;
+        }
         if !self.fast_interaction_active() {
             // Gesture over: restore quality progressively (one tile per
             // frame) while the layer keeps blitting, then keep serving
@@ -164,13 +175,20 @@ impl WidgetHostNative {
             return false;
         };
         let travelled = offset.abs().max_element();
-        let offset = if travelled > PAN_CACHE_SCROLL_THRESHOLD {
-            match self.scroll_refresh_pan_cache(
-                frame,
-                canvas_rect,
-                dpi,
-                travelled > PAN_CACHE_MARGIN,
-            ) {
+        let margin = self
+            .pan_cache
+            .as_ref()
+            .map_or(PAN_CACHE_MARGIN, |cache| cache.margin);
+        let threshold = if margin > PAN_CACHE_MARGIN {
+            // A wide settled seed retains both ends of the gesture. Do
+            // not evict those pixels just because a fast tick approached
+            // the edge; only rebase when it actually needs more coverage.
+            margin
+        } else {
+            PAN_CACHE_SCROLL_THRESHOLD
+        };
+        let offset = if travelled > threshold {
+            match self.scroll_refresh_pan_cache(frame, canvas_rect, dpi, travelled > margin) {
                 Some(residual) => residual,
                 None => return false,
             }
@@ -201,7 +219,8 @@ impl WidgetHostNative {
         let Some(coverage) = cache.coverage else {
             return;
         };
-        let expanded = expanded_rect(canvas_rect);
+        let m = cache.margin;
+        let expanded = expanded_rect(canvas_rect, m);
         let wanted = Rect {
             origin: canvas_rect.origin - residual,
             size: canvas_rect.size,
@@ -214,13 +233,12 @@ impl WidgetHostNative {
         canvas.set_professional_paint_details(&self.scene_cache);
         canvas.now_ms = self.now_ms;
         canvas.fast_interaction = true;
-        let m = PAN_CACHE_MARGIN;
         canvas.offset_paint_origin(m - residual.x, m - residual.y);
         for strip in patches {
             canvas.cull_override = Some(strip);
             frame.paint_offscreen_region(&mut cache.surface, canvas_rect, m, Some(strip), |off| {
                 let mut cx = PaintCx { backend: off };
-                canvas.paint(&mut cx, expanded);
+                paint_pan_backing(&canvas, &mut cx, expanded, cache.artwork.is_some());
             });
         }
         cache.coverage = (next != expanded).then_some(next);
@@ -238,9 +256,9 @@ impl WidgetHostNative {
         dpi: f32,
         beyond_margin: bool,
     ) -> Option<Point2D> {
-        use super::canvas_pan_cache::PAN_CACHE_MARGIN as M;
         use op_editor_ui::widgets::browser_canvas::intersection;
         let cache = self.pan_cache.as_ref()?;
+        let m = cache.margin;
         let snap = |v: f32| (v * dpi).round() / dpi;
         let dx = self.editor_state.viewport.pan_x - cache.pan.x;
         let dy = self.editor_state.viewport.pan_y - cache.pan.y;
@@ -256,7 +274,7 @@ impl WidgetHostNative {
         } else {
             (0.0, snap(dy))
         };
-        let expanded = expanded_rect(canvas_rect);
+        let expanded = expanded_rect(canvas_rect, m);
         let shift = Point2D::new(sdx, sdy);
         let residual = Point2D::new(dx - sdx, dy - sdy);
         let overflow_coverage = if beyond_margin {
@@ -315,17 +333,17 @@ impl WidgetHostNative {
             canvas.set_professional_paint_details(&self.scene_cache);
             canvas.now_ms = self.now_ms;
             canvas.fast_interaction = true;
-            canvas.offset_paint_origin(M - residual.x, M - residual.y);
+            canvas.offset_paint_origin(m - residual.x, m - residual.y);
             for strip in strips {
                 canvas.cull_override = Some(strip);
                 frame.paint_offscreen_region(
                     &mut cache.surface,
                     canvas_rect,
-                    M,
+                    m,
                     Some(strip),
                     |off| {
                         let mut cx = PaintCx { backend: off };
-                        canvas.paint(&mut cx, expanded);
+                        paint_pan_backing(&canvas, &mut cx, expanded, cache.artwork.is_some());
                     },
                 );
             }
@@ -347,7 +365,7 @@ impl WidgetHostNative {
         frame: &mut NativeFrameBackend<'_>,
         canvas_rect: Rect,
     ) -> bool {
-        use super::canvas_pan_cache::{PAN_CACHE_MARGIN as M, PAN_CACHE_RESTORE_TILES};
+        use super::canvas_pan_cache::PAN_CACHE_RESTORE_TILES;
         // Rest blits must never freeze time-driven canvas visuals.
         let rest_usable = self.pan_cache_content_static();
         if !rest_usable {
@@ -369,7 +387,7 @@ impl WidgetHostNative {
             };
             // Hover is baked into the layer, and some hover clears skip
             // `mark_dirty` — a stamp mismatch must repaint direct.
-            if cache.hovered != hovered_now {
+            if cache.artwork.is_none() && cache.hovered != hovered_now {
                 self.drop_viewport_pan_cache();
                 return false;
             }
@@ -430,33 +448,47 @@ impl WidgetHostNative {
                         cache.coverage = Some(shifted_coverage(
                             coverage,
                             offset,
-                            expanded_rect(canvas_rect),
+                            expanded_rect(canvas_rect, cache.margin),
                         ));
                     }
                 }
             }
-            let tile_h = (canvas_rect.size.y / PAN_CACHE_RESTORE_TILES as f32).ceil();
-            let mut tiles: Vec<Rect> = (0..PAN_CACHE_RESTORE_TILES)
-                .map(|i| Rect {
-                    origin: Point2D::new(
-                        canvas_rect.origin.x,
-                        canvas_rect.origin.y + i as f32 * tile_h,
-                    ),
-                    size: Point2D::new(canvas_rect.size.x, tile_h),
-                })
-                .collect();
+            let device = canvas_rect.size * dpi;
+            let dense = device.x * device.y >= 4_000_000.0 && self.pan_scene_worth_caching();
+            let mut tiles = if dense {
+                // On a large Retina window a full-width strip can still
+                // redraw several imported boards in a single frame.
+                damage_tiles(canvas_rect, dpi, std::iter::once(canvas_rect))
+            } else {
+                let tile_h = (canvas_rect.size.y / PAN_CACHE_RESTORE_TILES as f32).ceil();
+                (0..PAN_CACHE_RESTORE_TILES)
+                    .map(|i| Rect {
+                        origin: Point2D::new(
+                            canvas_rect.origin.x,
+                            canvas_rect.origin.y + i as f32 * tile_h,
+                        ),
+                        size: Point2D::new(canvas_rect.size.x, tile_h),
+                    })
+                    .collect()
+            };
             // The rebase shift vacates a strip at the layer edge that
             // the visible-region tiles never reach. It sits in the
             // margin, so nothing shows until the NEXT gesture scrolls
             // it back on screen — as a band still registered to the
             // pre-rebase anchor. Restoring it as a trailing tile keeps
             // the whole layer, margin included, one coherent image.
-            if self
+            if let Some(cache) = self
                 .pan_cache
                 .as_ref()
-                .is_some_and(|cache| cache.coverage.is_none())
+                .filter(|cache| cache.coverage.is_none())
             {
-                tiles.extend(exposed_strips(expanded_rect(canvas_rect), offset, dpi));
+                let expanded = expanded_rect(canvas_rect, cache.margin);
+                let strips = exposed_strips(expanded, offset, dpi);
+                if dense {
+                    tiles.extend(damage_tiles(expanded, dpi, strips.into_iter()));
+                } else {
+                    tiles.extend(strips);
+                }
             }
             self.pan_cache_restore =
                 Some(super::canvas_pan_cache::PanCacheRestore { tiles, next: 0 });
@@ -468,26 +500,24 @@ impl WidgetHostNative {
                 restore.tiles.get(restore.next).copied(),
                 self.pan_cache.take(),
             ) {
-                let expanded = Rect {
-                    origin: Point2D::new(canvas_rect.origin.x - M, canvas_rect.origin.y - M),
-                    size: Point2D::new(canvas_rect.size.x + M * 2.0, canvas_rect.size.y + M * 2.0),
-                };
+                let m = cache.margin;
+                let expanded = expanded_rect(canvas_rect, m);
                 {
                     let mut canvas =
                         CanvasViewport::from_editor(&self.editor_state, &self.layout_scene);
                     canvas.set_professional_paint_details(&self.scene_cache);
                     canvas.now_ms = self.now_ms;
                     canvas.fast_interaction = false;
-                    canvas.offset_paint_origin(M, M);
+                    canvas.offset_paint_origin(m, m);
                     canvas.cull_override = Some(tile);
                     frame.paint_offscreen_region(
                         &mut cache.surface,
                         canvas_rect,
-                        M,
+                        m,
                         Some(tile),
                         |off| {
                             let mut cx = PaintCx { backend: off };
-                            canvas.paint(&mut cx, expanded);
+                            paint_pan_backing(&canvas, &mut cx, expanded, cache.artwork.is_some());
                         },
                     );
                 }

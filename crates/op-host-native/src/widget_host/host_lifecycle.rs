@@ -83,6 +83,8 @@ impl WidgetHostNative {
             degraded_canvas_on_screen: false,
             pan_cache: None,
             overview_pan: Default::default(),
+            rigid_drag_raster: Default::default(),
+            moving_raster_warmup: Default::default(),
             pan_cache_restore: None,
             pan_cache_blits: 0,
             pan_cache_scrolls: 0,

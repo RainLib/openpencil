@@ -355,12 +355,14 @@ pub fn reveal_layer_panel_selection(
 
     // If ancestors were expanded, rebuild the items list to reflect the new
     // collapsed state, then compute the row index against the fresh items.
+    let rebuilt;
     let items = if expanded {
         // Rebuild items against the post-expansion collapsed set.
-        rebuild_layer_items_for_reveal(state, panel)
+        rebuilt = rebuild_layer_items_for_reveal(state, panel);
+        rebuilt.as_slice()
     } else {
         // Ancestors were already expanded; use the existing cached items.
-        (*panel.items).clone()
+        panel.items.as_slice()
     };
 
     // Find the row index of the selected node in the (possibly rebuilt) items.

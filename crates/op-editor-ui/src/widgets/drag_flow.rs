@@ -16,8 +16,12 @@ use op_editor_core::editor_ui_state::{CanvasDropIndicator, CanvasOverlayLine, Ca
 use op_editor_core::PenNodeExt;
 use op_editor_core::{EditorState, NodeId};
 
-use crate::layout_scene::{LayoutScene, ScenePage};
+use crate::layout_scene::{LayoutScene, SceneNode, ScenePage};
 use crate::{Point2D, Rect};
+
+#[path = "drag_flow_fixed_frame_lift.rs"]
+mod fixed_frame_lift;
+pub use fixed_frame_lift::{try_lift_fixed_frame_to_root, FixedFrameLift};
 
 pub use super::drag_flow_index::{
     build_canvas_drop_index, plan_drag_commit_indexed, CanvasDropIndex,
@@ -312,6 +316,25 @@ pub fn drag_scene_translate_ids(state: &EditorState) -> Vec<String> {
         })
         .map(|id| id.as_str().to_string())
         .collect()
+}
+
+/// A successful single-selection document translation already established
+/// the source is editable and not in flex flow. Patch just that scene path,
+/// with no second search of unrelated sibling subtrees.
+pub fn translate_drag_anchor(scene: &mut LayoutScene, id: &NodeId, dx: f32, dy: f32) -> bool {
+    fn patch(nodes: &mut [SceneNode], id: &str, dx: f32, dy: f32) -> bool {
+        if let Some(node) = nodes.iter_mut().find(|node| node.id == id) {
+            jian_scene::layout_scene_binding::translate_subtree(node, dx, dy);
+            return true;
+        }
+        nodes
+            .iter_mut()
+            .any(|node| patch(&mut node.children, id, dx, dy))
+    }
+    scene
+        .pages
+        .get_mut(scene.active_page_index)
+        .is_some_and(|page| patch(&mut page.children, id.as_str(), dx, dy))
 }
 
 fn container_drop_candidate(

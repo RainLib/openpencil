@@ -112,6 +112,9 @@ impl WidgetHostNative {
         rect: Rect,
         point: Point2D,
     ) -> Option<op_editor_ui::widgets::TopBarHit> {
+        if !rect.contains(point) {
+            return None;
+        }
         self.with_measure_only(|backend| {
             top_bar.hit_test_with_measure(rect, point, |text, size| {
                 backend.measure_text_family(text, size, "system-ui")
@@ -122,6 +125,9 @@ impl WidgetHostNative {
     /// The desktop shell uses the same measured geometry before offering
     /// blank header presses to the OS window-drag handler.
     pub fn workspace_titlebar_drag_at(&self, rect: Rect, point: Point2D) -> bool {
+        if !rect.contains(point) {
+            return false;
+        }
         let bar = op_editor_ui::widgets::TopBar::for_editor(&self.editor_state);
         self.with_measure_only(|backend| {
             bar.window_drag_at(rect, point, |text, size| {
@@ -330,5 +336,24 @@ impl WidgetHostNative {
             self.mark_dirty();
         }
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn canvas_presses_do_not_start_a_titlebar_text_measurer() {
+        let mut host = WidgetHostNative::new();
+        host.editor_state.editor_ui.home.hide();
+        let rect = op_editor_ui::widgets::editor_workspace::top_bar_rect(1400.0);
+        let canvas = Point2D::new(750.0, 440.0);
+        let bar = op_editor_ui::widgets::TopBar::for_editor(&host.editor_state);
+        assert!(host.text_measure.borrow().is_none());
+        assert_eq!(host.topbar_hit_test(&bar, rect, canvas), None);
+        assert!(!host.workspace_titlebar_drag_at(rect, canvas));
+        let _ = host.apply_press(canvas.x, canvas.y, 1400.0, 900.0);
+        assert!(host.text_measure.borrow().is_none());
     }
 }

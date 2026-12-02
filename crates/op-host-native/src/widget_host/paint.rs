@@ -212,13 +212,20 @@ impl WidgetHostNative {
                 .as_ref()
                 .map_or(self.editor_state.viewport.zoom, |c| c.zoom);
             frame.with_editor_scene_painters(zoom, |frame| {
+                if return_camera.is_none() && self.paint_cached_rigid_drag(frame, canvas_rect, dpi)
+                {
+                    return;
+                }
                 if return_camera.is_none() && self.paint_overview_pan(frame, canvas_rect, dpi) {
+                    self.prepare_moving_raster(frame, canvas_rect, dpi);
                     return;
                 }
                 if return_camera.is_none() && self.serve_canvas_from_pan_cache(frame, canvas_rect) {
                     self.degraded_canvas_on_screen =
                         self.pan_cache.as_ref().is_none_or(|c| !c.sharp);
+                    self.prepare_moving_raster_from_pan(frame, canvas_rect, dpi);
                 } else {
+                    self.moving_raster_warmup.clear();
                     self.degraded_canvas_on_screen = self.fast_interaction_active();
                     // PAINT path — the canvas reads editor state + the
                     // layout-resolved render scene (`refresh_layout_scene`).
@@ -230,9 +237,12 @@ impl WidgetHostNative {
                     let build_pan_cache = return_camera.is_none()
                         && self.pan_cache_usable()
                         && !self.last_gesture_was_zoom;
-                    let seed_pan_cache =
-                        return_camera.is_none() && self.should_seed_pan_cache(canvas_rect, dpi);
-                    let cached_layer = {
+                    let seed_margin = return_camera
+                        .is_none()
+                        .then(|| self.seed_pan_cache_margin(canvas_rect, dpi))
+                        .flatten();
+                    let margin = seed_margin.unwrap_or(super::canvas_pan_cache::PAN_CACHE_MARGIN);
+                    let (cached_layer, artwork_background) = {
                         // Mid layout transition and/or at the timeline playhead.
                         let draft = op_editor_ui::widgets::selection_move::canvas_selection_preview(
                             &self.editor_state,
@@ -274,46 +284,38 @@ impl WidgetHostNative {
                                     .is_some_and(|g| g.hiding_selection(&self.editor_state)),
                         );
                         canvas.set_node_drag_overlay(self.node_drag_overlay_for_paint());
-                        let mut rendered_layer = None;
-                        if build_pan_cache || seed_pan_cache {
-                            use super::canvas_pan_cache::PAN_CACHE_MARGIN as M;
-                            let area = if build_pan_cache {
-                                // Cancel the expanded rect's origin shift.
-                                canvas.offset_paint_origin(M, M);
-                                super::paint_pan_cache::expanded_rect(canvas_rect)
+                        let seed_artwork =
+                            seed_margin.is_some() && canvas.can_cache_overview_artwork();
+                        let (rendered_layer, background) =
+                            if build_pan_cache || seed_margin.is_some() {
+                                super::canvas_pan_cache::capture_pan_backing(
+                                    frame,
+                                    &mut canvas,
+                                    canvas_rect,
+                                    margin,
+                                    build_pan_cache,
+                                    seed_artwork,
+                                )
                             } else {
-                                canvas_rect
+                                (None, None)
                             };
-                            rendered_layer = frame.render_offscreen_layer(canvas_rect, M, |off| {
-                                let mut cx = PaintCx { backend: off };
-                                canvas.paint(&mut cx, area);
-                            });
-                            if build_pan_cache && rendered_layer.is_none() {
-                                canvas.offset_paint_origin(-M, -M);
-                            }
-                        }
                         if rendered_layer.is_none() {
                             let mut cx = PaintCx {
                                 backend: &mut *frame,
                             };
                             canvas.paint(&mut cx, canvas_rect);
                         }
-                        rendered_layer
+                        (rendered_layer, background)
                     };
-                    if let Some(mut surface) = cached_layer {
-                        use super::canvas_pan_cache::PAN_CACHE_MARGIN;
-                        frame.draw_offscreen_layer(
-                            &surface.image_snapshot(),
+                    if let Some(surface) = cached_layer {
+                        self.present_new_pan_cache(
+                            frame,
+                            surface,
                             canvas_rect,
-                            PAN_CACHE_MARGIN,
-                            Point2D::new(0.0, 0.0),
+                            margin,
+                            seed_margin.is_some(),
+                            artwork_background,
                         );
-                        let raster_generation = frame.raster_generation();
-                        if seed_pan_cache {
-                            self.store_pan_cache_seed(surface, canvas_rect, dpi, raster_generation);
-                        } else {
-                            self.store_pan_cache(surface, canvas_rect, dpi, raster_generation);
-                        }
                     }
                 }
             });

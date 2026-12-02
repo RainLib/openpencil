@@ -1,6 +1,5 @@
 //! Press-path tests for selection promotion / enter-group and the
 //! node-drag release commit (auto-layout reorder + reparent-to-root).
-//!
 
 use super::{CursorHint, NodeDragState, WidgetHostNative};
 use op_editor_core::{NodeId, PenNodeExt, Tool};
@@ -285,7 +284,9 @@ fn drop_preview_reuses_container_index_across_pointer_frames() {
     super::canvas_select_drag::reset_drop_index_build_count();
 
     host.apply_live_node_drag_preview(&drag);
-    host.apply_live_node_drag_preview(&drag);
+    for x in [8.0, 16.0, 24.0] {
+        assert!(host.apply_cursor_move(x, 0.0));
+    }
 
     assert_eq!(super::canvas_select_drag::drop_index_build_count(), 1);
 }

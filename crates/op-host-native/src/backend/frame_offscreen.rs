@@ -36,6 +36,13 @@ impl<'a> NativeFrameBackend<'a> {
         self.be.read(NativeBackend::raster_generation)
     }
 
+    /// Discard prior speculative pixels in an exact device-aligned patch
+    /// before repainting it. The result remains transparent outside draws.
+    #[cfg(feature = "widget-host")]
+    pub(crate) fn clear_offscreen_clip(&self) {
+        self.canvas.clear(skia_safe::Color::TRANSPARENT);
+    }
+
     /// Render `f` into an offscreen surface covering `rect` grown by
     /// `margin` logical px on every side, and return the surface.
     /// The surface is allocated compatible with this frame's canvas

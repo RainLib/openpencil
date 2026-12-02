@@ -1,27 +1,34 @@
 //! Artwork and live chrome for the native compact-scene pan raster.
 
-use super::{AgentIndicators, CanvasViewport, FrameLabel, PaintCx, Point2D, Rect};
+use super::{
+    AgentIndicators, CanvasViewport, FrameLabel, PaintCx, Point2D, Rect, PAINT_CULL_MARGIN,
+};
 use crate::layout_scene::SceneNode;
 use crate::widgets::{
     canvas_agent_cursor, canvas_agent_swarm, canvas_collab_presence, canvas_frame_labels,
-    canvas_generator_badge, canvas_viewport_paint::cached_subtree_visual_bounds,
+    canvas_generator_badge,
+    canvas_viewport_paint::{cached_subtree_visual_bounds, static_hover_hits, static_hover_path},
 };
 
 impl CanvasViewport<'_> {
     /// Thin desktop overview path. Editing overlays that depend on the
     /// paint traversal still use the normal viewport painter.
     pub fn can_cache_overview_artwork(&self) -> bool {
-        self.selected_set.is_empty()
-            && self.hovered.is_none()
-            && self.pen_in_progress.is_none()
+        self.pen_in_progress.is_none()
             && self.svg_path_point_edit.is_none()
             && self.text_editing.is_none()
+            && !self.image_crop_edit_active
             && self.starter_ghost.is_none()
             && self.drop_indicator.is_none()
             && self.active_guides.is_empty()
             && self.focused_board.is_none()
             && self.canvas_background.a == 1.0
             && !self.show_grid
+            && self.hovered_for_chrome().is_none_or(|id| {
+                self.scene
+                    .active_page()
+                    .is_some_and(|page| static_hover_path(self.focused_roots(page), id).is_some())
+            })
     }
 
     /// Bound the projected cache by the union of actual artwork, not
@@ -68,7 +75,47 @@ impl CanvasViewport<'_> {
         cx.backend.save();
         cx.backend.clip_rect(rect);
         self.paint_agent_chrome(cx, roots, origin, rect, indicators);
-        self.paint_root_chrome(cx, roots, &self.frame_labels, &[], origin, rect);
+        let hovered = self.hovered_for_chrome();
+        if let Some(path) = hovered.and_then(|id| static_hover_path(roots, id)) {
+            let margin = Point2D::splat(PAINT_CULL_MARGIN);
+            let hits = static_hover_hits(
+                &path,
+                origin,
+                self.viewport.zoom,
+                cx.backend.dpi_scale(),
+                Rect {
+                    origin: rect.origin - margin,
+                    size: rect.size + 2.0 * margin,
+                },
+                self.selected_set
+                    .first()
+                    .map(String::as_str)
+                    .filter(|_| self.selected_set.len() == 1),
+            );
+            self.paint_hierarchy_hover(cx, hovered, &hits);
+        }
+        let show_selected_root_label = !self.image_crop_edit_active
+            && self.selected_set.len() == 1
+            && roots.iter().any(|root| root.id == self.selected_set[0]);
+        let hidden_labels = if show_selected_root_label {
+            &[][..]
+        } else {
+            &self.selected_set
+        };
+        self.paint_root_chrome(
+            cx,
+            roots,
+            &self.frame_labels_with_hover(hovered),
+            hidden_labels,
+            origin,
+            rect,
+        );
+        self.paint_selection_chrome(
+            cx,
+            rect,
+            indicators,
+            &self.overview_selection_hits(roots, origin),
+        );
         cx.backend.restore();
     }
 

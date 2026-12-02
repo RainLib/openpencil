@@ -42,10 +42,16 @@ use op_editor_core::Viewport as DocViewport;
 pub(super) mod builders;
 #[path = "canvas_viewport/hit_test.rs"]
 mod hit_test;
+#[path = "canvas_viewport/hover_chrome.rs"]
+mod hover_chrome;
 #[path = "canvas_viewport/overlays.rs"]
 mod overlays;
 #[path = "canvas_viewport/overview.rs"]
 mod overview;
+#[path = "canvas_viewport/rigid_drag.rs"]
+pub mod rigid_drag;
+#[path = "canvas_viewport/selection_chrome.rs"]
+mod selection_chrome;
 
 #[cfg(test)]
 use builders::generating_label_text;
@@ -59,7 +65,8 @@ pub(super) use hit_test::{
     selection_handle_geometry, selection_transform_enabled,
 };
 pub(super) use overlays::paint_dashed_rect;
-use overlays::paint_drop_indicator;
+
+const PAINT_CULL_MARGIN: f32 = 64.0;
 
 /// Caret-blink descriptor for the text node currently being edited.
 /// `pub` so the sibling `canvas_viewport_paint` module can name it in
@@ -79,6 +86,9 @@ pub struct EditCaret {
 pub(crate) struct CanvasPaintDetails<'a> {
     pub(crate) auto_line_boxes: Option<&'a op_editor_core::canvas_line_box::CanvasLineBoxes>,
     pub(crate) stroke_geometry: Option<&'a op_pen_loader::CanvasStrokeGeometry>,
+    /// A retained move applies a newly acquired root clip at composite time.
+    /// Repainting a source strip must not bake that same clip into the pixels.
+    pub(crate) ignore_lifted_drag_root_clip: Option<&'a str>,
 }
 
 pub struct CanvasViewport<'a> {
@@ -254,32 +264,7 @@ impl CanvasViewport<'_> {
         } else {
             None
         };
-        let hovered_lookup = if selection_chrome_visible && self.svg_path_point_edit.is_none() {
-            self.hovered.as_deref()
-        } else {
-            None
-        };
-        let hovered_focus_selected = hovered_lookup
-            .is_some_and(|hovered| self.selected_set.iter().any(|selected| selected == hovered));
-        // Root labels carry their durable generating/selection colour
-        // from construction. Apply the transient hover tint here so
-        // `node_drag_active` suppresses it together with every other
-        // hierarchy-hover affordance.
-        let hovered_frame_labels = hovered_lookup.map(|hovered| {
-            self.frame_labels
-                .iter()
-                .map(|label| {
-                    let mut label = label.clone();
-                    if label.id == hovered && !label.variant {
-                        label.color = self.theme.primary;
-                    }
-                    label
-                })
-                .collect::<Vec<_>>()
-        });
-        let frame_labels = hovered_frame_labels
-            .as_deref()
-            .unwrap_or(&self.frame_labels);
+        let hovered_lookup = (!artwork_only).then(|| self.hovered_for_chrome()).flatten();
         let selected_root_frame_label = selection_chrome_visible
             && show_handles
             && self.scene.active_page().is_some_and(|page| {
@@ -300,12 +285,11 @@ impl CanvasViewport<'_> {
                 now_ms: self.now_ms,
                 selection_color: crate::widgets::text_selection::selection_color(&self.theme),
             });
-            const CULL_MARGIN: f32 = 64.0;
             let cull = self.cull_override.unwrap_or(Rect {
-                origin: Point2D::new(rect.origin.x - CULL_MARGIN, rect.origin.y - CULL_MARGIN),
+                origin: rect.origin - Point2D::splat(PAINT_CULL_MARGIN),
                 size: Point2D::new(
-                    rect.size.x + CULL_MARGIN * 2.0,
-                    rect.size.y + CULL_MARGIN * 2.0,
+                    rect.size.x + PAINT_CULL_MARGIN * 2.0,
+                    rect.size.y + PAINT_CULL_MARGIN * 2.0,
                 ),
             });
             let reveal_schedule = indicators
@@ -442,42 +426,11 @@ impl CanvasViewport<'_> {
         if let Some(page) = self.scene.active_page() {
             let roots = self.focused_roots(page);
             self.paint_agent_chrome(cx, roots, viewport_origin, rect, indicators);
-            const HOVER: Color = Color {
-                r: 0.231,
-                g: 0.51,
-                b: 0.965,
-                a: 1.0,
-            };
-            if !hovered_focus_selected {
-                if let Some(screen) = paint_hits.hover_rect {
-                    // Replay the focus node's root→node flip/rotation
-                    // chain so its solid outline lands on the rendered
-                    // geometry, not the unrotated doc-space bounds.
-                    let hover_transformed = super::canvas_overlay_transform::replay_on_backend(
-                        cx,
-                        &paint_hits.hover_transforms,
-                    );
-                    cx.backend.stroke_rect(screen, HOVER, 1.5);
-                    if hover_transformed {
-                        cx.backend.restore();
-                    }
-                }
-            }
-            for (screen, transforms) in &paint_hits.hover_child_rects {
-                // A direct child can add its own flip/rotation after
-                // the focus node's ancestor chain, so replay each hint
-                // independently instead of sharing the focus transform.
-                let hover_transformed =
-                    super::canvas_overlay_transform::replay_on_backend(cx, transforms);
-                paint_dashed_rect(cx, *screen, HOVER, 1.5);
-                if hover_transformed {
-                    cx.backend.restore();
-                }
-            }
+            self.paint_hierarchy_hover(cx, hovered_lookup, &paint_hits);
             self.paint_root_chrome(
                 cx,
                 roots,
-                frame_labels,
+                &self.frame_labels_with_hover(hovered_lookup),
                 if selected_root_frame_label {
                     &[]
                 } else {
@@ -488,177 +441,8 @@ impl CanvasViewport<'_> {
             );
         }
 
-        // 3a. Pen's orange alignment line over the two participants
-        // during either gesture, cleared on release.
-        if !self.active_guides.is_empty() {
-            const GUIDE_COLOR: Color = Color::rgb_u8(242, 69, 24);
-            for g in &self.active_guides {
-                let (from, to) = if g.vertical {
-                    let x = rect.origin.x + viewport.pan_x + (g.pos as f32) * viewport.zoom;
-                    let y0 = rect.origin.y + viewport.pan_y + (g.start as f32) * viewport.zoom;
-                    let y1 = rect.origin.y + viewport.pan_y + (g.end as f32) * viewport.zoom;
-                    (Point2D::new(x, y0), Point2D::new(x, y1))
-                } else {
-                    let y = rect.origin.y + viewport.pan_y + (g.pos as f32) * viewport.zoom;
-                    let x0 = rect.origin.x + viewport.pan_x + (g.start as f32) * viewport.zoom;
-                    let x1 = rect.origin.x + viewport.pan_x + (g.end as f32) * viewport.zoom;
-                    (Point2D::new(x0, y), Point2D::new(x1, y))
-                };
-                cx.backend.stroke_line(from, to, GUIDE_COLOR, 1.0);
-            }
-        }
-
-        // 3b. Drag/drop preview — transient target highlight, ghost
-        // bounds, and flex insertion line. It is painted over nodes
-        // but below the final selection handles.
-        if let Some(indicator) = self.drop_indicator.as_ref() {
-            paint_drop_indicator(
-                cx,
-                rect,
-                viewport,
-                &self.theme,
-                indicator,
-                !self.node_drag_active,
-            );
-        }
-
-        // 4. Selection overlay. Move and Scale own different union gestures.
-        let active_page = self.scene.active_page();
-        let single_selected_node = if show_handles {
-            paint_hits.selected_node
-        } else {
-            None
-        };
-        let anchor_selected_node = if single_selected_id == Some(self.selected.as_str()) {
-            single_selected_node
-        } else {
-            None
-        };
-        if selection_chrome_visible && self.svg_path_point_edit.is_none() {
-            if let Some(page) = active_page {
-                let selection_input = super::canvas_selection_overlay::SelectionPaintInput {
-                    indicators,
-                    now_ms: self.now_ms,
-                    canvas_rect: rect,
-                    viewport,
-                    selection_label: self.selection_label.as_deref(),
-                    scale_geometry: self.selection_scale_geometry,
-                    variant: self.variant_selection,
-                };
-                if let Some(node) = single_selected_node {
-                    super::canvas_selection_overlay::paint_selected_node(
-                        cx,
-                        node,
-                        &selection_input,
-                        show_handles
-                            && self.selection_transform_enabled
-                            && (self.tool != op_editor_core::Tool::Scale
-                                || self.selection_scale_geometry.is_some()),
-                        &paint_hits.selected_transforms,
-                    );
-                } else if let Some(bounds) = self.selection_move_bounds {
-                    super::canvas_move_selection_overlay::MoveOverlay {
-                        viewport,
-                        canvas: rect,
-                        details: self.details,
-                    }
-                    .paint(
-                        cx,
-                        bounds,
-                        self.focused_roots(page),
-                        &self.selected_set,
-                    );
-                } else if !self.selected_set.is_empty() {
-                    super::canvas_selection_overlay::paint_multi_selection_overlays(
-                        cx,
-                        self.focused_roots(page),
-                        &self.selected_set,
-                        &selection_input,
-                    );
-                }
-            }
-        }
-
-        // 4b. Pen + path-editing overlays (`canvas_path_overlay.rs`):
-        //     - TS `drawPenPreview` while a pen session is authoring
-        //       (blue segments + dashed rubber band + anchor dots);
-        //     - the ghost-handle edit overlay when the Pen tool has a
-        //       single Path selected (pre-existing Rust superset);
-        //     - TS `drawPathEditor` for a single selected Path under
-        //       any other tool (Select-tool bezier editing, #5).
-        super::canvas_path_overlay::paint_path_overlays(
-            cx,
-            &self.theme,
-            self.tool,
-            self.pen_in_progress.is_some(),
-            paint_hits.pen_node,
-            self.pen_cursor_doc,
-            self.pen_dragging_handle,
-            self.svg_path_point_edit.as_ref(),
-            self.selected_set.len(),
-            anchor_selected_node,
-            &paint_hits.selected_transforms,
-            rect,
-            viewport,
-        );
-
-        // 4c. Arc-edit handles for a single-selected Ellipse with the
-        //     Select tool — start / sweep / inner-radius grab dots.
-        if matches!(self.tool, op_editor_core::Tool::Select) && self.selected_set.len() == 1 {
-            if let Some(node) = anchor_selected_node {
-                if let Some(handles) = arc_handle_positions(node) {
-                    let zoom = viewport.zoom;
-                    let to_screen = |p: Point2D| {
-                        Point2D::new(
-                            rect.origin.x + viewport.pan_x + p.x * zoom,
-                            rect.origin.y + viewport.pan_y + p.y * zoom,
-                        )
-                    };
-                    // Replay the selected ellipse's transform chain so
-                    // arc handles follow rotated/flipped ancestors too.
-                    let transformed = super::canvas_overlay_transform::replay_on_backend(
-                        cx,
-                        &paint_hits.selected_transforms,
-                    ) || {
-                        let rotated = node.rotation.abs() > f32::EPSILON;
-                        if rotated {
-                            let b = node.bounds;
-                            let pivot = to_screen(Point2D::new(
-                                b.origin.x + b.size.x / 2.0,
-                                b.origin.y + b.size.y / 2.0,
-                            ));
-                            cx.backend.save();
-                            cx.backend.rotate(node.rotation, pivot);
-                        }
-                        rotated
-                    };
-                    let r = 4.5; // screen-px radius
-                    for (_, p) in handles {
-                        let center = to_screen(p);
-                        let bounds = Rect {
-                            origin: Point2D::new(center.x - r, center.y - r),
-                            size: Point2D::new(r * 2.0, r * 2.0),
-                        };
-                        // Filled primary dot — distinct from the white
-                        // square resize handles.
-                        cx.backend.fill_oval(bounds, self.theme.primary);
-                        cx.backend.stroke_oval(bounds, self.theme.background, 1.5);
-                    }
-                    if transformed {
-                        cx.backend.restore();
-                    }
-                }
-            }
-        }
-
-        if selection_chrome_visible && !self.fast_interaction && self.svg_path_point_edit.is_none()
-        {
-            if let Some(stops) = self.gradient_stops.as_ref() {
-                stops.paint(cx, rect, viewport, &self.theme);
-            } else if let Some(badge) = self.ascii_effect_badge {
-                badge.paint(cx, rect, viewport);
-            }
-        }
+        self.paint_drag_chrome(cx, rect);
+        self.paint_selection_chrome(cx, rect, indicators, &paint_hits);
         cx.backend.restore();
     }
 }

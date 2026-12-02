@@ -196,6 +196,7 @@ impl WidgetHostNative {
                 self.node_drag = None;
                 return Some(true);
             }
+            self.reconcile_drag_backdrop();
             self.canvas_snap =
                 canvas_snapping::CanvasSnap::capture(&self.editor_state, &self.layout_scene);
             let before = self.editor_state.snapshot_for_history();
@@ -268,29 +269,22 @@ impl WidgetHostNative {
                 (total_dx, total_dy),
                 (dx.into(), dy.into()),
             );
+            let previous_revision = self.editor_state.document_revision();
             let translated = self.editor_state.translate_selected(scene_dx, scene_dy);
             if !translated && (scene_dx != 0.0 || scene_dy != 0.0) {
                 self.editor_state.editor_ui.active_guides.clear();
             }
-            if translated && !self.editor_state_dirty {
-                let ids =
-                    op_editor_ui::widgets::drag_flow::drag_scene_translate_ids(&self.editor_state);
-                let _ = self
-                    .layout_scene
-                    .translate_nodes(&ids, scene_dx as f32, scene_dy as f32);
-                // The scene is now patched away from the last cached build, but
-                // `scene_cache.last` still reflects the pre-drag inputs. Invalidate
-                // it so a later refresh always rebuilds — otherwise, if the doc
-                // returns to the cached value (e.g. undo, or dirty flipping
-                // mid-drag), the cache would skip and leave this stale patch on
-                // screen. Cheap: it only clears a field; no rebuild happens until
-                // the next dirty refresh (release).
-                self.scene_cache.invalidate();
-            } else if translated {
-                self.mark_dirty();
-            }
+            let scene_patched =
+                translated && self.patch_node_drag_scene((scene_dx, scene_dy), previous_revision);
             if let Some(drag) = self.node_drag {
-                self.apply_live_node_drag_preview(&drag);
+                let reparented = self.apply_live_node_drag_preview(&drag);
+                if scene_patched && !reparented {
+                    op_editor_ui::widgets::LayerPanel::advance_geometry_revision(
+                        self.layer_panel_owner,
+                        previous_revision,
+                        self.editor_state.document_revision(),
+                    );
+                }
             }
             return Some(true);
         }
@@ -631,7 +625,7 @@ impl WidgetHostNative {
                 .take()
                 .is_some()
             {
-                self.drop_viewport_pan_cache();
+                self.drop_baked_hover_pan_cache();
             }
             self.editor_state.viewport.pan(dx, dy);
             self.last_hover_probe = None;

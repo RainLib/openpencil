@@ -476,7 +476,11 @@ fn paint_container_children<'a>(
     hits: &mut PaintNodeHits<'a>,
 ) {
     let rect = node_world_rect(node, options.viewport_origin, options.zoom);
-    let clip = push_clip_content(cx, node, rect, options.zoom, transforms.len());
+    let clip = if options.details.ignore_lifted_drag_root_clip == Some(node.id.as_str()) {
+        None
+    } else {
+        push_clip_content(cx, node, rect, options.zoom, transforms.len())
+    };
     let tracked = node.needs_shader_backdrop.then_some(clip).flatten();
     if let Some(clip) = tracked {
         options.child_clips.borrow_mut().push(clip);

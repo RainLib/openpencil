@@ -190,6 +190,19 @@ thread_local! {
     static BUILD_COUNT: Cell<u64> = const { Cell::new(0) };
 }
 
+/// Coordinates are absent from the layer row model. Carry forward a known
+/// matching slot after a pure translation, without masking any intervening
+/// rename, topology change, visibility edit, or other owner's rebuild.
+pub(super) fn advance_geometry_revision(owner: u64, previous: u64, next: u64) {
+    CACHE.with(|cache| {
+        if let Some((cached_owner, key, _)) = cache.borrow_mut().as_mut() {
+            if *cached_owner == owner && key.revision == previous {
+                key.revision = next;
+            }
+        }
+    });
+}
+
 /// Owner-scoped resolve. When `owner` is [`UNOWNED`] the shared slot is
 /// bypassed entirely (always a fresh build, no read, no write). For a
 /// real owner the slot is served ONLY when both the owner AND the key
