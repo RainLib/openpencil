@@ -1,6 +1,7 @@
 //! AppKit attachment, keyboard ownership and teardown. The raw handle is
 //! borrowed once from the already-running editor window on the main thread.
 
+mod canvas_second_press;
 mod canvas_view;
 mod capture;
 mod controls;
@@ -34,6 +35,7 @@ use super::{
     sidebar_layout::{width_after_divider_drag, Partition, Preview, DIVIDER_GAP, GUTTER},
     BrowserAction, BrowserPresentationError as Error, CaptureKind, Mode,
 };
+use canvas_second_press::{Route, SecondPress};
 pub(super) use canvas_view::{CanvasSurface, Placement};
 use controls::{rect, BrowserView, CanvasPane, PresentationView, Toolbar};
 use delegate::Delegate;
@@ -112,6 +114,7 @@ struct Mount {
     panel: Retained<PresentationView>,
     content: Option<CanvasPane>,
     monitor: Retained<AnyObject>,
+    second_press: Rc<SecondPress>,
     mode: Mode,
 }
 
@@ -169,13 +172,20 @@ impl Session {
             return Ok(());
         }
         self.unmount(false);
-        let panel = PresentationView::new(mtm, self.panel_frame(placement), mode);
+        let panel = PresentationView::new(mtm, self.panel_frame(&placement), mode);
         match mode {
             Mode::Sidebar => panel.set_corner_radius(20.0),
             Mode::Canvas => panel.set_corner_radius(0.0),
             Mode::Present => {}
         }
-        let monitor = install_events(&self.attachment, &self.delegate, &panel, mode)?;
+        let second_press = Rc::<SecondPress>::default();
+        let monitor = install_events(
+            &self.attachment,
+            &self.delegate,
+            &panel,
+            mode,
+            second_press.clone(),
+        )?;
         let toolbar = Toolbar::new(mtm, mode, handoff);
         // SAFETY: these children belong to the existing editor NSWindow.
         let content = (mode == Mode::Canvas).then(|| CanvasPane::new(mtm, &panel, &self.web));
@@ -195,6 +205,7 @@ impl Session {
             panel,
             content,
             monitor,
+            second_press,
             mode,
         });
         self.layout(placement);
@@ -205,7 +216,7 @@ impl Session {
         let Some(native) = self.native.as_ref() else {
             return;
         };
-        let frame = self.panel_frame(placement);
+        let frame = self.panel_frame(&placement);
         // SAFETY: the retained main-thread panel is still a child of stage.
         unsafe {
             if native.panel.frame() != frame {
@@ -214,7 +225,11 @@ impl Session {
         }
         match placement {
             Placement::Canvas(surface) => {
+                if !surface.live {
+                    native.second_press.clear();
+                }
                 native.panel.set_canvas_live(surface.live);
+                native.panel.apply_canvas_mask(&surface);
                 if let Some(content) = &native.content {
                     self.delegate
                         .layout_with_content(native.panel.bounds(), Some(content.layout(surface)));
@@ -231,7 +246,7 @@ impl Session {
         }
     }
 
-    fn panel_frame(&self, placement: Placement) -> NSRect {
+    fn panel_frame(&self, placement: &Placement) -> NSRect {
         let bounds = self.attachment.stage.bounds();
         match placement {
             Placement::Present => bounds,
@@ -264,6 +279,34 @@ impl Session {
         self.native.as_ref().is_some_and(|native| {
             native.mode == Mode::Canvas && native.panel.accepts_canvas_input()
         })
+    }
+
+    pub(super) fn arm_canvas_second_press(
+        &self,
+        point: op_editor_core::Point2D,
+        deadline: std::time::Instant,
+    ) {
+        let Some(native) = self.native.as_ref().filter(|_| self.canvas_live()) else {
+            return;
+        };
+        let stage = &self.attachment.stage;
+        let bounds = stage.bounds();
+        let y = if stage.isFlipped() {
+            f64::from(point.y)
+        } else {
+            bounds.size.height - f64::from(point.y)
+        };
+        // SAFETY: the main-thread attachment retains the stage and its window.
+        let window_point = unsafe {
+            stage.convertPoint_toView(
+                NSPoint::new(bounds.origin.x + f64::from(point.x), bounds.origin.y + y),
+                None,
+            )
+        };
+        native.second_press.arm(
+            op_editor_core::Point2D::new(window_point.x as f32, window_point.y as f32),
+            deadline,
+        );
     }
 
     pub(super) fn leave_canvas_interaction(&self) {
@@ -360,12 +403,28 @@ impl Session {
             && picker.token() == token
     }
 
-    pub(super) fn picker_context(
+    pub(super) fn picker_page(&self) -> u64 {
+        self.delegate.page_epoch()
+    }
+
+    pub(super) fn disarm_picker(&self, token: u64) {
+        if self.delegate.picker().token() == token {
+            self.delegate.clear_pick();
+        }
+    }
+
+    pub(super) fn picker_revision(&self, token: u64) -> Option<u64> {
+        self.has_picker(token)
+            .then(|| self.delegate.picker().revision())
+            .flatten()
+    }
+
+    pub(super) fn take_picker_context(
         &self,
         token: u64,
-    ) -> Option<(u64, Option<op_editor_core::chat::BrowserElementReference>)> {
+    ) -> Option<(u64, Vec<super::sidebar_chat_context::PickCommit>)> {
         self.has_picker(token)
-            .then(|| self.delegate.picker().context())
+            .then(|| self.delegate.picker().take_context())
             .flatten()
     }
 
@@ -415,10 +474,11 @@ fn owns_focus(window: &NSWindow, panel: &NSView, delegate: &Delegate) -> bool {
     }
 }
 
-fn contains(panel: &NSView, point: NSPoint) -> bool {
+fn contains(panel: &PresentationView, point: NSPoint) -> bool {
     let local = panel.convertPoint_fromView(point, None);
     let NSRect { origin, size } = panel.bounds();
-    local.x >= origin.x
+    !panel.chrome_at(local)
+        && local.x >= origin.x
         && local.x < origin.x + size.width
         && local.y >= origin.y
         && local.y < origin.y + size.height
@@ -442,6 +502,7 @@ fn install_events(
     delegate: &Delegate,
     panel: &PresentationView,
     mode: Mode,
+    second_press: Rc<SecondPress>,
 ) -> Result<Retained<AnyObject>, Error> {
     let (window, stage) = (
         Weak::new(&*attachment.window),
@@ -480,6 +541,19 @@ fn install_events(
                     return event.as_ptr();
                 }
                 use objc2_app_kit::NSEventType;
+                if second_press.pending() && key.r#type() != NSEventType::KeyDown {
+                    let position = key.locationInWindow();
+                    let body = mods.is_empty() && contains(&panel, position);
+                    let point = op_editor_core::Point2D::new(position.x as f32, position.y as f32);
+                    match second_press.route(key.r#type(), point, std::time::Instant::now(), body) {
+                        Route::Present => {
+                            delegate.send(BrowserAction::PresentCanvas);
+                            return ptr::null_mut();
+                        }
+                        Route::Consume => return ptr::null_mut(),
+                        Route::Forward => {}
+                    }
+                }
                 if key.r#type() == NSEventType::LeftMouseDown
                     && !contains(&panel, key.locationInWindow())
                     && owns_focus(&window, &panel, &delegate)
@@ -535,6 +609,23 @@ fn install_events(
                     return event.as_ptr();
                 }
             }
+            if mode == Mode::Sidebar
+                && matches!(key.keyCode(), 36 | 76)
+                && delegate.picker().state() == picker::PickState::Selected
+                && delegate
+                    .toolbar()
+                    .is_none_or(|t| t.address.currentEditor().is_none())
+                && (mods.is_empty() || mods == NSEventModifierFlags::NSEventModifierFlagCommand)
+            {
+                if !key.isARepeat() {
+                    delegate.send(BrowserAction::Capture(if mods.is_empty() {
+                        CaptureKind::Editable
+                    } else {
+                        CaptureKind::Visible
+                    }));
+                }
+                return ptr::null_mut();
+            }
             if mods.is_empty() && key.keyCode() == 53 {
                 let cleared = delegate.clear_pick();
                 if mode == Mode::Canvas || !cleared {
@@ -559,7 +650,12 @@ fn install_events(
         Mode::Sidebar => {
             NSEventMask::LeftMouseDown | NSEventMask::LeftMouseUp | NSEventMask::LeftMouseDragged
         }
-        Mode::Canvas => NSEventMask::LeftMouseDown,
+        Mode::Canvas => {
+            NSEventMask::LeftMouseDown
+                | NSEventMask::LeftMouseUp
+                | NSEventMask::LeftMouseDragged
+                | NSEventMask::MouseMoved
+        }
         Mode::Present => NSEventMask::empty(),
     };
     // SAFETY: AppKit copies this local monitor, which holds only weak

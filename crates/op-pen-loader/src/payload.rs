@@ -14,6 +14,7 @@
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
+mod canvas_notes;
 mod compatibility;
 mod fast_load;
 mod legacy_normalize;

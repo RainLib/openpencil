@@ -142,6 +142,18 @@ impl AIChatPlaceholder<'_> {
         width: f32,
         height: f32,
     ) {
+        if self.editor_column && self.pinned_header.expanded {
+            let surface = if self.theme.background.r < 0.5 {
+                crate::Color::rgb_u8(24, 24, 27)
+            } else {
+                self.theme.background
+            };
+            let top = crate::widgets::TOP_BAR_HEIGHT;
+            cx.backend.fill_rect(
+                Rect::xywh(0.0, top, width, (height - top).max(0.0)),
+                surface,
+            );
+        }
         self.paint(cx, dock);
         ai_chat_mention_picker::paint(self, cx, dock, height);
         if self.uses_composer_picker() {

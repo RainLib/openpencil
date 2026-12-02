@@ -48,10 +48,6 @@ impl Default for Sidebar {
 }
 
 impl Sidebar {
-    pub(super) fn divider_center(&self) -> Option<f32> {
-        self.split.and_then(Partition::divider_center)
-    }
-
     pub(super) fn covers_canvas(&self) -> bool {
         self.open && self.expanded
     }
@@ -195,6 +191,8 @@ impl DesktopApp {
         let state = self.host.editor_state();
         let ui = &state.editor_ui;
         ui.professional_canvas_visible()
+            && !ui.product_menu.canvas_only
+            && !op_editor_ui::widgets::editor_workspace::chat_expanded(state)
             && !state.read_only_canvas()
             && ui.collab.phase == op_editor_core::CollabConnectionPhase::Idle
             && ui.embed == op_editor_core::EmbedHost::None
@@ -213,8 +211,16 @@ impl DesktopApp {
     pub(super) fn browser_sidebar_partition(&mut self) -> Option<Partition> {
         // Play, like Browser Present, owns the entire already-sized window.
         // Keep the dock's saved geometry and guest so editing restores both.
-        let presenting =
-            self.browser_presentation.active() || self.host.editor_state().editor_ui.preview.mode;
+        let state = self.host.editor_state();
+        let ui = &state.editor_ui;
+        let owns_window = self.browser_presentation.active()
+            || ui.preview.mode
+            || ui.home.visible
+            || ui.product_menu.canvas_only
+            || ui.agent_settings_open
+            || ui.editor_chrome_motion.settings(ui.agent_settings_open) > 0.0
+            || ui.scene_template_center.open
+            || op_editor_ui::widgets::editor_workspace::chat_expanded(state);
         let eligible = self.sidebar_eligible();
         let sidebar = &mut self.browser_presentation.sidebar;
         let split = editor_partition(
@@ -222,10 +228,10 @@ impl DesktopApp {
             sidebar.preferred_width,
             sidebar.open,
             sidebar.expanded,
-            presenting,
+            owns_window,
         );
-        // An editor modal may temporarily take focus away from Browser, but
-        // does not widen the editing column or close the separate dock.
+        // A full-window modal or chat temporarily parks the guest. Keep its
+        // navigation, expansion preference and dock width for the return.
         sidebar.split = split.filter(|_| {
             eligible
                 && sidebar
@@ -279,8 +285,19 @@ impl DesktopApp {
                 match action {
                     BrowserAction::Close => self.exit_inline_browser(Some(id)),
                     BrowserAction::PresentCanvas => {
-                        browser_layer::request_presentation(self.host.editor_state_mut());
-                        self.request_redraw(true);
+                        let matches_selection = self
+                            .browser_presentation
+                            .inline
+                            .as_ref()
+                            .and_then(|(_, browser)| browser.binding.as_ref())
+                            .is_some_and(|binding| {
+                                self.browser_layer_binding(&binding.source).as_ref()
+                                    == Some(binding)
+                            });
+                        if matches_selection {
+                            browser_layer::request_presentation(self.host.editor_state_mut());
+                            self.request_redraw(true);
+                        }
                     }
                     BrowserAction::OpenSidebar => {
                         browser_layer::request_sidebar_for_selected(self.host.editor_state_mut());

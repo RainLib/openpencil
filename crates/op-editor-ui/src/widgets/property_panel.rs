@@ -51,6 +51,7 @@ mod mixed_stroke;
 pub(crate) mod mixed_stroke_edges;
 mod mixed_typography;
 pub(crate) mod move_alignment;
+pub(crate) mod note;
 pub(crate) mod open_stroke_cap;
 mod paint;
 pub(crate) mod path_alignment;
@@ -320,7 +321,13 @@ impl PropertyPanel {
             }
             caps
         } else {
-            SectionCapabilities::for_kind(&self.snapshot.kind_variant)
+            let mut caps = SectionCapabilities::for_kind(&self.snapshot.kind_variant);
+            if self.shape.is_some_and(|profile| profile.note) {
+                caps.stroke = false;
+                caps.create_component = false;
+                caps.flex_layout = false;
+            }
+            caps
         }
     }
 }
@@ -492,8 +499,10 @@ impl PropertyPanel {
             opacity: caps.opacity,
             compositing: !self.is_multi,
             corner_radius: self.snapshot.has_corner_radius,
-            corner_per_corner: self.snapshot.supports_per_corner,
-            corner_expand: self.corner_expand_open,
+            corner_per_corner: self.snapshot.supports_per_corner
+                && !self.shape.is_some_and(|shape| shape.intrinsic_note_radius),
+            corner_expand: self.corner_expand_open
+                && !self.shape.is_some_and(|shape| shape.intrinsic_note_radius),
             path_fill_rule: self.snapshot.path_fill_rule,
             polygon_sides: self.snapshot.polygon_sides.is_some(),
             ellipse_arc: self.snapshot.ellipse_arc.is_some(),

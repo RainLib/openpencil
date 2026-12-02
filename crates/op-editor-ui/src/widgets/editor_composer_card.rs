@@ -22,12 +22,22 @@ struct DraftSize {
     height: f32,
 }
 
-fn compact_width(width: f32) -> f32 {
-    (width - COMPACT_TEXT_X - COMPACT_TEXT_RIGHT).max(0.0)
+fn compact_right(panel: &AIChatPlaceholder<'_>, width: f32) -> f32 {
+    let extra =
+        if !panel.editor_column && panel.composer_sidebar_fraction == 0.0 && panel.is_streaming() {
+            28.0
+        } else {
+            0.0
+        };
+    COMPACT_TEXT_RIGHT + footer::model_label_width(panel, width) + extra
+}
+
+fn compact_width(panel: &AIChatPlaceholder<'_>, width: f32) -> f32 {
+    (width - COMPACT_TEXT_X - compact_right(panel, width)).max(0.0)
 }
 
 fn draft_size(panel: &AIChatPlaceholder<'_>, width: f32, sidebar: f32) -> DraftSize {
-    let wraps = sidebar < 1.0 && inline::line_count(panel, compact_width(width)) > 1;
+    let wraps = sidebar < 1.0 && inline::line_count(panel, compact_width(panel, width)) > 1;
     let compact = !wraps && sidebar == 0.0;
     let lines =
         if compact {
@@ -37,6 +47,11 @@ fn draft_size(panel: &AIChatPlaceholder<'_>, width: f32, sidebar: f32) -> DraftS
                 .max(if wraps { 2 } else { 1 })
         };
     let idle = COMPOSER_REST_HEIGHT + (COMPOSER_MIN_SIDE_HEIGHT - COMPOSER_REST_HEIGHT) * sidebar;
+    let idle = if panel.mention_ui.welcome.landing {
+        idle.max(100.)
+    } else {
+        idle
+    };
     DraftSize {
         compact,
         lines,
@@ -49,6 +64,10 @@ fn draft_size(panel: &AIChatPlaceholder<'_>, width: f32, sidebar: f32) -> DraftS
 }
 
 pub(super) fn height(panel: &AIChatPlaceholder<'_>, width: f32, sidebar: f32) -> f32 {
+    draft_height(panel, width, sidebar) + super::editor_canvas_conversation::height(panel, sidebar)
+}
+
+fn draft_height(panel: &AIChatPlaceholder<'_>, width: f32, sidebar: f32) -> f32 {
     draft_size(panel, width, sidebar).height
         + panel.mcp_notice_row_h()
         + panel.chip_row_h()
@@ -57,7 +76,7 @@ pub(super) fn height(panel: &AIChatPlaceholder<'_>, width: f32, sidebar: f32) ->
 
 pub(super) fn surface_rect(panel: &AIChatPlaceholder<'_>, dock: Rect) -> Rect {
     if !panel.editor_column {
-        let h = height(panel, dock.size.x, panel.composer_sidebar_fraction).min(dock.size.y);
+        let h = draft_height(panel, dock.size.x, panel.composer_sidebar_fraction).min(dock.size.y);
         return Rect::xywh(
             dock.origin.x,
             dock.origin.y + dock.size.y - h,
@@ -123,7 +142,7 @@ pub(super) fn layout(panel: &AIChatPlaceholder<'_>, dock: Rect) -> Layout {
     let (left, right) = if draft.lines == 1 {
         (
             COMPACT_TEXT_X + (INPUT_INSET - COMPACT_TEXT_X) * inset_blend,
-            COMPACT_TEXT_RIGHT + (STACK_TEXT_RIGHT - COMPACT_TEXT_RIGHT) * inset_blend,
+            compact_right(panel, w) + (STACK_TEXT_RIGHT - compact_right(panel, w)) * inset_blend,
         )
     } else {
         (INPUT_INSET, STACK_TEXT_RIGHT)
@@ -156,6 +175,9 @@ pub(super) fn layout(panel: &AIChatPlaceholder<'_>, dock: Rect) -> Layout {
 }
 
 pub(super) fn hit(panel: &AIChatPlaceholder<'_>, dock: Rect, point: Point2D) -> Option<AIChatHit> {
+    if let Some(hit) = super::editor_canvas_conversation::hit(panel, dock, point) {
+        return Some(hit);
+    }
     let layout = layout(panel, dock);
     if !layout.surface.contains(point) {
         return None;
@@ -194,7 +216,11 @@ pub(super) fn hit(panel: &AIChatPlaceholder<'_>, dock: Rect, point: Point2D) -> 
     if let Some(hit) = panel.workbench_context_hit(dock, point) {
         return Some(hit);
     }
-    if !panel.is_streaming() && layout.text.size.y > 0.0 && layout.text.contains(point) {
+    if (!panel.is_streaming()
+        || super::editor_canvas_conversation::present(panel, panel.composer_sidebar_fraction))
+        && layout.text.size.y > 0.0
+        && layout.text.contains(point)
+    {
         return Some(if panel.state.draft_end() == 0 {
             AIChatHit::FocusInput
         } else {
@@ -206,6 +232,7 @@ pub(super) fn hit(panel: &AIChatPlaceholder<'_>, dock: Rect, point: Point2D) -> 
 
 pub(super) fn paint(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, dock: Rect) {
     let layout = layout(panel, dock);
+    super::editor_canvas_conversation::paint(panel, cx, dock);
     let rect = layout.surface;
     let theme = &panel.theme;
     let (mut fill, stroke) = theme.editor_panel_colors();
@@ -224,8 +251,10 @@ pub(super) fn paint(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, dock: R
         super::ai_chat_chip_row::paint_chip_row(cx, theme, panel, layout.context);
     }
     panel.paint_pinned_context(cx, dock);
-    if panel.composer_sidebar_fraction < 1.0 && layout.text.size.x != compact_width(rect.size.x) {
-        inline::measure_compact_width(panel, compact_width(rect.size.x), &mut *cx.backend);
+    if panel.composer_sidebar_fraction < 1.0
+        && layout.text.size.x != compact_width(panel, rect.size.x)
+    {
+        inline::measure_compact_width(panel, compact_width(panel, rect.size.x), &mut *cx.backend);
     }
     if layout.text.size.y > 0.0 {
         inline::paint(

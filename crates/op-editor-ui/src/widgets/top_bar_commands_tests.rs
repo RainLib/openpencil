@@ -45,7 +45,9 @@ fn desktop_commands_keep_trailing_tools_clear_of_account_and_the_file_capsule() 
             let bars = bar.workspace_bars(top);
             if cfg!(target_os = "macos") && !fullscreen && width == 1280.0 {
                 assert_eq!(bars.identity, Rect::xywh(8.0, 7.0, 199.0, 38.0));
-                assert_eq!(bars.files, Rect::xywh(215.0, 7.0, 860.0, 38.0));
+                assert!((bars.files.origin.x + bars.files.size.x * 0.5 - 640.0).abs() < 0.01);
+                assert!((250.0..380.0).contains(&bars.files.size.x));
+                assert_eq!((bars.files.origin.y, bars.files.size.y), (7.0, 38.0));
                 assert_eq!(bars.commands, Rect::xywh(1083.0, 7.0, 189.0, 38.0));
             }
             assert!(bars.files.origin.x + bars.files.size.x + 8.0 <= bars.commands.origin.x);

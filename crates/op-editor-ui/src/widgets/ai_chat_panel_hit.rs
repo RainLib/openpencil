@@ -72,6 +72,11 @@ impl<'a> AIChatPlaceholder<'a> {
         if let Some(edge) = self.resize_edge_at(rect, point) {
             return Some(AIChatHit::Resize(edge));
         }
+        if self.editor_column && self.pinned_header.expanded {
+            if let Some(hit) = super::ai_chat_workspace_header::hit(self, rect, point) {
+                return Some(hit);
+            }
+        }
         if !(rect).contains(point) {
             return None;
         }

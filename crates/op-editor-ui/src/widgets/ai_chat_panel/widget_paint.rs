@@ -6,6 +6,18 @@
 
 use super::*;
 
+impl AIChatPlaceholder<'_> {
+    pub(in crate::widgets) fn header_height(&self) -> f32 {
+        if self.editor_column && self.pinned_header.expanded {
+            0.0
+        } else if self.editor_column {
+            crate::widgets::ai_chat_workspace_header::HEIGHT
+        } else {
+            HEADER_HEIGHT
+        }
+    }
+}
+
 impl<'a> Widget for AIChatPlaceholder<'a> {
     fn id(&self) -> WidgetId {
         self.id
@@ -53,7 +65,9 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
                 rect.size.x,
                 (body_end - rect.origin.y).max(0.0),
             );
-            cx.backend.fill_round_rect(body, radius, fill);
+            if !self.pinned_header.expanded {
+                cx.backend.fill_round_rect(body, radius, fill);
+            }
         } else if self.column_pinned {
             cx.backend.fill_rect(rect, self.theme.card);
         } else {

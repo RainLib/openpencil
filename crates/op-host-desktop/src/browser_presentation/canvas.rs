@@ -59,7 +59,9 @@ impl DesktopApp {
         let (state, scene) = self.host.editor_state_mut_and_layout_scene();
         let page = browser_canvas::placement(state, bounds, w, h)?;
         let frame = if live {
-            page.chrome_bounds(browser_canvas::clear_area(state, w, h))
+            page.chrome_bounds(
+                op_editor_ui::widgets::host_canvas_geometry::usable_canvas_rect(state, w, h),
+            )
         } else {
             page.clip
         };
@@ -71,6 +73,7 @@ impl DesktopApp {
             .flatten();
         Some(CanvasSurface {
             page,
+            cutouts: browser_canvas::floating_chrome(state, w, h, frame),
             frame,
             live,
             handle,

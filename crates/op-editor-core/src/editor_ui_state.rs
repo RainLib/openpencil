@@ -23,6 +23,7 @@ mod exports;
 pub mod git_panel;
 pub mod groups;
 pub mod home;
+pub mod onboarding;
 pub mod home_example_draft;
 pub mod inspector_presentation;
 pub mod layer_copy_feedback;

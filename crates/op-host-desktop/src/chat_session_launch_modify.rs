@@ -39,12 +39,14 @@ pub(super) fn launch_direct_modify_turn(
     };
     let (chat_tx, chat_rx) = mpsc::channel::<ChatDelta>();
     let (executor, tool_rx) = chat_tool_channel();
+    let executor = executor.with_canvas_inspection();
     let cancel = Arc::new(std::sync::atomic::AtomicBool::new(false));
     *current_design = None;
     super::super::finalize_design_session_if_needed(host, current_chat, "teardown-backstop");
     *current_chat = Some(
         ChatSession::from_channels_with_cancel(chat_rx, Some(tool_rx), Arc::clone(&cancel))
-            .with_hosted_session_epoch(hosted_session_epoch),
+            .with_hosted_session_epoch(hosted_session_epoch)
+            .with_modify_document(host.document_epoch()),
     );
     let spawned = thread::Builder::new()
         .name("op-chat-modify".into())

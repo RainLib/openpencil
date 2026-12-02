@@ -87,6 +87,7 @@ fn new_design_request(user: &str, attachments: Vec<ChatAttachment>) -> WebStanda
         history: Vec::new(),
         attachments,
         font_families: Vec::new(),
+        canvas_note_id: None,
         transient_builtin: None,
         launch_route: op_editor_core::LaunchRoute::Auto,
         iteration_mode: Default::default(),

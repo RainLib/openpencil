@@ -1,4 +1,4 @@
-//! Return-only context observer for a trusted, committed, private-world pick.
+//! Observe the private-world ancestry and forward committed picks to the draft.
 
 use block2::RcBlock;
 use objc2::{rc::Weak, runtime::AnyObject};
@@ -7,17 +7,46 @@ use objc2_web_kit::WKWebView;
 use op_editor_core::chat::BrowserElementReference;
 use serde::Deserialize;
 
-use super::{string, world, Attempt, BrowserAction, Delegate, PickState};
+use super::{string, world, Attempt, BrowserAction, Delegate, PickCommit, PickState};
 
 pub(super) struct Snapshot {
     pub(super) revision: u64,
-    pub(super) element: Option<BrowserElementReference>,
+    pub(super) trail: Option<Trail>,
+}
+
+#[derive(Deserialize)]
+pub(in crate::browser_presentation::macos) struct Trail {
+    pub(in crate::browser_presentation::macos) labels: Vec<String>,
+    pub(in crate::browser_presentation::macos) active: usize,
+    pub(in crate::browser_presentation::macos) detail: String,
+}
+
+impl Trail {
+    fn valid(&self) -> bool {
+        self.labels.len() <= 32
+            && self.active < self.labels.len()
+            && self.labels.iter().all(|tag| {
+                !tag.is_empty() && tag.len() <= 256 && !tag.chars().any(char::is_control)
+            })
+            && self.detail.len() <= 512
+            && !self.detail.chars().any(char::is_control)
+    }
 }
 
 #[derive(Deserialize)]
 struct Update {
     revision: u64,
     ended: bool,
+    element: Option<Element>,
+    commits: Option<Vec<CommittedElement>>,
+    #[serde(default)]
+    trail: Option<Trail>,
+}
+
+#[derive(Deserialize)]
+struct CommittedElement {
+    revision: u64,
+    append: bool,
     element: Option<Element>,
 }
 
@@ -64,7 +93,8 @@ fn reference_page(mut url: url::Url) -> Option<String> {
 }
 
 fn decode(raw: &str, revision: u64) -> Option<Update> {
-    if raw.len() > 16_384 {
+    // One active descriptor, the native ancestry rail, and up to 16 picks.
+    if raw.len() > 256 * 1024 {
         return None;
     }
     serde_json::from_str::<Update>(raw)
@@ -82,7 +112,8 @@ pub(super) fn watch(delegate: &Delegate, web: &WKWebView, attempt: Attempt, revi
         let (Some(delegate), Some(web)) = (owner.load(), guest.load()) else {
             return;
         };
-        if !attempt.matches(&delegate, PickState::Selected) {
+        let state = delegate.picker().state();
+        if state == PickState::Idle || !attempt.matches(&delegate, state) {
             return;
         }
         // SAFETY: the completion value is owned by WebKit for this callback.
@@ -92,18 +123,38 @@ pub(super) fn watch(delegate: &Delegate, web: &WKWebView, attempt: Attempt, revi
             None
         };
         let Some(update) = result.filter(|update| !update.ended) else {
-            delegate.picker().context.borrow_mut().take();
-            delegate.send(BrowserAction::PickerContextChanged(attempt.token));
+            delegate.clear_pick();
             return;
         };
-        let element = update.element.and_then(|element| {
-            element.reference(delegate.current_address(&web).and_then(reference_page))
+        let page = delegate.current_address(&web).and_then(reference_page);
+        let updates = update.commits.unwrap_or_else(|| {
+            vec![CommittedElement {
+                revision: update.revision,
+                append: false,
+                element: update.element,
+            }]
         });
+        let mut next = revision;
+        for commit in updates {
+            if commit.revision <= next || commit.revision > update.revision {
+                continue;
+            }
+            next = commit.revision;
+            delegate.picker().commits.borrow_mut().push(PickCommit {
+                append: commit.append,
+                element: commit
+                    .element
+                    .and_then(|element| element.reference(page.clone())),
+            });
+        }
         delegate.picker().context.replace(Some(Snapshot {
             revision: update.revision,
-            element,
+            trail: update.trail.filter(Trail::valid),
         }));
-        delegate.send(BrowserAction::PickerContextChanged(attempt.token));
+        delegate.sync_sidebar_controls();
+        if !delegate.picker().commits.borrow().is_empty() {
+            delegate.send(BrowserAction::PickerContextChanged(attempt.token));
+        }
         watch(&delegate, &web, attempt, update.revision);
     });
     let script = format!(
@@ -113,7 +164,7 @@ pub(super) fn watch(delegate: &Delegate, web: &WKWebView, attempt: Attempt, revi
         attempt.token
     );
     // SAFETY: only the host-owned numeric generation/revision are formatted.
-    // The private world waits on a committed change, without polling the page.
+    // The private world waits for a change in element identity, without polling.
     unsafe {
         web.callAsyncJavaScript_arguments_inFrame_inContentWorld_completionHandler(
             &NSString::from_str(&script),
@@ -128,6 +179,25 @@ pub(super) fn watch(delegate: &Delegate, web: &WKWebView, attempt: Attempt, revi
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn browser_chat_context_delivers_rapid_picks_as_one_batch() {
+        let raw = r##"{"revision":4,"ended":false,"element":{"label":"div","selectors":["#two"]},"commits":[{"revision":1,"append":false,"element":{"label":"div","selectors":["#one"]}},{"revision":4,"append":true,"element":{"label":"div","selectors":["#two"]}}]}"##;
+        let commits = decode(raw, 0).unwrap().commits.unwrap();
+        assert_eq!(commits.len(), 2);
+        let events = commits
+            .into_iter()
+            .map(|c| (c.revision, c.append, c.element.unwrap().selectors))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            events,
+            [
+                (1, false, vec!["#one".to_owned()]),
+                (4, true, vec!["#two".to_owned()])
+            ]
+        );
+        assert!(decode(raw, 4).is_none());
+    }
 
     #[test]
     fn browser_chat_context_accepts_only_fresh_bounded_reference_data() {
@@ -173,7 +243,7 @@ mod tests {
         state.editor_ui.enter_chat_tab();
         state.chat.expand();
         state.chat.set_input_text("Use the fixture card");
-        state.chat.draft_context.browser_element = Some(element());
+        state.chat.draft_context.browser_elements = vec![element()];
         assert!(state.chat.pending_send.is_none());
         if let Some(path) = std::env::var_os("OP_R281_CHIP_PNG") {
             let mut surface = skia_safe::surfaces::raster_n32_premul((1_200, 800)).unwrap();
@@ -203,11 +273,11 @@ mod tests {
             .take_pending_turn()
             .unwrap()
             .context
-            .browser_element
-            .is_none());
+            .browser_elements
+            .is_empty());
 
         state.chat.set_input_text("Use the new selection");
-        state.chat.draft_context.browser_element = Some(element());
+        state.chat.draft_context.browser_elements = vec![element()];
         assert!(state.chat.begin_send());
         let turn = state.chat.take_pending_turn().expect("one deliberate send");
         let context = op_host_services::chat_turn_context::ResolvedChatContext::resolve(

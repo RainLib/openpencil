@@ -30,6 +30,9 @@ impl WidgetHostNative {
         viewport_height: f32,
     ) -> accesskit::TreeUpdate {
         self.publish_viewport_geometry(viewport_width, viewport_height);
+        if let Some(tree) = self.welcome_tree(viewport_width, viewport_height) {
+            return tree;
+        }
         let epoch = self.document_epoch();
         let generation = self.editor_state.document_generation();
         let assets = &mut self.editor_state.editor_ui.left_assets;
@@ -92,6 +95,9 @@ impl WidgetHostNative {
     /// `is_focus` distinguishes a `Focus` request from a `Click` /
     /// `Default` activation.
     pub fn apply_a11y_action(&mut self, target: u64, is_focus: bool) -> bool {
+        if let Some(changed) = self.welcome_ax_action(target, is_focus) {
+            return changed;
+        }
         let epoch = self.document_epoch();
         if let Some(changed) = locate_dialog::accessibility_action(
             &mut self.editor_state,

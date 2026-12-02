@@ -229,6 +229,9 @@ pub(crate) fn node_corner_radius(node: &PenNode) -> f64 {
         Some(CornerRadius::Expression(_)) | None => 0.0,
     };
     match node {
+        PenNode::Frame(n) if op_editor_core::canvas_note::has_intrinsic_radius(n) => {
+            op_editor_core::canvas_note::INTRINSIC_RADIUS
+        }
         PenNode::Frame(n) => uniform(&n.container.corner_radius),
         PenNode::Group(n) => uniform(&n.container.corner_radius),
         PenNode::Rectangle(n) => uniform(&n.container.corner_radius),

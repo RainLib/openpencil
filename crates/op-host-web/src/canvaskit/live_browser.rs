@@ -21,6 +21,12 @@ extern "C" {
     fn retained_key(this: &BrowserOverlay) -> Option<String>;
 }
 
+#[wasm_bindgen(module = "/src/live_browser_mask.js")]
+extern "C" {
+    #[wasm_bindgen(js_name = installCanvasBrowserClip)]
+    fn install_canvas_clip(overlay: &BrowserOverlay);
+}
+
 #[wasm_bindgen(module = "/src/live_browser_overlay.js")]
 extern "C" {
     #[wasm_bindgen(js_name = createLiveBrowserOverlay)]
@@ -45,6 +51,7 @@ pub(super) struct LiveBrowserOverlay {
     object: BrowserOverlay,
     presentation_supported: bool,
     sidebar_supported: bool,
+    body_click_wake: crate::layer_copy_feedback::Wake,
     denied_origins: Vec<url::Origin>,
     inline_gate: Rc<RefCell<Option<(String, String)>>>,
     _edit: Closure<dyn FnMut(String, String, String) -> String>,
@@ -123,9 +130,11 @@ impl LiveBrowserOverlay {
             },
         );
         let object = create(canvas, edit.as_ref().unchecked_ref(), &denied);
+        install_canvas_clip(&object);
         Some(Self {
             presentation_supported: supports_presentation(&object),
             sidebar_supported: supports_sidebar(&object),
+            body_click_wake: Default::default(),
             object,
             denied_origins: std::iter::once(editor_origin)
                 .chain(daemon_origin)
@@ -154,6 +163,10 @@ impl LiveBrowserOverlay {
     pub(super) fn sync(&self, host: &mut crate::widget_host::WidgetHost, w: f32, h: f32) {
         let retained = self.object.retained_key();
         let mut view = host.take_live_browser_view(w, h, retained.as_deref());
+        self.body_click_wake.schedule(
+            host.now_ms(),
+            browser_layer::canvas_body_click_deadline(host.editor_state()),
+        );
         let payload = serde_json::to_string(&view).unwrap_or_else(|_| "null".to_owned());
         sync(&self.object, &payload);
         if let Some(intent) = view.inline_activation.take() {

@@ -25,6 +25,7 @@ pub(super) struct Footer {
     pub run: Rect,
     pub model: Rect,
     pub action: Rect,
+    pub followup: Option<Rect>,
 }
 
 pub(super) fn footer(panel: &AIChatPlaceholder<'_>, dock: Rect) -> Option<Footer> {
@@ -36,14 +37,40 @@ pub(super) fn footer(panel: &AIChatPlaceholder<'_>, dock: Rect) -> Option<Footer
     let right = left + dock.size.x;
     let y = dock.origin.y + dock.size.y - 22.0 + 1.5 * panel.composer_sidebar_fraction;
     let at = |x, w, h| Rect::xywh(x, y - h * 0.5, w, h);
-    let action = at(right - 31.0, ACTION_D, ACTION_D);
-    let model = at(action.origin.x - 8.0 - MODEL_W, MODEL_W, 16.0);
+    let floating = !panel.editor_column && panel.composer_sidebar_fraction == 0.0;
+    let followup = (floating && panel.is_streaming()).then(|| at(right - 31.0, ACTION_D, ACTION_D));
+    let action = at(
+        right - 31.0 - if followup.is_some() { 28.0 } else { 0.0 },
+        ACTION_D,
+        ACTION_D,
+    );
+    let label_w = model_label_width(panel, dock.size.x);
+    let model_w = MODEL_W + label_w;
+    let model = at(action.origin.x - 8.0 - model_w, model_w, 16.0);
     Some(Footer {
         add: at(left + 7.0, 24.0, 24.0),
         run: at(model.origin.x - 6.0 - TRIGGER_W, TRIGGER_W, TRIGGER_H),
         model,
         action,
+        followup,
     })
+}
+
+pub(super) fn model_label_width(panel: &AIChatPlaceholder<'_>, width: f32) -> f32 {
+    if panel.editor_column || panel.composer_sidebar_fraction != 0.0 || width < 430.0 {
+        return 0.0;
+    }
+    panel.state.selected_model_entry().map_or(0.0, |m| {
+        super::ai_chat_panel::footer_label_width(&m.display_name, 11.0)
+            .ceil()
+            .min(146.0)
+    })
+}
+
+fn draft_sendable(panel: &AIChatPlaceholder<'_>) -> bool {
+    panel.state.selected_model_entry().is_some()
+        && (!panel.state.input.effective_text().trim().is_empty()
+            || !panel.state.pending_attachments.is_empty())
 }
 
 impl AIChatPlaceholder<'_> {
@@ -89,6 +116,13 @@ pub(super) fn action(panel: &AIChatPlaceholder<'_>) -> Option<AIChatHit> {
 
 pub(super) fn hit(panel: &AIChatPlaceholder<'_>, dock: Rect, point: Point2D) -> Option<AIChatHit> {
     let row = footer(panel, dock)?;
+    if row.followup.is_some_and(|r| r.contains(point)) {
+        return Some(if draft_sendable(panel) {
+            AIChatHit::Send
+        } else {
+            AIChatHit::InactiveComposerControl
+        });
+    }
     if row.add.contains(point) {
         Some(AIChatHit::ToggleComposerContext)
     } else if row.run.contains(point) {
@@ -183,10 +217,29 @@ pub(super) fn paint(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, row: Fo
         cx.backend
             .stroke_round_rect(row.model, 6.0, theme.ring, 1.0);
     }
+    if row.model.size.x > MODEL_W {
+        if let Some(model) = panel.state.selected_model_entry() {
+            let text = super::text_metrics::fit_chrome(
+                cx.backend,
+                &model.display_name,
+                row.model.size.x - MODEL_W,
+                11.0,
+            );
+            let run = crate::TextLayout::single_run(
+                &text,
+                "system-ui",
+                11.0,
+                theme.muted_foreground.to_jian(),
+                Point2D::ZERO,
+            );
+            cx.backend
+                .draw_text(&run, row.model.origin + Point2D::new(0.0, 12.0));
+        }
+    }
     draw_icon(
         cx.backend,
         Icon::ChevronDown,
-        row.model.origin + (row.model.size - Point2D::splat(10.0)) * 0.5,
+        row.model.origin + Point2D::new(row.model.size.x - 14.0, (row.model.size.y - 10.0) * 0.5),
         10.0,
         theme.muted_foreground,
         1.4,
@@ -214,7 +267,36 @@ pub(super) fn paint(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, row: Fo
     };
     cx.backend.fill_round_rect(row.action, ACTION_D * 0.5, fill);
     let center = row.action.origin + row.action.size * 0.5;
-    if stop {
+    if let Some(next) = row.followup {
+        let can_send = draft_sendable(panel);
+        cx.backend.fill_round_rect(
+            next,
+            ACTION_D * 0.5,
+            if can_send {
+                theme.foreground
+            } else {
+                theme.muted
+            },
+        );
+        draw_icon(
+            cx.backend,
+            Icon::ArrowUp,
+            next.origin + Point2D::splat(3.0),
+            14.0,
+            if can_send {
+                theme.background
+            } else {
+                theme.muted_foreground
+            },
+            1.6,
+        );
+        cx.backend.stroke_round_rect(
+            Rect::xywh(center.x - 3.8, center.y - 3.8, 7.6, 7.6),
+            1.5,
+            theme.foreground,
+            1.2,
+        );
+    } else if stop {
         cx.backend.fill_round_rect(
             Rect::xywh(center.x - 4.0, center.y - 4.0, 8.0, 8.0),
             1.8,

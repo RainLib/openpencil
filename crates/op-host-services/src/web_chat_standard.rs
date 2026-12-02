@@ -81,6 +81,7 @@ pub struct WebStandardTurnRequest {
     history: Vec<(ChatHistoryRole, String)>,
     attachments: Vec<ChatAttachment>,
     font_families: Vec<String>,
+    canvas_note_id: Option<String>,
     transient_builtin: Option<BuiltinAgentConfig>,
     /// Browser-pinned route (Studio Home / draft refine); `Auto` classifies as before.
     launch_route: op_editor_core::LaunchRoute,
@@ -98,6 +99,7 @@ impl WebStandardTurnRequest {
         let context = ChatTurnContext {
             skill: self.ai.skills.first().cloned().map(ChatSkillRef::Bundled),
             font_families: std::mem::take(&mut self.font_families),
+            canvas_note_id: self.canvas_note_id.take(),
             ..Default::default()
         };
         ResolvedChatContext::resolve(&context, |_, _| None)
@@ -189,6 +191,11 @@ pub fn parse_standard_turn_body(body: &str) -> Option<WebStandardTurnRequest> {
         history,
         attachments,
         font_families,
+        canvas_note_id: obj
+            .get("canvasNoteId")
+            .and_then(Value::as_str)
+            .filter(|id| !id.is_empty())
+            .map(str::to_owned),
         transient_builtin,
     })
 }

@@ -55,10 +55,10 @@ fn batch_design_ref_operation_deserializes_to_pen_node_ref() {
         other => panic!("expected OkJsonWithCommand, got {other:?}"),
     };
     let (nodes, parent_id) = match cmd {
-        EditorCommand::InsertAuthoredSubtree {
+        EditorCommand::InsertCanvasLayers {
             nodes, parent_id, ..
         } => (nodes, parent_id),
-        other => panic!("expected InsertAuthoredSubtree, got {other:?}"),
+        other => panic!("expected InsertCanvasLayers, got {other:?}"),
     };
     assert!(!parent_id.is_real(), "ref inserts at the page root");
     assert_eq!(nodes.len(), 1);
@@ -96,8 +96,8 @@ fn batch_design_ref_expands_to_master_subtree_on_canvas() {
     // (`comp-card`) is still present so the ref resolves.
     assert!(state.apply(cmd), "ref subtree inserts");
 
-    // The inserted ref is the last root; the master is the first.
-    let inserted = state.doc.children.last().expect("inserted ref root");
+    // The new ref stacks above the existing master.
+    let inserted = state.doc.children.first().expect("inserted ref root");
     assert!(
         matches!(inserted, PenNode::Ref(_)),
         "the stored node is an unresolved PenNode::Ref, got {inserted:?}"
@@ -105,7 +105,7 @@ fn batch_design_ref_expands_to_master_subtree_on_canvas() {
 
     // resolve_refs_for_canvas expands the ref into the master's subtree.
     let resolved = resolve_refs_for_canvas(&state.doc);
-    let expanded = resolved.children.last().expect("expanded instance root");
+    let expanded = resolved.children.first().expect("expanded instance root");
     let PenNode::Frame(frame) = expanded else {
         panic!("ref expands to the master's Frame type, got {expanded:?}");
     };

@@ -1,8 +1,4 @@
-//! Overflow-shard strings for this locale.
-//!
-//! The main table sits at the repo's 800-line file cap, so `en_git`
-//! falls through here for the `imagePanel.*` popover keys and the
-//! `providerProbe.*` keys the Antigravity / Grok Build CLI probes emit.
+//! English panel, canvas and model-provider strings.
 
 english_shard! {
     match key {
@@ -709,6 +705,13 @@ english_shard! {
         "editorRail.comments" => "Comment mode",
         "editorRail.motionTimeline" => "Motion timeline",
         "editorRail.presentBrowser" => "Present browser",
+        "editorRail.note" => "Note",
+        "canvasChat.new" => "New",
+        "canvasChat.inspectFrame" => "Inspect {{frame}} frame.",
+        "canvasChat.inspectFrameVariables" => "Inspect {{frame}} frame and variables.",
+        "canvasChat.activity" => "Toggle agent activity",
+        "canvasChat.history" => "Chat history",
+        "canvasNote.sendToAgent" => "Send to Agent",
         "editorRail.browser" => "Browser",
         "editorRail.browserSidebar" => "Browser sidebar",
         "editorRail.openBrowserSidebar" => "Open in sidebar",

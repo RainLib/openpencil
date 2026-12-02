@@ -43,7 +43,7 @@ impl DesktopApp {
                 .editor_ui
                 .agent_settings
                 .mcp_lean_profile;
-            changed |= self.reconcile_mcp_cli_integrations(Some(([false; 13], port, lean)));
+            changed |= self.reconcile_mcp_cli_integrations(Some(([false; 14], port, lean)));
         }
         if self.mcp_server_active() {
             changed |= self.request_redraw(false);
@@ -248,7 +248,7 @@ impl DesktopApp {
     /// lean choice rewrites the endpoint of every enabled CLI.
     pub(crate) fn reconcile_mcp_cli_integrations(
         &mut self,
-        before: Option<([bool; 13], u16, bool)>,
+        before: Option<([bool; 14], u16, bool)>,
     ) -> bool {
         let Some((before_flags, before_port, before_lean)) = before else {
             return false;
@@ -384,7 +384,7 @@ mod tests {
         // `DesktopApp::new` just loaded. Start from a known baseline.
         {
             let settings = &mut app.host.editor_state_mut().editor_ui.agent_settings;
-            settings.mcp_cli_enabled = [false; 13];
+            settings.mcp_cli_enabled = [false; 14];
             settings.mcp_lean_profile = false;
         }
 

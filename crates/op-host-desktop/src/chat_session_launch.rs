@@ -39,13 +39,10 @@ fn prepare_design_request_and_snapshot(
     append_context: Option<op_orchestrator::AppendContext>,
 ) -> (op_orchestrator::DesignRequest, EditorState) {
     let request = build_design_request(prompt, host.editor_state(), append_context);
-    let initial_state =
-        op_editor_core::request_snapshot::narrowed_snapshot(host.editor_state_mut());
+    let initial_state = op_editor_core::request_snapshot::design_snapshot(host.editor_state_mut());
     (request, initial_state)
 }
 
-// Design-agent-loop helpers (flag gate + provider builder + turn launcher)
-// split out at the 800-line cap; see module docs there.
 #[path = "chat_session_launch_design.rs"]
 pub(super) mod launch_design;
 use launch_design::{launch_design_loop_turn, stamp_design_turn_scenario};
@@ -56,6 +53,8 @@ mod launch_modify;
 #[path = "chat_session_launch_refine.rs"]
 mod launch_refine;
 use launch_modify::launch_direct_modify_turn;
+#[path = "chat_session_launch_canvas.rs"]
+mod launch_canvas;
 #[path = "chat_session_launch_workspace.rs"]
 mod launch_workspace;
 #[path = "chat_session_launch_plain.rs"]
@@ -211,6 +210,18 @@ fn launch_if_pending_inner(
                 || entry.acp_agent_id().is_some()
         })
         .unwrap_or(false);
+    if launch_route == op_editor_core::LaunchRoute::Auto
+        && turn.selected_ids(&host.editor_state().selection).is_empty()
+        && launch_canvas::try_launch(
+            host,
+            &effective_user_text,
+            &context,
+            current_chat,
+            current_design,
+        )
+    {
+        return true;
+    }
     let planning = turn
         .layer_targets
         .as_deref()
@@ -480,150 +491,9 @@ fn should_launch_direct_modify(state: &EditorState, user_text: &str) -> bool {
 ///
 /// Returns false when any transport fails to build (caller falls to
 /// the honest-error path).
-fn launch_cli_standard_turn(
-    host: &mut WidgetHostNative,
-    user_text: &str,
-    layer_targets: Option<&[op_editor_core::NodeId]>,
-    context: &ResolvedChatContext,
-    current_chat: &mut Option<ChatSession>,
-    current_design: &mut Option<DesignSession>,
-) -> bool {
-    // All three transports up front: classification + design run without
-    // transcript history (TS classify/generate calls never join the chat
-    // conversation); the chat route receives only its owning tab's history.
-    let (Some(classify_provider), Some(chat_provider), Some(design_provider)) = (
-        provider_for_selected_model(host),
-        chat_provider_for_selected_model(host),
-        provider_for_selected_model(host),
-    ) else {
-        return false;
-    };
-    let model = selected_cli_model_id(host);
-
-    // Rust-only starter handling: classification resolves async on
-    // the worker, which cannot mutate the doc — so the pristine
-    // starter sample clears eagerly when the keyword pre-gate already
-    // reads design intent. A keyword-design turn the LLM later
-    // classifies as chat loses only the untouched starter sample.
-    if matches!(classify_intent(user_text), Intent::Design) {
-        // Same ordering rule as the builtin route: the scenario fact is read
-        // while the page still shows what the user had.
-        stamp_design_turn_scenario(host.editor_state_mut(), user_text);
-        if super::allow_ai_bulk_write(host)
-            && clear_fresh_starter_frame_for_design(host.editor_state_mut())
-        {
-            host.mark_editor_state_dirty();
-        }
-    }
-
-    // Route inputs, post-clear (TS reads the live doc at this point).
-    let state = host.editor_state();
-    let page_children_empty = state.active_children().is_empty();
-    // TS `hasSelection` folds into build_modify_plan's target pick.
-    let history = trim_chat_history(
-        &chat_history_from_transcript(&state.chat.messages),
-        DEFAULT_MAX_MESSAGES,
-        DEFAULT_MAX_CHARS,
-    );
-    let system_prompt = build_chat_system_prompt(state, user_text);
-    let initial_state = op_editor_core::request_snapshot::chat_turn_snapshot(
-        host.editor_state_mut(),
-        layer_targets,
-    );
-    let modify_plan = op_host_services::chat_intent::build_modify_plan(&initial_state, user_text);
-    let append_context =
-        op_host_services::chat_intent::detect_append_intent(&initial_state, user_text);
-    // Model identity is on the live chat tab, which the planning snapshot omits.
-    let design_request =
-        build_design_request(user_text.to_string(), host.editor_state(), append_context);
-    // Same stash as the builtin/design-intent path above — this turn may or
-    // may not actually classify as `DesignIntent::New` on the worker (the
-    // classifier runs async), but setting it unconditionally is harmless:
-    // the manual "Retry" button only ever reads it back alongside a
-    // `failed_subtasks` entry, which nothing populates on a Chat/Modify
-    // turn. `design_request` is moved into `CliTurnPlan` below (which itself
-    // moves into the worker thread), so this must run BEFORE that move.
-    stash_design_request_for_retry(host, &design_request);
-
-    let chat = &mut host.editor_state_mut().chat;
-    let thinking = chat.thinking_mode;
-    let effort = chat.effort_level;
-    let attachments = std::mem::take(&mut chat.pending_attachments);
-    let chat_request = ChatRequest {
-        system_prompt,
-        user_message: user_text.to_string(),
-        history,
-        max_output_tokens: 4096,
-        thinking,
-        effort,
-        attachments,
-        model: model.clone(),
-    };
-    // TS generateDesignModification: fresh single-shot request — no
-    // history, no attachments, provider-default thinking.
-    let modify_request = modify_plan.map(|plan| ChatRequest {
-        system_prompt: plan.system_prompt,
-        user_message: plan.user_message,
-        max_output_tokens: 8192,
-        model: model.clone(),
-        ..Default::default()
-    });
-
-    // Channels for all three routes; the worker drops the unused
-    // ones, whose pumps then retire their sessions.
-    let (chat_tx, chat_rx) = mpsc::channel::<ChatDelta>();
-    let (executor, tool_rx) = chat_tool_channel();
-    let (delta_tx, delta_rx) = mpsc::channel();
-    let (cmd_tx, cmd_rx) = mpsc::channel();
-    let indicator_epoch = op_editor_core::agent_indicators::begin();
-    let design_abort = AbortFlag::new();
-    super::finalize_design_session_if_needed(host, current_chat, "teardown-backstop");
-    *current_chat = Some(ChatSession::from_channels_with_cancel(
-        chat_rx,
-        Some(tool_rx),
-        design_abort.shared_atomic(),
-    ));
-    *current_design = Some(DesignSession::from_channels_with_epoch_and_abort(
-        delta_rx,
-        cmd_rx,
-        indicator_epoch,
-        design_abort.clone(),
-    ));
-
-    let plan = op_host_services::chat_intent::CliTurnPlan {
-        user_text: user_text.to_string(),
-        page_children_empty,
-        classify_provider,
-        chat_provider: context.wrap(chat_provider),
-        design_provider: context
-            .clone()
-            .with_files(chat_request.attachments.clone())
-            .wrap(design_provider),
-        chat_request,
-        modify_request,
-        design_request,
-        initial_state,
-        indicator_epoch,
-        abort: design_abort,
-        model,
-    };
-    let spawned = thread::Builder::new()
-        .name("op-chat-intent".into())
-        .spawn(move || {
-            op_host_services::chat_intent::run_cli_turn(plan, chat_tx, executor, delta_tx, cmd_tx);
-        });
-    if let Err(err) = spawned {
-        // Worker never started — un-park both sessions, end the epoch
-        // begun above, and fall to the honest-error path instead of
-        // crashing the UI thread.
-        eprintln!("openpencil-desktop: spawn op-chat-intent thread failed: {err}");
-        *current_chat = None;
-        *current_design = None;
-        op_editor_core::agent_indicators::end_if_epoch(indicator_epoch);
-        return false;
-    }
-    true
-}
+#[path = "chat_session_launch_cli.rs"]
+mod cli;
+use cli::launch_cli_standard_turn;
 
 /// Drain a New Chat request raised by the widget layer.
 ///

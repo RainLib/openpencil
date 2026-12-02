@@ -36,6 +36,9 @@ pub(crate) use launch::launch_design::{
     builtin_provider_with_design_tools, design_turn_thinking_mode,
 };
 
+#[path = "chat_session_modify_feedback.rs"]
+mod modify_feedback;
+
 pub(crate) fn hosted_epoch_is_current(epoch: Option<u64>) -> bool {
     epoch.is_none_or(|epoch| {
         epoch != 0 && op_auth_bridge::hosted_access_provider().session_epoch() == epoch
@@ -72,6 +75,9 @@ pub(crate) fn finalize_design_session_if_needed(
     let Some(session) = session.as_ref() else {
         return;
     };
+    if source != "poll-backstop" && session.modify_document_epoch.is_some() {
+        host.editor_state_mut().cancel_canvas_modification();
+    }
     if !hosted_epoch_is_current(session.hosted_session_epoch())
         || !session.is_design_loop()
         || session.loop_finalized()
@@ -163,6 +169,7 @@ fn pump_with_channel_interleave(
         .as_ref()
         .is_some_and(|session| !hosted_epoch_is_current(session.hosted_session_epoch()))
     {
+        host.editor_state_mut().cancel_canvas_modification();
         *current = None;
         for message in &mut host
             .editor_state_mut()
@@ -245,6 +252,9 @@ fn pump_with_channel_interleave(
         // the canvas isn't left with the mid-run debris a clean finish
         // would have repaired (measured: empty 68px TabBar shell + empty
         // MiniPlayer survived an aborted run, test0711-22).
+        if session.modify_document_epoch.is_some() {
+            host.editor_state_mut().finish_canvas_modification();
+        }
         finalize_design_session_if_needed(host, current, "poll-backstop");
         *current = None;
     }
@@ -324,6 +334,23 @@ fn execute_tool_requests(
     }
     let mut changed = false;
     for req in requests {
+        if req.name == op_editor_host_core::chat::INSPECT_MODIFY_FRAME {
+            if session.modify_document_epoch == Some(host.document_epoch()) {
+                changed |= modify_feedback::inspect(host, running_tab, &req.args_json);
+            }
+            continue;
+        }
+        if req.name == op_host_services::chat_intent::APPLY_MODIFICATION_OP
+            && session
+                .modify_document_epoch
+                .is_some_and(|epoch| epoch != host.document_epoch())
+        {
+            let _ = req.ack.send(ChatToolResult {
+                content: "The source document is no longer open.".into(),
+                is_error: true,
+            });
+            continue;
+        }
         // Intercept the reserved loop-finalize op (Track-1 Step 4): the
         // agentic design loop sends this at loop end so the host runs the
         // deterministic structural-quality backstop over the assembled live
@@ -461,6 +488,7 @@ fn execute_tool_requests(
             let _ = req.ack.send(result);
             continue;
         }
+        let now_ms = host.now_ms();
         let state = host.editor_state_mut();
         // Intercept `spawn_agents`: parse the specs, stash them for the
         // host to launch after this (parent) pump, and ack immediately
@@ -488,12 +516,18 @@ fn execute_tool_requests(
                 op_host_services::chat_canvas_tools::parse_design_modification_target_frame_ids_arg(
                     &req.args_json,
                 );
-            let (count, mutated) = op_host_services::chat_canvas_tools::apply_design_modification(
-                state,
-                &nodes,
-                &target_frame_ids,
-            );
-            if mutated {
+            let (count, receipt) =
+                op_host_services::chat_canvas_tools::apply_design_modification_with_receipt(
+                    state,
+                    &nodes,
+                    &target_frame_ids,
+                );
+            if let Some(op_editor_core::canvas_write_activity::CanvasModifyEvent::Committed {
+                target,
+                added,
+            }) = receipt
+            {
+                state.commit_canvas_modification(target, added, now_ms);
                 changed = true;
             }
             let _ = req.ack.send(ChatToolResult {

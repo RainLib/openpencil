@@ -28,6 +28,8 @@ pub mod chat_attachment;
 #[cfg(test)]
 mod chat_avatar_modify_tests;
 pub mod chat_builtin_http;
+pub mod chat_canvas_authoring;
+pub mod canvas_codex;
 mod chat_builtin_http_wire;
 pub mod chat_canvas_tools;
 pub mod chat_claude;

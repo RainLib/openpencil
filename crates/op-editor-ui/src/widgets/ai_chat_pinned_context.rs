@@ -17,7 +17,7 @@ type Chip = (Rect, AIChatHit, String);
 impl AIChatPlaceholder<'_> {
     fn context_count(&self) -> usize {
         let context = &self.state.draft_context;
-        usize::from(context.browser_element.is_some())
+        context.browser_elements.len()
             + if self.state.has_inline_layer_context() {
                 0
             } else {
@@ -35,9 +35,15 @@ impl AIChatPlaceholder<'_> {
         let inline = state.has_inline_layer_context();
         let context = &state.draft_context;
         let items = context
-            .browser_element
+            .browser_elements
             .iter()
-            .map(|element| (AIChatHit::RemoveBrowserElement, element.label.as_str()))
+            .enumerate()
+            .map(|(index, element)| {
+                (
+                    AIChatHit::RemoveBrowserElement(index),
+                    element.label.as_str(),
+                )
+            })
             .chain(
                 state
                     .pending_attachments
@@ -72,6 +78,10 @@ impl AIChatPlaceholder<'_> {
         };
         let (mut left, mut top) = (0.0, 0.0);
         for (hit, label) in items {
+            let label = match hit {
+                AIChatHit::RemoveBrowserElement(index) => context.browser_chip_label(index),
+                _ => std::borrow::Cow::Borrowed(label),
+            };
             // A platform-independent estimate is enough for packing. Paint
             // elides against the actual face in the final shared chip rect.
             let label_w: f32 = label
@@ -80,7 +90,7 @@ impl AIChatPlaceholder<'_> {
                 .sum();
             let prefix_w = match hit {
                 AIChatHit::RemoveMentionSkill => 6.0,
-                AIChatHit::RemoveBrowserElement => 16.0,
+                AIChatHit::RemoveBrowserElement(_) => 16.0,
                 _ => 0.0,
             };
             let chip_w = (label_w + prefix_w + 27.0)
@@ -90,7 +100,11 @@ impl AIChatPlaceholder<'_> {
                 left = 0.0;
                 top += ATTACHMENT_ROW_HEIGHT;
             }
-            place(Rect::xywh(left, top + 3.0, chip_w, CHIP_HEIGHT), hit, label);
+            place(
+                Rect::xywh(left, top + 3.0, chip_w, CHIP_HEIGHT),
+                hit,
+                &label,
+            );
             left += chip_w + GAP;
         }
         if count == 0 {
@@ -140,7 +154,7 @@ impl AIChatPlaceholder<'_> {
 
     pub(super) fn paint_pinned_context(&self, cx: &mut PaintCx<'_>, dock: Rect) {
         for (chip, hit, label) in self.pinned_context_chips(dock) {
-            let icon = (hit == AIChatHit::RemoveBrowserElement).then_some(Icon::Globe);
+            let icon = matches!(hit, AIChatHit::RemoveBrowserElement(_)).then_some(Icon::Globe);
             paint_context_chip(cx, &self.theme, chip, &label, icon, false);
         }
     }

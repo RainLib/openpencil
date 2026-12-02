@@ -45,6 +45,8 @@ type EventQueue = Rc<RefCell<VecDeque<AiEvent>>>;
 struct ActiveTurn {
     handle: AiStreamHandle,
     generation: u64,
+    document_epoch: u64,
+    file_name: Option<String>,
     control_token: Option<String>,
     sequential_stop: Option<Rc<team::SequentialStop>>,
 }
@@ -107,6 +109,11 @@ pub(crate) fn drain_chat_flags<C: RepaintContext + 'static>(inner: &Rc<RefCell<C
     };
     let stopped_tab = running_tab();
     if daemon_bound && (new_chat || stop) {
+        inner
+            .borrow_mut()
+            .host_mut()
+            .editor_state_mut()
+            .cancel_canvas_modification();
         abort_active_turn();
     }
     if daemon_bound && stop {
@@ -182,7 +189,10 @@ fn close_chat_tab(state: &mut EditorState, idx: usize) {
         return; // out of range — mirror ChatSessions::close_tab no-op
     }
     match running_tab() {
-        Some(running) if running == idx => abort_active_turn(),
+        Some(running) if running == idx => {
+            state.cancel_canvas_modification();
+            abort_active_turn();
+        }
         Some(running) => {
             RUNNING_TAB
                 .with(|t| t.set(op_editor_core::adjust_running_tab_after_close(running, idx)));
@@ -202,6 +212,15 @@ fn launch_turn<C: RepaintContext + 'static>(
     tab: usize,
 ) {
     let replaced_tab = running_tab();
+    let (document_epoch, file_name) = {
+        let mut ctx = inner.borrow_mut();
+        let host = ctx.host_mut();
+        host.editor_state_mut().cancel_canvas_modification();
+        (
+            host.document_epoch(),
+            host.editor_state().editor_ui.file_name_display.clone(),
+        )
+    };
     abort_active_turn();
     if let Some(replaced) = replaced_tab.filter(|old| *old != tab) {
         team::stop_replaced_tab(inner, replaced);
@@ -232,6 +251,8 @@ fn launch_turn<C: RepaintContext + 'static>(
                 *slot.borrow_mut() = Some(ActiveTurn {
                     handle,
                     generation,
+                    document_epoch,
+                    file_name,
                     control_token: None,
                     sequential_stop,
                 });
@@ -284,6 +305,24 @@ fn start_pump<C: RepaintContext + 'static>(
             // queue borrow across editor-state mutation.
             let evt = queue.borrow_mut().pop_front();
             let Some(evt) = evt else { break };
+            let same_document = ACTIVE_TURN.with(|slot| {
+                slot.borrow().as_ref().is_some_and(|turn| {
+                    turn.document_epoch == b.host().document_epoch()
+                        && turn.file_name == b.host().editor_state().editor_ui.file_name_display
+                })
+            });
+            if let AiEvent::CanvasModify(receipt) = evt {
+                if same_document {
+                    let host = b.host_mut();
+                    let now = host.now_ms();
+                    apply_canvas_modify_event(host.editor_state_mut(), running_tab(), receipt, now);
+                    changed = true;
+                }
+                continue;
+            }
+            if evt.is_terminal() && same_document {
+                b.host_mut().editor_state_mut().finish_canvas_modification();
+            }
             if let AiEvent::TeamControl(token) = evt {
                 team::install_control(b.host_mut().editor_state_mut(), token);
                 continue;
@@ -506,6 +545,9 @@ pub(crate) fn prepare_turn(state: &mut EditorState) -> Option<PreparedTurn> {
         // Direction names the daemon stamps on boards follow the UI.
         "locale": state.editor_ui.effective_locale().code(),
     });
+    if let Some(source) = &turn.context.canvas_note_id {
+        body["canvasNoteId"] = source.as_str().into();
+    }
     if !version_models.is_empty() {
         body["variantModels"] = serde_json::json!(version_models);
     }
@@ -517,6 +559,33 @@ pub(crate) fn prepare_turn(state: &mut EditorState) -> Option<PreparedTurn> {
         body_json: serde_json::to_string(&body).unwrap_or_else(|_| "{}".to_string()),
         sequential,
     })
+}
+
+fn apply_canvas_modify_event(
+    state: &mut EditorState,
+    running: Option<usize>,
+    receipt: op_editor_core::canvas_write_activity::CanvasModifyEvent,
+    now: u64,
+) {
+    use op_editor_core::canvas_write_activity::CanvasModifyEvent;
+    match receipt {
+        CanvasModifyEvent::Inspect { target } => {
+            let identity = state
+                .chat
+                .run_tab_mut(running)
+                .messages
+                .iter()
+                .rev()
+                .find(|m| m.streaming)
+                .and_then(|m| Some((m.agent_name.clone()?, m.agent_color.clone()?)));
+            if let Some((name, color)) = identity {
+                state.inspect_canvas_frame(&target, name, color, now);
+            }
+        }
+        CanvasModifyEvent::Committed { target, added } => {
+            state.commit_canvas_modification(target, added, now)
+        }
+    }
 }
 
 /// Fold one streamed event into the trailing streaming assistant bubble.

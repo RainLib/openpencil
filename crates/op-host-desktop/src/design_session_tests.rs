@@ -1,6 +1,8 @@
 use super::*;
 use op_editor_core::{EditorCommand, EditorState, Locale};
-use op_editor_host_core::design::{DesignCmdReq, DesignDelta, RemoteDocSink};
+use op_editor_host_core::design::{
+    DesignCmdAck, DesignCmdOp, DesignCmdReq, DesignDelta, RemoteDocSink,
+};
 use op_host_services::design_session::{
     active_content_bounds, design_content_fits_viewport, fit_design_viewport_to_content,
 };
@@ -407,12 +409,13 @@ fn fit_design_viewport_centers_and_fits_mobile_root() {
 }
 
 #[test]
-fn pump_commands_refits_viewport_after_design_insert() {
+fn pump_commands_refits_workspace_viewport_after_design_insert() {
     let (_delta_tx, delta_rx) = mpsc::channel::<DesignDelta>();
     let (cmd_tx, cmd_rx) = mpsc::channel::<DesignCmdReq>();
     let mut current = Some(DesignSession::from_channels(delta_rx, cmd_rx));
     let mut host = WidgetHostNative::new();
     host.editor_state_mut().doc.children.clear();
+    host.editor_state_mut().editor_ui.workspace.visible = true;
     let before = host.editor_state().viewport;
 
     let (ack_tx, ack_rx) = mpsc::sync_channel::<DesignCmdAck>(1);

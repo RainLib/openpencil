@@ -14,57 +14,46 @@
 
 use crate::theme::Theme;
 use crate::widgets::panel_control_metrics::{
-    control_fill, mix, CHIP_LABEL_SIZE, CHIP_PAD_X, CHIP_RADIUS, SEGMENT_MIN_W, SEGMENT_TRACK_PAD,
+    control_fill, mix, CHIP_LABEL_SIZE, CHIP_PAD_X, CHIP_RADIUS, SEGMENT_TRACK_PAD,
 };
-use crate::widgets::prompt_center_panel::estimated_text_width;
 use crate::widgets::text_metrics::{fit_chrome, measure_chrome};
 use crate::widgets::PaintCx;
 use crate::{Color, Point2D, Rect, TextLayout};
 
-/// Track width for a segmented control of `count` segments each `segment_w`
-/// wide. Segments are seam to seam — the track's padding is the only gap.
-pub(crate) fn segment_track_width(count: usize, segment_w: f32) -> f32 {
-    count.max(1) as f32 * segment_w + SEGMENT_TRACK_PAD * 2.0
+const SEGMENT_GAP: f32 = 4.0;
+
+pub(crate) fn segment_track_width(advances: &[f32]) -> f32 {
+    advances.iter().sum::<f32>()
+        + CHIP_PAD_X * 2.0 * advances.len() as f32
+        + SEGMENT_GAP * advances.len().saturating_sub(1) as f32
+        + SEGMENT_TRACK_PAD * 2.0
 }
 
-/// The segment rects inside `track`, left to right.
-///
-/// No gap between them by design: the seam is where a segmented control
-/// differs from a row of buttons, and it is what makes the filled segment
-/// read as a selection sliding along a trough rather than as one button
-/// being on while its neighbour is off.
-pub(crate) fn segment_rects(track: Rect, count: usize) -> Vec<Rect> {
-    let count = count.max(1);
-    let inner_w = (track.size.x - SEGMENT_TRACK_PAD * 2.0).max(0.0);
-    let segment_w = inner_w / count as f32;
-    (0..count)
-        .map(|index| {
-            Rect::xywh(
-                track.origin.x + SEGMENT_TRACK_PAD + index as f32 * segment_w,
+/// Keep every label at its measured advance while there is space, removing
+/// equal side padding first. Only compress the text slots on very narrow views.
+pub(crate) fn segment_rects(track: Rect, advances: &[f32]) -> Vec<Rect> {
+    let count = advances.len().max(1) as f32;
+    let inner = (track.size.x - SEGMENT_TRACK_PAD * 2.0).max(0.0);
+    let gap = SEGMENT_GAP.min(inner / (2.0 * count));
+    let room = inner - gap * (count - 1.0);
+    let text_width: f32 = advances.iter().sum();
+    let padding = ((room - text_width) / count).max(0.0);
+    let scale = (room / text_width.max(1.0)).min(1.0);
+    let mut x = track.origin.x + SEGMENT_TRACK_PAD;
+    advances
+        .iter()
+        .map(|advance| {
+            let w = (advance * scale + padding).max(0.0);
+            let rect = Rect::xywh(
+                x,
                 track.origin.y + SEGMENT_TRACK_PAD,
-                segment_w,
+                w,
                 (track.size.y - SEGMENT_TRACK_PAD * 2.0).max(0.0),
-            )
+            );
+            x += w + gap;
+            rect
         })
         .collect()
-}
-
-/// Segment width that fits the longest of `labels`, never below
-/// [`SEGMENT_MIN_W`].
-///
-/// Equal widths, sized to the longest label: the selection then travels a
-/// constant distance, and a group whose labels differ in length does not
-/// look like it was laid out by accident.
-///
-/// Measured on the shared estimate rather than through a backend because
-/// this is geometry — hit-testing runs with no painter in hand, and paint
-/// and hit-test disagreeing about where a segment is defeats the point of
-/// having one rect function.
-pub(crate) fn segment_width_for(labels: &[&str]) -> f32 {
-    labels
-        .iter()
-        .map(|label| estimated_text_width(label, CHIP_LABEL_SIZE) + CHIP_PAD_X * 2.0)
-        .fold(SEGMENT_MIN_W, f32::max)
 }
 
 /// One segment's pointer state, as the caller knows it.
@@ -86,16 +75,13 @@ pub(crate) fn paint_segmented_control(
     cx: &mut PaintCx<'_>,
     theme: &Theme,
     track: Rect,
+    rects: &[Rect],
     labels: &[&str],
     states: &[SegmentState],
 ) {
     cx.backend
         .fill_round_rect(track, track.size.y / 2.0, track_color(theme));
-    for ((rect, label), state) in segment_rects(track, labels.len())
-        .into_iter()
-        .zip(labels.iter())
-        .zip(states.iter())
-    {
+    for ((rect, label), state) in rects.iter().copied().zip(labels.iter()).zip(states.iter()) {
         let color = if state.selected {
             cx.backend.fill_round_rect(
                 rect,
@@ -113,7 +99,7 @@ pub(crate) fn paint_segmented_control(
             }
             theme.muted_foreground
         };
-        paint_centered_label(cx, rect, label, color);
+        paint_label_inset(cx, rect, label, CHIP_LABEL_SIZE, color, 1.0);
     }
 }
 
@@ -218,7 +204,18 @@ fn paint_centered_label(cx: &mut PaintCx<'_>, rect: Rect, label: &str, color: Co
 }
 
 fn paint_label(cx: &mut PaintCx<'_>, rect: Rect, label: &str, size: f32, color: Color) {
-    let budget = (rect.size.x - 10.0).max(0.0);
+    paint_label_inset(cx, rect, label, size, color, 5.0);
+}
+
+fn paint_label_inset(
+    cx: &mut PaintCx<'_>,
+    rect: Rect,
+    label: &str,
+    size: f32,
+    color: Color,
+    inset: f32,
+) {
+    let budget = (rect.size.x - inset * 2.0).max(0.0);
     let label = fit_chrome(cx.backend, label, budget, size);
     let width = measure_chrome(cx.backend, &label, size);
     let layout = TextLayout::single_run(
@@ -231,7 +228,7 @@ fn paint_label(cx: &mut PaintCx<'_>, rect: Rect, label: &str, size: f32, color: 
     cx.backend.draw_text(
         &layout,
         Point2D::new(
-            rect.origin.x + ((rect.size.x - width) / 2.0).max(4.0),
+            rect.origin.x + ((rect.size.x - width) / 2.0).max(inset.min(4.0)),
             jian_widgets::centered_text_baseline_y(rect, size),
         ),
     );

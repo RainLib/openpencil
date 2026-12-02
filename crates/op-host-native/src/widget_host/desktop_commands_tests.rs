@@ -353,10 +353,7 @@ fn desktop_commands_dpr2_share_focus_changes_only_its_pixels() {
         let base = before.peek_pixels().unwrap();
         let focus = after.peek_pixels().unwrap();
         assert_eq!(base.get_color((size.0 - 3, 50)), bg);
-        assert_eq!(
-            base.get_color((size.0 - 100, 20)),
-            skia_safe::Color::from_rgb(24, 24, 27)
-        );
+        assert_eq!(base.get_color((size.0 - 100, 20)), bg);
         let mut changed = 0;
         for y in 0..size.1 {
             for x in 0..size.0 {

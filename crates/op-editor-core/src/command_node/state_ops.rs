@@ -10,8 +10,9 @@
 
 use super::builders::{build_leaf_node, kind_is_valid};
 use super::tree_ops::{
-    apply_copy_overrides, insert_into_parent_or_root, remap_subtree_ids_mapping_with_allocator,
-    remap_subtree_ids_with_allocator, replace_node_in_children,
+    apply_copy_overrides, insert_into_parent_or_root, insert_new_layers,
+    remap_subtree_ids_mapping_with_allocator, remap_subtree_ids_with_allocator,
+    replace_node_in_children,
 };
 use crate::command::BatchInsertItem;
 use crate::fills::set_primary_fill_hex;
@@ -32,7 +33,7 @@ impl EditorState {
         self.max_node_id().checked_add(1).map(|n| n.max(1))
     }
 
-    /// `InsertNode` — build + append a fresh leaf on the active page.
+    /// `InsertNode` — build and stack a fresh layer on the active page.
     // Args mirror the `InsertNode` command fields one-for-one; bundling
     // them into a struct would just shadow the DTO with no real gain.
     #[allow(clippy::too_many_arguments)]
@@ -72,19 +73,12 @@ impl EditorState {
         if let Some(hex) = fill_hex {
             set_primary_fill_hex(&mut node, hex);
         }
-        if target_parent.is_real() {
-            let root = self.active_children_mut();
-            let Some(parent) = walkers::find_node_mut(root, target_parent) else {
-                return Ok(false);
-            };
-            let Some(children) = parent.children_mut() else {
-                return Ok(false);
-            };
-            children.push(node);
-        } else {
-            self.active_children_mut().push(node);
-        }
-        Ok(true)
+        Ok(insert_new_layers(
+            self.active_children_mut(),
+            target_parent,
+            [node].into_iter(),
+            true,
+        ))
     }
 
     /// `UpdateNode` — patch optional fields on an existing node.
@@ -426,6 +420,7 @@ impl EditorState {
         &mut self,
         nodes: Vec<PenNode>,
         parent_id: &NodeId,
+        stack_freeform: bool,
         allocator: &mut dyn IdAllocator,
     ) -> Result<bool, IdAllocError> {
         if nodes.is_empty() {
@@ -448,25 +443,18 @@ impl EditorState {
         );
         remap_subtree_ids_with_allocator(&mut nodes, allocator, &mut taken)?;
         // All validation + allocation passed — now mutate.
-        if parent_id.is_real() {
-            let root = self.active_children_mut();
-            let Some(parent) = walkers::find_node_mut(root, parent_id) else {
+        let roots = self.active_children_mut();
+        if let Some(replacement) = replacement.as_ref() {
+            if !crate::command_root_replace::remove_root_frame_replacement(roots, replacement) {
                 return Ok(false);
-            };
-            let Some(slot) = parent.children_mut() else {
-                return Ok(false);
-            };
-            slot.extend(nodes);
-        } else {
-            let roots = self.active_children_mut();
-            if let Some(replacement) = replacement.as_ref() {
-                if !crate::command_root_replace::remove_root_frame_replacement(roots, replacement) {
-                    return Ok(false);
-                }
             }
-            roots.extend(nodes);
         }
-        Ok(true)
+        Ok(insert_new_layers(
+            roots,
+            parent_id,
+            nodes.into_iter(),
+            stack_freeform,
+        ))
     }
 
     /// Same mutation as [`cmd_insert_subtree`] but returns the

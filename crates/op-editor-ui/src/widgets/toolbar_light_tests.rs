@@ -23,11 +23,20 @@ fn painted(state: &EditorState, rect: Rect) -> CaptureBackend {
     backend
 }
 
+fn rail_with_main_column_at_292(state: &EditorState) -> Rect {
+    let toolbar = Toolbar::for_editor(state);
+    let top = if toolbar.hides_sidebar_circle() {
+        292.0
+    } else {
+        248.0
+    };
+    Rect::xywh(8.0, top, 36.0, toolbar.intrinsic_height())
+}
+
 #[test]
 fn r86_light_rail_paints_selected_and_quiet_regions_without_moving_the_slots() {
     let mut state = editor();
-    // The Browser slot adds 32 points below the measured r86 glyphs.
-    let rail = Rect::xywh(8.0, 248.0, 36.0, 436.0);
+    let rail = rail_with_main_column_at_292(&state);
     let body = Color::rgb_u8(250, 250, 250);
     let selection = Rect::xywh(12.0, 296.0, 28.0, 28.0);
     let frame = Rect::xywh(12.0, 448.0, 28.0, 28.0);
@@ -79,8 +88,13 @@ fn r86_light_move_tools_reuses_the_rail_cursor_and_paints_local_row_feedback() {
     state.editor_ui.editor_menus.move_tools_hover = Some(1);
     let mut backend = CaptureBackend::default();
     move_tools::paint(&mut backend, &state, (820.0, 900.0), 0);
+    let top = if Toolbar::for_editor(&state).hides_sidebar_circle() {
+        303.0
+    } else {
+        325.0
+    };
     assert!(backend.round_fills.contains(&(
-        Rect::xywh(55.0, 341.0, 118.0, 28.0),
+        Rect::xywh(55.0, top, 118.0, 28.0),
         6.0,
         LIGHT_SELECTED_HOVER,
     )));
@@ -91,7 +105,7 @@ fn r86_light_move_tools_reuses_the_rail_cursor_and_paints_local_row_feedback() {
             path == "M3.75 3.75 21.75 9.75 12.75 12.75 9.75 21.75Z"
                 && (*at, *size, *ink, *stroke)
                     == (
-                        Point2D::new(77.0, 319.0),
+                        Point2D::new(77.0, top - 22.0),
                         16.0,
                         Color::rgb_u8(113, 113, 122),
                         1.0,
@@ -101,7 +115,8 @@ fn r86_light_move_tools_reuses_the_rail_cursor_and_paints_local_row_feedback() {
 
 #[test]
 fn r86_light_frame_has_filled_crossings_on_the_measured_half_pixel_grid() {
-    let backend = painted(&editor(), Rect::xywh(8.0, 248.0, 36.0, 436.0));
+    let state = editor();
+    let backend = painted(&state, rail_with_main_column_at_292(&state));
     let ink = Color::rgb_u8(39, 39, 42);
     for rect in [
         Rect::xywh(21.5, 456.0, 1.0, 12.0),

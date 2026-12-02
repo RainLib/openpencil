@@ -349,7 +349,6 @@ impl DesktopApp {
                 // arrives before the modal — so paint one synchronous
                 // frame here to actually dismiss the menu before the
                 // dialog covers it.
-                let browser_divider = self.browser_divider_center();
                 if let (Some(ctx), Some(backend)) = (self.ctx.as_mut(), self.backend.as_mut()) {
                     frame::paint(
                         ctx,
@@ -358,7 +357,6 @@ impl DesktopApp {
                         self.viewport_width,
                         self.viewport_height,
                         self.dpi,
-                        browser_divider,
                     );
                 }
                 if matches!(action, op_editor_core::editor_ui_state::FileAction::SaveAs) {

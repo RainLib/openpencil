@@ -8,6 +8,9 @@ shipped JavaScript independently distinguishes the grip from activation.
 | Evidence | Behavior |
 | --- | --- |
 | `out/editor/assets/index.js`, around bytes 5,507,100–5,515,100 | The Browser tool proposes a centered 1,200 × 1,200 slot and inserts it before URL entry. The body starts browsing on a stationary release. A caption/handle hit is excluded from that body-press path, and a drag exceeds the press threshold instead of starting interaction. |
+| Same member, bytes 5,506,650–5,507,060 and 5,810,642–5,811,239 | A double-click on a Browser with a loaded URL enters Browser Present for that node. A recently activated webview forwards the second press to the same presentation command. |
+| Same member, bytes 5,433,806–5,434,335 | The next mouse down must occur less than 300 ms after the first release and within 4 CSS px. |
+| Same member, bytes 5,777,100–5,777,750, 5,804,780–5,805,030 and 5,831,059–5,831,250 | On scene updates the live page follows the camera and node world transform. The CSS viewport follows the authored width and height divided by page zoom. Selecting a device sets initial dimensions. Resizing its frame updates the viewport. |
 | Same member, around bytes 5,611,929–5,616,730 | URL entry is centered in a single selected empty slot. The blue 36 px grip uses a grab cursor and is shown for selection or hover, not when a guest is interactive. The Browser caption is visible only while interacting. |
 | Same member, around bytes 5,806,426–5,807,400 | Interaction may fit the camera at entry. Stop clears interaction/pick, not the current camera or the page. |
 
@@ -21,8 +24,13 @@ Pen runtime session. The implementation does not use shipped code or artwork.
 OpenPencil now shows a placement outline before inserting and makes the
 empty slot and address independently undoable. Escape from the address
 keeps the empty layer. A successful centered URL entry opens the site.
-The passive grip moves the layer, the body opens it in place and the
-separate expand control (or Enter) opts into the existing fit preference.
+Drag the blue grip to move the passive layer. On macOS a stationary body
+click enters Browse immediately. The active WebKit session's local event
+monitor takes a matching second press before the page receives its down
+or up. Web keeps an opaque iframe passive for the 300 ms double-click
+window. A double-click presents that Browser full-stage. The expand
+control or Enter opens it in place
+using the fit preference.
 Escape leaves the current camera, slot and retained guest unchanged.
 
 The desktop interactive viewport uses the same WebKit session for address,

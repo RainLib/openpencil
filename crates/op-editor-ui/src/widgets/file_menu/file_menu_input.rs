@@ -5,6 +5,7 @@ use crate::{Point2D, Rect};
 
 pub fn close(ui: &mut EditorUiState, restore_trigger: bool) {
     ui.file_menu_open = false;
+    ui.product_menu.showing_resources = false;
     ui.file_menu.hover = None;
     ui.file_menu_scroll = 0.0;
     ui.file_menu_return_focus = restore_trigger;

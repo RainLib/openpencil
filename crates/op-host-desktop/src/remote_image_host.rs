@@ -209,11 +209,14 @@ async fn read_catalogue_poster(
         }
         bytes.extend_from_slice(&chunk);
     }
-    if valid_shader_poster(&bytes) {
-        Ok(bytes)
-    } else {
-        Err(AssetFetchError::NotAnImage)
+    if !valid_shader_poster(&bytes) {
+        return Err(AssetFetchError::NotAnImage);
     }
+    // The catalogue serves static WebP while desktop Skia ships JPEG and
+    // PNG codecs. Convert on the fetch worker before queuing a GPU upload.
+    op_image_enrich::net::downscale::reencode_for_renderer(&bytes)
+        .map(|(_, encoded)| encoded)
+        .ok_or(AssetFetchError::NotAnImage)
 }
 
 /// Magic-byte sniff for the codecs skia decodes (PNG / JPEG / GIF /

@@ -206,11 +206,12 @@ impl WidgetHost {
             drag.last_screen_x = x;
             drag.last_screen_y = y;
         }
+        let step = (dx.into(), dy.into());
         let (dx, dy) = canvas_snapping::move_delta(
             &mut self.editor_state,
             self.canvas_snap.as_ref(),
             (total_dx, total_dy),
-            (dx.into(), dy.into()),
+            step,
         );
         if self.editor_state.translate_selected(dx, dy) {
             // Incremental scene patch instead of a full serde reconversion per
@@ -237,7 +238,7 @@ impl WidgetHost {
             self.editor_state.editor_ui.active_guides.clear();
         }
         if let Some(drag) = self.node_drag {
-            self.apply_live_node_drag_preview(&drag);
+            self.apply_live_node_drag_preview(&drag, step);
         }
         Some(true)
     }
@@ -293,11 +294,18 @@ impl WidgetHost {
             return false;
         }
         self.refresh_layout_scene();
+        let (dx, dy) = drag_flow::drop_delta(
+            &self.layout_scene,
+            &self.editor_state.selection.anchor,
+            drag.overlay_bounds,
+            (0.0, 0.0),
+            (drag.total_dx, drag.total_dy),
+        );
         let mutated = drag_flow::commit_node_drag(
             &mut self.editor_state,
             &self.layout_scene,
-            drag.total_dx,
-            drag.total_dy,
+            dx,
+            dy,
             &self.option_drag_source_ids,
         );
         if mutated {
@@ -320,19 +328,26 @@ impl WidgetHost {
         );
     }
 
-    fn apply_live_node_drag_preview(&mut self, drag: &NodeDragState) {
+    fn apply_live_node_drag_preview(&mut self, drag: &NodeDragState, step: (f64, f64)) {
         if self.editor_state.selection_count() != 1 {
             self.update_node_drag_preview(drag);
             return;
         }
         self.refresh_layout_scene();
         let id = self.editor_state.selection.anchor.clone();
+        let (dx, dy) = drag_flow::drop_delta(
+            &self.layout_scene,
+            &id,
+            drag.overlay_bounds,
+            step,
+            (drag.total_dx, drag.total_dy),
+        );
         let Some(preview) = drag_flow::apply_live_drag_preview(
             &mut self.editor_state,
             &self.layout_scene,
             &id,
-            drag.total_dx,
-            drag.total_dy,
+            dx,
+            dy,
             &self.option_drag_source_ids,
         ) else {
             return;

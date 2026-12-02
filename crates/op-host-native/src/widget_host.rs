@@ -127,6 +127,7 @@ mod git_press;
 mod helpers;
 mod history_guard;
 mod home;
+mod welcome;
 mod home_brand;
 mod home_document_swap;
 mod home_site_import;

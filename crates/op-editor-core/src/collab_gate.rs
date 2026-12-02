@@ -482,6 +482,7 @@ impl EditorCommand {
             }
             C::BatchInsert { .. }
             | C::InsertSubtree { .. }
+            | C::InsertCanvasLayers { .. }
             | C::InsertAuthoredSubtree { .. }
             | C::InsertAuthoredSubtreePreservingRoots { .. }
             | C::AdoptSceneTemplate { .. }
@@ -489,7 +490,6 @@ impl EditorCommand {
             | C::Batch { .. }
             | C::ReplaceAllMatchingProperties { .. }
             | C::PromoteLegacyWidgets => A::Document(D::Unsupported(U::BulkWrite)),
-
             C::MergeAppState { .. }
             | C::SetDesignMd { .. }
             | C::UpsertScreen { .. }

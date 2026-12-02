@@ -189,10 +189,11 @@ fn ts_data_tree_command(
     let hoist = super::batch_design::hoist_generation_state(&mut nodes);
     Ok(Some(super::batch_design::with_hoisted_state(
         hoist,
-        EditorCommand::InsertSubtree {
+        EditorCommand::InsertCanvasLayers {
             nodes,
             parent_id,
             page_id,
+            ids: op_editor_core::command::CanvasLayerIds::Allocate,
         },
     )))
 }

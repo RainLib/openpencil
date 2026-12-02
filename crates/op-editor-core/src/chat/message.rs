@@ -4,7 +4,7 @@
 use super::*;
 
 /// Author of a chat message.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ChatRole {
     User,
     Assistant,
@@ -14,7 +14,7 @@ pub enum ChatRole {
 /// panel renders these in a collapsible "tool calls" panel — the
 /// transcript view, not the agent runtime (dispatch stays the
 /// runtime's job). `args` is the raw JSON the model passed.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ChatToolCall {
     pub name: String,
     pub args: String,

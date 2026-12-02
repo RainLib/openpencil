@@ -120,7 +120,8 @@ impl DesktopApp {
         let transaction =
             !collaboration_history_chord && self.collab_runtime.begin_local_edit(&mut self.host);
         let ui = &self.host.editor_state().editor_ui;
-        let file_action_overlay = ui.file_menu_open
+        let file_action_overlay = ui.welcome.landing
+            || ui.file_menu_open
             || ui.export_quick_menu_open
             || ui.home.dashboard.interactive()
             || self.host.editor_rail_menu_active();

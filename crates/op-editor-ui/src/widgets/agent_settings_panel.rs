@@ -27,46 +27,15 @@ use op_editor_core::BuiltinAgentPresetKey;
 use op_editor_core::EditorState;
 use op_editor_core::{AgentSettingsButton, ButtonPressTarget};
 
-/// Modal size ceiling. The dialog is a centred workspace rather than a
-/// fixed small window: [`AgentSettingsPanel::rect`] shrinks it to fit the
-/// viewport, so these are maxima, not fixed dimensions.
-///
-/// They came down with the row scale. A 1100×850 shell around 54 px rows
-/// is mostly empty column — the settings read as a poster instead of a
-/// list, which is the "too big" the shipped build showed.
-pub const PANEL_WIDTH: f32 = 960.0;
-pub const PANEL_HEIGHT: f32 = 760.0;
-/// Floor for the shrink-to-fit clamp — below this the tab strip and the
-/// provider rows stop being readable, so the modal overflows a tiny
-/// viewport instead of collapsing.
-const PANEL_MIN_WIDTH: f32 = 620.0;
-const PANEL_MIN_HEIGHT: f32 = 420.0;
-/// Breathing room kept between the modal and the viewport edges.
-const VIEWPORT_MARGIN_X: f32 = 32.0;
-const VIEWPORT_MARGIN_BOTTOM: f32 = 48.0;
+/// Desktop modal dimensions include its one-pixel border on each side.
+pub const PANEL_WIDTH: f32 = 1100.0;
+pub const PANEL_HEIGHT: f32 = 697.0;
 
-// The modal's spacing scale lives in `agent_settings_metrics`; the names
-// below are that scale under the spellings this file's callers already
-// use, plus the few control sizes that belong to a specific control.
 use crate::widgets::agent_settings_metrics as metrics;
 
-pub(super) const PAD: f32 = metrics::CONTENT_PAD_X;
-pub(super) const CONTENT_BOTTOM_PAD: f32 = metrics::CONTENT_PAD_BOTTOM;
-/// Horizontal tab strip: inset from the panel top, pill height, and the
-/// per-pill width band. Pills share one width so the hit-test geometry
-/// stays measurement-free (paint centres icon + label inside).
-pub(super) const TAB_BAR_TOP: f32 = metrics::TAB_BAR_TOP;
-pub(super) const TAB_HEIGHT: f32 = metrics::TAB_HEIGHT;
-pub(super) const TAB_GAP: f32 = metrics::TAB_GAP;
-pub(super) const TAB_MAX_WIDTH: f32 = 116.0;
-pub(super) const TAB_MIN_WIDTH: f32 = 72.0;
-/// Fixed header band: `TAB_BAR_TOP` + `TAB_HEIGHT` + the gap down to the
-/// scrollable body.
-pub(super) const HEADER_HEIGHT: f32 = TAB_BAR_TOP + TAB_HEIGHT + metrics::TAB_TO_CONTENT;
-/// Total vertical inset between the panel rect and its scrollable
-/// content viewport. Hosts subtract this from the panel height to derive
-/// the scroll viewport (`content_rect` height) instead of hardcoding it.
-pub const CONTENT_VERTICAL_INSET: f32 = HEADER_HEIGHT + CONTENT_BOTTOM_PAD;
+pub(super) const CONTENT_TOP_PAD: f32 = 33.0;
+pub(super) const CONTENT_BOTTOM_PAD: f32 = 33.0;
+pub const CONTENT_VERTICAL_INSET: f32 = CONTENT_TOP_PAD + CONTENT_BOTTOM_PAD;
 pub(super) const SECTION_GAP: f32 = metrics::SECTION_GAP;
 pub(super) const CONTENT_TAIL_PAD: f32 = metrics::CONTENT_TAIL_PAD;
 /// Provider rows carry a name over a status subtitle, so they take the
@@ -414,24 +383,17 @@ impl<'a> AgentSettingsPanel<'a> {
             };
         }
         if self.ui.expanded_touch_layout() {
-            let w = PANEL_WIDTH.min((viewport_w - 32.0).max(0.0));
+            let w = 960.0_f32.min((viewport_w - 32.0).max(0.0));
             let h = 800.0_f32.min((viewport_h - 32.0).max(0.0));
             return Rect {
                 origin: Point2D::new((viewport_w - w) / 2.0, (viewport_h - h) / 2.0),
                 size: Point2D::new(w, h),
             };
         }
-        let top_limit = crate::widgets::TOP_BAR_HEIGHT + 8.0;
-        let w = PANEL_WIDTH
-            .min(viewport_w - VIEWPORT_MARGIN_X * 2.0)
-            .max(PANEL_MIN_WIDTH);
-        let h = PANEL_HEIGHT
-            .min(viewport_h - crate::widgets::TOP_BAR_HEIGHT - VIEWPORT_MARGIN_BOTTOM)
-            .max(PANEL_MIN_HEIGHT);
-        let x = ((viewport_w - w) / 2.0).max(8.0);
-        let y = ((viewport_h - h) / 2.0).max(top_limit);
+        let w = (viewport_w - 32.0).clamp(0.0, PANEL_WIDTH);
+        let h = (viewport_h - 118.0).clamp(0.0, PANEL_HEIGHT);
         Rect {
-            origin: Point2D::new(x, y),
+            origin: Point2D::new((viewport_w - w) / 2.0, (viewport_h - h) / 2.0),
             size: Point2D::new(w, h),
         }
     }

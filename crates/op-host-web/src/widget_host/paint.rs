@@ -13,8 +13,7 @@ use op_editor_ui::widgets::host_canvas_geometry as canvas_geometry;
 use op_editor_ui::widgets::host_frame_bookkeeping::sample_editor_canvas as sample_canvas;
 use op_editor_ui::widgets::variables_panel::VariablesPanel;
 use op_editor_ui::widgets::{
-    motion_timeline, AIChatPlaceholder, CanvasViewport, PaintCx, PropertyPanel, StatusBar, Toolbar,
-    Widget,
+    motion_timeline, CanvasViewport, PaintCx, PropertyPanel, StatusBar, Toolbar, Widget,
 };
 use op_editor_ui::{Point2D, Rect, RenderBackend};
 #[cfg(feature = "canvaskit")]
@@ -299,6 +298,10 @@ impl WidgetHost {
             }
         }
 
+        if floating && self.editor_state.editor_ui.product_menu.canvas_only {
+            self.paint_agent_settings_overlay(backend, viewport_width, viewport_height);
+            return;
+        }
         op_editor_ui::widgets::browser_canvas::paint_chrome(
             backend,
             &self.editor_state,
@@ -415,15 +418,10 @@ impl WidgetHost {
         );
         let status_rect = self.status_bar_rect(viewport_width, viewport_height);
         StatusBar::paint_editor_layer(&self.editor_state, backend, status_rect, true);
-        if let Some(chat_rect) = self.ai_chat_rect(viewport_width, viewport_height) {
-            // Owner-stamp so paint stores the canonical build under THIS host's
-            // owner (mirrors native).
-            let chat = AIChatPlaceholder::from_editor_at(&self.editor_state, self.now_ms)
-                .owned_by(self.chat_panel_owner);
-            let mut cx = PaintCx {
-                backend: &mut *backend,
-            };
-            chat.paint_with_model_child(&mut cx, chat_rect, viewport_width, viewport_height);
+        let expanded_chat =
+            op_editor_ui::widgets::editor_workspace::chat_expanded(&self.editor_state);
+        if !expanded_chat {
+            self.paint_editor_chat(backend, viewport_width, viewport_height);
         }
 
         // Motion timeline, docked under the canvas region (native §7.9).
@@ -579,6 +577,10 @@ impl WidgetHost {
         // method purely to keep this file under the repo's 800-line cap;
         // the call sits exactly where the moved block used to run.
         self.paint_run_settings(backend, viewport_width, viewport_height);
+        if expanded_chat {
+            self.paint_editor_chat(backend, viewport_width, viewport_height);
+        }
+
         self.paint_menu_modal_and_panel_layers(&mut *backend, viewport_width, viewport_height);
         op_editor_ui::widgets::editor_navigation::paint(
             backend,

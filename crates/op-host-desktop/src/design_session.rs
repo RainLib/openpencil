@@ -13,14 +13,23 @@
 //!   renders typed activity in the trailing assistant message.
 
 use op_editor_core::{ChatActivity, ChatActivityStatus, ChatMessage, Locale};
-use op_editor_host_core::design::{DesignCmdAck, DesignCmdOp};
 // Re-export so `crate::design_session::DesignSession` (the DesktopApp
 // field type in main.rs) resolves with zero churn.
 pub use op_editor_host_core::design::DesignSession;
 use op_host_native::WidgetHostNative;
 use op_orchestrator::Progress;
 
-use op_host_services::design_session::fit_design_viewport_to_content;
+#[path = "design_session_canvas.rs"]
+mod canvas;
+#[cfg(test)]
+#[path = "chat_canvas_live_replay.rs"]
+mod chat_canvas_live_replay;
+#[cfg(test)]
+#[path = "editor_surface_live_replay.rs"]
+mod editor_surface_live_replay;
+#[path = "design_session_commands.rs"]
+mod commands;
+pub use commands::pump_commands;
 
 #[path = "design_session_lifecycle.rs"]
 mod lifecycle;
@@ -33,117 +42,6 @@ mod quality;
 
 #[path = "design_session_variants.rs"]
 mod variants;
-
-/// Drain every pending apply request from the in-flight design
-/// session and execute it against the real `EditorState`. Each
-/// request gets an ack containing a fresh state snapshot so the
-/// worker's mirror reflects ID-remapping. Returns true when at least
-/// one command applied (caller should mark redraw dirty).
-pub fn pump_commands(
-    host: &mut WidgetHostNative,
-    current: &mut Option<DesignSession>,
-    viewport_width: f32,
-    viewport_height: f32,
-) -> bool {
-    let Some(session) = current.as_mut() else {
-        return false;
-    };
-    if lifecycle::discard_stale_commands(session) {
-        return false;
-    }
-    let reqs = session.drain_cmd_requests();
-    if reqs.is_empty() {
-        return false;
-    }
-    let mut any_applied = false;
-    let mut any_rejected = false;
-    for req in reqs {
-        let target_page_index = req.target_page_id.as_deref().and_then(|page_id| {
-            match host.editor_state().doc.pages.as_ref() {
-                Some(pages) if !pages.is_empty() => pages
-                    .iter()
-                    .position(|page| page.id == page_id)
-                    .or_else(|| {
-                        page_id
-                            .parse::<usize>()
-                            .ok()
-                            .filter(|index| *index < pages.len())
-                    }),
-                _ if page_id == "0" => Some(0),
-                _ => None,
-            }
-        });
-        let original_page_index = host.editor_state().ui.active_page_index;
-        let original_selection = host.editor_state().selection.clone();
-        if let Some(target) = target_page_index {
-            let state = host.editor_state_mut();
-            state.ui.active_page_index = target;
-            if target != original_page_index {
-                state.clear_selection();
-            }
-        }
-        let target_available = req.target_page_id.is_none() || target_page_index.is_some();
-        let target_is_visible =
-            req.target_page_id.is_none() || target_page_index == Some(original_page_index);
-        let applied = match req.op {
-            DesignCmdOp::Apply(cmd) => {
-                if !target_available
-                    || req
-                        .member_abort
-                        .as_ref()
-                        .is_some_and(op_orchestrator::AbortFlag::is_set)
-                {
-                    false
-                } else if !host.gate_collaboration_action(
-                    op_editor_core::CollabGateAction::Document(
-                        op_editor_core::CollabDocumentMutation::Unsupported(
-                            op_editor_core::CollabUnsupportedFeature::BulkWrite,
-                        ),
-                    ),
-                    op_editor_core::CollabEditSource::Ai,
-                ) {
-                    any_rejected = true;
-                    false
-                } else {
-                    let state = host.editor_state_mut();
-                    let applied = state.apply_canvas_authoring_command(cmd);
-                    if applied && target_is_visible && state.editor_ui.workspace.visible {
-                        fit_design_viewport_to_content(state, viewport_width, viewport_height);
-                    }
-                    applied
-                }
-            }
-            // TODO(host): wire into op-editor-core history batch mode
-            // once available. Today undo-batch boundaries are no-ops so
-            // each `EditorCommand::InsertSubtree` is its own undo step —
-            // functionally correct, just finer-grained than ideal.
-            DesignCmdOp::BeginUndoBatch | DesignCmdOp::EndUndoBatch => true,
-        };
-        // Narrowed: drops chat/codegen/theme_presets, which grow with
-        // session length and are read by nothing in the worker's mirror
-        // (see op_editor_core::request_snapshot's consumer audit).
-        let snapshot = op_editor_core::request_snapshot::narrowed_snapshot(host.editor_state_mut());
-        if target_page_index.is_some_and(|target| target != original_page_index) {
-            let state = host.editor_state_mut();
-            state.ui.active_page_index = original_page_index;
-            state.selection = original_selection;
-        }
-        let ack = DesignCmdAck {
-            applied,
-            new_state: snapshot,
-        };
-        // If the ack fails to send, the worker already dropped its
-        // receiver (e.g. turn aborted) — nothing to do here.
-        let _ = req.ack.send(ack);
-        if applied {
-            any_applied = true;
-        }
-    }
-    if any_applied {
-        host.mark_editor_state_dirty();
-    }
-    any_applied || any_rejected
-}
 
 /// Drain every pending progress delta and fold it into the trailing
 /// assistant message. Clears `current` once the terminal `Done`
@@ -164,6 +62,7 @@ pub fn pump_progress(
     let Some(session) = current.as_mut() else {
         return false;
     };
+    let direct = session.canvas_document_epoch().is_some();
     let locale = host.editor_state().editor_ui.locale;
     let poll = session.poll_progress();
     let mut changed = false;
@@ -172,8 +71,11 @@ pub fn pump_progress(
         changed |= variants::fold_variant_progress(host.editor_state_mut(), &poll.progress);
         let chat = host.editor_state_mut().chat.run_tab_mut(running_tab);
         changed |= workers::record_team_progress(chat, &poll.progress);
-        changed |=
-            workers::apply_progress_to_transcript(&mut chat.messages, &poll.progress, locale);
+        changed |= if direct {
+            canvas::apply_progress(&mut chat.messages, &poll.progress, locale)
+        } else {
+            workers::apply_progress_to_transcript(&mut chat.messages, &poll.progress, locale)
+        };
         if changed {
             let _ = crate::design_loop_indicator::ensure_design_session_transcript_identity(
                 host.editor_state_mut(),
@@ -184,6 +86,7 @@ pub fn pump_progress(
     if let Some(summary) = &poll.summary {
         let chat = host.editor_state_mut().chat.run_tab_mut(running_tab);
         changed |= match summary {
+            Ok(summary) if direct => canvas::finish(&mut chat.messages, summary, locale),
             Ok(summary) => {
                 let finished = workers::finish_design_success(&mut chat.messages, summary, locale);
                 finished
@@ -195,6 +98,9 @@ pub fn pump_progress(
                     )
             }
             Err(error) => {
+                if direct {
+                    op_editor_core::agent_indicators::end_if_epoch(session.indicator_epoch());
+                }
                 workers::finish_design_error(&mut chat.messages, &error.to_string(), locale)
             }
         };
@@ -202,6 +108,9 @@ pub fn pump_progress(
         // A disconnected worker without a terminal `Done` must not leave any
         // worker persona (or the primary bubble) animating forever.
         let chat = host.editor_state_mut().chat.run_tab_mut(running_tab);
+        if direct {
+            op_editor_core::agent_indicators::end_if_epoch(session.indicator_epoch());
+        }
         changed |= workers::finish_disconnected_design_messages(&mut chat.messages, locale);
     }
     if changed {
@@ -299,7 +208,7 @@ pub fn launch_subtask_retry_if_pending(
     let llm = op_host_services::chat_provider_llm::ChatProviderLlmClient::new(provider_arc)
         .with_model(crate::chat_session::selected_cli_model_id(host));
     let initial_state =
-        op_editor_core::request_snapshot::narrowed_snapshot(host.editor_state_mut());
+        op_editor_core::request_snapshot::design_snapshot(host.editor_state_mut());
     *current_design = Some(
         op_host_services::design_session::start_subtask_retry(llm, request, subtask, initial_state)
             .with_hosted_session_epoch(hosted_session_epoch),

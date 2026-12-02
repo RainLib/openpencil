@@ -6,6 +6,8 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "canvasChat.inspectFrame" => "检查 {{frame}} 画框。",
+        "canvasChat.inspectFrameVariables" => "检查 {{frame}} 画框和变量。",
         "effects.addInnerShadow" => "内阴影",
         "effects.offset" => "偏移",
         "settings.system.snapToPixelGrid" => "吸附到像素网格",

@@ -28,7 +28,7 @@ mod tree_ops;
 
 pub(crate) use builders::build_empty_frame;
 pub use builders::{build_leaf_node, kind_is_valid, WIDGET_KINDS};
-pub(crate) use tree_ops::remap_subtree_ids_with_allocator;
+pub(crate) use tree_ops::{insert_new_layers, remap_subtree_ids_with_allocator};
 pub use tree_ops::{
     remap_subtree_ids, remap_subtree_ids_mapping, remap_subtree_ids_mapping_with_allocator,
     replace_node_in_children,

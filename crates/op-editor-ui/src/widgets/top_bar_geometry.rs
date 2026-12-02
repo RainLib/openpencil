@@ -106,21 +106,52 @@ impl TopBar {
         let right_w = (compact + free.min(260.0)).min(available * 0.52);
         let y = top.origin.y + BAR_TOP;
         let x = top.origin.x + margin;
+        let free_left = x + identity_w + gap;
+        let free_width = if embeds_file {
+            (available - identity_w - right_w).max(0.0)
+        } else {
+            0.0
+        };
+        let files_width = if self.desktop_commands && embeds_file {
+            self.preferred_file_strip_width().min(free_width)
+        } else {
+            free_width
+        };
+        let files_x = (top.origin.x + (top.size.x - files_width) * 0.5)
+            .clamp(free_left, free_left + (free_width - files_width));
 
         WorkspaceBars {
             identity: Rect::xywh(x, y, identity_w, BAR_HEIGHT),
-            files: Rect::xywh(
-                x + identity_w + gap,
-                y,
-                if embeds_file {
-                    (available - identity_w - right_w).max(0.0)
-                } else {
-                    0.0
-                },
-                BAR_HEIGHT,
-            ),
+            files: Rect::xywh(files_x, y, files_width, BAR_HEIGHT),
             commands: Rect::xywh(x + inner - right_w, y, right_w, BAR_HEIGHT),
         }
+    }
+
+    fn preferred_file_strip_width(&self) -> f32 {
+        let file = self.single_title_preferred_width();
+        #[cfg(not(target_arch = "wasm32"))]
+        let file = self.document_tabs_preferred_width().unwrap_or(file);
+        let new_file = if self.new_file_visible() {
+            ICON_BUTTON + 4.0
+        } else {
+            0.0
+        };
+        let git_label = self.git_branch.as_deref().map_or(0.0, |name| {
+            (6.0 + estimated_text_width(name, 11.0)).min(96.0)
+        });
+        // Home, separator and title, file actions, and the import menu share this strip.
+        2.0 * STRIP_PAD
+            + HOME_BUTTON_WIDTH
+            + 2.0
+            + DIVIDER_W
+            + 8.0
+            + file
+            + new_file
+            + ICON_BUTTON
+            + git_label
+            + 4.0
+            + 8.0
+            + ICON_BUTTON
     }
 
     /// AppKit uses this top-left, logical-point slot to position the real
@@ -168,7 +199,8 @@ impl TopBar {
         } else {
             label_threshold
         };
-        let width = if inner.size.x >= label_threshold {
+        let room_for_home = self.desktop_commands && inner.size.x >= 250.0;
+        let width = if room_for_home || inner.size.x >= label_threshold {
             HOME_BUTTON_WIDTH
         } else {
             ICON_BUTTON

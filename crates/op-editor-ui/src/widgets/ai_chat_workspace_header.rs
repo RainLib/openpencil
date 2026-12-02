@@ -33,10 +33,54 @@ struct Header {
     divider: Rect,
 }
 
+fn expanded_history_rail(chat: Rect) -> Rect {
+    let width = (chat.origin.x - 16.0).clamp(0.0, 330.0);
+    let top = 101.0;
+    Rect::xywh(
+        8.0,
+        top,
+        width,
+        (chat.origin.y + chat.size.y - top).max(0.0),
+    )
+}
+
+fn back_to_canvas_rect() -> Rect {
+    Rect::xywh(20.0, 56.0, 125.0, 36.0)
+}
+
 impl Header {
     fn new(panel: &AIChatPlaceholder<'_>, rect: Rect) -> Option<Self> {
         if !panel.editor_column || rect.size.x < 76.0 || rect.size.y < HEIGHT {
             return None;
+        }
+        if panel.pinned_header.expanded {
+            let rail = expanded_history_rail(rect);
+            let header_y = rail.origin.y + 7.0;
+            let right = rail.origin.x + rail.size.x;
+            let new =
+                (rail.size.x >= super::editor_workspace::EXPANDED_HISTORY_MIN).then(|| Target {
+                    control: Control::New,
+                    rect: Rect::xywh(right - 74.0, header_y, BUTTON, BUTTON),
+                });
+            let sessions_w =
+                (new.map_or(right - 38.0, |target| target.rect.origin.x) - 24.0).max(0.0);
+            return Some(Self {
+                sessions: Target {
+                    control: Control::Sessions,
+                    rect: Rect::xywh(20.0, header_y, sessions_w, BUTTON),
+                },
+                expand: Target {
+                    control: Control::Expand,
+                    rect: Rect::xywh(right - 38.0, header_y, BUTTON, BUTTON),
+                },
+                new,
+                divider: Rect::xywh(
+                    rail.origin.x,
+                    rail.origin.y + HEIGHT - 1.0,
+                    rail.size.x,
+                    1.0,
+                ),
+            });
         }
         let x = rect.origin.x;
         let y = rect.origin.y + 7.5;
@@ -82,7 +126,7 @@ fn title<'a>(panel: &'a AIChatPlaceholder<'_>) -> &'a str {
 }
 
 fn header_title<'a>(panel: &'a AIChatPlaceholder<'_>) -> &'a str {
-    if panel.pinned_header.menu_open {
+    if panel.pinned_header.menu_open || panel.pinned_header.expanded {
         label(panel, "ai.chatHistory")
     } else {
         title(panel)
@@ -100,6 +144,9 @@ fn contains(rect: Rect, point: Point2D) -> bool {
 
 pub(super) fn hit(panel: &AIChatPlaceholder<'_>, rect: Rect, point: Point2D) -> Option<AIChatHit> {
     let header = Header::new(panel, rect)?;
+    if panel.pinned_header.expanded && back_to_canvas_rect().contains(point) {
+        return Some(AIChatHit::PinnedHeader(Control::Expand));
+    }
     for target in header.targets() {
         if contains(target.rect, point) {
             return Some(AIChatHit::PinnedHeader(target.control));
@@ -183,6 +230,35 @@ pub(super) fn paint(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, rect: R
     } else {
         (colors.edge, colors.divider)
     };
+    if panel.pinned_header.expanded {
+        let back = back_to_canvas_rect();
+        draw_icon(
+            cx.backend,
+            Icon::ArrowLeft,
+            back.origin + Point2D::new(6.0, 11.0),
+            14.0,
+            colors.muted_ink,
+            1.5,
+        );
+        let back_label = if panel.locale == op_editor_core::Locale::ZhCn {
+            "返回画布"
+        } else {
+            "Back to canvas"
+        };
+        text(
+            cx,
+            Rect::xywh(
+                back.origin.x + 26.0,
+                back.origin.y,
+                back.size.x - 26.0,
+                back.size.y,
+            ),
+            back_label,
+            colors.muted_ink,
+            13.0,
+            500,
+        );
+    }
     cx.backend.fill_rect(header.divider, divider);
     feedback(panel, cx, header.sessions);
     let title_rect = header.sessions.rect;
@@ -251,7 +327,7 @@ pub(super) fn paint_history(
         return false;
     };
     history.paint(panel, cx);
-    true
+    !panel.pinned_header.expanded
 }
 
 pub(super) fn paint_overlay(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, rect: Rect) {

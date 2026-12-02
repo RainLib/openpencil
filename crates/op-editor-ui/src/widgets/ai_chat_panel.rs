@@ -97,6 +97,7 @@ pub struct AIChatPlaceholder<'a> {
     /// Number of currently selected canvas nodes, kept for future affordances.
     #[allow(dead_code)]
     pub(crate) selected_count: usize,
+    pub(super) inspected_frame_label: Option<String>,
     pub(super) inline_layer_labels: Vec<super::composer_inline_draft::LayerLabel>,
     /// Text painted in the selection chip: selected node name for a
     /// single resolved selection, count label for multi-selection.
@@ -193,15 +194,7 @@ fn mcp_notice_label(ui: &op_editor_core::EditorUiState) -> Option<String> {
     Some(translate(ui, "chat.mcpRequired").replace("{cli}", agent.name()))
 }
 
-/// Minimal per-tab snapshot used by the tab-row painter.
-///
-/// Only the fields the painter actually reads — avoids a full `ChatState`
-/// clone (which includes message histories and attachments).
-#[derive(Debug, Clone)]
-pub(crate) struct ChatTabInfo {
-    /// Tab display title (same as `ChatState::title`).
-    pub(crate) title: String,
-}
+use super::ai_chat_panel_header::ChatTabInfo;
 
 impl<'a> AIChatPlaceholder<'a> {
     pub fn from_editor(state: &'a EditorState) -> Self {
@@ -211,23 +204,12 @@ impl<'a> AIChatPlaceholder<'a> {
     pub fn from_editor_at(state: &'a EditorState, now_ms: u64) -> Self {
         let ui = &state.editor_ui;
         let workspace_copy = crate::widgets::ai_chat_workspace_copy::for_editor(state);
-        let tabs_snapshot: Vec<ChatTabInfo> = state
-            .chat
-            .tabs()
-            .iter()
-            .map(|tab| ChatTabInfo {
-                title: if op_editor_core::is_default_chat_title(&tab.title) {
-                    op_i18n::translate(ui.effective_locale(), "ai.newChat").to_string()
-                } else {
-                    tab.title.clone()
-                },
-            })
-            .collect();
+        let tabs_snapshot = ChatTabInfo::snapshot(state);
         let active_tab_index = state.chat.active_index();
         let workbench = super::editor_workspace::active(state);
         let fraction = super::editor_workspace::sidebar_fraction(state);
         let moving = workbench && fraction < 1.0;
-        Self {
+        let mut panel = Self {
             id: WidgetId::new(7000),
             theme: theme_for(ui),
             state: &state.chat,
@@ -253,6 +235,9 @@ impl<'a> AIChatPlaceholder<'a> {
                 .unwrap_or_else(|| translate(ui, "ai.tipSelectElements").to_string()),
             label_no_models: translate(ui, "ai.noModelsConnected").to_string(),
             selected_count: state.selection_count(),
+            inspected_frame_label: super::editor_canvas_conversation::inspected_frame_label(
+                state, now_ms,
+            ),
             inline_layer_labels: super::composer_inline_draft::labels(state),
             selected_label: selection_chip_label_for_state(state),
             style_receipt: crate::widgets::ai_chat_style_receipt::StyleReceipt::for_state(state),
@@ -311,7 +296,20 @@ impl<'a> AIChatPlaceholder<'a> {
                 || ui.run_settings.focus
                     == Some(op_editor_core::editor_ui_state::run_settings::RunControl::Trigger),
             owner: crate::widgets::ai_chat_transcript_cache::UNOWNED,
+        };
+        // The landing page uses the same stacked card, including its caret,
+        // suggestion menus, contextual attachments and model-picker children.
+        if ui.welcome.landing && ui.welcome.step.is_none() {
+            panel.theme = crate::theme::Theme::dark();
+            panel.composer_only = true;
+            panel.editor_column = false;
+            panel.column_pinned = false;
+            panel.workbench = true;
+            panel.composer_sidebar_fraction = 1.;
+            panel.label_input_placeholder =
+                "Create, plan or research… @ to attach, / for skills".into();
         }
+        panel
     }
 
     /// Allocate a fresh, process-unique panel-owner id. A host calls this ONCE
@@ -539,14 +537,6 @@ impl<'a> AIChatPlaceholder<'a> {
 
     pub(crate) fn is_streaming(&self) -> bool {
         self.state.messages.iter().any(|message| message.streaming)
-    }
-
-    pub(super) fn header_height(&self) -> f32 {
-        if self.editor_column {
-            super::ai_chat_workspace_header::HEIGHT
-        } else {
-            HEADER_HEIGHT
-        }
     }
 
     pub(super) fn is_minimized_panel(&self) -> bool {

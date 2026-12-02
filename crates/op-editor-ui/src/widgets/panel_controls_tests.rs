@@ -25,21 +25,27 @@ fn paint(states: &[SegmentState]) -> CaptureBackend {
     let mut cx = PaintCx {
         backend: &mut backend,
     };
-    paint_segmented_control(&mut cx, &Theme::dark(), TRACK, &["模板", "风格"], states);
+    let rects = segment_rects(TRACK, &[24.0, 24.0]);
+    paint_segmented_control(
+        &mut cx,
+        &Theme::dark(),
+        TRACK,
+        &rects,
+        &["模板", "风格"],
+        states,
+    );
     backend
 }
 
-/// Seam to seam inside the track, and never outside it. A gap between
-/// segments is what turns a segmented control back into two buttons.
+/// Keep the outer padding and gap inside the available bounds.
 #[test]
-fn segments_tile_the_track_with_no_seam_gap() {
-    let rects = segment_rects(TRACK, 2);
+fn segments_fit_the_track_with_a_small_gap() {
+    let rects = segment_rects(TRACK, &[24.0, 24.0]);
     assert_eq!(rects.len(), 2);
     assert_eq!(rects[0].origin.x, TRACK.origin.x + SEGMENT_TRACK_PAD);
     assert_eq!(
-        rects[0].origin.x + rects[0].size.x,
-        rects[1].origin.x,
-        "segments must touch"
+        rects[0].origin.x + rects[0].size.x + SEGMENT_GAP,
+        rects[1].origin.x
     );
     assert_eq!(
         rects[1].origin.x + rects[1].size.x,
@@ -100,22 +106,17 @@ fn the_track_reads_as_inset_against_the_panel_surface() {
     }
 }
 
-/// Every segment is the same width whatever its label measures, so the
-/// selection travels a constant distance.
 #[test]
-fn segments_are_equal_width_and_sized_to_the_longest_label() {
-    let short = segment_width_for(&["A", "B"]);
-    let long = segment_width_for(&["A", "A considerably longer label"]);
-
-    assert_eq!(
-        short, SEGMENT_MIN_W,
-        "a short group falls back to the floor"
-    );
-    assert!(long > short, "the longest label sets the width");
-    assert_eq!(
-        segment_track_width(2, long),
-        long * 2.0 + SEGMENT_TRACK_PAD * 2.0
-    );
+fn segments_fit_their_individual_labels_before_reducing_padding() {
+    let advances = [14.0, 90.0];
+    let width = segment_track_width(&advances);
+    let track = Rect::xywh(0.0, 0.0, width, 36.0);
+    let full = segment_rects(track, &advances);
+    assert_eq!(full[0].size.x, advances[0] + 2.0 * CHIP_PAD_X);
+    assert_eq!(full[1].size.x, advances[1] + 2.0 * CHIP_PAD_X);
+    let narrow = segment_rects(Rect::xywh(0.0, 0.0, width - 32.0, 36.0), &advances);
+    assert_eq!(narrow[0].size.x, full[0].size.x - 16.0);
+    assert_eq!(narrow[1].size.x, full[1].size.x - 16.0);
 }
 
 /// A chip has to be an object at rest — the old ones were a faint fill with

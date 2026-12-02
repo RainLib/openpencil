@@ -1,6 +1,6 @@
 //! Gesture-scoped lookup index for pointer-rate canvas drop previews.
 
-use super::drag_flow::DragCommitPlan;
+use super::drag_flow::{accepted_frame, dragged_size, insertion_line, DragCommitPlan};
 use crate::layout_scene::{LayoutScene, SceneNode};
 use crate::{Point2D, Rect};
 use jian_ops_schema::node::PenNode;
@@ -16,6 +16,7 @@ struct CanvasDropIndexKey {
     active_page_index: usize,
     dragged_id: String,
     excluded_ids: Vec<String>,
+    allow_small_nested: bool,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -28,6 +29,7 @@ struct SceneBounds {
 struct IndexedContainer {
     id: NodeId,
     bounds: Rect,
+    is_frame: bool,
     flex: Option<FlexDirection>,
     flex_children: Vec<Rect>,
     children: Vec<IndexedContainer>,
@@ -50,6 +52,7 @@ pub struct CanvasDropIndex {
     current_parent_flex: Option<FlexDirection>,
     dragged_scene_path: Vec<usize>,
     containers: Vec<IndexedContainer>,
+    fit: Option<Point2D>,
 }
 
 impl CanvasDropIndex {
@@ -62,6 +65,16 @@ impl CanvasDropIndex {
         excluded_ids: &[NodeId],
     ) -> bool {
         self.key == canvas_drop_index_key(state, scene, dragged_id, excluded_ids)
+    }
+
+    /// Only the held subtree moved. Its position comes from the live scene;
+    /// the index excludes that subtree from its cached drop targets.
+    pub fn record_drag_translation(&mut self, moved: &[String], before: u64, after: u64) {
+        if self.key.document_revision == before
+            && matches!(moved, [id] if id == &self.key.dragged_id)
+        {
+            self.key.document_revision = after;
+        }
     }
 
     pub(super) fn current_parent(&self) -> Option<&NodeId> {
@@ -104,6 +117,7 @@ pub fn build_canvas_drop_index(
         }
     }
     let containers = index_containers(nodes, &scene_bounds, &excluded, dragged_id);
+    let fit = (!key.allow_small_nested).then(|| dragged_size(state, page, dragged_id));
     Some(CanvasDropIndex {
         key,
         current_parent,
@@ -111,6 +125,7 @@ pub fn build_canvas_drop_index(
         current_parent_flex,
         dragged_scene_path,
         containers,
+        fit,
     })
 }
 
@@ -139,7 +154,7 @@ pub fn plan_drag_commit_indexed(
         if same_parent && candidate.flex.is_none() {
             None
         } else {
-            indicator = Some(CanvasDropIndicator {
+            indicator = candidate.flex.map(|_| CanvasDropIndicator {
                 ghost: overlay_rect(bounds),
                 target: Some(overlay_rect(candidate.bounds)),
                 insertion: candidate.insertion,
@@ -178,6 +193,7 @@ fn canvas_drop_index_key(
         document_generation: state.document_generation(),
         document_revision: state.document_revision(),
         active_page_index: scene.active_page_index,
+        allow_small_nested: state.editor_ui.canvas_direct_select_held,
         dragged_id: dragged_id.as_str().to_string(),
         excluded_ids: excluded_ids
             .iter()
@@ -263,6 +279,7 @@ fn index_containers(
         indexed.push(IndexedContainer {
             id: NodeId::new(node.id_str()),
             bounds: scene.bounds,
+            is_frame: matches!(node, PenNode::Frame(_)),
             flex,
             flex_children,
             children: index_containers(children, scene_bounds, excluded, dragged_id),
@@ -276,7 +293,7 @@ fn container_drop_candidate(
     point: Point2D,
     dragged_bounds: Rect,
 ) -> Option<ContainerDropCandidate> {
-    let container = deepest_container_at(&index.containers, point)?;
+    let container = deepest_container_at(&index.containers, point, index.fit)?;
     let (insert_index, insertion) = if let Some(direction) = container.flex {
         flex_insert_preview(container, dragged_bounds, direction)
     } else {
@@ -294,18 +311,15 @@ fn container_drop_candidate(
 fn deepest_container_at(
     containers: &[IndexedContainer],
     point: Point2D,
+    fit: Option<Point2D>,
 ) -> Option<&IndexedContainer> {
-    let mut hit = None;
-    for container in containers {
-        if !rect_contains(container.bounds, point) {
-            continue;
-        }
-        hit = Some(container);
-        if let Some(deeper) = deepest_container_at(&container.children, point) {
-            hit = Some(deeper);
-        }
+    let mut level = containers;
+    let mut path = Vec::new();
+    while let Some(target) = level.iter().rev().find(|c| rect_contains(c.bounds, point)) {
+        path.push(target);
+        level = &target.children;
     }
-    hit
+    accepted_frame(&path, fit, |target| (target.is_frame, target.bounds.size)).copied()
 }
 
 fn flex_insert_preview(
@@ -333,54 +347,6 @@ fn flex_insert_preview(
     }
     let insertion = insertion_line(parent.bounds, &parent.flex_children, index, vertical);
     (index, insertion)
-}
-
-fn insertion_line(
-    parent_bounds: Rect,
-    siblings: &[Rect],
-    index: usize,
-    vertical: bool,
-) -> Option<CanvasOverlayLine> {
-    let inset = 8.0_f32.min(parent_bounds.size.x.max(parent_bounds.size.y) / 4.0);
-    if vertical {
-        let y = if siblings.is_empty() {
-            parent_bounds.origin.y + parent_bounds.size.y / 2.0
-        } else if index == 0 {
-            siblings[0].origin.y
-        } else if index >= siblings.len() {
-            let last = siblings[siblings.len() - 1];
-            last.origin.y + last.size.y
-        } else {
-            let previous = siblings[index - 1];
-            let next = siblings[index];
-            (previous.origin.y + previous.size.y + next.origin.y) / 2.0
-        };
-        Some(CanvasOverlayLine::new(
-            (parent_bounds.origin.x + inset) as f64,
-            y as f64,
-            (parent_bounds.origin.x + parent_bounds.size.x - inset) as f64,
-            y as f64,
-        ))
-    } else {
-        let x = if siblings.is_empty() {
-            parent_bounds.origin.x + parent_bounds.size.x / 2.0
-        } else if index == 0 {
-            siblings[0].origin.x
-        } else if index >= siblings.len() {
-            let last = siblings[siblings.len() - 1];
-            last.origin.x + last.size.x
-        } else {
-            let previous = siblings[index - 1];
-            let next = siblings[index];
-            (previous.origin.x + previous.size.x + next.origin.x) / 2.0
-        };
-        Some(CanvasOverlayLine::new(
-            x as f64,
-            (parent_bounds.origin.y + inset) as f64,
-            x as f64,
-            (parent_bounds.origin.y + parent_bounds.size.y - inset) as f64,
-        ))
-    }
 }
 
 fn rect_contains(rect: Rect, point: Point2D) -> bool {

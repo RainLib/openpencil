@@ -103,3 +103,80 @@ fn native_variant_dashes_and_add_share_the_resolved_skia_canvas() {
     host.editor_state_mut().tool = Tool::Hand;
     assert!(!host.apply_a11y_action(id.0, false));
 }
+
+#[test]
+fn native_canvas_note_skia_badge_tracks_zoom_and_sends_the_edited_text() {
+    use op_editor_core::{AgentProvider, Locale, ModelEntry};
+    let mut host = WidgetHostNative::new();
+    let state = host.editor_state_mut();
+    state.editor_ui.home.hide();
+    state.editor_ui.workspace.enter_professional();
+    state.editor_ui.set_host_locale_override(Some(Locale::EnUs));
+    state.editor_ui.sidebar_open = false;
+    state.chat.available_models = vec![ModelEntry::new(
+        AgentProvider::CodexCli,
+        "test",
+        "Test model",
+    )];
+    state.viewport.zoom = 1.0;
+    state.viewport.pan_x = 0.0;
+    state.viewport.pan_y = 0.0;
+    host.mark_paint_dirty_for_test();
+    let _ = render(&mut host);
+    assert!(host.apply_a11y_action(71_017, false));
+    assert_eq!(host.editor_state().tool, Tool::Note);
+    assert!(host.apply_press(530., 241., VIEW.0, VIEW.1));
+    let _ = host.apply_release_with_viewport(VIEW.0, VIEW.1);
+    assert!(host
+        .editor_state_mut()
+        .text_edit_insert("A usage graph for the selected utility", 1));
+    host.editor_state_mut().text_edit_commit();
+    let note = host.editor_state().selection.anchor.clone();
+    for zoom in [1.0, 0.23] {
+        host.editor_state_mut().viewport.zoom = zoom;
+        host.editor_state_mut().viewport.pan_y = 150.;
+        host.mark_paint_dirty_for_test();
+        let pixels = render(&mut host);
+        let tree = host.accessibility_tree_update(VIEW.0, VIEW.1);
+        let badge = tree
+            .nodes
+            .iter()
+            .find(|(_, n)| n.label() == Some("Send to Agent"))
+            .unwrap()
+            .1
+            .bounds()
+            .unwrap();
+        assert_eq!(badge.x1 - badge.x0, 89.0);
+        assert_eq!(badge.y1 - badge.y0, 19.0);
+        let pixel = ((badge.y0 as usize + 3) * W as usize + badge.x0 as usize + 6) * 4;
+        assert!(
+            pixels[pixel + 2] > 240 && pixels[pixel] < 100,
+            "blue badge at zoom {zoom}"
+        );
+        if zoom == 1.0 {
+            let left = badge.x1.round() as i32 - 400;
+            let top = badge.y1.round() as i32 + 6;
+            assert!(
+                (5..10).any(|x| (5..10).any(|y| {
+                    let p = (((top + y) * W + left + x) * 4) as usize;
+                    pixels[p + 2] > 140 && pixels[p + 2].saturating_sub(pixels[p]) > 65
+                })),
+                "the rounded note silhouette is outlined inside the resize box"
+            );
+        }
+        if zoom < 1.0 {
+            assert!(host.apply_press(
+                ((badge.x0 + badge.x1) / 2.) as f32,
+                ((badge.y0 + badge.y1) / 2.) as f32,
+                VIEW.0,
+                VIEW.1
+            ));
+        }
+    }
+    let state = host.editor_state_mut();
+    assert_eq!(state.selection.anchor, note);
+    let sent = state.chat.take_pending_turn().unwrap();
+    assert_eq!(sent.prompt, "A usage graph for the selected utility");
+    assert_eq!(sent.layer_targets, Some(vec![]));
+    assert!(!state.editor_ui.sidebar_open);
+}

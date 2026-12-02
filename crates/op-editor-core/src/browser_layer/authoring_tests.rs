@@ -75,9 +75,11 @@ fn browser_tool_prompt_and_updates_are_independent_single_undo_steps() {
     assert_eq!(size(&state), [390.0, 844.0]);
     edit(&mut state, BrowserField::Zoom, "125%");
     assert_eq!(state.history_push_count, 5);
+    assert_eq!(size(&state), [487.5, 1055.0]);
     assert!(state.undo());
     let props = |s: &EditorState| properties(selected_browser(s).unwrap()).unwrap();
     assert_eq!(props(&state).page_zoom(), 1.0);
+    assert_eq!(size(&state), [390.0, 844.0]);
     assert_eq!(props(&state).device_id.as_deref(), Some("phone"));
     assert!(state.redo());
     assert_eq!(props(&state).page_zoom(), 1.25);
@@ -88,7 +90,7 @@ fn browser_tool_prompt_and_updates_are_independent_single_undo_steps() {
     assert!(reopened.set_selected_browser_device(None));
     assert_eq!(size(&reopened), [1200.0, 1200.0]);
     assert!(reopened.undo());
-    assert_eq!(size(&reopened), [390.0, 844.0]);
+    assert_eq!(size(&reopened), [487.5, 1055.0]);
     assert!(draft(&reopened).is_none());
 }
 
@@ -209,16 +211,90 @@ fn canvas_url_commit_activates_bare_host_but_does_not_accept_unsafe_source() {
     assert!(activation.fit);
     let id = state.selection.anchor.clone();
     let point = Point2D::new(100.0, 100.0);
-    arm_canvas_body_press(&mut state, &id, point);
+    arm_canvas_body_press(&mut state, &id, point, 90);
     set_canvas_pointer(&mut state, point + Point2D::splat(8.0));
     assert!(!release_canvas_body_press(&mut state, 100));
     assert!(take_inline_preview_activation(&mut state).is_none());
-    arm_canvas_body_press(&mut state, &id, point);
-    assert!(!release_canvas_body_press(&mut state, 500));
-    assert!(take_inline_preview_activation(&mut state).is_none());
-    arm_canvas_body_press(&mut state, &id, point);
-    assert!(release_canvas_body_press(&mut state, 600));
+    arm_canvas_body_press(&mut state, &id, point, 190);
+    assert!(!release_canvas_body_press(&mut state, 200));
+    arm_canvas_body_press(&mut state, &id, point, 990);
+    assert!(!release_canvas_body_press(&mut state, 1_000));
+    arm_canvas_body_press(&mut state, &id, point, 1_130);
+    assert!(release_canvas_body_press(&mut state, 1_140));
     assert!(!take_inline_preview_activation(&mut state).unwrap().fit);
+}
+
+#[test]
+fn stationary_click_browses_only_the_same_document_and_double_click_presents() {
+    let mut state = EditorState::new();
+    state.editor_ui.home.hide();
+    let id = create(&mut state, FIRST);
+    set_inline_capability(&mut state, true);
+    browser_ui_mut(&mut state).available = true;
+    let point = Point2D::new(20.0, 50.0);
+    arm_canvas_body_press(&mut state, &id, point, 990);
+    assert!(!release_canvas_body_press(&mut state, 1000));
+    assert_eq!(canvas_body_click_deadline(&state), Some(1300));
+    settle_canvas_body_click(&mut state, 1299);
+    assert!(take_inline_preview_activation(&mut state).is_none());
+    settle_canvas_body_click(&mut state, 1300);
+    let single = take_inline_preview_activation(&mut state).unwrap();
+    assert_eq!(single.source.url(), FIRST);
+    assert!(!single.fit);
+    assert!(take_presentation_request(&mut state).is_none());
+    arm_canvas_body_press(&mut state, &id, point, 1900);
+    assert!(!release_canvas_body_press(&mut state, 2000));
+    let edge = point + Point2D::new(4.0, 0.0);
+    arm_canvas_body_press(&mut state, &id, edge, 2299);
+    settle_canvas_body_click(&mut state, 2301);
+    assert!(take_inline_preview_activation(&mut state).is_none());
+    assert!(release_canvas_body_press(&mut state, 2600));
+    assert_eq!(take_presentation_request(&mut state).unwrap().url(), FIRST);
+    assert!(canvas_body_click_deadline(&state).is_none());
+    assert!(take_inline_preview_activation(&mut state).is_none());
+    arm_canvas_body_press(&mut state, &id, point, 2990);
+    assert!(!release_canvas_body_press(&mut state, 3000));
+    state.set_single_selection(NodeId::new("elsewhere"));
+    state.set_single_selection(id);
+    settle_canvas_body_click(&mut state, 3500);
+    assert!(take_inline_preview_activation(&mut state).is_none());
+}
+
+#[test]
+fn expired_presses_stay_separate_and_native_can_take_the_single_click_on_release() {
+    let mut state = EditorState::new();
+    state.editor_ui.home.hide();
+    let id = create(&mut state, FIRST);
+    set_inline_capability(&mut state, true);
+    browser_ui_mut(&mut state).available = true;
+    let point = Point2D::new(20.0, 50.0);
+    arm_canvas_body_press(&mut state, &id, point, 990);
+    assert!(!release_canvas_body_press(&mut state, 1000));
+    assert_eq!(hand_off_canvas_body_click(&mut state), Some((point, 1300)));
+    let browse = take_inline_preview_activation(&mut state).unwrap();
+    assert_eq!(browse.source.url(), FIRST);
+    assert!(!browse.fit);
+    assert!(canvas_body_click_deadline(&state).is_none());
+    // A delayed editor frame may see the next down before its scheduled wake.
+    // Even then two releases separated by an expired interval cannot present.
+    for (at, point) in [
+        (2000, point),
+        (2300, point),
+        (2601, point),
+        (2700, point + Point2D::new(4.1, 0.0)),
+    ] {
+        arm_canvas_body_press(&mut state, &id, point, at);
+        assert!(!release_canvas_body_press(&mut state, at));
+        assert!(take_presentation_request(&mut state).is_none());
+    }
+    settle_canvas_body_click(&mut state, 3000);
+    assert_eq!(
+        take_inline_preview_activation(&mut state)
+            .unwrap()
+            .source
+            .url(),
+        FIRST
+    );
 }
 
 #[test]

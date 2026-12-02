@@ -149,8 +149,6 @@ pub trait NavigationHost {
         Some(action.is_some_and(|action| finish_file_menu_key(self, action)))
     }
 
-    /// Both input hosts keep the real selection and commit an in-flight
-    /// field the same way when assistive technology activates chrome.
     fn workspace_control_action(&mut self, target: u64, is_focus: bool) -> bool {
         use op_editor_core::editor_ui_state::editor_chrome_motion::ChromeControl;
         let Some(control) = crate::workspace_accessibility::control_for_id(target) else {
@@ -575,9 +573,7 @@ pub trait NavigationHost {
         context::open(self, hit, point, w, h)
     }
 
-    /// `None` means the editor may keep dispatching. `Some(false)` means
-    /// the navigation surface owns this input but needs its platform text
-    /// or paste event rather than a second insertion on keydown.
+    /// Some(false) defers text or paste to the platform after claiming the key.
     fn apply_editor_navigation_key(
         &mut self,
         key: &str,
@@ -586,6 +582,15 @@ pub trait NavigationHost {
         modifiers: (bool, bool, bool),
         dom_text: bool,
     ) -> Option<bool> {
+        if file_menu::ProductMenuAction::handle_canvas_shortcut(
+            self.navigation_state(),
+            key,
+            code,
+            modifiers,
+        ) {
+            self.navigation_invalidate();
+            return Some(true);
+        }
         if let Some(handled) = super::left_assets_panel::locate_dialog::key(self, key, modifiers) {
             return Some(handled);
         }

@@ -193,14 +193,16 @@ impl SceneTemplatePanel<'_> {
         let families = (self.tab() == AssetCenterTab::Shaders)
             .then(pen_shader_catalog::families)
             .flatten();
-        layout.visible_families().flat_map(move |i| {
-            let rects = layout.family(i).map(media_rects).into_iter().flatten();
-            rects.enumerate().filter_map(move |(tile, rect)| {
-                layout.clipped(rect)?;
-                let url = families?.get(i)?.tiles[tile].still_url();
-                Some((poster_id(&url), url))
-            })
-        })
+        self.featured_posters(panel)
+            .into_iter()
+            .chain(layout.visible_families().flat_map(move |i| {
+                let rects = layout.family(i).map(media_rects).into_iter().flatten();
+                rects.enumerate().filter_map(move |(tile, rect)| {
+                    layout.clipped(rect)?;
+                    let url = families?.get(i)?.tiles[tile].still_url();
+                    Some((poster_id(&url), url))
+                })
+            }))
     }
 }
 

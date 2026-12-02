@@ -13,6 +13,7 @@ pub struct DesignSession {
     finished: bool,
     indicator_epoch: u64,
     hosted_session_epoch: Option<u64>,
+    canvas_document_epoch: Option<u64>,
 }
 
 impl Drop for DesignSession {
@@ -107,6 +108,7 @@ impl DesignSession {
             finished: false,
             indicator_epoch,
             hosted_session_epoch: None,
+            canvas_document_epoch: None,
         }
     }
 
@@ -117,6 +119,20 @@ impl DesignSession {
 
     pub fn hosted_session_epoch(&self) -> Option<u64> {
         self.hosted_session_epoch
+    }
+
+    pub fn with_canvas_authoring(mut self, document_epoch: u64) -> Self {
+        self.indicator_epoch = op_editor_core::agent_indicators::begin();
+        self.canvas_document_epoch = Some(document_epoch);
+        self
+    }
+
+    pub fn canvas_document_epoch(&self) -> Option<u64> {
+        self.canvas_document_epoch
+    }
+
+    pub fn indicator_epoch(&self) -> u64 {
+        self.indicator_epoch
     }
 
     /// Explicitly request cancellation before the session is dropped.

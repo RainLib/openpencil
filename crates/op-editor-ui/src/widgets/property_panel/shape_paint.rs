@@ -591,15 +591,14 @@ impl PropertyPanel {
             field_enabled(F::Opacity),
         );
         if v.corner_radius && !v.corner_expand {
-            compact_field(
+            self.paint_shared_number(
                 cx,
-                t,
                 edit,
                 F::PositionR,
                 radius,
                 "⌑",
-                &format_panel_number(s.corner_radius),
-                24.0,
+                format_panel_number(s.corner_radius),
+                !l.profile.intrinsic_note_radius,
             );
         }
         if v.corner_per_corner {

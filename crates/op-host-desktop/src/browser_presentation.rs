@@ -445,13 +445,6 @@ impl DesktopApp {
         )
     }
 
-    pub(crate) fn browser_divider_center(&self) -> Option<f32> {
-        #[cfg(target_os = "macos")]
-        return self.browser_presentation.sidebar.divider_center();
-        #[cfg(not(target_os = "macos"))]
-        None
-    }
-
     pub(crate) fn layout_browser_after_paint(&mut self) {
         #[cfg(target_os = "macos")]
         if let Some((_, browser)) = self.browser_presentation.active.as_ref() {
@@ -465,6 +458,8 @@ impl DesktopApp {
     /// Close if an independent host event replaced the selection/document
     /// or changed the service boundary while WebKit owned this viewport.
     pub(crate) fn maintain_browser_presentation(&mut self) {
+        #[cfg(not(target_os = "macos"))]
+        let now = self.host.now_ms();
         let state = self.host.editor_state_mut();
         state
             .editor_ui
@@ -472,6 +467,13 @@ impl DesktopApp {
             .browser_presentation
             .available = self.browser_presentation.available;
         browser_layer::set_inline_capability(state, self.browser_presentation.available);
+        if op_editor_ui::widgets::browser_canvas::covered(state) {
+            browser_layer::cancel_canvas_body_press(state);
+        }
+        #[cfg(target_os = "macos")]
+        let second_press = browser_layer::hand_off_canvas_body_click(state);
+        #[cfg(not(target_os = "macos"))]
+        browser_layer::settle_canvas_body_click(state, now);
         let source = browser_layer::take_presentation_request(state);
         let sidebar_request = browser_layer::take_sidebar_request(state);
         let inline_request = browser_layer::take_inline_preview_activation(state);
@@ -483,6 +485,14 @@ impl DesktopApp {
                 self.request_redraw(true);
             }
             self.sync_inline_browser(inline_request);
+            if let (Some((point, deadline)), Some((_, browser))) =
+                (second_press, self.browser_presentation.inline.as_ref())
+            {
+                browser.native.arm_canvas_second_press(
+                    point,
+                    self.clock_start + std::time::Duration::from_millis(deadline),
+                );
+            }
             self.reconcile_browser_chat_context();
             let sidebar = &self.browser_presentation.sidebar;
             browser_layer::set_sidebar_capability(

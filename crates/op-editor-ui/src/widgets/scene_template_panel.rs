@@ -14,7 +14,6 @@ use op_editor_core::{
 };
 
 use super::asset_center_style_cards::{filtered_style_guide_cards, StyleGuideCard};
-use super::panel_controls::{segment_rects, segment_track_width, segment_width_for};
 use super::prompt_center_panel::estimated_text_width;
 use super::scene_template_card_actions::basis_chip_reserved_width;
 use crate::theme::Theme;
@@ -31,27 +30,23 @@ pub(super) mod goodies_catalog;
 pub use goodies_catalog::reconcile_shader_catalog_viewport;
 #[path = "goodies_catalog_paint.rs"]
 mod goodies_catalog_paint;
+#[path = "goodies_featured.rs"]
+mod goodies_featured;
+pub(super) use goodies_featured::system_hover as design_system_hover;
+#[path = "goodies_design_systems.rs"]
+pub(super) mod goodies_design_systems;
+pub use goodies_featured::scroll_featured_row;
 #[path = "goodies_keyboard.rs"]
 pub(crate) mod goodies_keyboard;
 #[path = "goodies_pen_catalog_layout.rs"]
 mod goodies_pen_catalog_layout;
+#[path = "goodies_tabs.rs"]
+mod goodies_tabs;
 #[cfg(test)]
 #[path = "goodies_tests.rs"]
 mod goodies_tests;
 
-/// Widest a single *control* row ever gets, whatever the panel does.
-///
-/// A search field or a topic input stretched across a 32" display reads as a
-/// spreadsheet: it is one thing, and one thing two metres wide is harder to
-/// use than the same thing at arm's length. The card grid is the opposite —
-/// it is many things, and extra width buys more of them — so it is **not**
-/// capped (see [`SceneTemplatePanel::content_rect`] against
-/// [`SceneTemplatePanel::control_rect`]). Both start at the same left edge,
-/// so the column reads as one column that the grid simply runs longer than.
-///
-/// The Prompt Center still uses this as its whole-content cap; that panel is
-/// a dialog-sized overlay rather than a full-canvas gallery, and its grid
-/// never had the empty right half this split exists to close.
+/// Maximum width of an individual gallery input.
 pub const SCENE_TEMPLATE_CONTENT_MAX_W: f32 = 1680.0;
 
 /// Dimming laid over the editor behind the gallery.
@@ -204,6 +199,9 @@ pub(super) fn tab_hover_token(index: usize) -> usize {
 pub enum SceneTemplateHit {
     Close,
     ShaderCatalog(op_editor_core::editor_ui_state::ShaderCatalogControl),
+    ExploreShader(op_editor_core::editor_ui_state::ShaderCatalogControl),
+    CopyFeaturedStyle(String),
+    ApplyDesignSystem(usize),
     FocusSearch(usize),
     /// Put the caret in the generate row's topic field.
     FocusGenerate(usize),
@@ -428,42 +426,6 @@ impl<'a> SceneTemplatePanel<'a> {
         }
     }
 
-    /// The tab row's track — one inset trough holding every tab.
-    ///
-    /// The tabs used to be two free-standing pills, which is the shape of a
-    /// *filter* row, not of a mode switch: nothing said the two belonged to
-    /// each other or that exactly one of them was ever on. A segmented
-    /// control says both by construction.
-    pub(super) fn tab_track_rect(&self, panel: Rect) -> Rect {
-        let labels: Vec<&str> = AssetCenterTab::ALL
-            .into_iter()
-            .map(|tab| self.tab_label(tab))
-            .collect();
-        let track_h = self.tab_track_height_for();
-        let width = segment_track_width(labels.len(), segment_width_for(&labels))
-            .min(430.0)
-            .min((panel.size.x - 20.0).max(0.0));
-        let row_h = self.tab_row_height_for(panel);
-        let y = if row_h == 0.0 {
-            (self.header_height_for(panel) - track_h) / 2.0
-        } else {
-            self.header_height_for(panel) + (row_h - track_h) / 2.0
-        };
-        Rect::xywh(
-            panel.origin.x + (panel.size.x - width) / 2.0,
-            panel.origin.y + y,
-            width,
-            track_h,
-        )
-    }
-
-    pub(super) fn tab_chip_rects(&self, panel: Rect) -> Vec<(Rect, AssetCenterTab)> {
-        segment_rects(self.tab_track_rect(panel), AssetCenterTab::ALL.len())
-            .into_iter()
-            .zip(AssetCenterTab::ALL)
-            .collect()
-    }
-
     /// Which tab a pointer inside the tab row is on, with its index.
     ///
     /// The whole **track** answers, not just the segments: the 3 px trough
@@ -480,13 +442,16 @@ impl<'a> SceneTemplatePanel<'a> {
             .iter()
             .position(|(rect, _)| rect.contains(point))
             .or_else(|| {
-                // In the padding: attribute it to the nearest segment centre.
+                // The gutter and gaps belong to the nearest horizontal segment edge.
                 segments
                     .iter()
                     .enumerate()
                     .min_by(|(_, (left, _)), (_, (right, _))| {
-                        let distance =
-                            |rect: &Rect| (point.x - (rect.origin.x + rect.size.x / 2.0)).abs();
+                        let distance = |rect: &Rect| {
+                            (rect.origin.x - point.x)
+                                .max(point.x - rect.origin.x - rect.size.x)
+                                .max(0.0)
+                        };
                         distance(left)
                             .partial_cmp(&distance(right))
                             .unwrap_or(std::cmp::Ordering::Equal)
@@ -639,6 +604,9 @@ impl<'a> SceneTemplatePanel<'a> {
 
     /// Largest legal scroll offset for the current result set.
     pub fn max_scroll(&self, panel: Rect) -> f32 {
+        if self.featured() {
+            return self.featured_max_scroll(panel);
+        }
         if self.tab() == AssetCenterTab::Shaders {
             return self.shader_layout(panel).max_scroll;
         }

@@ -75,6 +75,8 @@ pub(crate) fn activate(state: &mut EditorState, control: Control, now: u64) -> C
         }
         Control::Expand => {
             header.expanded = !header.expanded;
+            header.menu_open = header.expanded;
+            header.history_scroll = 0.0;
             state.editor_ui.chat_header_hover = None;
             (Control::Expand, None)
         }
@@ -88,7 +90,7 @@ pub(crate) fn activate(state: &mut EditorState, control: Control, now: u64) -> C
         }
         Control::Close(i) => (Control::New, Some(AIChatHit::CloseTab(i))),
         control => {
-            header.menu_open = false;
+            header.menu_open = header.expanded;
             let hit = match control {
                 Control::New => AIChatHit::NewChat,
                 Control::Switch(i) => AIChatHit::SwitchTab(i),
@@ -177,12 +179,10 @@ pub(crate) fn key(
         )
     );
     let step = match key {
-        "Escape" if state.editor_ui.pinned_chat_header.menu_open => Some(Control::Sessions),
-        "Escape"
-            if current == Some(Control::Expand) && state.editor_ui.pinned_chat_header.expanded =>
-        {
-            return Some(execute(host, Control::Expand));
+        "Escape" if state.editor_ui.pinned_chat_header.expanded => {
+            return Some(execute(host, Control::Expand))
         }
+        "Escape" if state.editor_ui.pinned_chat_header.menu_open => Some(Control::Sessions),
         "Escape" if current.is_some() => {
             state.editor_ui.pinned_chat_header.dismiss();
             host.navigation_invalidate();

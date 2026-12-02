@@ -5,6 +5,26 @@
 use super::*;
 
 impl ChatState {
+    fn record_user_turn(&mut self) {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static LAST_TURN: AtomicU64 = AtomicU64::new(0);
+        #[cfg(not(target_arch = "wasm32"))]
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_micros()
+            .min(u64::MAX as u128) as u64;
+        #[cfg(target_arch = "wasm32")]
+        let now = 0;
+        let updated = |previous: u64| now.max(previous.saturating_add(1));
+        let previous = LAST_TURN
+            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |last| {
+                Some(updated(last))
+            })
+            .expect("always updates");
+        self.last_user_turn_order = updated(previous);
+    }
+
     /// The currently selected model, or `None` when the catalog is
     /// empty.
     pub fn selected_model_entry(&self) -> Option<&ModelEntry> {
@@ -58,6 +78,7 @@ impl ChatState {
             return;
         }
         let echo = format!("(stub) Got it — \"{}\"", trimmed);
+        self.record_user_turn();
         self.auto_title_from_prompt(&trimmed);
         self.messages.push(ChatMessage::user(trimmed));
         self.messages.push(ChatMessage::assistant(echo));
@@ -89,6 +110,7 @@ impl ChatState {
                 .clone()
                 .unwrap_or_else(|| entry.provider.name().to_string())
         });
+        self.record_user_turn();
         self.auto_title_from_prompt(&trimmed);
         self.expand();
         self.select_team_conversation(None);
@@ -107,6 +129,9 @@ impl ChatState {
         // the host still drains `pending_attachments` for the request.
         let mut user_msg = ChatMessage::user(trimmed.clone());
         self.pending_context = std::mem::take(&mut self.draft_context);
+        if let Some(note) = &self.note_instruction {
+            self.pending_context.canvas_note_id = Some(note.source.as_str().to_owned());
+        }
         user_msg.context = self.pending_context.clone();
         for att in &self.pending_attachments {
             if att.is_image() {
@@ -124,7 +149,18 @@ impl ChatState {
         let mut assistant_msg = ChatMessage::assistant_streaming();
         assistant_msg.agent_name = agent_name;
         self.messages.push(assistant_msg);
-        self.pending_layer_targets = self.staged_layer_ids();
+        self.pending_layer_targets = if let Some(note) = self.note_instruction.take() {
+            if note.prompt == trimmed {
+                Some(note.targets)
+            } else {
+                self.staged_layer_ids().map(|mut ids| {
+                    ids.retain(|id| *id != note.source);
+                    ids
+                })
+            }
+        } else {
+            self.staged_layer_ids()
+        };
         self.set_input_text("");
         // Jump to the bottom so the new turn's reply is visible as it
         // streams, even if the user had scrolled up in the prior turn.
@@ -241,6 +277,7 @@ impl ChatState {
     /// in-flight worker tied to the previous conversation.
     pub fn new_chat(&mut self) {
         self.runtime_instance = ChatInstanceId::default();
+        self.last_user_turn_order = 0;
         self.select_team_conversation(None);
         self.messages.clear();
         self.title = DEFAULT_CHAT_TITLE.to_string();

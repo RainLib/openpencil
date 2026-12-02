@@ -20,6 +20,8 @@
 
 use std::collections::BTreeMap;
 
+#[cfg(test)]
+mod batch_canvas_stack_tests;
 pub mod batch_design;
 mod batch_design_dsl;
 mod batch_design_dsl_error;

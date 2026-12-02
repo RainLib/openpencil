@@ -118,6 +118,9 @@ pub(super) fn apply_scene_template_hit(
                 | focus_gallery_control(state, AssetCenterFocus::Tab(tab))
                 | state.editor_ui.scene_template_center.select_tab(tab)
         }
+        SceneTemplateHit::ApplyDesignSystem(i) => {
+            super::scene_template_panel::goodies_design_systems::apply(state, i, now_ms)
+        }
         SceneTemplateHit::ShaderCatalog(control) => {
             goodies_catalog::activate(state, control, viewport)
         }
@@ -156,6 +159,28 @@ pub(super) fn apply_scene_template_hit(
         // Pressing the pinned card again unpins, so the same gesture that
         // set the policy is the one that clears it, and at most one guide
         // is ever pinned.
+        SceneTemplateHit::CopyFeaturedStyle(id) => {
+            state.editor_ui.pinned_style_guide = Some(id);
+            crate::web_style_guides::request_on_use();
+            state.editor_ui.close_scene_template_center();
+            true
+        }
+        SceneTemplateHit::ExploreShader(control) => {
+            state
+                .editor_ui
+                .scene_template_center
+                .select_tab(AssetCenterTab::Shaders);
+            if let Some(rect) = super::host_overlay_geometry::scene_template_panel_rect(
+                state, viewport.0, viewport.1,
+            ) {
+                super::scene_template_panel::goodies_keyboard::set_focus(
+                    state,
+                    AssetCenterFocus::ShaderCatalog(control),
+                    rect,
+                );
+            }
+            true
+        }
         SceneTemplateHit::ToggleStyleGuide(id) => {
             if state.editor_ui.pinned_style_guide.as_deref() == Some(id.as_str()) {
                 // Same entry point the chat panel's ✕ uses, so the two

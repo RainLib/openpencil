@@ -187,6 +187,8 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
         // time) so the user isn't greeted by five "Connect" buttons on
         // every launch.
         self.restore_remembered_connections();
+        self.refresh_host_clock();
+        crate::ui_prefs::welcome::restore(&mut self.host, self.initial_file.is_none());
         let (pencil_cursor, agent_swarm) = crate::ui_prefs::load();
         let ui = &mut self.host.editor_state_mut().editor_ui;
         if let Some(style) = pencil_cursor {
@@ -321,7 +323,6 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
         self.initialize_browser_presentation();
 
         if self.try_init_render_context(event_loop) {
-            let browser_divider = self.browser_divider_center();
             if let (Some(ctx), Some(backend)) = (self.ctx.as_mut(), self.backend.as_mut()) {
                 frame::paint(
                     ctx,
@@ -330,7 +331,6 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
                     self.viewport_width,
                     self.viewport_height,
                     self.dpi,
-                    browser_divider,
                 );
             }
         }
@@ -570,6 +570,7 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
 
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
         self.flush_pending_bundled_comments_on_exit();
+        self.flush_chat_history_on_exit();
         self.browser_presentation.shutdown();
         // Queue an authenticated Bye before transport workers are stopped.
         self.collab_runtime.leave(&mut self.host);

@@ -662,11 +662,13 @@ class LiveBrowserOverlay {
 
     const bounds = this.canvas.getBoundingClientRect();
     if (presenting || sidebar) {
+      this.setCanvasMask?.([], bounds, 1, 1);
       this.placeNavigation(bounds, sidebar);
       return;
     }
     const sx = bounds.width / (view ?? passive).logicalWidth;
     const sy = bounds.height / (view ?? passive).logicalHeight;
+    this.setCanvasMask?.((passive || view)?.cutouts ?? [], bounds, sx, sy);
     const place = (element, rect) => position(element, bounds.left + rect.left * sx, bounds.top + rect.top * sy, rect.width * sx, rect.height * sy);
     if (view?.clip) {
       const box = view.clip;
@@ -694,11 +696,12 @@ class LiveBrowserOverlay {
     if (!visible) return;
     const display = passive || view;
     const box = display.clip;
+    if (display.corners) this.clip.style.borderRadius = display.corners.map((rounded) => rounded ? "8px" : "0").join(" ");
     place(this.clip, box);
     this.placeFrame((display.rect.left - box.left) * sx, (display.rect.top - box.top) * sy,
       display.documentWidth, display.documentHeight,
       display.rect.width * sx / display.documentWidth, display.rect.height * sy / display.documentHeight,
-      this.inlineSettings(display));
+      {pageZoom:this.inlineSettings(display).pageZoom});
   }
 
   sync({view, retained, sidebarRequest, sidebarAllowed, scope, covered, play}) {

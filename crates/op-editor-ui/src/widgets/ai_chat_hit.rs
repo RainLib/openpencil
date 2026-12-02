@@ -36,6 +36,8 @@ pub enum AIChatHit {
     ToggleCollapse,
     /// Click on the maximize / restore affordance in the header.
     ToggleMaximize,
+    ToggleCanvasChatActivity,
+    OpenCanvasChatHistory,
     /// The professional editor's pinned conversation header (not the floating window).
     PinnedHeader(op_editor_core::PinnedChatControl),
     /// Click on the plus affordance in the header.
@@ -100,7 +102,7 @@ pub enum AIChatHit {
     RemoveAttachment(usize),
     RemoveMentionSkill,
     RemoveMentionFont(usize),
-    RemoveBrowserElement,
+    RemoveBrowserElement(usize),
     /// Click on the selected-count chip's clear target — host clears
     /// the current canvas selection.
     ClearSelection,

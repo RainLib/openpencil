@@ -90,7 +90,8 @@ impl WidgetHostNative {
         let point = Point2D::new(x, y);
         let view = (viewport_width, viewport_height);
         if self.move_layout_is_stable()
-            && (op_editor_ui::widgets::canvas_variant_controls::press(self, point, view)
+            && (op_editor_ui::widgets::canvas_note_controls::press(self, point, view)
+                || op_editor_ui::widgets::canvas_variant_controls::press(self, point, view)
                 || self.press_ascii_effect_badge(point, view))
         {
             return Some(true);
@@ -133,6 +134,14 @@ impl WidgetHostNative {
         let pre_create = self.editor_state.snapshot_for_history();
         if let Some(node_id) = self.create_node_for_active_tool(doc_point) {
             self.editor_state.history_push_past(pre_create);
+            if self.editor_state.tool == Tool::Note {
+                self.editor_state.tool = Tool::Select;
+                self.editor_state.start_canvas_note_edit(&node_id);
+                self.editor_state.ui.text_edit_input.touch(self.now_ms);
+                self.editor_state.ui.text_edit_last_ms = self.now_ms.max(1);
+                self.mark_dirty();
+                return Some(true);
+            }
             self.editor_state.set_single_selection(node_id);
             self.create_drag = Some(CreateDragState {
                 start_doc_x: doc_point.x,
@@ -354,20 +363,25 @@ impl WidgetHostNative {
         {
             // Relative-level selection / one-step drill / drag start —
             // see `canvas_select_drag.rs`.
-            let browser_hit = hit_path.last().filter(|_| plain).and_then(|hit| {
+            let browser_hit = if plain {
                 browser_canvas::prepare_body_press(
                     &mut self.editor_state,
                     &self.layout_scene,
                     viewport_width,
                     viewport_height,
                     point,
-                    hit,
+                    &hit_path,
                 )
-            });
-            let hit_path = hit_path
-                .into_iter()
-                .map(op_editor_core::NodeId::new)
-                .collect();
+            } else {
+                None
+            };
+            let hit_path = match &browser_hit {
+                Some(id) => vec![id.clone()],
+                None => hit_path
+                    .into_iter()
+                    .map(op_editor_core::NodeId::new)
+                    .collect(),
+            };
             let changed = self.apply_canvas_node_press(
                 hit_path,
                 x,
@@ -381,6 +395,7 @@ impl WidgetHostNative {
                     &mut self.editor_state,
                     &id,
                     point,
+                    self.now_ms,
                 );
             }
             return changed;

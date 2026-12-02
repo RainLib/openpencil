@@ -213,7 +213,7 @@ pub(crate) struct Fingerprint {
     theme: ThemeMode,
     locale: Locale,
     port: u16,
-    cli: [bool; 13],
+    cli: [bool; 14],
     images_adv: bool,
     auto_update_enabled: bool,
     canvas: CanvasPreferencesPayload,
@@ -607,6 +607,9 @@ fn str_to_locale(s: &str) -> Option<Locale> {
     })
 }
 
+#[cfg(test)]
+#[path = "web_settings_mcp_tests.rs"]
+mod mcp_tests;
 #[cfg(test)]
 #[path = "web_settings_tests.rs"]
 mod tests;

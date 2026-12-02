@@ -55,6 +55,14 @@ impl SceneTemplatePanel<'_> {
         if let Some((index, _)) = self.tab_at(panel, point) {
             return Some(tab_hover_token(index));
         }
+        if self.featured() {
+            return self.featured_hover(panel, point);
+        }
+        if self.tab() == AssetCenterTab::DesignSystems {
+            return self
+                .system_at(panel, point)
+                .map(super::scene_template_panel::design_system_hover);
+        }
         if self.tab() == AssetCenterTab::Shaders {
             return self.shader_hover_at(panel, point);
         }
@@ -123,6 +131,18 @@ impl SceneTemplatePanel<'_> {
         }
         if let Some((_, tab)) = self.tab_at(panel, point) {
             return Some(SceneTemplateHit::SelectTab(tab));
+        }
+        if self.featured() {
+            return Some(
+                self.featured_hit(panel, point)
+                    .unwrap_or(SceneTemplateHit::Inside),
+            );
+        }
+        if self.tab() == AssetCenterTab::DesignSystems {
+            return Some(self.system_at(panel, point).map_or(
+                SceneTemplateHit::Inside,
+                SceneTemplateHit::ApplyDesignSystem,
+            ));
         }
         if self.tab() == AssetCenterTab::Shaders {
             return Some(

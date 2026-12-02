@@ -101,6 +101,7 @@ pub struct CanvasViewport<'a> {
     pub(super) gradient_stops: Option<super::primary_gradient::canvas::Overlay>,
     pub(super) ascii_effect_badge: Option<super::ascii_effect_badge::Badge>,
     pub(super) variant_selection: Option<bool>,
+    pub(super) note_badge: Option<super::canvas_note_controls::Badge>,
     /// Pen-tool draft: the in-progress path id + last cursor doc
     /// coord, used to paint the rubber-band preview.
     pub(super) pen_in_progress: Option<String>,
@@ -146,6 +147,7 @@ pub struct CanvasViewport<'a> {
     pub theme: Theme,
     /// Host ms clock — text-edit caret blink.
     pub now_ms: u64,
+    pub(super) reduced_motion: bool,
     pub(super) canvas_writes: Option<op_editor_core::canvas_write_activity::CanvasWriteActivity>,
     /// Hierarchy focus under the cursor. An unselected focus paints a
     /// solid outline; its direct visible children paint dashed hints.
@@ -225,9 +227,8 @@ impl<'a> Widget for CanvasViewport<'a> {
         }
         let indicators = op_editor_core::agent_indicators::snapshot_at_if_active(self.now_ms);
         let selection_chrome_visible = !self.node_drag_active;
-        let show_handles = selection_chrome_visible
-            && !self.image_crop_edit_active
-            && self.selected_set.len() == 1;
+        let single_selection_chrome = !self.image_crop_edit_active && self.selected_set.len() == 1;
+        let show_handles = selection_chrome_visible && single_selection_chrome;
         let single_selected_id = self.selected_set.first().map(String::as_str);
         let selected_lookup = if show_handles {
             single_selected_id
@@ -250,7 +251,7 @@ impl<'a> Widget for CanvasViewport<'a> {
                 .iter()
                 .map(|label| {
                     let mut label = label.clone();
-                    if label.id == hovered && !label.variant {
+                    if label.id == hovered && !label.variant && !hovered_focus_selected {
                         label.color = self.theme.primary;
                     }
                     label
@@ -260,8 +261,7 @@ impl<'a> Widget for CanvasViewport<'a> {
         let frame_labels = hovered_frame_labels
             .as_deref()
             .unwrap_or(&self.frame_labels);
-        let selected_root_frame_label = selection_chrome_visible
-            && show_handles
+        let selected_root_frame_label = single_selection_chrome
             && self.scene.active_page().is_some_and(|page| {
                 single_selected_id.is_some_and(|id| page.children.iter().any(|node| node.id == id))
             });
@@ -471,6 +471,8 @@ impl<'a> Widget for CanvasViewport<'a> {
                     viewport_origin,
                     viewport.zoom,
                     self.now_ms,
+                    self.pencil_cursor_style,
+                    self.reduced_motion,
                 );
             }
             const HOVER: Color = Color {
@@ -590,11 +592,15 @@ impl<'a> Widget for CanvasViewport<'a> {
                     now_ms: self.now_ms,
                     canvas_rect: rect,
                     viewport,
-                    selection_label: self.selection_label.as_deref(),
+                    selection_label: self
+                        .selection_label
+                        .as_deref()
+                        .filter(|_| self.note_badge.is_none()),
                     scale_geometry: self.selection_scale_geometry,
                     variant: self.variant_selection,
+                    note_outline: self.note_badge.is_some(),
                 };
-                if let Some(node) = single_selected_node {
+                if let Some(node) = paint_hits.selected_node {
                     super::canvas_selection_overlay::paint_selected_node(
                         cx,
                         node,
@@ -702,6 +708,13 @@ impl<'a> Widget for CanvasViewport<'a> {
 
         if selection_chrome_visible && !self.fast_interaction && self.svg_path_point_edit.is_none()
         {
+            if let Some(badge) = self.note_badge {
+                let size = self
+                    .selection_label
+                    .as_deref()
+                    .filter(|_| show_handles && self.selection_transform_enabled);
+                badge.paint(cx, rect, viewport, size);
+            }
             if let Some(stops) = self.gradient_stops.as_ref() {
                 stops.paint(cx, rect, viewport, &self.theme);
             } else if let Some(badge) = self.ascii_effect_badge {

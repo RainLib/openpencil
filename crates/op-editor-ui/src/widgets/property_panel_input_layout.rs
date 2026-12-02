@@ -285,7 +285,11 @@ pub fn editable_input_rects_with_interactions(
             y += SECTION_GAP;
         }
     }
-    if visible.fill && shape_style::compact_fill(visible, fills) {
+    if visible.shape.is_some_and(|p| p.note) {
+        use super::property_panel::note;
+        rects.push((PropertyFocus::FillHex(0), note::color_field(panel_rect, y)));
+        y += note::HEIGHT;
+    } else if visible.fill && shape_style::compact_fill(visible, fills) {
         if !fills.is_empty() {
             let row = shape_style::solid_row(panel_rect, y);
             rects.extend([

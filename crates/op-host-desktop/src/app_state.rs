@@ -23,6 +23,13 @@ pub(crate) fn should_show_home(
 
 impl DesktopApp {
     pub(crate) fn new(initial_file: Option<PathBuf>) -> Self {
+        Self::new_with_history_root(initial_file, None)
+    }
+
+    pub(crate) fn new_with_history_root(
+        initial_file: Option<PathBuf>,
+        history_root: Option<&std::path::Path>,
+    ) -> Self {
         // (The brand-logo catalog is registered once in `main` before any render
         // path — GUI / `--render-shots` / MCP — so it is already loaded here.)
         let mut host = WidgetHostNative::new();
@@ -157,7 +164,8 @@ impl DesktopApp {
             let connected = host.editor_state().editor_ui.agent_settings.connected;
             op_host_services::model_discovery::ModelProbe::spawn_for_connected(connected)
         };
-        let document_tabs = crate::document_tabs::DesktopDocumentTabs::new(!host.home_visible());
+        let document_tabs =
+            crate::document_tabs::DesktopDocumentTabs::new(!host.home_visible(), history_root);
         Self {
             browser_presentation: Default::default(),
             window: None,

@@ -343,6 +343,15 @@ fn apply_document_response<C: RepaintContext + 'static>(
                     let same_bound_document = old_binding.is_some()
                         && !binding_changed
                         && host.editor_state().doc == next.document;
+                    // Scene updates and chat receipts arrive independently. Preserve a
+                    // live inspection only across a pull of the same open document.
+                    let feedback = (!same_bound_document
+                        && undoable
+                        && !binding_changed
+                        && next.project_file_name
+                            == host.editor_state().editor_ui.file_name_display)
+                        .then(|| host.editor_state_mut().take_canvas_modification())
+                        .flatten();
                     if !same_bound_document {
                         host.replace_document_from_sync(
                             next.document,
@@ -382,6 +391,11 @@ fn apply_document_response<C: RepaintContext + 'static>(
                             imported_from,
                         },
                     );
+                    if let Some(feedback) = feedback {
+                        let now = host.now_ms();
+                        host.editor_state_mut()
+                            .restore_synced_canvas_modification(feedback, now);
+                    }
                     host.mount_web_pen(pen);
                     if !undoable || binding_changed {
                         host.anchor_initial_document_in_canvas(viewport_w, viewport_h);

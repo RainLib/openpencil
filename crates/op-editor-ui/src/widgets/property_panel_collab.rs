@@ -25,6 +25,7 @@ pub fn collab_gate_action(action: &PropertyPanelAction) -> op_editor_core::Colla
                 S::Toggle(_) => G::LocalUi,
                 S::Align(_) => G::Document(D::NodePropertyBatch),
                 S::RotateRight => G::Document(D::NodeProperty(F::Rotation)),
+                S::NoteColor(_) => G::Document(D::NodeProperty(F::Fill)),
                 S::SetStroke(_) => G::Document(D::NodeProperty(F::Stroke)),
                 S::ToggleVisibility => G::Document(D::Unsupported(U::VisibilityAndLocking)),
                 S::FlipX | S::FlipY => G::Document(D::Unsupported(U::UnsupportedNodeProperty)),

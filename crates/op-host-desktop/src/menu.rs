@@ -52,6 +52,7 @@ pub enum MenuAction {
     Quit,
     CheckUpdates,
     OpenGithub,
+    WelcomeTour,
 }
 
 #[cfg(target_os = "macos")]
@@ -107,6 +108,7 @@ mod backend {
     const ID_COMPONENT_BROWSER: &str = "component-browser";
     const ID_QUIT: &str = "quit";
     const ID_CHECK_UPDATES: &str = "check-updates";
+    const ID_WELCOME: &str = "welcome-tour";
     const ID_GITHUB: &str = "github";
     /// Prefix for File ▸ Open Recent items — the suffix is the index into
     /// `editor_ui.recent_files` (e.g. `recent:0`). The disabled empty-state
@@ -145,6 +147,7 @@ mod backend {
             ID_QUIT => MenuAction::Quit,
             ID_CHECK_UPDATES => MenuAction::CheckUpdates,
             ID_GITHUB => MenuAction::OpenGithub,
+            ID_WELCOME => MenuAction::WelcomeTour,
             _ => return None,
         })
     }
@@ -303,6 +306,7 @@ mod backend {
             // Help menu.
             let help = Submenu::new(tr(locale, "menu.help"), true);
             let _ = help.append_items(&[
+                &item(ID_WELCOME, "Welcome tour", None),
                 &item(ID_CHECK_UPDATES, tr(locale, "menu.checkForUpdates"), None),
                 &PredefinedMenuItem::separator(),
                 &item(ID_GITHUB, tr(locale, "menu.githubLink"), None),
@@ -395,6 +399,7 @@ mod backend {
                 ID_COMPONENT_BROWSER,
                 ID_QUIT,
                 ID_CHECK_UPDATES,
+                ID_WELCOME,
                 ID_GITHUB,
             ] {
                 assert!(action_for_id(id).is_some(), "id {id} should map");

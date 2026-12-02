@@ -29,8 +29,10 @@ impl TopBar {
             ThemeMode::Dark => Color::rgb_u8(42, 42, 46),
             ThemeMode::Light => self.theme.row_selected,
         };
-        for panel in [bars.identity, bars.files, bars.commands] {
-            paint_capsule(cx.backend, panel, surface, line);
+        paint_capsule(cx.backend, bars.files, surface, line);
+        if !self.desktop_commands {
+            paint_capsule(cx.backend, bars.identity, surface, line);
+            paint_capsule(cx.backend, bars.commands, surface, line);
         }
         // macOS draws its real traffic lights over this surface. Only the
         // borderless Windows/Linux hosts paint their functioning replacements.
@@ -108,7 +110,12 @@ impl TopBar {
             return;
         }
         if let Some(file) = title.file_rect {
-            cx.backend.fill_round_rect(file, 7.0, tab);
+            let corner = if self.desktop_commands {
+                file.size.y * 0.5
+            } else {
+                7.0
+            };
+            cx.backend.fill_round_rect(file, corner, tab);
             cx.backend.save();
             cx.backend.clip_rect(file);
             let baseline = jian_widgets::centered_text_baseline_y(file, FILE_LABEL_SIZE);

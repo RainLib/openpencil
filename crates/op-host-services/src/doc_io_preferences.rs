@@ -32,6 +32,9 @@ pub fn refresh_parked_document_preferences(previous: &EditorState, next: &mut Ed
 }
 
 fn copy_app_preferences(previous: &EditorState, next: &mut EditorState) {
+    next.editor_ui.welcome.completed = previous.editor_ui.welcome.completed;
+    next.editor_ui.welcome.muted = previous.editor_ui.welcome.muted;
+    next.editor_ui.welcome.resume_step = previous.editor_ui.welcome.resume_step;
     next.editor_ui.theme_mode = previous.editor_ui.theme_mode;
     next.editor_ui.account_ui_available = previous.editor_ui.account_ui_available;
     next.editor_ui.account = previous.editor_ui.account.clone();

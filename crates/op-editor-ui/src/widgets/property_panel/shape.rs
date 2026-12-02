@@ -35,10 +35,13 @@ pub enum ShapeAction {
     FlipY,
     ToggleVisibility,
     SetStroke(bool),
+    NoteColor(u8),
 }
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct ShapeProfile {
+    pub(crate) note: bool,
+    pub(super) intrinsic_note_radius: bool,
     pub(super) kind_icon: crate::widgets::icons::Icon,
     pub(super) text_growth: Option<TextGrowthValue>,
     pub(super) mixed_editability: Option<(bool, bool, bool)>,
@@ -65,9 +68,10 @@ pub(crate) struct ShapeProfile {
 
 impl ShapeProfile {
     pub fn for_node(state: &EditorState, node: &PenNode, panel: &PropertyPanel) -> Option<Self> {
+        let note = op_editor_core::canvas_note::body(node).is_some();
         let (frame, has_stroke, text_growth) = match node {
             PenNode::Rectangle(n) => (false, n.container.stroke.is_some(), None),
-            PenNode::Frame(n) => (true, n.container.stroke.is_some(), None),
+            PenNode::Frame(n) => (!note, n.container.stroke.is_some(), None),
             PenNode::Text(_) => (false, false, Some(panel.snapshot.text.as_ref()?.growth)),
             _ => return None,
         };
@@ -88,6 +92,8 @@ impl ShapeProfile {
                 .is_some_and(|(parent, _)| parent.is_some());
         let mut profile = Self {
             kind_icon: crate::widgets::layer_panel_walkers::icon_for_node(node),
+            note,
+            intrinsic_note_radius: matches!(node, PenNode::Frame(f) if op_editor_core::canvas_note::has_intrinsic_radius(f)),
             text_growth,
             mixed_editability: None,
             mixed_typography_editability: [false; 2],
@@ -97,7 +103,8 @@ impl ShapeProfile {
             behavior_open: open(D::Behavior),
             behavior_height: motion::motion_section_height(&panel.snapshot.interactions.motion)
                 + interactions::interactions_section_height(&panel.snapshot.interactions),
-            layout_open: text_growth.is_none()
+            layout_open: !note
+                && text_growth.is_none()
                 && state.editor_ui.inspector_sections.open_or(
                     anchor,
                     D::Layout,
@@ -130,6 +137,8 @@ impl ShapeProfile {
     pub(super) fn for_mixed(fields: &MixedFields, code: bool) -> Self {
         Self {
             kind_icon: crate::widgets::icons::Icon::Layers,
+            note: false,
+            intrinsic_note_radius: false,
             text_growth: None,
             mixed_editability: Some((
                 fields.position_editable,
@@ -445,7 +454,7 @@ impl ShapeLayout {
         if self.profile.context_open {
             out.push((F::NodeContext, self.context_input()));
         }
-        if visible.corner_radius {
+        if visible.corner_radius && !self.profile.intrinsic_note_radius {
             if visible.corner_expand {
                 out.extend(corners::input_rects(x, self.appearance + 60.0, w));
             } else {
@@ -732,6 +741,7 @@ pub(crate) fn apply(state: &mut EditorState, action: ShapeAction) {
     let base = node.base();
     let before = state.snapshot_for_history();
     match action {
+        ShapeAction::NoteColor(index) => super::note::set_color(state, index),
         ShapeAction::RotateRight => {
             let _ = state.apply(EditorCommand::SetNodeRotation {
                 node_id: anchor,

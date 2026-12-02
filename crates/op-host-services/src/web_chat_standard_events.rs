@@ -6,6 +6,15 @@ use op_ai::chat_provider::{ChatDelta, StopReason};
 use op_editor_core::agent_team::{TeamEvent, TeamMemberId, AGENT_TEAM_WIRE_VERSION};
 use op_orchestrator::Progress;
 
+pub(super) fn write_canvas_modify_event<W: Write>(
+    out: &mut W,
+    event: &op_editor_core::canvas_write_activity::CanvasModifyEvent,
+) -> std::io::Result<()> {
+    let payload = serde_json::json!({ "canvasModify": event });
+    out.write_all(format!("data: {payload}\n\n").as_bytes())?;
+    out.flush()
+}
+
 pub(super) fn write_team_event<W: Write>(out: &mut W, event: &TeamEvent) -> std::io::Result<()> {
     let payload = serde_json::json!({ "team": event });
     out.write_all(format!("data: {payload}\n\n").as_bytes())?;

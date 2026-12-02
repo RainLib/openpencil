@@ -77,6 +77,7 @@ fn batchable(cmd: &EditorCommand) -> bool {
         | C::ReplaceSubtree { .. }
         | C::BatchInsert { .. }
         | C::InsertSubtree { .. }
+        | C::InsertCanvasLayers { .. }
         | C::InsertAuthoredSubtree { .. }
         | C::InsertAuthoredSubtreePreservingRoots { .. }
         | C::AdoptSceneTemplate { .. }

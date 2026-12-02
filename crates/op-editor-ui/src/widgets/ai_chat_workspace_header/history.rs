@@ -28,12 +28,21 @@ impl History {
         if !panel.editor_column || !panel.pinned_header.menu_open {
             return None;
         }
-        let y = chat.origin.y + HEIGHT;
+        let rail = if panel.pinned_header.expanded {
+            super::expanded_history_rail(chat)
+        } else {
+            Rect::xywh(
+                chat.origin.x,
+                chat.origin.y,
+                chat.size.x,
+                panel.composer_start_y(chat) - chat.origin.y,
+            )
+        };
         let rect = Rect::xywh(
-            chat.origin.x,
-            y,
-            chat.size.x,
-            (panel.composer_start_y(chat) - y).max(0.0),
+            rail.origin.x,
+            rail.origin.y + HEIGHT,
+            rail.size.x,
+            (rail.size.y - HEIGHT).max(0.0),
         );
         let count = history_count(panel);
         let mut list = Rect::xywh(

@@ -14,6 +14,7 @@ use super::{
     chrome_widgets::{dark, PaintView, LINE, PILL, STRIP},
     feedback_surface::Feedback,
     rect,
+    sidebar_trail::SidebarTrail,
     start_surface::StartSurface,
     toolbar_layout::{Span, ToolbarLayout, CONTROL_H, CONTROL_Y, HEIGHT},
     Delegate, Device, PickState, RecentPage, Surface,
@@ -21,6 +22,7 @@ use super::{
 
 pub(super) struct SidebarToolbar {
     strip: Retained<PaintView>,
+    pub(super) trail: SidebarTrail,
     pill: Retained<PaintView>,
     divider: Retained<PaintView>,
     pick: Retained<ChromeButton>,
@@ -47,6 +49,7 @@ impl SidebarToolbar {
         let plain = |icon, label| ChromeButton::new(mtm, Some(icon), "", label, Treatment::Plain);
         Self {
             strip: PaintView::new(mtm, STRIP, 0.0),
+            trail: SidebarTrail::new(mtm),
             pill: PaintView::new(mtm, PILL, 14.0),
             divider: PaintView::new(mtm, LINE, 0.0),
             pick: plain(Icon::Pick, "Select a web element"),
@@ -90,6 +93,7 @@ impl SidebarToolbar {
             panel.addSubview(&self.feedback.view);
             panel.addSubview(&self.notice.view);
             panel.addSubview(&self.strip);
+            panel.addSubview(&self.trail.view);
             self.strip.addSubview(&self.pick);
             self.strip.addSubview(&self.back);
             self.strip.addSubview(&self.forward);
@@ -121,6 +125,7 @@ impl SidebarToolbar {
         ] {
             bind(control, target, selector);
         }
+        self.trail.target(target);
         self.start.target(target);
         self.feedback.target(target);
         self.notice.target(target);
@@ -130,7 +135,7 @@ impl SidebarToolbar {
         let (width, height) = (bounds.size.width, bounds.size.height);
         let layout = ToolbarLayout::new(width);
         let top = (height - HEIGHT).max(0.0);
-        let space = rect(0.0, 0.0, width, top);
+        let space = self.trail.layout(width, top);
         let frame = |s: Span| rect(s.x, CONTROL_Y, s.w, CONTROL_H);
         let inset_frame = |s: Span| rect(s.x, 0.0, s.w, CONTROL_H);
         // SAFETY: the layout describes disjoint local rectangles. The two
@@ -214,24 +219,24 @@ impl SidebarToolbar {
         self.device
             .label(&format!("{} preview. Change device", device.label()));
         let (label, icon) = match pick {
-            PickState::Idle => ("Select a web element", Icon::Pick),
-            PickState::Selecting => ("Cancel element picking", Icon::Dismiss),
-            PickState::Selected => ("Clear selected web element", Icon::Check),
+            PickState::Idle => ("Select an element in the page", Icon::Pick),
+            PickState::Selecting => ("Stop selecting an element", Icon::Pick),
+            PickState::Selected => ("Stop selecting an element", Icon::Pick),
         };
         self.pick.set_icon(icon, pick != PickState::Idle);
         self.pick.label(label);
         let selected = pick == PickState::Selected;
         self.import.label(if selected {
-            "Import selected element as editable layers"
+            "Import the selection as nodes (Enter)"
         } else {
             "Import page as editable layers"
         });
         self.screenshot.label(if selected {
-            "Screenshot selected element"
+            "Screenshot the selection onto the canvas (Cmd+Enter)"
         } else {
             "Screenshot"
         });
-        self.pick.setEnabled(ready);
+        self.pick.setEnabled(ready || pick != PickState::Idle);
         self.import
             .setEnabled(ready && pick != PickState::Selecting);
         self.screenshot

@@ -74,6 +74,23 @@ impl WidgetHostNative {
         // Trackpad pans arrive here rather than through `apply_wheel_inner`;
         // a panel wired into only one of the two ladders still lets the
         // canvas move under a two-finger scroll (reported 2026-08-02).
+        if dx.abs() > dy.abs() {
+            if let Some(rect) = self.scene_template_panel_rect(viewport_width, viewport_height) {
+                if let Some(changed) =
+                    op_editor_ui::widgets::scene_template_panel::scroll_featured_row(
+                        &mut self.editor_state,
+                        rect,
+                        op_editor_ui::Point2D::new(x, y),
+                        dx,
+                    )
+                {
+                    if changed {
+                        self.mark_dirty();
+                    }
+                    return true;
+                }
+            }
+        }
         if self.try_scroll_scene_template_center(x, y, dy, viewport_width, viewport_height) {
             return true;
         }

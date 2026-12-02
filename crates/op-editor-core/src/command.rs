@@ -37,6 +37,13 @@ pub enum NodeFlag {
     Collapsed,
 }
 
+/// How a canvas write owns the ids of its new layers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CanvasLayerIds {
+    Allocate,
+    Authored { replace_empty_root: bool },
+}
+
 /// Which scalar parameter [`EditorCommand::SetEffectParam`] writes.
 /// `OffsetX` / `OffsetY` / `Blur` / `Spread` target a Shadow effect;
 /// `Radius` targets a Blur / BackgroundBlur effect.
@@ -257,6 +264,15 @@ pub enum EditorCommand {
         /// `None` inserts on the active page; `Some` targets a page id
         /// or legacy page index.
         page_id: Option<String>,
+    },
+    /// Write new layers in authoring sequence. Freeform siblings stack the
+    /// latest write on top, while auto-layout siblings keep their flow order.
+    /// Explicit child arrays on the inserted nodes are already canonical.
+    InsertCanvasLayers {
+        nodes: Vec<PenNode>,
+        parent_id: NodeId,
+        page_id: Option<String>,
+        ids: CanvasLayerIds,
     },
     /// Insert one or more already-id-authored subtrees. Used by the
     /// layered design skeleton workflow, which must return root/section

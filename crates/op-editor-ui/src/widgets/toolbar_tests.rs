@@ -66,7 +66,7 @@ fn side_actions_and_tools_have_distinct_targets_in_short_windows() {
 
 #[test]
 fn r80_shared_rail_slots_expose_only_real_controls_and_paint_their_states() {
-    for (w, h, rail_y) in [(1298.0, 1029.0, 296.5), (820.0, 900.0, 232.0)] {
+    for (w, h) in [(1298.0, 1029.0), (820.0, 900.0), (1579.0, 1130.0)] {
         for (sidebar, rail_x) in [(true, 394.0), (false, 8.0)] {
             let mut state = EditorState::new();
             state.editor_ui.home.hide();
@@ -75,8 +75,15 @@ fn r80_shared_rail_slots_expose_only_real_controls_and_paint_their_states() {
                 .editor_ui
                 .set_host_locale_override(Some(op_i18n::Locale::EnUs));
             let rail = geometry::toolbar_rect_for(&state, w, h);
-            assert_eq!(rail, Rect::xywh(rail_x, rail_y, 36.0, 436.0));
             let toolbar = Toolbar::for_editor(&state);
+            let top_offset = if toolbar.hides_sidebar_circle() {
+                44.0
+            } else {
+                0.0
+            };
+            let height = 468.0 - top_offset;
+            let rail_y = (h - height) / 2.0;
+            assert_eq!(rail, Rect::xywh(rail_x, rail_y, 36.0, height));
             let panel = LayerPanel::from_editor(&state);
             let scene = LayoutScene {
                 pages: Vec::new(),
@@ -107,7 +114,7 @@ fn r80_shared_rail_slots_expose_only_real_controls_and_paint_their_states() {
             );
             let (first_y, first_h) = if toolbar.hides_sidebar_circle() {
                 assert!(semantic.nodes.iter().all(|(id, _)| id.0 != 3010));
-                (rail_y + TOOLBAR_WIDTH + GAP, COLUMN_HEIGHT)
+                (rail_y, COLUMN_HEIGHT)
             } else {
                 (rail_y, TOOLBAR_WIDTH)
             };
@@ -129,16 +136,17 @@ fn r80_shared_rail_slots_expose_only_real_controls_and_paint_their_states() {
                 "Pen",
                 "Text",
                 "Frame",
-                "Comment mode",
+                "Note",
                 "Browser",
                 "Hand",
+                "Comment mode",
                 "Variables",
                 "Find layers",
                 "Command palette",
             ];
             for ((slot, label), y) in toolbar.slots(rail).into_iter().zip(labels).zip([
                 4.0, 48.0, 76.0, 92.0, 120.0, 136.0, 168.0, 200.0, 232.0, 264.0, 296.0, 328.0,
-                360.0, 404.0,
+                360.0, 392.0, 436.0,
             ]) {
                 if label == "Sidebar" && toolbar.hides_sidebar_circle() {
                     assert_eq!(slot.rect, Rect::ZERO);
@@ -149,7 +157,7 @@ fn r80_shared_rail_slots_expose_only_real_controls_and_paint_their_states() {
                 } else {
                     28.0
                 };
-                let expect = Rect::xywh(rail_x + 4.0, rail_y + y, 28.0, height);
+                let expect = Rect::xywh(rail_x + 4.0, rail_y + y - top_offset, 28.0, height);
                 assert_eq!(slot.rect, expect);
                 assert_eq!(toolbar.hit_test(rail, center(expect)), Some(slot.hit));
                 let (_, node) = semantic
@@ -187,7 +195,7 @@ fn r80_shared_rail_slots_expose_only_real_controls_and_paint_their_states() {
                         ));
                 }
             }
-            let disclosure = Point2D::new(rail_x + 18.0, rail_y + 82.0);
+            let disclosure = Point2D::new(rail_x + 18.0, rail_y + 82.0 - top_offset);
             assert!(toolbar.owns_surface(rail, disclosure));
             assert_eq!(
                 toolbar.hit_test(rail, disclosure),

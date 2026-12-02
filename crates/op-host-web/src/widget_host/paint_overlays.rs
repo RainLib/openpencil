@@ -50,25 +50,21 @@ impl WidgetHost {
         viewport_width: f32,
         viewport_height: f32,
     ) {
-        if !self.editor_state.editor_ui.agent_settings_open {
+        let ui = &self.editor_state.editor_ui;
+        let alpha = ui.editor_chrome_motion.settings(ui.agent_settings_open);
+        if !ui.agent_settings_open && alpha <= 0.0 {
             return;
         }
         use op_editor_ui::widgets::agent_settings_panel::AgentSettingsPanel;
         let panel = AgentSettingsPanel::for_web_editor_at(&self.editor_state, self.now_ms);
         let panel_rect = panel.rect(viewport_width, viewport_height);
-        // Dim scrim behind the modal so the underlying canvas reads as
-        // "blocked." Matches the native shell's chrome.
-        backend.fill_rect(
-            Rect::xywh(0.0, 0.0, viewport_width, viewport_height),
-            op_editor_ui::Color {
-                r: 0.0,
-                g: 0.0,
-                b: 0.0,
-                a: 0.5,
-            },
-        );
         let mut cx = PaintCx { backend };
-        panel.paint(&mut cx, panel_rect);
+        panel.paint_modal(
+            &mut cx,
+            panel_rect,
+            Rect::xywh(0.0, 0.0, viewport_width, viewport_height),
+            alpha,
+        );
     }
 
     /// Menus, modals, floating panels and the top-most notices.

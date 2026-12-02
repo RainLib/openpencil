@@ -147,7 +147,7 @@ fn scale_union_uses_live_draft_grips_and_dimensions() {
 }
 
 #[test]
-fn active_node_drag_hides_selection_chrome_and_dimension_label() {
+fn active_node_drag_hides_the_selection_outline_handles_and_size_chip() {
     let _guard = crate::agent_indicator_test_support::lock();
     op_editor_core::agent_indicators::clear();
     let mut state = EditorState::new();
@@ -169,10 +169,11 @@ fn active_node_drag_hides_selection_chrome_and_dimension_label() {
         "dragging should not paint the selected-size capsule; texts: {:?}",
         backend.texts
     );
-    assert_eq!(
-        backend.strokes, 1,
-        "dragging should hide selection outlines/handles, leaving only the frame stroke"
-    );
+    assert_eq!(backend.strokes, 1, "only the authored frame stroke");
+    assert!(!backend
+        .stroke_lines
+        .iter()
+        .any(|(a, b, _)| *a == Point2D::new(60.0, 80.0) && *b == Point2D::new(180.0, 80.0)));
 }
 
 #[test]
@@ -251,6 +252,10 @@ fn active_node_drag_overlay_paints_selected_node_at_absolute_drag_origin() {
         "drag overlay should paint the selected node at the absolute cursor-following origin; fills: {:?}",
         backend.fill_rects
     );
+    assert!(!backend
+        .stroke_lines
+        .iter()
+        .any(|(a, b, _)| *a == Point2D::new(100.0, 100.0) && *b == Point2D::new(220.0, 100.0)));
 }
 
 #[test]
@@ -261,42 +266,53 @@ fn active_node_drag_drop_indicator_omits_dragged_ghost_rect() {
     state.doc.children = vec![named_rect_node("n2", "Schedule Card 1")];
     state.set_single_selection(op_editor_core::NodeId::new("n2"));
     let scene = sample_scene();
-    let mut viewport = CanvasViewport::from_editor(&state, &scene);
-    viewport.node_drag_active = true;
-    viewport.drop_indicator = Some(op_editor_core::editor_ui_state::CanvasDropIndicator {
-        ghost: op_editor_core::editor_ui_state::CanvasOverlayRect::new(420.0, 30.0, 96.0, 48.0),
-        target: Some(op_editor_core::editor_ui_state::CanvasOverlayRect::new(
-            540.0, 30.0, 120.0, 80.0,
-        )),
-        insertion: Some(op_editor_core::editor_ui_state::CanvasOverlayLine::new(
-            528.0, 24.0, 528.0, 116.0,
-        )),
-    });
+    use op_editor_core::editor_ui_state::{
+        CanvasDropIndicator, CanvasOverlayLine, CanvasOverlayRect,
+    };
+    let accent = crate::widgets::canvas_viewport_overlay::SELECTION_ACCENT;
+    for zoom in [1.0, 0.25] {
+        state.viewport.zoom = zoom;
+        let mut viewport = CanvasViewport::from_editor(&state, &scene);
+        viewport.node_drag_active = true;
+        viewport.drop_indicator = Some(CanvasDropIndicator {
+            ghost: CanvasOverlayRect::new(420.0, 30.0, 96.0, 48.0),
+            target: Some(CanvasOverlayRect::new(540.0, 30.0, 120.0, 80.0)),
+            insertion: Some(CanvasOverlayLine::new(540.0, 60.0, 660.0, 60.0)),
+        });
+        let mut backend = RecordingBackend::default();
+        viewport.paint(
+            &mut PaintCx {
+                backend: &mut backend,
+            },
+            Rect::xywh(0.0, 0.0, 800.0, 600.0),
+        );
 
-    let mut backend = RecordingBackend::default();
-    {
-        let mut cx = PaintCx {
-            backend: &mut backend,
+        let x = 540.0 * zoom;
+        let y = 30.0 * zoom;
+        assert!(!backend
+            .fill_rects
+            .contains(&Rect::xywh(x, y, 120.0 * zoom, 80.0 * zoom)));
+        assert!(!backend.fill_rects.contains(&Rect::xywh(
+            420.0 * zoom,
+            y,
+            96.0 * zoom,
+            48.0 * zoom
+        )));
+        let stroke = |x1, y1, x2, y2, width| {
+            backend
+                .stroke_lines
+                .iter()
+                .zip(&backend.stroke_line_widths)
+                .any(|(line, w)| {
+                    *line == (Point2D::new(x1, y1), Point2D::new(x2, y2), accent) && *w == width
+                })
         };
-        viewport.paint(&mut cx, Rect::xywh(0.0, 0.0, 800.0, 600.0));
+        assert!(stroke(x - 1.5, y - 1.5, 660.0 * zoom + 1.5, y - 1.5, 3.0));
+        let y = 60.0 * zoom;
+        assert!(stroke(x, y, x + 8.0, y, 2.0));
+        assert!(stroke(x + 16.0, y, x + 24.0, y, 2.0));
+        assert!(!stroke(x + 8.0, y, x + 16.0, y, 2.0));
     }
-
-    assert!(
-        !backend
-            .fill_rects
-            .iter()
-            .any(|rect| *rect == Rect::xywh(420.0, 30.0, 96.0, 48.0)),
-        "dragging should not paint a ghost fill around the dragged element; fills: {:?}",
-        backend.fill_rects
-    );
-    assert!(
-        backend
-            .fill_rects
-            .iter()
-            .any(|rect| *rect == Rect::xywh(540.0, 30.0, 120.0, 80.0)),
-        "dragging should still paint the target container preview; fills: {:?}",
-        backend.fill_rects
-    );
 }
 
 #[test]
@@ -307,30 +323,33 @@ fn selected_root_frame_paints_one_name_label() {
     state.doc.children = vec![named_frame_node("n1", "Frame")];
     state.set_single_selection(op_editor_core::NodeId::new("n1"));
     let scene = sample_scene();
-    let viewport = CanvasViewport::from_editor(&state, &scene);
-    let mut backend = RecordingBackend::default();
-    {
-        let mut cx = PaintCx {
-            backend: &mut backend,
-        };
-        viewport.paint(&mut cx, Rect::xywh(0.0, 0.0, 800.0, 600.0));
-    }
+    let mut viewport = CanvasViewport::from_editor(&state, &scene);
+    for held in [false, true] {
+        viewport.node_drag_active = held;
+        let mut backend = RecordingBackend::default();
+        {
+            let mut cx = PaintCx {
+                backend: &mut backend,
+            };
+            viewport.paint(&mut cx, Rect::xywh(0.0, 0.0, 800.0, 600.0));
+        }
 
-    let painted_count = backend.texts.iter().filter(|text| *text == "Frame").count();
-    assert_eq!(
-        painted_count, 1,
-        "selected root frame should not draw both the root label and selection pill"
-    );
-    let position = backend
-        .texts
-        .iter()
-        .zip(backend.text_positions.iter())
-        .find_map(|(text, position)| (text == "Frame").then_some(*position))
-        .expect("selected root frame label should be painted");
-    assert_eq!(
-        position.x, 40.0,
-        "selected root frame label should use the plain root-title position, not pill padding"
-    );
+        let painted_count = backend.texts.iter().filter(|text| *text == "Frame").count();
+        assert_eq!(
+            painted_count, 1,
+            "selected root frame should not draw both the root label and selection pill"
+        );
+        let position = backend
+            .texts
+            .iter()
+            .zip(backend.text_positions.iter())
+            .find_map(|(text, position)| (text == "Frame").then_some(*position))
+            .expect("selected root frame label should be painted");
+        assert_eq!(
+            position.x, 40.0,
+            "selected root frame label should use the plain root-title position, not pill padding"
+        );
+    }
 }
 
 #[test]

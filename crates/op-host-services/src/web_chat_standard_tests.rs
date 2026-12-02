@@ -274,6 +274,7 @@ fn stream_chat_route_passes_history_and_attachments_to_provider() {
         history: history.clone(),
         attachments: attachments.clone(),
         font_families: Vec::new(),
+        canvas_note_id: None,
         transient_builtin: None,
         launch_route: op_editor_core::LaunchRoute::Auto,
         iteration_mode: Default::default(),
@@ -504,4 +505,18 @@ fn web_progress_label_subtask_retry_format() {
         }),
         "  ▸ retry #2: zero nodes generated"
     );
+}
+
+#[test]
+fn browser_canvas_note_keeps_its_source_separate_from_the_editable_frame() {
+    let body = r#"{"model":"example","user":"Update the frame","canvasNoteId":"note","selectedIds":["frame"]}"#;
+    let mut turn = parse_standard_turn_body(body).expect("valid web turn");
+    assert_eq!(turn.selected_ids, ["frame"]);
+    let context = turn.resolve_mention_context().unwrap();
+    let mut request = op_ai::chat_provider::ChatRequest {
+        user_message: turn.ai.user,
+        ..Default::default()
+    };
+    context.apply(&mut request);
+    assert!(request.user_message.ends_with(r#"reference): "note""#));
 }

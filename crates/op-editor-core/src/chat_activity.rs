@@ -6,7 +6,7 @@
 //! strings emitted by either backend.
 
 /// Lifecycle state of one user-visible design activity.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum ChatActivityStatus {
     Pending,
     Running,
@@ -15,7 +15,7 @@ pub enum ChatActivityStatus {
 }
 
 /// One stable activity row in an assistant message.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct ChatActivity {
     /// Backend-stable id used to update the row in place.
     pub id: String,
@@ -33,7 +33,7 @@ pub struct ChatActivity {
 /// Structured terminal metadata for provider history and diagnostics. The
 /// visible transcript uses ordinary localized narration instead of a special
 /// terminal card.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct ChatCompletion {
     pub succeeded: u32,
     pub failed: u32,

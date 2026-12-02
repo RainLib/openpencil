@@ -512,13 +512,18 @@ fn import_button_uses_supplied_filled_svg_in_its_hit_target() {
         top,
     );
 
+    let import_paths: Vec<_> = capture
+        .fills
+        .iter()
+        .filter(|(_, origin, _, _, _)| import.contains(*origin))
+        .collect();
     assert_eq!(
-        capture.fills.len(),
+        import_paths.len(),
         2,
         "the supplied import SVG has two paths"
     );
     let expected_y = import.origin.y + (ICON_BUTTON - ICON_SIZE * 1024.0 / 1201.0) / 2.0;
-    for (path, origin, size, viewbox, color) in &capture.fills {
+    for (path, origin, size, viewbox, color) in import_paths {
         assert!(path.starts_with('M'));
         assert!(nearly_eq(
             origin.x,

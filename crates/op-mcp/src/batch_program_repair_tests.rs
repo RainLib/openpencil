@@ -67,7 +67,7 @@ fn post_process_materializes_icon_font_dimensions_before_the_batch_applies() {
     };
     let envelope: Value = serde_json::from_str(&json).expect("valid envelope");
     let icon_id = binding_id(&envelope, "icon");
-    let EditorCommand::InsertAuthoredSubtree { nodes, .. } = &command else {
+    let EditorCommand::InsertCanvasLayers { nodes, .. } = &command else {
         panic!("expected one authored insert: {command:?}");
     };
     assert_eq!(envelope["postProcessed"], Value::Bool(true), "{envelope}");
@@ -117,7 +117,7 @@ fn flat_child_insert_post_process_preserves_authored_category_rail_height() {
     let ToolOutcome::OkJsonWithCommand(_, command) = tool.call(&args) else {
         panic!("expected post-processed flat insert command");
     };
-    let EditorCommand::InsertAuthoredSubtree {
+    let EditorCommand::InsertCanvasLayers {
         nodes, parent_id, ..
     } = &command
     else {
@@ -146,7 +146,7 @@ fn child_insert_post_process_preserves_authored_category_rail_height() {
     };
     let envelope: Value = serde_json::from_str(&json).expect("valid envelope");
     let rail_id = binding_id(&envelope, "rail");
-    let EditorCommand::InsertAuthoredSubtreePreservingRoots {
+    let EditorCommand::InsertCanvasLayers {
         nodes, parent_id, ..
     } = &command
     else {
@@ -175,7 +175,7 @@ fn root_insert_post_process_keeps_root_height_adjustment() {
     let ToolOutcome::OkJsonWithCommand(_, command) = tool.call(&args) else {
         panic!("expected post-processed program command");
     };
-    let EditorCommand::InsertAuthoredSubtreePreservingRoots {
+    let EditorCommand::InsertCanvasLayers {
         nodes, parent_id, ..
     } = &command
     else {

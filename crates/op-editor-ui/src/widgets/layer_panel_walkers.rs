@@ -263,6 +263,7 @@ pub(super) fn pages_content_width(
 /// Human-readable kind label for the layer row's `kind_label`.
 pub(super) fn kind_label(node: &PenNode) -> &'static str {
     match node {
+        PenNode::Frame(_) if op_editor_core::canvas_note::body(node).is_some() => "Note",
         PenNode::Frame(_) => "Frame",
         PenNode::Group(_) => "Group",
         PenNode::Rectangle(_) if op_editor_core::browser_layer::is_browser_node(node) => "Browser",
@@ -294,6 +295,7 @@ pub(super) fn icon_for_node(node: &PenNode) -> Icon {
     use jian_ops_schema::node::LayoutMode;
     use op_editor_core::browser_import::ImportLayout;
     match node {
+        PenNode::Frame(_) if op_editor_core::canvas_note::body(node).is_some() => Icon::StickyNote,
         PenNode::Frame(f) if f.reusable == Some(true) => Icon::Diamond,
         PenNode::Ref(_) => Icon::Diamond,
         PenNode::Frame(f) => match f.container.layout {

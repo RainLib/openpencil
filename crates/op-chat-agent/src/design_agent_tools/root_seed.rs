@@ -507,7 +507,9 @@ fn resolve_root_seed_profile(
     // gate, any turn on a non-empty canvas kept the guard pending forever and
     // rewrote every root it produced to the first screen's dimensions.
     let matching_existing_screen = continuation.then(|| {
-        state.active_children().iter().rev().find(|node| {
+        // New canvas roots stack above their predecessors. The frontmost
+        // eligible existing screen is the most recent continuation sibling.
+        state.active_children().iter().find(|node| {
             if !ids_before.contains(node.id_str())
                 || !matches!(node, PenNode::Frame(_))
                 || node.children().is_none_or(|children| children.is_empty())

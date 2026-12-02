@@ -71,6 +71,12 @@ impl DesktopApp {
         event_loop: &ActiveEventLoop,
     ) {
         use menu::MenuAction as A;
+        if self.host.editor_state().editor_ui.welcome.step.is_some()
+            && !self.host.editor_state().editor_ui.agent_settings_open
+            && !matches!(action, A::WelcomeTour | A::Quit | A::ToggleFullscreen)
+        {
+            return;
+        }
         if self.host.linked_library_locate_owns_input() {
             return;
         }
@@ -104,6 +110,7 @@ impl DesktopApp {
             && self.collab_runtime.begin_local_edit(&mut self.host);
         let consumed = match action {
             A::Home => {
+                self.host.editor_state_mut().editor_ui.welcome.landing = false;
                 let outcome = persistence::run_action(
                     op_editor_core::editor_ui_state::FileAction::Home,
                     &mut self.host,
@@ -273,6 +280,10 @@ impl DesktopApp {
                     self.update_probe = update_check::UpdateProbe::spawn();
                     self.update_prompt_shown = false;
                 }
+                true
+            }
+            A::WelcomeTour => {
+                self.host.show_welcome_tour(false);
                 true
             }
             A::OpenGithub => {

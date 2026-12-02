@@ -27,7 +27,6 @@ pub(super) enum Icon {
     Globe,
     Warning,
     Dismiss,
-    Check,
     Move,
 }
 
@@ -198,7 +197,6 @@ impl Icon {
                     line(&[(3.2, 3.2), (12.8, 12.8)]);
                     line(&[(3.2, 12.8), (12.8, 3.2)]);
                 }
-                Self::Check => line(&[(2.2, 8.3), (6.0, 4.5), (14.0, 12.0)]),
             }
 
             path.setLineCapStyle(NSLineCapStyle::Round);

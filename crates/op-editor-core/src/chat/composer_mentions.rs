@@ -27,7 +27,9 @@ impl ChatSkillRef {
 pub struct ChatTurnContext {
     pub skill: Option<ChatSkillRef>,
     pub font_families: Vec<String>,
-    pub browser_element: Option<super::BrowserElementReference>,
+    pub browser_elements: Vec<super::BrowserElementReference>,
+    /// ID of the canvas note that supplied the instruction, separate from editable targets.
+    pub canvas_note_id: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

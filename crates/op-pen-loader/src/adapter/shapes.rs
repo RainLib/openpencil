@@ -12,6 +12,9 @@ pub(super) fn frame_to_payload(n: &FrameNode, _rects: &BTreeMap<String, [f32; 4]
         n.container.stroke.as_ref(),
         n.container.corner_radius.as_ref(),
     );
+    if op_editor_core::canvas_note::has_intrinsic_radius(n) {
+        p.corner_radius = op_editor_core::canvas_note::INTRINSIC_RADIUS as f32;
+    }
     let child_text_center = text_child_center_context(&n.base, &n.container, _rects);
     p.children = n
         .children

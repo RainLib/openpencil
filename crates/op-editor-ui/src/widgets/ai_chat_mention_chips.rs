@@ -65,7 +65,7 @@ impl AIChatPlaceholder<'_> {
 
     pub(super) fn mention_row_h(&self) -> f32 {
         let context = &self.state.draft_context;
-        if context.browser_element.is_some()
+        if !context.browser_elements.is_empty()
             || (!self.state.has_inline_layer_context()
                 && (context.skill.is_some() || !context.font_families.is_empty()))
         {
@@ -82,9 +82,15 @@ impl AIChatPlaceholder<'_> {
         let context = &self.state.draft_context;
         let legacy = !self.state.has_inline_layer_context();
         let names = context
-            .browser_element
+            .browser_elements
             .iter()
-            .map(|element| (AIChatHit::RemoveBrowserElement, element.label.clone()))
+            .enumerate()
+            .map(move |(index, _)| {
+                (
+                    AIChatHit::RemoveBrowserElement(index),
+                    context.browser_chip_label(index).into_owned(),
+                )
+            })
             .chain(
                 context
                     .skill
@@ -100,7 +106,7 @@ impl AIChatPlaceholder<'_> {
                     .filter(move |_| legacy)
                     .map(|(index, name)| (AIChatHit::RemoveMentionFont(index), name.clone())),
             );
-        let count = usize::from(context.browser_element.is_some())
+        let count = context.browser_elements.len()
             + if legacy {
                 usize::from(context.skill.is_some()) + context.font_families.len()
             } else {
@@ -129,7 +135,7 @@ impl AIChatPlaceholder<'_> {
                 &self.theme,
                 rect,
                 &name,
-                (hit == AIChatHit::RemoveBrowserElement).then_some(Icon::Globe),
+                matches!(hit, AIChatHit::RemoveBrowserElement(_)).then_some(Icon::Globe),
                 false,
             );
         }

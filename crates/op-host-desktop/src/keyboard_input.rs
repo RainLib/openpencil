@@ -31,6 +31,14 @@ impl DesktopApp {
             Key::Named(NamedKey::Space) => " ",
             _ => "",
         };
+        if self
+            .host
+            .welcome_key(navigation_key, self.shift_modifier, self.zoom_modifier)
+        {
+            self.launch_chat_if_pending();
+            self.request_redraw(true);
+            return;
+        }
         if self.host.linked_library_locate_owns_input() {
             self.host.apply_editor_navigation_key(
                 navigation_key,

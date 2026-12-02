@@ -1,5 +1,4 @@
-//! Clocked UI feedback shared between hosts. The timing here is only for
-//! workbench hover washes, not document motion or modal transitions.
+//! Clocked workbench and modal transitions shared between hosts.
 
 use super::top_bar_tip_motion::TopBarTipMotion;
 use super::EditorUiState;
@@ -41,21 +40,29 @@ enum Curve {
     Feedback,
     Dock,
     Tab,
+    Modal,
 }
 
 impl Curve {
+    fn duration_ms(self) -> u64 {
+        match self {
+            Self::Modal => 200,
+            _ => HOVER_MS,
+        }
+    }
+
     fn sample(self, x: f32) -> f32 {
         match self {
             Self::Feedback => bezier(x, 0.4, 0.0, 0.2, 1.0),
             Self::Dock => bezier(x, 0.0, 0.0, 0.2, 1.0),
-            Self::Tab => bezier(x, 0.25, 0.1, 0.25, 1.0),
+            Self::Tab | Self::Modal => bezier(x, 0.25, 0.1, 0.25, 1.0),
         }
     }
 }
 
 impl Ramp {
     fn at(self, now: u64) -> f32 {
-        let fraction = now.saturating_sub(self.start) as f32 / HOVER_MS as f32;
+        let fraction = now.saturating_sub(self.start) as f32 / self.curve.duration_ms() as f32;
         self.from + (f32::from(self.target) - self.from) * self.curve.sample(fraction)
     }
 
@@ -82,7 +89,7 @@ impl Ramp {
     }
 
     fn deadline(self, now: u64) -> Option<u64> {
-        let end = self.start.saturating_add(HOVER_MS);
+        let end = self.start.saturating_add(self.curve.duration_ms());
         (self.from != f32::from(self.target) && end > now)
             .then(|| end.min(now.saturating_add(FRAME_MS)))
     }
@@ -113,6 +120,7 @@ pub(super) fn bezier(x: f32, x1: f32, y1: f32, x2: f32, y2: f32) -> f32 {
 pub struct EditorChromeMotion {
     hover: [Ramp; 4],
     sidebar: Option<Ramp>,
+    settings: Option<Ramp>,
     tabs: Option<[Ramp; LeftPanelTab::ORDER.len()]>,
     now: u64,
     pub keyboard_focus: Option<ChromeControl>,
@@ -134,6 +142,7 @@ impl EditorChromeMotion {
         self.hover
             .into_iter()
             .chain(self.sidebar)
+            .chain(self.settings)
             .chain(self.tabs.into_iter().flatten())
             .filter_map(|r| r.deadline(now))
             .min()
@@ -142,6 +151,11 @@ impl EditorChromeMotion {
     pub fn sidebar(self, target: bool) -> f32 {
         self.sidebar
             .map_or(f32::from(target), |ramp| ramp.at(self.now))
+    }
+
+    pub fn settings(self, open: bool) -> f32 {
+        self.settings
+            .map_or(f32::from(open), |ramp| ramp.at(self.now))
     }
 
     pub fn tabs(self) -> Option<[f32; LeftPanelTab::ORDER.len()]> {
@@ -168,6 +182,10 @@ impl EditorUiState {
         for (ramp, target) in self.editor_chrome_motion.hover.iter_mut().zip(targets) {
             ramp.set(target, now, self.reduced_motion);
         }
+        self.editor_chrome_motion
+            .settings
+            .get_or_insert_with(|| Ramp::settled(false, now, Curve::Modal))
+            .set(self.agent_settings_open, now, self.reduced_motion);
         let active = !self.touch_chrome()
             && !self.home.visible
             && !self.preview.mode
@@ -218,6 +236,28 @@ mod tests {
         ui.sample_editor_chrome(325);
         assert_eq!(ui.editor_chrome_motion.hover(ChromeHover::Assets), 0.0);
         assert_eq!(ui.editor_chrome_motion.deadline(325), None);
+    }
+
+    #[test]
+    fn settings_reverses_from_current_opacity_and_respects_reduced_motion() {
+        let mut ui = EditorUiState::default();
+        ui.agent_settings_open = true;
+        ui.sample_editor_chrome(100);
+        assert_eq!(ui.editor_chrome_motion.settings(true), 0.0);
+        ui.sample_editor_chrome(200);
+        let midway = ui.editor_chrome_motion.settings(true);
+        assert!((midway - 0.8024).abs() < 0.002);
+        ui.agent_settings_open = false;
+        ui.sample_editor_chrome(200);
+        assert_eq!(ui.editor_chrome_motion.settings(false), midway);
+        ui.sample_editor_chrome(400);
+        assert_eq!(ui.editor_chrome_motion.settings(false), 0.0);
+        assert_eq!(ui.editor_chrome_motion.deadline(400), None);
+        ui.agent_settings_open = true;
+        ui.reduced_motion = true;
+        ui.sample_editor_chrome(401);
+        assert_eq!(ui.editor_chrome_motion.settings(true), 1.0);
+        assert_eq!(ui.editor_chrome_motion.deadline(401), None);
     }
 
     #[test]

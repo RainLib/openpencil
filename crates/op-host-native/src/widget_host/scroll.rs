@@ -502,6 +502,34 @@ impl WidgetHostNative {
         viewport_height: f32,
         zoom_intent: bool,
     ) -> bool {
+        if self.welcome_surface()
+            && !self.welcome_modal_open()
+            && !self.landing_composer_popup_open()
+        {
+            if self.editor_state.editor_ui.welcome.step.is_none() {
+                use op_editor_ui::widgets::welcome::{history_viewport, max_history_scroll};
+                let ui = &self.editor_state.editor_ui.welcome;
+                if history_viewport(viewport_width, viewport_height, ui.history_expanded)
+                    .is_some_and(|rect| rect.contains(Point2D::new(x, y)))
+                {
+                    let max =
+                        max_history_scroll(&self.editor_state, viewport_width, viewport_height);
+                    let scroll = (ui.history_scroll - delta_y).clamp(0., max);
+                    self.editor_state.editor_ui.welcome.history_scroll = scroll;
+                    self.mark_dirty();
+                }
+                return true;
+            }
+            let max = op_editor_ui::widgets::welcome::max_scroll(
+                &self.editor_state,
+                viewport_width,
+                viewport_height,
+            );
+            let welcome = &mut self.editor_state.editor_ui.welcome;
+            welcome.scroll = (welcome.scroll - delta_y).clamp(0., max);
+            self.mark_dirty();
+            return true;
+        }
         if self.scroll_prototype_link(
             Point2D::new(x, y),
             -delta_y,

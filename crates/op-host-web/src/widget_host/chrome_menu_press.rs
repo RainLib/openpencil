@@ -21,6 +21,15 @@ impl WidgetHost {
         }
         let ui = &mut self.editor_state.editor_ui;
         match choice {
+            Choice::Product(action) => {
+                if let (Some(url), Some(window)) = (action.activate(ui), web_sys::window()) {
+                    let _ = window.open_with_url_and_target_and_features(
+                        url,
+                        "_blank",
+                        "noopener,noreferrer",
+                    );
+                }
+            }
             Choice::NewFromTemplate => ui.open_scene_template_center(self.now_ms),
             Choice::SaveAsTemplate => {}
             _ => ui.pending_file_action = choice.file_action(),

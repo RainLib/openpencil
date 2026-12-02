@@ -13,6 +13,7 @@ impl FileMenu<'_> {
     pub(super) fn label(&self, choice: FileMenuChoice) -> Cow<'_, str> {
         use FileMenuChoice::*;
         let key = match choice {
+            Product(action) => return Cow::Borrowed(action.label(self.ui.effective_locale())),
             Home => "home",
             NewFile => "new",
             NewFromTemplate => "newFromTemplate",
@@ -37,6 +38,7 @@ impl FileMenu<'_> {
 fn glyph(choice: FileMenuChoice) -> (Icon, &'static str) {
     use FileMenuChoice::*;
     match choice {
+        Product(_) => (Icon::Menu, ""),
         Home | NewFromTemplate => (Icon::LayoutDashboard, ""),
         NewFile => (Icon::Plus, "⌘N"),
         OpenFile => (Icon::FolderOpen, "⌘O"),
@@ -70,7 +72,11 @@ impl Widget for FileMenu<'_> {
             return;
         }
         let fill = if self.theme.background.r < 0.5 {
-            Color::rgba_u8(39, 39, 42, 1.0)
+            if self.ui.product_menu.showing_resources {
+                Color::rgb_u8(26, 28, 32)
+            } else {
+                Color::rgb_u8(39, 39, 42)
+            }
         } else {
             self.theme.popover
         };
@@ -83,11 +89,16 @@ impl Widget for FileMenu<'_> {
             12.0,
             Color::BLACK.with_alpha(0.20),
         );
-        cx.backend.fill_round_rect(panel, 8.0, fill);
+        let radius = if self.ui.product_menu.showing_resources {
+            12.0
+        } else {
+            8.0
+        };
+        cx.backend.fill_round_rect(panel, radius, fill);
         cx.backend
-            .stroke_round_rect(panel, 8.0, self.theme.border, 1.0);
+            .stroke_round_rect(panel, radius, self.theme.border, 1.0);
         cx.backend.save();
-        cx.backend.clip_round_rect(panel, 8.0);
+        cx.backend.clip_round_rect(panel, radius);
         for (item, rect) in self.slots(panel) {
             if clipped(panel, rect).is_none() {
                 continue;
@@ -97,6 +108,31 @@ impl Widget for FileMenu<'_> {
                     let Some(choice) = self.choice_for_row(index) else {
                         continue;
                     };
+                    if let FileMenuChoice::Product(action) = choice {
+                        let hot = self.menu.hover == Some(index);
+                        if hot {
+                            cx.backend
+                                .fill_round_rect(rect, 6.0, Color::rgb_u8(29, 81, 166));
+                        }
+                        let ink = if hot {
+                            Color::WHITE
+                        } else {
+                            self.theme.foreground
+                        };
+                        let label = self.label(choice);
+                        write_text(cx, &label, rect.origin.x + 10.0, rect, 13.0, ink);
+                        if action == super::ProductMenuAction::ToggleUi {
+                            write_text(
+                                cx,
+                                "⌘\\",
+                                rect.origin.x + rect.size.x - 25.0,
+                                rect,
+                                12.0,
+                                ink,
+                            );
+                        }
+                        continue;
+                    }
                     let (icon, hint) = glyph(choice);
                     let label = self.label(choice);
                     let hint = match choice {

@@ -48,6 +48,9 @@ pub(crate) fn compact_fill_height(fills: &[FillSummary]) -> f32 {
 }
 
 pub(super) fn workspace_fill_height(visible: VisibleSections, fills: &[FillSummary]) -> f32 {
+    if visible.shape.is_some_and(|p| p.note) {
+        return super::note::HEIGHT;
+    }
     if compact_fill(visible, fills) {
         compact_fill_height(fills)
     } else {
@@ -108,6 +111,9 @@ pub(super) fn paint_fill(
     edit: &EditContext<'_>,
 ) -> f32 {
     use super::shape_paint::{button_icon, compact_field, divider, header_label};
+    if panel.shape.is_some_and(|p| p.note) {
+        return super::note::paint(cx, panel, rect, y, edit);
+    }
     let visible = panel.visible_sections();
     let fills = &panel.snapshot.fills;
     let theme = &panel.theme;

@@ -130,6 +130,10 @@ pub(crate) fn extend(
     let Some(rect) = visible_button(state, scene, view) else {
         return;
     };
+    extend_button(tree, ID, "Add variant", rect);
+}
+
+pub(super) fn extend_button(tree: &mut accesskit::TreeUpdate, id: u64, label: &str, rect: Rect) {
     let Some((_, canvas)) = tree
         .nodes
         .iter_mut()
@@ -137,12 +141,12 @@ pub(crate) fn extend(
     else {
         return;
     };
-    let id = accesskit::NodeId(ID);
+    let id = accesskit::NodeId(id);
     let mut children = canvas.children().to_vec();
     children.push(id);
     canvas.set_children(children);
     let mut button = accesskit::Node::new(accesskit::Role::Button);
-    button.set_label("Add variant");
+    button.set_label(label);
     button.set_bounds(accesskit::Rect {
         x0: f64::from(rect.origin.x),
         y0: f64::from(rect.origin.y),

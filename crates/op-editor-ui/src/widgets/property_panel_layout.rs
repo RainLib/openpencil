@@ -475,7 +475,20 @@ pub fn action_button_rects_with_fill_picker(
             y += SECTION_GAP;
         }
     }
-    if visible.fill {
+    if visible.shape.is_some_and(|p| p.note) {
+        use super::property_panel::note;
+        for (i, rect) in note::swatches(panel_rect, y).into_iter().enumerate() {
+            out.push((
+                PropertyPanelAction::Shape(ShapeAction::NoteColor(i as u8)),
+                rect,
+            ));
+        }
+        out.push((
+            PropertyPanelAction::OpenColorPicker(op_editor_core::ColorTarget::Fill),
+            note::color_trigger(panel_rect, y),
+        ));
+        y += note::HEIGHT;
+    } else if visible.fill {
         let compact = shape_style::compact_fill(visible, fills);
         if shape_style::simple_fill(visible, fills) {
             out.push((
@@ -522,7 +535,7 @@ pub fn action_button_rects_with_fill_picker(
     }
     if let Some(profile) = visible
         .shape
-        .filter(|profile| !profile.text() && !profile.mixed())
+        .filter(|profile| !profile.note && !profile.text() && !profile.mixed())
     {
         if profile.has_stroke {
             out.push((

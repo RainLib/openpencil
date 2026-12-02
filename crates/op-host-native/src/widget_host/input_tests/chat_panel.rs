@@ -82,9 +82,12 @@ fn pinned_chat_expands_by_pointer_and_restores_by_keyboard_without_changing_the_
     assert!(host.apply_press(360.0, 120.5, w, h));
     host.apply_release_with_viewport(w, h);
     let expanded = host.ai_chat_rect(w, h).unwrap();
-    assert_eq!(expanded.origin, before.origin);
-    assert_eq!(expanded.size.x, 820.0);
-    assert!(host.over_canvas(930.0, 300.0, w, h));
+    assert_eq!(
+        expanded,
+        op_editor_ui::widgets::editor_workspace::expanded_conversation_rect(w, h)
+    );
+    assert_eq!(expanded.size.x, 720.0);
+    assert!(!host.over_canvas(930.0, 300.0, w, h));
     assert!(!host.over_canvas(700.0, 300.0, w, h));
     let tree = host.accessibility_tree_update(w, h);
     assert_eq!(tree.focus.0, PINNED_CHAT_EXPAND_ID);
@@ -98,7 +101,7 @@ fn pinned_chat_expands_by_pointer_and_restores_by_keyboard_without_changing_the_
         .unwrap();
     assert_eq!(
         bounds.x0,
-        f64::from(expanded.origin.x + expanded.size.x - 40.0)
+        f64::from(8.0 + (expanded.origin.x - 16.0).clamp(116.0, 330.0) - 38.0)
     );
     assert_eq!(
         host.apply_editor_navigation_key(" ", "Space", Some(" "), (false, false, false), false),

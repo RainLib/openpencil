@@ -56,6 +56,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use jian_ops_schema::node::PenNode;
+use op_editor_core::command::CanvasLayerIds;
 use op_editor_core::command_node::remap_subtree_ids_mapping;
 use op_editor_core::{EditorState, NodeId, PenNodeExt};
 use serde_json::{json, Value};
@@ -602,12 +603,26 @@ fn execute_insert(binding: &str, args: &str, ctx: &mut ProgramCtx) -> Result<()>
     // as a whole errors and is dropped, but a prior `ctx.emit` already
     // recorded — state from a line that never landed must not ship).
     let merge = super::batch_design::hoist_generation_state(&mut nodes);
-    ctx.emit(
+    let parent_id = parent_node_id(parent.as_deref());
+    let page_id = ctx.page_id.clone();
+    let insert = if ctx.best_effort {
         EditorCommand::InsertAuthoredSubtreePreservingRoots {
             nodes,
-            parent_id: parent_node_id(parent.as_deref()),
-            page_id: ctx.page_id.clone(),
-        },
+            parent_id,
+            page_id,
+        }
+    } else {
+        EditorCommand::InsertCanvasLayers {
+            nodes,
+            parent_id,
+            page_id,
+            ids: CanvasLayerIds::Authored {
+                replace_empty_root: false,
+            },
+        }
+    };
+    ctx.emit(
+        insert,
         &format!(
             "Insert parent not found or not a container: {}",
             parent.as_deref().unwrap_or("null")

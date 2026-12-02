@@ -92,7 +92,11 @@ fn batch_design_feedback_surfaces_order_issue_without_reordering() {
         .is_some_and(|issues| issues.iter().any(|issue| issue
             .as_str()
             .is_some_and(|line| line.contains("M(\"badge\", \"wrap\", 0)")))));
-    let stack = &state.active_children()[0].children().unwrap()[0];
+    let stack = op_editor_core::walkers::find_node(
+        state.active_children(),
+        &op_editor_core::NodeId::new("wrap"),
+    )
+    .expect("existing image stack");
     let ids: Vec<&str> = stack
         .children()
         .unwrap()

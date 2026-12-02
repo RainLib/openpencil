@@ -183,7 +183,13 @@ pub fn move_delta(
     let Some(snap) = snap.filter(|basis| basis.for_selection(state)) else {
         return fallback;
     };
-    let Some(node) = state.selected_node().filter(|node| eligible(node)) else {
+    // This snapshot was captured in page-root coordinates. Once a free
+    // frame accepts the node, its authored x/y are parent-relative.
+    let Some(node) = state
+        .active_children()
+        .iter()
+        .find(|node| node.id_str() == snap.target.as_str() && eligible(node))
+    else {
         return fallback;
     };
     let current = (node.base().x.unwrap_or(0.0), node.base().y.unwrap_or(0.0));

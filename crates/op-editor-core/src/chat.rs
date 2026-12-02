@@ -209,6 +209,8 @@ pub struct ChatState {
     /// this value instead of a tab index that can be reused after closing a tab.
     /// It is never persisted; snapshots retain the identity through `Clone`.
     pub runtime_instance: ChatInstanceId,
+    /// Orders this window's conversations by the most recent successful send.
+    pub last_user_turn_order: u64,
     pub messages: Vec<ChatMessage>,
     /// Short label shown in the floating chat panel header.
     pub title: String,
@@ -269,6 +271,8 @@ pub struct ChatState {
     /// event loop drains this each frame. `None` = idle.
     pub pending_send: Option<String>,
     pub(crate) pending_layer_targets: Option<Vec<crate::NodeId>>,
+    /// A note is the source of an instruction. Only explicitly named frames are edit targets.
+    pub(crate) note_instruction: Option<crate::canvas_note::NoteInstruction>,
     /// Raised when the user clicks the panel's New Chat affordance.
     /// The desktop event loop drains this to drop any in-flight chat
     /// or design worker that could otherwise keep appending into the
@@ -378,6 +382,7 @@ impl Default for ChatState {
     fn default() -> Self {
         Self {
             runtime_instance: ChatInstanceId::default(),
+            last_user_turn_order: 0,
             messages: Vec::new(),
             title: DEFAULT_CHAT_TITLE.to_string(),
             input: TextInputState::default(),
@@ -395,6 +400,7 @@ impl Default for ChatState {
             transcript_pinned: true,
             pending_send: None,
             pending_layer_targets: None,
+            note_instruction: None,
             pending_new_chat: false,
             pending_stop_chat: false,
             pending_team_stops: Vec::new(),

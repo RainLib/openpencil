@@ -384,6 +384,8 @@ fn select_tool_dragging_child_into_sibling_frame_reparents_like_native() {
     assert_eq!(host.editor_state.selection.anchor, NodeId::new("box"));
     let move_to = screen(&host, 760.0, 100.0);
     assert!(host.apply_cursor_move(move_to.x, move_to.y));
+    assert_eq!(child_order(&host, "target"), vec!["box"]);
+    assert!(host.editor_state.editor_ui.canvas_drop_indicator.is_none());
     assert!(host.apply_release_with_viewport(VW, VH));
 
     let src = find_node(host.editor_state.active_children(), &NodeId::new("src")).unwrap();

@@ -116,7 +116,12 @@ impl SequentialIdAllocator {
 
     /// Start no lower than both a caller-owned cursor and document high-water.
     pub fn for_document(doc: &PenDocument, requested_next: u64) -> Result<Self, IdAllocError> {
-        Ok(Self::new(requested_next.max(next_sequential_counter(doc)?)))
+        Self::for_ids(&collect_document_ids(doc), requested_next)
+    }
+
+    /// Reuse the collision set when the caller also needs it for allocations.
+    pub fn for_ids(ids: &HashSet<NodeId>, requested_next: u64) -> Result<Self, IdAllocError> {
+        Ok(Self::new(requested_next.max(next_sequential_for_ids(ids)?)))
     }
 }
 
@@ -205,8 +210,12 @@ pub fn collect_document_ids(doc: &PenDocument) -> HashSet<NodeId> {
 
 /// First standalone counter above every canonical `n{counter}` id.
 pub fn next_sequential_counter(doc: &PenDocument) -> Result<u64, IdAllocError> {
+    next_sequential_for_ids(&collect_document_ids(doc))
+}
+
+fn next_sequential_for_ids(ids: &HashSet<NodeId>) -> Result<u64, IdAllocError> {
     let mut max = None;
-    for id in collect_document_ids(doc) {
+    for id in ids {
         if let Some(counter) = crate::walkers::parse_n_id(id.as_str()) {
             max = Some(max.map_or(counter, |current: u64| current.max(counter)));
         }

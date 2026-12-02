@@ -31,6 +31,9 @@ pub(super) fn retire_stale_session(
 ) -> bool {
     if !current.as_ref().is_some_and(|session| {
         !crate::chat_session::hosted_epoch_is_current(session.hosted_session_epoch())
+            || session
+                .canvas_document_epoch()
+                .is_some_and(|epoch| epoch != host.document_epoch())
     }) {
         return false;
     }

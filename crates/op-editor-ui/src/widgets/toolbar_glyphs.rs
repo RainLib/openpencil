@@ -66,6 +66,7 @@ pub(super) fn paint(
             }
             return;
         }
+        Tool(CanvasTool::Note) => "M4 4h16v10l-6 6H4z M14 20v-6h6 M7 8h9 M7 11h5",
         Tool(CanvasTool::Frame) => "M6 4v16 M18 4v16 M4 6h16 M4 18h16",
         Tool(CanvasTool::Hand) if light => LIGHT_HAND,
         Tool(CanvasTool::Text) if light => "M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2 M12 4v16 M9 20h6",

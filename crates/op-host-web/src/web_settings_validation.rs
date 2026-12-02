@@ -472,10 +472,11 @@ fn validate_general_semantics(payload: &SettingsPayload) -> Result<(), SettingsV
     if payload.mcp_port.is_some_and(|port| port < 1024) {
         return Err(SettingsValidationError::McpPortNormalized);
     }
+    const CURRENT_MCP_CLI_SLOTS: usize = op_editor_core::McpCli::ALL.len();
     if payload
         .mcp_cli_enabled
         .as_ref()
-        .is_some_and(|enabled| !matches!(enabled.len(), 6..=8 | 11..=13))
+        .is_some_and(|enabled| !matches!(enabled.len(), 6..=8 | 11..=CURRENT_MCP_CLI_SLOTS))
     {
         return Err(SettingsValidationError::McpCliLayout);
     }

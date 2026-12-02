@@ -17,6 +17,28 @@ fn capture(bar: &TopBar, top: Rect) -> CaptureBackend {
 }
 
 #[test]
+fn professional_canvas_centers_a_short_file_strip_and_keeps_click_targets_inside() {
+    let mut bar = TopBar::new("untitled.pen");
+    bar.desktop_commands = true;
+    let top = Rect::xywh(0.0, 0.0, 1579.0, TOP_BAR_HEIGHT);
+    let bars = bar.workspace_bars(top);
+    assert_eq!(bars.files.origin.x + bars.files.size.x / 2.0, 789.5);
+    assert!(bars.files.size.x < 380.0);
+    assert!(bar.home_button_rect(top).size.x > ICON_BUTTON);
+    for width in [320.0, 760.0, 1579.0] {
+        let top = Rect::xywh(0.0, 0.0, width, TOP_BAR_HEIGHT);
+        let bars = bar.workspace_bars(top);
+        assert!(bars.files.origin.x >= bars.identity.origin.x + bars.identity.size.x);
+        assert!(bars.files.origin.x + bars.files.size.x <= bars.commands.origin.x);
+        for button in [B::Home, B::FileTitle, B::NewFile] {
+            if let Some(r) = bar.button_rect(top, button) {
+                assert!(bars.files.contains(r.origin + r.size * 0.5));
+            }
+        }
+    }
+}
+
+#[test]
 fn the_three_capsules_leave_the_host_background_in_the_gaps() {
     let top = super::editor_workspace::top_bar_rect(1280.0);
     let bar = TopBar::new("fixture.op");

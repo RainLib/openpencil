@@ -37,6 +37,7 @@ pub enum PinnedChatControl {
 /// Neither expansion nor history navigation belongs to an individual chat session.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct PinnedChatHeader {
+    pub canvas_activity_collapsed: bool,
     pub expanded: bool,
     pub menu_open: bool,
     pub history_scroll: f32,

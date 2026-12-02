@@ -132,13 +132,18 @@ fn ordinary_comments_and_active_editors_are_not_read_only() {
     state.editor_ui.home.hide();
     state.editor_ui.comments.mode = true;
     let height = geometry::toolbar_layout_height;
-    assert_eq!(height(&state), 436.0);
+    let full = if Toolbar::for_editor(&state).hides_sidebar_circle() {
+        424.0
+    } else {
+        468.0
+    };
+    assert_eq!(height(&state), full);
     bound(
         &mut state,
         CollabConnectionPhase::Active,
         CollabUiRole::Editor,
     );
-    assert_eq!(height(&state), 404.0);
+    assert_eq!(height(&state), full - 32.0);
     op_editor_core::host_keyboard_transitions::set_active_tool(&mut state, Tool::Frame);
     assert_eq!(state.tool, Tool::Frame);
     let before = state.doc.clone();
@@ -157,7 +162,7 @@ fn ordinary_comments_and_active_editors_are_not_read_only() {
         CollabConnectionPhase::Active,
         CollabUiRole::Editor,
     );
-    assert_eq!(height(&state), 404.0);
+    assert_eq!(height(&state), full - 32.0);
     op_editor_core::host_keyboard_transitions::set_active_tool(&mut state, Tool::Scale);
     assert_eq!(state.tool, Tool::Scale);
 }

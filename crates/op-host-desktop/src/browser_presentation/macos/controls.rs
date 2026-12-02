@@ -3,6 +3,8 @@
 
 #[path = "browser_notice.rs"]
 mod browser_notice;
+#[path = "canvas_mask.rs"]
+mod canvas_mask;
 #[path = "canvas_toolbar.rs"]
 mod canvas_toolbar;
 #[path = "chrome_button.rs"]
@@ -15,6 +17,8 @@ mod chrome_widgets;
 mod feedback_surface;
 #[path = "sidebar_toolbar.rs"]
 mod sidebar_toolbar;
+#[path = "sidebar_trail.rs"]
+mod sidebar_trail;
 #[path = "start_surface.rs"]
 mod start_surface;
 #[path = "toolbar_layout.rs"]
@@ -48,6 +52,7 @@ const LEFT: f64 = 86.0; // Keep the native traffic lights free.
 pub(super) struct PanelState {
     mode: Mode,
     canvas_live: Cell<bool>,
+    mask: canvas_mask::CanvasMask,
 }
 
 pub(super) const ZOOMS: &[(&str, f64)] = &[
@@ -78,7 +83,9 @@ declare_class!(
 
         #[method_id(hitTest:)]
         fn hit_test(&self, point: NSPoint) -> Option<Retained<NSView>> {
-            if self.accepts_canvas_input() {
+            // SAFETY: AppKit calls hitTest on an attached main-thread view.
+            let local = self.convertPoint_fromView(point, unsafe { self.superview() }.as_deref());
+            if self.accepts_canvas_input() && !self.chrome_at(local) {
                 // SAFETY: AppKit supplies a point in this view's superview.
                 unsafe { msg_send_id![super(self), hitTest: point] }
             } else {
@@ -110,6 +117,7 @@ impl PresentationView {
         let view = mtm.alloc::<Self>().set_ivars(PanelState {
             mode,
             canvas_live: Cell::new(true),
+            mask: canvas_mask::CanvasMask::default(),
         });
         // SAFETY: initialize the allocated NSView subclass on the main thread.
         unsafe {
@@ -124,6 +132,14 @@ impl PresentationView {
 
     pub(super) fn accepts_canvas_input(&self) -> bool {
         self.ivars().mode != Mode::Canvas || self.ivars().canvas_live.get()
+    }
+
+    pub(super) fn apply_canvas_mask(&self, surface: &super::canvas_view::CanvasSurface) {
+        self.ivars().mask.update(self, surface);
+    }
+
+    pub(super) fn chrome_at(&self, local: NSPoint) -> bool {
+        self.ivars().mask.covers(local)
     }
 
     pub(super) fn set_canvas_live(&self, live: bool) {
@@ -147,6 +163,7 @@ pub(super) struct CanvasPane {
     clip: Retained<PresentationView>,
     content: Retained<NSView>,
     outline: Retained<chrome_widgets::PaintView>,
+    rounded_corners: Cell<Option<[bool; 4]>>,
     handle: Retained<chrome_widgets::PaintView>,
     expand: Retained<chrome_widgets::PaintView>,
 }
@@ -192,6 +209,7 @@ impl CanvasPane {
             clip,
             content,
             outline,
+            rounded_corners: Cell::default(),
             handle,
             expand,
         }
@@ -203,11 +221,24 @@ impl CanvasPane {
     ) -> (NSRect, NSRect, bool) {
         let (scaled, document) = super::canvas_view::content_frames(surface.page);
         let page = surface.local(surface.page.clip);
+        let outline = surface.local(surface.page.projected);
+        let corners = surface.page.visible_corners();
         // SAFETY: the clip keeps the page viewport distinct from the floating chrome.
         unsafe {
             if self.clip.frame() != page {
                 self.clip.setFrame(page);
-                self.outline.setFrame(page);
+            }
+            if self.outline.frame() != outline {
+                self.outline.setFrame(outline);
+            }
+            if self.rounded_corners.replace(Some(corners)) != Some(corners) {
+                let layer: *mut AnyObject = msg_send![&*self.clip, layer];
+                if let Some(layer) = layer.as_ref() {
+                    // The clip is unflipped, so its minY corners are at the bottom.
+                    let [tl, tr, br, bl] = corners.map(usize::from);
+                    let mask = bl | (br << 1) | (tl << 2) | (tr << 3);
+                    let _: () = msg_send![layer, setMaskedCorners: mask];
+                }
             }
             self.outline.setHidden(!surface.live);
             if self.content.frame() != scaled {
@@ -369,6 +400,17 @@ impl Toolbar {
             forward: button("Forward"),
             reload: button("Reload"),
             extra,
+        }
+    }
+
+    pub(super) fn update_trail(
+        &self,
+        target: &Delegate,
+        trail: Option<(u64, u64, &super::picker::context::Trail)>,
+    ) -> bool {
+        match &self.extra {
+            Extra::Sidebar(sidebar) => sidebar.trail.update(target, trail),
+            _ => false,
         }
     }
 

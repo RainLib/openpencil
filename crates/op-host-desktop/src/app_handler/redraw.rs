@@ -165,6 +165,7 @@ impl DesktopApp {
                     | op_editor_core::FileAction::OpenBundledLibrary
                     | op_editor_core::FileAction::ActivateDocumentTab(_)
                     | op_editor_core::FileAction::CloseDocumentTab(_)
+                    | op_editor_core::FileAction::OpenChatHistory(_)
             )
         );
         if (file_action_overlay || tab_action) && self.drain_editor_file_action() {
@@ -627,7 +628,6 @@ impl DesktopApp {
             let slow_log = std::env::var_os("OP_SLOW_FRAME_LOG").is_some();
             let frame_start = slow_log.then(Instant::now);
             let stats_before = slow_log.then(|| self.host.pan_cache_stats());
-            let browser_divider = self.browser_divider_center();
             if let (Some(ctx), Some(backend)) = (self.ctx.as_mut(), self.backend.as_mut()) {
                 frame::paint(
                     ctx,
@@ -636,7 +636,6 @@ impl DesktopApp {
                     self.viewport_width,
                     self.viewport_height,
                     self.dpi,
-                    browser_divider,
                 );
                 painted = true;
             }

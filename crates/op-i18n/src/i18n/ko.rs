@@ -2,6 +2,13 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "editorRail.note" => "메모",
+        "canvasChat.new" => "새 대화",
+        "canvasChat.inspectFrame" => "{{frame}} 프레임을 검사합니다.",
+        "canvasChat.inspectFrameVariables" => "{{frame}} 프레임과 변수를 검사합니다.",
+        "canvasChat.activity" => "에이전트 활동 표시 전환",
+        "canvasChat.history" => "채팅 기록",
+        "canvasNote.sendToAgent" => "에이전트에게 보내기",
         "common.rename" => "이름 변경",
         "common.duplicate" => "복제",
         "common.delete" => "삭제",

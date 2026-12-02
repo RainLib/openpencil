@@ -13,6 +13,7 @@ use crate::widgets::{editor_navigation_host::NavigationHost, AIChatHit};
 use crate::Rect;
 
 pub const ACTION_ID: u64 = 0x0010_0000_0000_0000;
+const FOLLOWUP_ID: u64 = ACTION_ID + 1;
 
 /// Only project Run Settings' automatic focus handoff when the tree
 /// contains the professional composer.
@@ -154,6 +155,7 @@ pub(crate) fn key(
 }
 
 pub(crate) fn extend(tree: &mut TreeUpdate, panel: &AIChatPlaceholder<'_>, dock: Rect) {
+    super::super::editor_canvas_conversation::extend(tree, panel, dock);
     let Some(row) = footer(panel, dock) else {
         return;
     };
@@ -170,6 +172,9 @@ pub(crate) fn extend(tree: &mut TreeUpdate, panel: &AIChatPlaceholder<'_>, dock:
         .position(|id| id.0 == model)
         .map_or(children.len(), |i| i + 1);
     children.insert(place, NodeId(ACTION_ID));
+    if row.followup.is_some() {
+        children.insert(place + 1, NodeId(FOLLOWUP_ID));
+    }
     root.set_children(children);
 
     let action = action(panel);
@@ -198,9 +203,32 @@ pub(crate) fn extend(tree: &mut TreeUpdate, panel: &AIChatPlaceholder<'_>, dock:
         node.set_disabled();
     }
     tree.nodes.push((NodeId(ACTION_ID), node));
+    if let Some(r) = row.followup {
+        let mut n = Node::new(Role::Button);
+        n.set_label(op_i18n::translate(panel.locale, "ai.sendMessage"));
+        n.set_bounds(accesskit::Rect::new(
+            r.origin.x as f64,
+            r.origin.y as f64,
+            (r.origin.x + r.size.x) as f64,
+            (r.origin.y + r.size.y) as f64,
+        ));
+        if super::draft_sendable(panel) {
+            n.add_action(Action::Click);
+        } else {
+            n.set_disabled();
+        }
+        tree.nodes.push((NodeId(FOLLOWUP_ID), n));
+    }
 }
 
 pub(crate) fn host_action(host: &mut impl NavigationHost, id: u64, focus: bool) -> Option<bool> {
+    if id == FOLLOWUP_ID {
+        let (w, h, now) = host.navigation_metrics();
+        let dock = host.navigation_composer(w, h)?;
+        let panel = AIChatPlaceholder::from_editor_at(host.navigation_state(), now);
+        let available = footer(&panel, dock)?.followup.is_some() && super::draft_sendable(&panel);
+        return Some(!focus && available && execute(host, AIChatHit::Send, now));
+    }
     if id != ACTION_ID {
         if focus
             && std::mem::take(

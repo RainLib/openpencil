@@ -23,12 +23,18 @@ pub(super) fn normalize_legacy_value(
     // number / `[f64; 4]`, so collect the document's number-variable table up
     // front to resolve those refs to concrete radii during the walk.
     let radius_vars = collect_number_variables(value);
+    let mut has_notes = false;
     normalize_node_value(
         value,
         &radius_vars,
         repair_legacy_figma_child_order,
         &mut changed,
+        &mut has_notes,
     );
+    if has_notes {
+        super::canvas_notes::convert(value);
+        changed = true;
+    }
     changed
 }
 
@@ -188,6 +194,7 @@ fn normalize_node_value(
     number_vars: &std::collections::HashMap<String, f64>,
     repair_legacy_figma_child_order: bool,
     changed: &mut bool,
+    has_notes: &mut bool,
 ) {
     use serde_json::Value;
     let mut stack = vec![root];
@@ -226,15 +233,7 @@ fn normalize_node_value(
                         map.insert("src".to_string(), Value::String(String::new()));
                         *changed = true;
                     }
-                    // Pencil's `prompt` node is an AI-annotation card with no
-                    // canonical equivalent → degrade to a `text` node. Its
-                    // `content` field already matches `TextNode.content`; just
-                    // drop the editor-only `model` field.
-                    if is_prompt {
-                        map.insert("type".to_string(), Value::String("text".to_string()));
-                        map.remove("model");
-                        *changed = true;
-                    }
+                    *has_notes |= is_prompt;
                     // Pencil's legacy `icon` node is jian's `icon_font`: the
                     // glyph lives under `icon` (→ `iconFontName`) and the font
                     // family under `library` (→ `iconFontFamily`).

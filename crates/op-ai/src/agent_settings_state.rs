@@ -132,10 +132,11 @@ pub enum McpCli {
     Kimi,
     ZCode,
     Dsh,
+    ClaudeDesktop,
 }
 
 impl McpCli {
-    pub const ALL: [McpCli; 13] = [
+    pub const ALL: [McpCli; 14] = [
         McpCli::ClaudeCode,
         McpCli::Codex,
         McpCli::OpenCode,
@@ -149,6 +150,7 @@ impl McpCli {
         McpCli::Kimi,
         McpCli::ZCode,
         McpCli::Dsh,
+        McpCli::ClaudeDesktop,
     ];
     pub fn label(self) -> &'static str {
         match self {
@@ -165,6 +167,7 @@ impl McpCli {
             McpCli::Kimi => "Kimi CLI",
             McpCli::ZCode => "ZCode",
             McpCli::Dsh => "DeepSeek Harness",
+            McpCli::ClaudeDesktop => "Claude Desktop",
         }
     }
 }
@@ -204,7 +207,7 @@ pub struct AgentSettings {
     /// host on wheel input.
     pub scroll_y: f32,
     pub mcp_server: McpServer,
-    pub mcp_cli_enabled: [bool; 13],
+    pub mcp_cli_enabled: [bool; 14],
     pub images_advanced_open: bool,
     pub images_search_ready: bool,
     /// Currently-focused editable input on the modal. `None` while
@@ -231,7 +234,7 @@ impl Default for AgentSettings {
             connected: [false; 7],
             scroll_y: 0.0,
             mcp_server: McpServer::default(),
-            mcp_cli_enabled: [false; 13],
+            mcp_cli_enabled: [false; 14],
             images_advanced_open: true,
             images_search_ready: true,
             focus: None,

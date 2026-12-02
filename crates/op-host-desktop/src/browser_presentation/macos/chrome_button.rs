@@ -5,9 +5,9 @@ use std::cell::Cell;
 use objc2::{declare_class, msg_send_id, mutability, rc::Retained, ClassType, DeclaredClass};
 use objc2_app_kit::{
     NSAccessibility, NSButton, NSControl, NSEvent, NSFocusRingType, NSFont, NSFontAttributeName,
-    NSFontWeightSemibold, NSForegroundColorAttributeName, NSLineBreakMode, NSMutableParagraphStyle,
-    NSParagraphStyleAttributeName, NSResponder, NSStringDrawing, NSTrackingArea,
-    NSTrackingAreaOptions, NSView,
+    NSFontWeightMedium, NSFontWeightSemibold, NSForegroundColorAttributeName, NSLineBreakMode,
+    NSMutableParagraphStyle, NSParagraphStyleAttributeName, NSResponder, NSStringDrawing,
+    NSTrackingArea, NSTrackingAreaOptions, NSView,
 };
 use objc2_foundation::{
     MainThreadMarker, NSDictionary, NSObject, NSObjectProtocol, NSRect, NSString,
@@ -22,6 +22,7 @@ use super::{
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Treatment {
     Plain,
+    Crumb(bool),
     Device,
     Import,
     Outline,
@@ -132,6 +133,25 @@ impl ChromeButton {
         }
     }
 
+    fn title_font(&self) -> Retained<NSFont> {
+        let (size, weight) = match self.ivars().kind {
+            Treatment::Crumb(_) => (11.0, unsafe { NSFontWeightMedium }),
+            Treatment::Outline | Treatment::Row => (14.0, unsafe { NSFontWeightSemibold }),
+            _ => (12.0, unsafe { NSFontWeightSemibold }),
+        };
+        unsafe { NSFont::systemFontOfSize_weight(size, weight) }
+    }
+
+    pub(super) fn crumb_width(&self) -> f64 {
+        unsafe {
+            let attrs = NSDictionary::from_vec(
+                &[NSFontAttributeName],
+                vec![Retained::cast(self.title_font())],
+            );
+            (self.title().sizeWithAttributes(Some(&attrs)).width.ceil() + 3.0).clamp(14.0, 112.0)
+        }
+    }
+
     fn repaint(&self) {
         let view: &NSView = self;
         // SAFETY: AppKit handles redisplay on the current main thread.
@@ -152,6 +172,7 @@ impl ChromeButton {
             Treatment::Device => 10.0,
             Treatment::Import | Treatment::Capsule => self.bounds().size.height / 2.0,
             Treatment::CanvasAction => 5.0,
+            Treatment::Crumb(_) => 4.0,
             _ => 7.0,
         }
     }
@@ -178,11 +199,15 @@ impl ChromeButton {
                 (Treatment::Import, true, true, ..) => Some(0x909096),
                 (Treatment::Import, true, false, true, _) => Some(0xf4f4f6),
                 (Treatment::Import, ..) => Some(0xcacacf),
+                (Treatment::Plain, true, _, _, true) if state.icon.get() == Some(Icon::Pick) => {
+                    Some(0x235da1)
+                }
                 (_, true, true, ..) => Some(0x5a5b5f),
                 (_, true, _, _, true) => Some(0x474b58),
                 (_, true, false, true, _) => Some(0x45464a),
                 (Treatment::Device, ..) => Some(0x545457),
                 (Treatment::Row, ..) => Some(STRIP),
+                (Treatment::Crumb(true), ..) => Some(0x3f3f46),
                 _ => None,
             };
             if let Some(background) = background {
@@ -208,6 +233,9 @@ impl ChromeButton {
                 (Treatment::CanvasAction, true, true) => PAGE,
                 (Treatment::CanvasAction, true, false) => 0xffffff,
                 (Treatment::Import, ..) => PAGE,
+                (Treatment::Plain, true, true) if state.icon.get() == Some(Icon::Pick) => 0xffffff,
+                (Treatment::Crumb(true), ..) => 0xe4e4e7,
+                (Treatment::Crumb(false), ..) => MUTED,
                 (Treatment::Outline, false, _) => MUTED,
                 (_, false, _) => 0x737376,
                 (_, true, true) => 0xd4dfff,
@@ -226,12 +254,7 @@ impl ChromeButton {
                 }
                 return;
             }
-            let font_size = if matches!(state.kind, Treatment::Outline | Treatment::Row) {
-                14.0
-            } else {
-                12.0
-            };
-            let font = NSFont::systemFontOfSize_weight(font_size, NSFontWeightSemibold);
+            let font = self.title_font();
             let paragraph = NSMutableParagraphStyle::new();
             paragraph.setLineBreakMode(NSLineBreakMode::NSLineBreakByTruncatingTail);
             let attrs = NSDictionary::from_vec(
@@ -253,10 +276,15 @@ impl ChromeButton {
             } else {
                 0.0
             };
+            let padding = if matches!(state.kind, Treatment::Crumb(_)) {
+                2.0
+            } else {
+                16.0
+            };
             let text_w = size
                 .width
                 .ceil()
-                .min((bounds.size.width - icon_space - 16.0 - row_chevron).max(0.0));
+                .min((bounds.size.width - icon_space - padding - row_chevron).max(0.0));
             let left = if state.kind == Treatment::Row {
                 10.0
             } else {

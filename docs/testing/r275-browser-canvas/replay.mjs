@@ -76,20 +76,21 @@ async function editor(b,base,width,height) {
       same:f===window.r275Frame, sandbox:f.getAttribute('sandbox'),credentialless:f.credentialless,
       modal:root.matches(':modal'), inert:f.parentElement.inert, toolbar:root.querySelector('[role="group"]').ariaLabel};
   })()`);
-  const pageScroll = () => b.js(`new Promise(resolve=>{
+  const pageSample = () => b.js(`new Promise(resolve=>{
     const frame=document.querySelector('${browserRoot} iframe')?.contentWindow;
     if(!frame)return resolve(null);
     const id=crypto.randomUUID();
     const receive=event=>{
-      if(event.source===frame&&event.data?.type==='r275:sample'&&event.data.id===id)finish(event.data.scroll);
+      if(event.source===frame&&event.data?.type==='r275:sample'&&event.data.id===id)finish(event.data);
     };
     const finish=value=>{removeEventListener('message',receive);clearTimeout(timer);resolve(value)};
     const timer=setTimeout(()=>finish(null),350);
     addEventListener('message',receive);
     frame.postMessage({type:'r275:inspect',id},'*');
   })`);
+  const pageScroll = async () => (await pageSample())?.scroll;
   await find(4000);
-  return {overlaySha, gate, lookup, find, click, findDom, domClick, ime, type, mod, geometry, pageScroll};
+  return {overlaySha, gate, lookup, find, click, findDom, domClick, ime, type, mod, geometry, pageScroll, pageSample};
 }
 
 try {
@@ -101,7 +102,7 @@ try {
     const receipt=report.lanes[name]={window:[w,h]};
     const start=site.events.length;
     await withDaemon(pkg,false,(base,boundFile)=>withChrome(async b=>{
-      const {overlaySha,gate,lookup,find,click,findDom,domClick,ime,type,mod,geometry,pageScroll}=await editor(b,base,w,h);
+      const {overlaySha,gate,lookup,find,click,findDom,domClick,ime,type,mod,geometry,pageScroll,pageSample}=await editor(b,base,w,h);
       receipt.overlaySha256=overlaySha;
       // Chrome can paint the Untitled shell before the daemon's bound
       // document is installed. Interact only once its witness layer exists.
@@ -185,17 +186,28 @@ try {
         assert((await geometry()).inert,'moving does not interact');
         await b.key('z','KeyZ',mod);
         await waitLayer((_,node)=>node.x===created.x&&node.y===created.y,'one Undo reverts the grip move');
-        const [left,top,width,height]=firstPassive.clip;
-        const body=[left+width*.22,top+height*.25];
+        const [left,top,width,height]=firstPassive.rect;
+        const body=[left+58*width/firstPassive.viewport[0],top+70*height/firstPassive.viewport[1]];
+        assert.equal((await pageSample()).taps,0);
         await b.click(body);
         assert((await geometry()).inert,'one click selects without activating the Browser');
         await b.click(body);
-        const resumed=await until(async()=>{const g=await geometry();return g&&!g.inert&&g;},'body double-click enters in place');
+        const resumed=await until(async()=>{const g=await geometry();return g?.modal&&g;},'body double-click starts Browser Present');
         assert(resumed.same);
-        assert.deepEqual(resumed.clip,firstPassive.clip);
+        const afterEntry=(await pageSample()).taps;
+        assert.equal(afterEntry,0,'the entire double-click belongs to the editor');
+        await b.click([resumed.rect[0]+58*resumed.rect[2]/resumed.viewport[0],
+          resumed.rect[1]+70*resumed.rect[3]/resumed.viewport[1]]);
+        const deliberateTap=await until(async()=>(await pageSample())?.taps===1,'the next click reaches the webpage');
+        receipt.bodyEntry={afterEntry,deliberateTap};
         assert.equal(site.events.slice(start).filter(event=>event.path==='/desk.html').length,1);
-        await b.key('Escape');
+        await button('Exit to design');
         await until(async()=>(await geometry())?.inert,'same page passive again');
+        assert.deepEqual((await geometry()).clip,firstPassive.clip);
+        await b.click(body);
+        await until(async()=>{const g=await geometry();return g&&!g.modal&&!g.inert},'a single body click browses in place');
+        await b.key('Escape');
+        await until(async()=>(await geometry())?.inert,'in-place Browse exits to the same slot');
         receipt.grip={from:[created.x,created.y],to:[moved.x,moved.y],restoredSameGuest:true};
       }
       await b.key('z','KeyZ',mod);
@@ -228,7 +240,8 @@ try {
       await b.key('z','KeyZ',mod);
       await waitLayer(p=>p.zoom===undefined&&p.deviceId==='phone','one Undo reverts only Browser zoom');
       await b.key('z','KeyZ',mod|8);
-      await waitLayer(p=>p.zoom===1.25,'Redo restores zoom');
+      const zoomedPhone=await waitLayer(p=>p.zoom===1.25,'Redo restores zoom');
+      assert.deepEqual([zoomedPhone.width,zoomedPhone.height],[487.5,1055]);
       receipt.inspector=await shot('02-browser-properties');
 
       // Start low enough for activation to visibly fit in both window sizes.
@@ -241,7 +254,7 @@ try {
       await b.js(`window.r275Frame=document.querySelector('${browserRoot} iframe'); true`);
       assert.deepEqual(active.viewport,[390,844]);
       assert(active.credentialless && active.sandbox==='allow-scripts allow-forms');
-      const fit=active.clip[2]/phone.width;
+      const fit=active.clip[2]/zoomedPhone.width;
       assert(fit<=1.001 && fit>0.2 && (name==='wide' || fit<0.999));
       const pagePoint=(g,x,y)=>[g.rect[0]+x*g.rect[2]/g.viewport[0],g.rect[1]+y*g.rect[3]/g.viewport[1]];
       await delay(180);

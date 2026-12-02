@@ -83,10 +83,6 @@ impl Partition {
         }
     }
 
-    pub(super) fn divider_center(self) -> Option<f32> {
-        (!self.expanded && self.browser > 0.0).then_some(self.editor + DIVIDER_GAP * 0.5)
-    }
-
     pub(super) fn body_hit(self, x: f32, y: f32, height: f32) -> bool {
         let start = if self.expanded {
             self.browser_x()
@@ -98,7 +94,7 @@ impl Partition {
     }
 
     pub(super) fn divider_hit(self, x: f32, y: f32, height: f32) -> bool {
-        self.divider_center().is_some() && self.body_hit(x, y, height) && x < self.browser_x()
+        !self.expanded && self.body_hit(x, y, height) && x < self.browser_x()
     }
 }
 
@@ -208,7 +204,6 @@ mod tests {
     fn divider_is_a_separate_band_and_expanded_browser_leaves_the_titlebar() {
         let split = Partition::new(1520.0, DEFAULT_WIDTH);
         assert_eq!(split.editor, 1024.0);
-        assert_eq!(split.divider_center(), Some(1028.0));
         assert_eq!(split.browser_x(), 1032.0);
         assert!(split.divider_hit(1028.0, 100.0, 700.0));
         assert!(!split.divider_hit(1033.0, 100.0, 700.0));
@@ -216,7 +211,7 @@ mod tests {
         let expanded = Partition::expanded(1520.0);
         assert_eq!(expanded.editor, 1520.0);
         assert_eq!(expanded.browser, 1504.0);
-        assert_eq!(expanded.divider_center(), None);
+        assert!(!expanded.divider_hit(expanded.browser_x(), 100.0, 700.0));
         assert!(!expanded.body_hit(30.0, 55.0, 700.0));
         assert!(expanded.body_hit(30.0, 57.0, 700.0));
     }

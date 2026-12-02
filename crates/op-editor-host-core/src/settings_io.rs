@@ -59,7 +59,7 @@ pub struct Fingerprint {
     theme: ThemeMode,
     locale: Locale,
     port: u16,
-    cli: [bool; 13],
+    cli: [bool; 14],
     mcp_lean_profile: bool,
     images_adv: bool,
     openverse_client_id: String,

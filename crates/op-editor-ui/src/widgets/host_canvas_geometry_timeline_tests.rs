@@ -45,7 +45,7 @@ fn the_panel_takes_the_bottom_of_the_canvas_area() {
 fn pointers_over_the_panel_are_not_over_the_canvas() {
     let open = with_timeline(220.0);
     let panel = motion_timeline_rect(&open, W, H).expect("panel");
-    let inside = Point2D::new(panel.origin.x + 40.0, panel.origin.y + 40.0);
+    let inside = Point2D::new(panel.origin.x + panel.size.x * 0.5, panel.origin.y + 40.0);
     assert!(!over_canvas(&open, inside.x, inside.y, W, H));
     assert!(over_canvas(&editor(), inside.x, inside.y, W, H));
     assert_eq!(canvas_doc_point(&open, inside.x, inside.y, W, H), None);

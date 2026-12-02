@@ -136,15 +136,31 @@ fn pinned_footer_context_and_model_reuse_the_real_draft_at_820() {
     let expanded = host.ai_chat_rect(w, h).unwrap();
     assert!(expanded.size.x > dock.size.x);
     let tree = host.accessibility_tree_update(w, h);
-    assert_eq!(
-        tree.nodes
-            .iter()
-            .find(|(id, _)| id.0 == context::TRIGGER)
-            .unwrap()
-            .1
-            .bounds(),
-        Some(plus)
+    let expanded_plus = tree
+        .nodes
+        .iter()
+        .find(|(id, _)| id.0 == context::TRIGGER)
+        .unwrap()
+        .1
+        .bounds()
+        .unwrap();
+    assert_eq!(expanded_plus.size(), plus.size());
+    let point = op_editor_ui::Point2D::new(
+        ((expanded_plus.x0 + expanded_plus.x1) * 0.5) as f32,
+        ((expanded_plus.y0 + expanded_plus.y1) * 0.5) as f32,
     );
+    assert!(expanded.contains(point));
+    assert_eq!(
+        AIChatPlaceholder::from_editor(&host.editor_state).hit_test(expanded, point),
+        Some(op_editor_ui::widgets::AIChatHit::ToggleComposerContext)
+    );
+    assert!(host.apply_press(point.x, point.y, w, h));
+    assert!(context::open(&host.editor_state));
+    assert_eq!(
+        host.apply_editor_navigation_key("Escape", "Escape", None, (false, false, false), false),
+        Some(true)
+    );
+    assert!(!context::open(&host.editor_state));
     assert!(tree
         .nodes
         .iter()
@@ -238,8 +254,11 @@ fn pinned_chat_has_identical_bounds_and_focus_for_keyboard_and_accesskit() {
         Some(true)
     );
     let expanded = host.ai_chat_rect(w, h).unwrap();
-    assert_eq!(expanded.origin, before.origin);
-    assert_eq!(expanded.size.x, 820.0);
+    assert_eq!(
+        expanded,
+        op_editor_ui::widgets::editor_workspace::expanded_conversation_rect(w, h)
+    );
+    assert_eq!(expanded.size.x, 720.0);
     assert_eq!(
         host.accessibility_tree_update(w, h).focus.0,
         PINNED_CHAT_EXPAND_ID

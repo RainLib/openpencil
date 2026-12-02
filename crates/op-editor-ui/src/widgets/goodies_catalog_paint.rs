@@ -202,7 +202,12 @@ fn paint_catalog_wait(view: &SceneTemplatePanel<'_>, cx: &mut PaintCx<'_>, panel
     );
 }
 
-fn paint_media(cx: &mut PaintCx<'_>, rect: Rect, tile: &pen_shader_catalog::Tile, entry: usize) {
+pub(super) fn paint_media(
+    cx: &mut PaintCx<'_>,
+    rect: Rect,
+    tile: &pen_shader_catalog::Tile,
+    entry: usize,
+) {
     cx.backend.fill_round_rect(rect, TILE_RADIUS, Color::BLACK);
     let url = tile.still_url();
     let id = poster_id(&url);

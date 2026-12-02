@@ -48,6 +48,7 @@ pub mod text_effect_overlay;
 pub use chat_title::{is_default_chat_title, suggest_chat_title};
 mod bundled_comments;
 pub mod canvas_line_box;
+pub mod canvas_note;
 pub mod clipboard;
 pub mod codegen;
 pub mod collab_admission_ui;

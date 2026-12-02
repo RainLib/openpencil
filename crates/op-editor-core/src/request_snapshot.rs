@@ -94,6 +94,15 @@ pub fn narrowed_snapshot(state: &mut EditorState) -> EditorState {
     snapshot
 }
 
+/// Snapshot for a design writer whose commands and undo boundaries are
+/// applied by the UI host. Its mirror reads the current document only.
+pub fn design_snapshot(state: &mut EditorState) -> EditorState {
+    let history = std::mem::take(&mut state.history);
+    let snapshot = narrowed_snapshot(state);
+    state.history = history;
+    snapshot
+}
+
 /// Build the AI planning view without changing the user's canvas selection.
 /// An empty staged set is a real override, not legacy canvas fallback.
 pub fn chat_turn_snapshot(
@@ -110,6 +119,22 @@ pub fn chat_turn_snapshot(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn design_mirror_preserves_live_undo_and_redo_without_copying_them() {
+        let mut state = EditorState::new();
+        state.commit_history();
+        state.commit_history();
+        assert!(state.undo());
+        let snapshot = design_snapshot(&mut state);
+        assert_eq!(state.history.past.len(), 1);
+        assert_eq!(state.history.future.len(), 1);
+        assert!(!snapshot.history.can_undo());
+        assert!(!snapshot.history.can_redo());
+        assert_eq!(snapshot.doc, state.doc);
+        assert!(narrowed_snapshot(&mut state).history.can_redo());
+        assert!(state.redo());
+    }
 
     #[test]
     fn narrowed_snapshot_restores_the_live_state() {

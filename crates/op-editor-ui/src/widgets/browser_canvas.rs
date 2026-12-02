@@ -5,6 +5,9 @@ use super::{editor_workspace, host_canvas_geometry as geometry};
 use crate::{layout_scene::LayoutScene, Color, Point2D, Rect, RenderBackend};
 use op_editor_core::{browser_layer, EditorState, NodeId, PenNodeExt, Tool};
 
+mod chrome_mask;
+pub use chrome_mask::{floating_chrome, ChromeCutout};
+
 pub const HANDLE_SIZE: f32 = 36.0;
 pub const PREVIEW_RADIUS: f32 = 8.0;
 pub const PREVIEW_TOP: f32 = 33.0;
@@ -54,7 +57,8 @@ pub fn clear_area(state: &EditorState, w: f32, h: f32) -> Rect {
 
 pub fn covered(state: &EditorState) -> bool {
     let ui = &state.editor_ui;
-    ui.file_menu_open
+    editor_workspace::chat_expanded(state)
+        || ui.file_menu_open
         || ui.import_menu_open
         || ui.export_dialog_open
         || ui.export_quick_menu_open
@@ -86,7 +90,7 @@ pub fn placement(state: &EditorState, bounds: Rect, w: f32, h: f32) -> Option<Pl
     let camera = state.viewport;
     let origin = stage.origin + Point2D::new(camera.pan_x, camera.pan_y);
     let projected = project(bounds, origin, camera.zoom);
-    let clip = intersection(projected, clear_area(state, w, h))?;
+    let clip = intersection(projected, geometry::usable_canvas_rect(state, w, h))?;
     (clip.size.min_element() >= 36.0).then_some(Placement {
         document: bounds,
         projected,
@@ -95,6 +99,18 @@ pub fn placement(state: &EditorState, bounds: Rect, w: f32, h: f32) -> Option<Pl
 }
 
 impl Placement {
+    /// Original page corners still inside the editor, in CSS clockwise order.
+    /// The edge of a dock or window cuts squarely through a page.
+    pub fn visible_corners(self) -> [bool; 4] {
+        let start = (self.projected.origin - self.clip.origin).abs();
+        let end = (self.projected.origin + self.projected.size
+            - (self.clip.origin + self.clip.size))
+            .abs();
+        let (left, top) = (start.x < 0.01, start.y < 0.01);
+        let (right, bottom) = (end.x < 0.01, end.y < 0.01);
+        [left && top, right && top, right && bottom, left && bottom]
+    }
+
     /// The browser viewport and its screen-sized controls occupy separate planes.
     pub fn chrome_bounds(self, area: Rect) -> Rect {
         let top = (self.clip.origin.y - PREVIEW_TOP).max(area.origin.y);
@@ -296,15 +312,17 @@ pub fn prepare_body_press(
     w: f32,
     h: f32,
     point: Point2D,
-    hit: &str,
+    path: &[String],
 ) -> Option<NodeId> {
     if state.tool != Tool::Select || covered(state) || !browser_layer::inline_capable(state) {
         return None;
     }
-    let id = NodeId::new(hit);
-    browser_layer::canvas_slot(state, &id)
-        .filter(|slot| browser_layer::is_authored(slot) && browser_layer::source(slot).is_some())?;
-    let visible = placement(state, scene.active_page()?.find(hit)?.bounds, w, h)?;
+    let id = path.iter().rev().map(NodeId::new).find(|id| {
+        browser_layer::canvas_slot(state, id).is_some_and(|slot| {
+            browser_layer::is_authored(slot) && browser_layer::source(slot).is_some()
+        })
+    })?;
+    let visible = placement(state, scene.active_page()?.find(id.as_str())?.bounds, w, h)?;
     if !visible.clip.contains(point) {
         return None;
     }
@@ -316,6 +334,9 @@ pub fn prepare_body_press(
         state.editor_ui.last_canvas_click = None;
         return None;
     }
+    // The Browser body owns its double click even when a fallback child or
+    // an editable rectangle sits under the pointer. Keep normal drag setup.
+    state.editor_ui.last_canvas_click = None;
     Some(id)
 }
 
@@ -356,7 +377,7 @@ pub fn paint_chrome(
         return;
     }
     let theme = super::editor_state_ext::theme_for(&state.editor_ui);
-    let area = clear_area(state, w, h);
+    let area = geometry::usable_canvas_rect(state, w, h);
     let blue = Color::rgba_u8(57, 152, 251, 1.0);
     let obstructed = covered(state);
     let live = browser_layer::inline_active(state);
@@ -476,6 +497,8 @@ mod tests {
             clip: Rect::xywh(510.0, 120.0, 170.0, 400.0),
             ..placement
         };
+        assert_eq!(placement.visible_corners(), [true; 4]);
+        assert_eq!(clipped.visible_corners(), [false, true, true, false]);
         assert!(move_handle_rect(clipped).is_none());
         assert!(entry_pill(clipped).is_none());
         assert!(preview_button(clipped).is_some());

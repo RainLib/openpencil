@@ -18,6 +18,10 @@ mod bundled_comment_file;
 mod bundled_comments;
 #[path = "bundled_library.rs"]
 mod bundled_library;
+#[path = "document_tabs/chat_archive.rs"]
+mod chat_archive;
+#[path = "document_tabs/chat_history.rs"]
+mod chat_history;
 #[path = "document_tabs/linked_library_picker.rs"]
 mod linked_library_picker;
 #[path = "document_tabs/linked_pen.rs"]
@@ -67,6 +71,7 @@ impl DocumentSlot {
 }
 
 pub(crate) struct DesktopDocumentTabs {
+    archive: chat_archive::ChatArchive,
     slots: Vec<DocumentSlot>,
     active: Option<DocumentTabId>,
     next_id: u32,
@@ -76,8 +81,12 @@ pub(crate) struct DesktopDocumentTabs {
 }
 
 impl DesktopDocumentTabs {
-    pub(crate) fn new(has_document: bool) -> Self {
+    pub(crate) fn new(has_document: bool, history_root: Option<&Path>) -> Self {
         let mut tabs = Self {
+            archive: history_root.map_or_else(
+                chat_archive::ChatArchive::user,
+                chat_archive::ChatArchive::load,
+            ),
             slots: Vec::new(),
             active: None,
             next_id: 1,
@@ -156,6 +165,10 @@ fn file_title(state: &EditorState, locale: op_i18n::Locale) -> &str {
 /// Home and native modal focus belong to the window, not an inactive tab.
 fn clear_departed_chrome(state: &mut EditorState) {
     let ui = &mut state.editor_ui;
+    ui.welcome.landing = false;
+    ui.welcome.history.clear();
+    ui.welcome.history_scroll = 0.;
+    ui.welcome.workspace_name = None;
     ui.document_tabs = None;
     ui.document_tab_scroll_x = 0.0;
     ui.document_tab_presentation = None;
@@ -198,6 +211,7 @@ impl DesktopApp {
         }
         self.sync_linked_library_picker();
         crate::chat_attachment::sync_mention_sources(self);
+        self.sync_welcome_history();
         let state = self.host.editor_state();
         let active = self.document_tabs.active;
         let slots = &self.document_tabs.slots;
@@ -253,6 +267,7 @@ impl DesktopApp {
             FileAction::OpenRecent(i) => self.open_recent_document_tab(i),
             FileAction::ActivateDocumentTab(id) => self.activate_document_tab(id),
             FileAction::CloseDocumentTab(id) => self.close_document_tab(id),
+            FileAction::OpenChatHistory(target) => self.open_chat_history(target),
             _ => return None,
         })
     }
@@ -455,6 +470,9 @@ impl DesktopApp {
     ) {
         persistence::finish_document_open(&mut self.host, normal_workspace, pending_project_assets);
         persistence::fit_loaded_document(&mut self.host, self.window.as_ref());
+        self.document_tabs
+            .archive
+            .restore_document(path, self.host.editor_state_mut());
         crate::settings_io::touch_recent(&mut self.host, path);
         self.mark_document_saved();
         self.sync_document_tab_view();
@@ -553,6 +571,7 @@ impl DesktopApp {
             if !self.prepare_document_tab_exchange() || !self.confirm_active_document_close() {
                 return false;
             }
+            self.save_document_chats(id);
             let slots = &self.document_tabs.slots;
             let neighbour = slots
                 .get(index + 1)
@@ -577,8 +596,11 @@ impl DesktopApp {
                 self.document_tabs.active = None;
                 self.rebind_git_session_for_current_path();
             }
-        } else if !self.confirm_parked_document_close(id) {
-            return false;
+        } else {
+            if !self.confirm_parked_document_close(id) {
+                return false;
+            }
+            self.save_document_chats(id);
         }
         self.document_tabs.slots.remove(index);
         self.sync_document_tab_view();

@@ -103,7 +103,7 @@ fn batch_design_drops_ambiguous_auto_sizing_and_recovers_text_growth_words() {
         r##"root=I(null, {"type":"frame","name":"Block","width":"auto","height":"fit_content","children":[{"type":"text","name":"T","content":"hello","textGrowth":"fixed_width_and_height"}]})"##
             .into(),
     );
-    let ToolOutcome::OkJsonWithCommand(_, EditorCommand::InsertAuthoredSubtree { nodes, .. }) =
+    let ToolOutcome::OkJsonWithCommand(_, EditorCommand::InsertCanvasLayers { nodes, .. }) =
         tool.call(&args)
     else {
         panic!("expected InsertSubtree command");
@@ -176,11 +176,11 @@ fn batch_design_operations_hoists_node_state() {
                 other => panic!("expected MergeAppState first, got {other:?}"),
             }
             match &commands[1] {
-                EditorCommand::InsertAuthoredSubtree { nodes, .. } => {
+                EditorCommand::InsertCanvasLayers { nodes, .. } => {
                     let v = serde_json::to_value(&nodes[0]).expect("json");
                     assert!(v.get("state").is_none(), "node state must be stripped");
                 }
-                other => panic!("expected InsertAuthoredSubtree second, got {other:?}"),
+                other => panic!("expected InsertCanvasLayers second, got {other:?}"),
             }
         }
         other => panic!("expected Batch command, got {other:?}"),
@@ -197,8 +197,8 @@ fn batch_design_without_node_state_keeps_plain_command() {
         r##"root=I(null, {"type":"frame","name":"Plain","width":320,"height":240})"##.into(),
     );
     match tool.call(&args) {
-        ToolOutcome::OkJsonWithCommand(_, EditorCommand::InsertAuthoredSubtree { .. }) => {}
-        other => panic!("expected plain InsertAuthoredSubtree, got {other:?}"),
+        ToolOutcome::OkJsonWithCommand(_, EditorCommand::InsertCanvasLayers { .. }) => {}
+        other => panic!("expected plain InsertCanvasLayers, got {other:?}"),
     }
 }
 
@@ -286,7 +286,7 @@ fn batch_design_promotes_radio_group_role() {
             .into(),
     );
     match tool.call(&args) {
-        ToolOutcome::OkJsonWithCommand(_, EditorCommand::InsertAuthoredSubtree { nodes, .. }) => {
+        ToolOutcome::OkJsonWithCommand(_, EditorCommand::InsertCanvasLayers { nodes, .. }) => {
             let v = serde_json::to_value(&nodes[0]).expect("json");
             assert_eq!(v["type"], "radio_group", "role frame must promote, got {v}");
         }
@@ -310,7 +310,10 @@ fn insert_node_data_hoists_node_state() {
                 matches!(&commands[0], EditorCommand::MergeAppState { plan_idx, state }
                 if *plan_idx == usize::MAX && state.contains_key("on"))
             );
-            assert!(matches!(&commands[1], EditorCommand::InsertSubtree { .. }));
+            assert!(matches!(
+                &commands[1],
+                EditorCommand::InsertCanvasLayers { .. }
+            ));
         }
         other => panic!("expected Batch command, got {other:?}"),
     }
@@ -472,7 +475,7 @@ fn an_empty_script_does_not_block_real_operations() {
     );
     assert!(matches!(
         tool.call(&args),
-        ToolOutcome::OkJsonWithCommand(_, EditorCommand::InsertAuthoredSubtree { .. })
+        ToolOutcome::OkJsonWithCommand(_, EditorCommand::InsertCanvasLayers { .. })
     ));
 }
 

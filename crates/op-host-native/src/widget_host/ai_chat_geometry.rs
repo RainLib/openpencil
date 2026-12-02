@@ -34,11 +34,42 @@ impl WidgetHostNative {
         (self.ai_chat_panel_width(), height)
     }
 
+    pub(in crate::widget_host) fn paint_editor_chat(
+        &self,
+        backend: &mut crate::backend::NativeFrameBackend<'_>,
+        width: f32,
+        height: f32,
+    ) {
+        if let Some(rect) = self.ai_chat_rect(width, height) {
+            let chat = op_editor_ui::widgets::AIChatPlaceholder::from_editor_at(
+                &self.editor_state,
+                self.now_ms,
+            )
+            .owned_by(self.chat_panel_owner);
+            chat.paint_with_model_child(
+                &mut op_editor_ui::widgets::PaintCx { backend },
+                rect,
+                width,
+                height,
+            );
+        }
+    }
+
     pub(in crate::widget_host) fn ai_chat_rect(
         &self,
         viewport_w: f32,
         viewport_h: f32,
     ) -> Option<Rect> {
+        if self.editor_state.editor_ui.welcome.landing
+            && self.editor_state.editor_ui.welcome.step.is_none()
+        {
+            return Some(op_editor_ui::widgets::welcome::landing_composer_rect(
+                &self.editor_state,
+                viewport_w,
+                viewport_h,
+                self.now_ms,
+            ));
+        }
         // The chat is PINNED into a left column — the workspace's dock,
         // or the professional editor's Chat tab — whenever one owns it:
         // the panel stops being floating/minimized/draggable and fills

@@ -9,9 +9,8 @@ use op_editor_ui::widgets::editor_state_ext::theme_for;
 use op_editor_ui::widgets::host_canvas_geometry as canvas_geometry;
 use op_editor_ui::widgets::host_frame_bookkeeping::sample_editor_canvas as sample_canvas;
 use op_editor_ui::widgets::{
-    motion_timeline, variables_panel::VariablesPanel, AIChatPlaceholder, AlignToolbar,
-    CanvasViewport, GitPanel, HomeSurface, PaintCx, PropertyPanel, StatusBar, Toolbar, TopBar,
-    Widget,
+    motion_timeline, variables_panel::VariablesPanel, AlignToolbar, CanvasViewport, GitPanel,
+    HomeSurface, PaintCx, PropertyPanel, StatusBar, Toolbar, TopBar, Widget,
 };
 use op_editor_ui::{Point2D, Rect, RenderBackend};
 use op_preview_core::presentation_handoff;
@@ -46,6 +45,9 @@ impl WidgetHostNative {
             self.theme.canvas_surface,
         );
 
+        if self.paint_welcome(frame, viewport_width, viewport_height) {
+            return;
+        }
         if self.editor_state.editor_ui.home.visible {
             // The Home headline and the workspace title resolve their
             // serif at paint time. Load the native family snapshot before
@@ -316,6 +318,10 @@ impl WidgetHostNative {
             });
         }
 
+        if floating && self.editor_state.editor_ui.product_menu.canvas_only {
+            self.paint_agent_settings_modal_overlay(frame, viewport_width, viewport_height);
+            return;
+        }
         op_editor_ui::widgets::browser_canvas::paint_chrome(
             frame,
             &self.editor_state,
@@ -456,18 +462,10 @@ impl WidgetHostNative {
         let chat_open = !touch_layout
             || self.editor_state.editor_ui.mobile_sheet
                 == Some(op_editor_core::size_class::MobileSheetKind::Ai);
-        if let Some(chat_rect) = self
-            .ai_chat_rect(viewport_width, viewport_height)
-            .filter(|_| chat_open && !self.editor_state.editor_ui.workspace_drawer_active())
-        {
-            // Owner-stamp so paint stores the canonical build under THIS host's
-            // owner — the display-frame cursor hint reads it back by that owner.
-            let chat = AIChatPlaceholder::from_editor_at(&self.editor_state, self.now_ms)
-                .owned_by(self.chat_panel_owner);
-            let mut cx = PaintCx {
-                backend: &mut *frame,
-            };
-            chat.paint_with_model_child(&mut cx, chat_rect, viewport_width, viewport_height);
+        let expanded_chat =
+            op_editor_ui::widgets::editor_workspace::chat_expanded(&self.editor_state);
+        if chat_open && !self.editor_state.editor_ui.workspace_drawer_active() && !expanded_chat {
+            self.paint_editor_chat(frame, viewport_width, viewport_height);
         }
         {
             self.paint_rail_canvas_edge(frame, viewport_height);
@@ -560,6 +558,10 @@ impl WidgetHostNative {
         // Touch chrome sits above the editor canvas and rails, but below
         // pickers, dialogs, settings, and diagnostics painted afterwards.
         self.paint_mobile_chrome(frame, viewport_width, viewport_height);
+
+        if expanded_chat {
+            self.paint_editor_chat(frame, viewport_width, viewport_height);
+        }
 
         // 8.65. TopBar hover tooltip — over the rails, under every menu.
         self.paint_top_bar_tooltip_overlay(frame, &top_bar, top_bar_rect, viewport_width);

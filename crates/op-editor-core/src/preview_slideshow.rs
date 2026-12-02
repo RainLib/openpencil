@@ -240,7 +240,10 @@ pub fn active_page_boards(state: &EditorState) -> Vec<String> {
     state
         .active_children()
         .iter()
-        .filter(|node| matches!(node, jian_ops_schema::node::PenNode::Frame(_)))
+        .filter(|node| {
+            matches!(node, jian_ops_schema::node::PenNode::Frame(_))
+                && crate::canvas_note::body(node).is_none()
+        })
         .map(|node| node.id_str().to_string())
         .collect()
 }

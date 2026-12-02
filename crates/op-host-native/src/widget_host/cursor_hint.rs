@@ -280,7 +280,7 @@ impl WidgetHostNative {
             .is_some();
         match self.editor_state.tool {
             Tool::Hand => CursorHint::Grab,
-            Tool::Browser => CursorHint::Crosshair,
+            Tool::Note | Tool::Browser => CursorHint::Crosshair,
             // Shapes / Frame / Form-widget tools all place a node on
             // click — a placement crosshair reads the same for each.
             Tool::Rect

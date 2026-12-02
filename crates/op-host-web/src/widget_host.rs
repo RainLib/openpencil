@@ -540,6 +540,11 @@ impl WidgetHost {
         self.wall_now_secs = secs;
     }
 
+    #[cfg(feature = "canvaskit")]
+    pub(crate) fn now_ms(&self) -> u64 {
+        self.now_ms
+    }
+
     pub fn set_clocks(&mut self, now_ms: u64, wall_now_secs: u64) {
         self.now_ms = now_ms;
         self.wall_now_secs = wall_now_secs;

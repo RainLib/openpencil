@@ -48,6 +48,37 @@ struct PanelPaintArgs<'a> {
     scroll: f32,
 }
 
+impl AgentSettingsPanel<'_> {
+    pub fn paint_modal(&self, cx: &mut PaintCx<'_>, panel: Rect, viewport: Rect, progress: f32) {
+        let alpha = if self.ui.touch_chrome() {
+            f32::from(self.ui.agent_settings_open)
+        } else {
+            progress
+        };
+        if alpha <= 0.0 {
+            return;
+        }
+        cx.backend.fill_rect(
+            viewport,
+            crate::Color::rgb_u8(24, 24, 27).with_alpha(0.4 * alpha),
+        );
+        if alpha < 1.0 {
+            cx.backend
+                .push_composite_layer(panel, alpha, crate::ImageBlendMode::Normal);
+            let scale = 0.95 + 0.05 * alpha;
+            let center = Point2D::new(
+                panel.origin.x + panel.size.x / 2.0,
+                panel.origin.y + panel.size.y / 2.0,
+            );
+            cx.backend.scale(Point2D::new(scale, scale), center);
+        }
+        self.paint(cx, panel);
+        if alpha < 1.0 {
+            cx.backend.restore();
+        }
+    }
+}
+
 impl<'a> Widget for AgentSettingsPanel<'a> {
     fn id(&self) -> WidgetId {
         self.id
@@ -115,14 +146,12 @@ fn paint_panel(cx: &mut PaintCx<'_>, panel: Rect, args: PanelPaintArgs<'_>) {
             cx.backend.stroke_round_rect(panel, 20.0, theme.border, 1.0);
         }
         AgentSettingsSurfaceKind::Desktop => {
-            cx.backend.fill_round_rect(panel, 18.0, theme.card);
-            cx.backend.stroke_round_rect(panel, 18.0, theme.border, 1.0);
+            cx.backend.fill_round_rect(panel, 24.0, theme.background);
+            cx.backend.stroke_round_rect(panel, 24.0, theme.border, 1.0);
         }
     }
-    if layout.kind != AgentSettingsSurfaceKind::Desktop {
-        paint_touch_title(cx, theme, ui, layout);
-    }
-    if layout.kind == AgentSettingsSurfaceKind::Expanded {
+    paint_title(cx, theme, ui, layout);
+    if layout.vertical_navigation {
         let x = panel.origin.x + layout.header.size.x;
         cx.backend.stroke_line(
             Point2D::new(x, panel.origin.y),
@@ -191,22 +220,26 @@ fn paint_panel(cx: &mut PaintCx<'_>, panel: Rect, args: PanelPaintArgs<'_>) {
     paint_close(cx, theme, settings, ui, layout);
 }
 
-fn paint_touch_title(
+fn paint_title(
     cx: &mut PaintCx<'_>,
     theme: &Theme,
     ui: &EditorUiState,
     layout: AgentSettingsLayout,
 ) {
+    let desktop = layout.kind == AgentSettingsSurfaceKind::Desktop;
     let text = TextLayout::single_run(
         t_settings(ui, "settings.title"),
         crate::widgets::agent_settings_rows::SETTINGS_FONT_FAMILY,
-        20.0,
+        if desktop { 18.0 } else { 20.0 },
         theme.foreground.to_jian(),
         Point2D::new(0.0, 0.0),
     );
     cx.backend.draw_text(
         &text,
-        Point2D::new(layout.header.origin.x + 20.0, layout.header.origin.y + 36.0),
+        Point2D::new(
+            layout.header.origin.x + 21.0,
+            layout.header.origin.y + if desktop { 50.0 } else { 36.0 },
+        ),
     );
 }
 

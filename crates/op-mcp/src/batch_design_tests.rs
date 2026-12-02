@@ -164,10 +164,11 @@ label=I(root, {"type":"text","name":"Greeting","content":"Hello","width":120,"he
     match tool.call(&args) {
         ToolOutcome::OkJsonWithCommand(
             json,
-            EditorCommand::InsertAuthoredSubtree {
+            EditorCommand::InsertCanvasLayers {
                 nodes,
                 parent_id,
                 page_id,
+                ..
             },
         ) => {
             // TS result shape: { results:[{binding,nodeId}], nodeCount }.
@@ -187,7 +188,7 @@ label=I(root, {"type":"text","name":"Greeting","content":"Hello","width":120,"he
                 "{v}"
             );
             assert!(v["nodeCount"].as_u64().is_some_and(|n| n >= 2), "{v}");
-            // The emitted command is unchanged.
+            // The write targets the requested parent and page.
             assert!(!parent_id.is_real());
             assert!(page_id.is_none());
             assert_eq!(nodes.len(), 1);
@@ -199,7 +200,7 @@ label=I(root, {"type":"text","name":"Greeting","content":"Hello","width":120,"he
                 Some("Greeting")
             );
         }
-        other => panic!("expected OkJsonWithCommand InsertAuthoredSubtree, got {other:?}"),
+        other => panic!("expected OkJsonWithCommand InsertCanvasLayers, got {other:?}"),
     }
 }
 
@@ -222,10 +223,7 @@ fn batch_design_promotes_legacy_role_input_frame_to_text_input() {
     );
 
     match tool.call(&args) {
-        ToolOutcome::OkJsonWithCommand(
-            json,
-            EditorCommand::InsertAuthoredSubtree { nodes, .. },
-        ) => {
+        ToolOutcome::OkJsonWithCommand(json, EditorCommand::InsertCanvasLayers { nodes, .. }) => {
             // The marked frame became a first-class text_input widget node.
             assert_eq!(nodes.len(), 1);
             let jian_ops_schema::node::PenNode::TextInput(ti) = &nodes[0] else {
@@ -249,7 +247,7 @@ fn batch_design_promotes_legacy_role_input_frame_to_text_input() {
             assert_eq!(promoted[0]["to"], "text_input");
             assert_eq!(promoted[0]["fromRole"], "input");
         }
-        other => panic!("expected InsertAuthoredSubtree, got {other:?}"),
+        other => panic!("expected InsertCanvasLayers, got {other:?}"),
     }
 }
 
@@ -267,10 +265,10 @@ fn batch_design_ellipse_preserves_arc_fields() {
             .into(),
     );
 
-    let ToolOutcome::OkJsonWithCommand(_, EditorCommand::InsertAuthoredSubtree { nodes, .. }) =
+    let ToolOutcome::OkJsonWithCommand(_, EditorCommand::InsertCanvasLayers { nodes, .. }) =
         tool.call(&args)
     else {
-        panic!("expected InsertAuthoredSubtree command");
+        panic!("expected InsertCanvasLayers command");
     };
     assert_eq!(nodes.len(), 1);
     let jian_ops_schema::node::PenNode::Ellipse(ell) = &nodes[0] else {
@@ -291,7 +289,7 @@ fn batch_design_normalizes_ts_layout_keywords() {
             .into(),
     );
 
-    let ToolOutcome::OkJsonWithCommand(_, EditorCommand::InsertAuthoredSubtree { nodes, .. }) =
+    let ToolOutcome::OkJsonWithCommand(_, EditorCommand::InsertCanvasLayers { nodes, .. }) =
         tool.call(&args)
     else {
         panic!("expected InsertSubtree command");
@@ -321,7 +319,7 @@ fn batch_design_normalizes_underscore_flex_keywords() {
             .into(),
     );
 
-    let ToolOutcome::OkJsonWithCommand(_, EditorCommand::InsertAuthoredSubtree { nodes, .. }) =
+    let ToolOutcome::OkJsonWithCommand(_, EditorCommand::InsertCanvasLayers { nodes, .. }) =
         tool.call(&args)
     else {
         panic!("expected InsertSubtree command");
@@ -347,7 +345,7 @@ fn batch_design_defaults_missing_stroke_thickness() {
         r##"root=I(null, {"type":"frame","name":"Card","stroke":{"color":"#333333"},"children":[{"type":"text","content":"inside","width":100,"height":20}]})"##
             .to_string(),
     );
-    let ToolOutcome::OkJsonWithCommand(_, EditorCommand::InsertAuthoredSubtree { nodes, .. }) =
+    let ToolOutcome::OkJsonWithCommand(_, EditorCommand::InsertCanvasLayers { nodes, .. }) =
         tool.call(&args)
     else {
         panic!("expected InsertSubtree command");
@@ -382,7 +380,7 @@ fn batch_design_maps_pencil_autolayout_dialect() {
             .into(),
     );
 
-    let ToolOutcome::OkJsonWithCommand(_, EditorCommand::InsertAuthoredSubtree { nodes, .. }) =
+    let ToolOutcome::OkJsonWithCommand(_, EditorCommand::InsertCanvasLayers { nodes, .. }) =
         tool.call(&args)
     else {
         panic!("expected InsertSubtree command");
@@ -421,7 +419,7 @@ fn batch_design_flattens_structured_layout_object() {
         r##"root=I(null, {"type":"frame","name":"Shell","layout":{"type":"horizontal","gap":24,"padding":[8,8,8,8]},"children":[{"type":"frame","name":"Col","layout":{"Vertical":{"gap":12}}}]})"##
             .into(),
     );
-    let ToolOutcome::OkJsonWithCommand(_, EditorCommand::InsertAuthoredSubtree { nodes, .. }) =
+    let ToolOutcome::OkJsonWithCommand(_, EditorCommand::InsertCanvasLayers { nodes, .. }) =
         tool.call(&args)
     else {
         panic!("expected InsertSubtree command");
@@ -463,7 +461,7 @@ fn batch_design_maps_direction_alias_to_layout() {
         r##"root=I(null, {"type":"frame","name":"Row","direction":"horizontal","children":[{"type":"frame","name":"Col","direction":"column"}]})"##
             .into(),
     );
-    let ToolOutcome::OkJsonWithCommand(_, EditorCommand::InsertAuthoredSubtree { nodes, .. }) =
+    let ToolOutcome::OkJsonWithCommand(_, EditorCommand::InsertCanvasLayers { nodes, .. }) =
         tool.call(&args)
     else {
         panic!("expected InsertSubtree command");
@@ -489,17 +487,18 @@ fn batch_design_insert_operations_accept_outer_page_id() {
     match tool.call(&args) {
         ToolOutcome::OkJsonWithCommand(
             _,
-            EditorCommand::InsertAuthoredSubtree {
+            EditorCommand::InsertCanvasLayers {
                 nodes,
                 parent_id,
                 page_id,
+                ..
             },
         ) => {
             assert_eq!(nodes.len(), 1);
             assert!(!parent_id.is_real());
             assert_eq!(page_id.as_deref(), Some("page-2"));
         }
-        other => panic!("expected InsertAuthoredSubtree with page id, got {other:?}"),
+        other => panic!("expected InsertCanvasLayers with page id, got {other:?}"),
     }
 }
 
@@ -515,10 +514,10 @@ fn batch_design_normalizes_hyphenated_fill_type_to_snake_case() {
             .into(),
     );
 
-    let ToolOutcome::OkJsonWithCommand(_, EditorCommand::InsertAuthoredSubtree { nodes, .. }) =
+    let ToolOutcome::OkJsonWithCommand(_, EditorCommand::InsertCanvasLayers { nodes, .. }) =
         tool.call(&args)
     else {
-        panic!("expected InsertAuthoredSubtree");
+        panic!("expected InsertCanvasLayers");
     };
     let value = serde_json::to_value(&nodes[0]).expect("node json");
     assert_eq!(value["fill"][0]["type"], "linear_gradient");
@@ -535,10 +534,10 @@ fn batch_design_normalizes_camelcase_fill_type_to_snake_case() {
             .into(),
     );
 
-    let ToolOutcome::OkJsonWithCommand(_, EditorCommand::InsertAuthoredSubtree { nodes, .. }) =
+    let ToolOutcome::OkJsonWithCommand(_, EditorCommand::InsertCanvasLayers { nodes, .. }) =
         tool.call(&args)
     else {
-        panic!("expected InsertAuthoredSubtree");
+        panic!("expected InsertCanvasLayers");
     };
     let value = serde_json::to_value(&nodes[0]).expect("node json");
     assert_eq!(value["fill"][0]["type"], "radial_gradient");

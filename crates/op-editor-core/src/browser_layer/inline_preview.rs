@@ -9,6 +9,12 @@ pub struct InlineActivation {
     pub fit: bool,
 }
 
+const BODY_DOUBLE_PRESS_MS: u64 = 300;
+
+pub fn same_canvas_body_point(first: Point2D, next: Point2D) -> bool {
+    (next - first).length_squared() <= 16.0
+}
+
 pub fn set_inline_capability(state: &mut EditorState, available: bool) {
     let ui = browser_ui_mut(state);
     ui.inline_available = available;
@@ -45,7 +51,7 @@ pub fn can_preview_inline(state: &EditorState) -> bool {
     inline_target(state).is_some()
 }
 
-/// Explicit expansion may fit the camera. A double-click browses in place.
+/// Explicit expansion may fit the camera. A body click browses in place.
 pub fn request_inline_preview(state: &mut EditorState) -> bool {
     request_inline(state, true)
 }
@@ -65,7 +71,7 @@ fn request_inline(state: &mut EditorState, fit: bool) -> bool {
 
 pub fn request_inline_for_canvas_hit(state: &mut EditorState, hit: &NodeId) -> bool {
     // Legacy marker rectangles use the generic press resolver. Authored
-    // Browser nodes wait for two stationary releases, excluding grip drags.
+    // Browser nodes accept completed double-clicks, excluding grip drags.
     hit == &state.selection.anchor
         && selected_slot(state).is_some_and(|slot| !super::is_authored(slot))
         && request_inline_preview(state)
@@ -97,26 +103,72 @@ pub fn cancel_canvas_body_press(state: &mut EditorState) {
     ui.inline_body_tap = None;
 }
 
-pub fn arm_canvas_body_press(state: &mut EditorState, id: &NodeId, point: Point2D) {
+pub fn arm_canvas_body_press(state: &mut EditorState, id: &NodeId, point: Point2D, now: u64) {
     if state.tool == Tool::Select
         && id == &state.selection.anchor
         && selected_slot(state).is_some_and(super::is_authored)
-        && can_preview_inline(state)
         && browser_ui(state).inline_pending.is_none()
     {
-        browser_ui_mut(state).inline_body_press = Some(point);
+        if let Some(target) = inline_target(state) {
+            browser_ui_mut(state).inline_body_press = Some((point, now, target));
+        }
     }
 }
 
 pub fn release_canvas_body_press(state: &mut EditorState, now: u64) -> bool {
-    let valid = state.tool == Tool::Select && can_preview_inline(state);
     let ui = browser_ui_mut(state);
-    let tap = ui.inline_body_press.take().filter(|_| valid);
-    let previous = std::mem::replace(&mut ui.inline_body_tap, tap.map(|point| (point, now)));
-    matches!((tap, previous), (Some(point), Some((last, at)))
-        if now.saturating_sub(at) < crate::host_drag_transitions::CANVAS_DOUBLE_CLICK_MS
-            && (point - last).length_squared() <= 16.0)
-        && request_inline(state, false)
+    let previous = ui.inline_body_tap.take();
+    let Some((point, pressed_at, target)) = ui.inline_body_press.take() else {
+        return false;
+    };
+    if state.tool != Tool::Select || inline_target(state).as_ref() != Some(&target) {
+        return false;
+    }
+    // Mount the interactive webpage only after the entire gesture has ended.
+    // Its second mouse-down must never activate a control underneath the pointer.
+    if previous.is_some_and(|(last, at, prior_target)| {
+        prior_target == target
+            && pressed_at.saturating_sub(at) < BODY_DOUBLE_PRESS_MS
+            && same_canvas_body_point(last, point)
+    }) {
+        if super::can_present_selected(state) {
+            super::request_presentation(state);
+            return true;
+        }
+        return request_inline(state, false);
+    }
+    browser_ui_mut(state).inline_body_tap = Some((point, now, target));
+    false
+}
+
+pub fn canvas_body_click_deadline(state: &EditorState) -> Option<u64> {
+    let ui = browser_ui(state);
+    if ui.inline_body_press.is_some() {
+        return None;
+    }
+    ui.inline_body_tap
+        .as_ref()
+        .map(|(_, at, _)| at.saturating_add(BODY_DOUBLE_PRESS_MS))
+}
+
+/// A native guest with a pre-dispatch input monitor can enter Browse on the
+/// first release and intercept the rest of this gesture before the page.
+pub fn hand_off_canvas_body_click(state: &mut EditorState) -> Option<(Point2D, u64)> {
+    let deadline = canvas_body_click_deadline(state)?;
+    let (point, _, target) = browser_ui_mut(state).inline_body_tap.take()?;
+    if state.tool == Tool::Select && inline_target(state).as_ref() == Some(&target) {
+        request_inline(state, false);
+        return Some((point, deadline));
+    }
+    None
+}
+
+/// An opaque iframe cannot intercept presses inside a cross-origin page.
+/// Keep the editor as its input owner until it can rule out a second press.
+pub fn settle_canvas_body_click(state: &mut EditorState, now: u64) {
+    if canvas_body_click_deadline(state).is_some_and(|at| now >= at) {
+        hand_off_canvas_body_click(state);
+    }
 }
 
 pub fn set_canvas_pointer(state: &mut EditorState, point: Point2D) -> bool {
@@ -124,13 +176,20 @@ pub fn set_canvas_pointer(state: &mut EditorState, point: Point2D) -> bool {
     let ui = browser_ui_mut(state);
     if ui
         .inline_body_press
-        .is_some_and(|down| (down - point).length_squared() > 16.0)
+        .as_ref()
+        .is_some_and(|(down, _, _)| !same_canvas_body_point(*down, point))
     {
         ui.inline_body_press = None;
         ui.inline_body_tap = None;
     }
+    let left_first_click = ui.inline_body_press.is_none()
+        && ui
+            .inline_body_tap
+            .as_ref()
+            .is_some_and(|(at, _, _)| !same_canvas_body_point(*at, point));
     let next = (inserting && point.is_finite()).then_some(point);
-    std::mem::replace(&mut ui.canvas_pointer, next) != next
+    let changed = std::mem::replace(&mut ui.canvas_pointer, next) != next;
+    (left_first_click && hand_off_canvas_body_click(state).is_some()) || changed
 }
 
 pub fn canvas_pointer(state: &EditorState) -> Option<Point2D> {

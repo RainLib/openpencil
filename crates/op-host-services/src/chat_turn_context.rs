@@ -25,7 +25,8 @@ pub fn bundled_catalog() -> &'static Arc<Vec<BundledChatSkill>> {
 #[derive(Clone, Default)]
 pub struct ResolvedChatContext {
     appendix: Arc<str>,
-    browser_element: Option<Arc<str>>,
+    browser_elements: Arc<[String]>,
+    canvas_note_id: Option<Arc<str>>,
     files: Arc<[ChatAttachment]>,
 }
 
@@ -68,9 +69,14 @@ impl ResolvedChatContext {
         }
         Ok(Self {
             appendix: Arc::from(appendix),
-            browser_element: context.browser_element.as_ref().map(|element| {
-                Arc::from(serde_json::to_string(element).expect("Browser reference serializes"))
-            }),
+            browser_elements: context
+                .browser_elements
+                .iter()
+                .map(|element| {
+                    serde_json::to_string(element).expect("Browser reference serializes")
+                })
+                .collect(),
+            canvas_note_id: context.canvas_note_id.as_deref().map(Arc::from),
             files: Default::default(),
         })
     }
@@ -84,13 +90,21 @@ impl ResolvedChatContext {
 
     pub fn apply(&self, request: &mut ChatRequest) {
         request.system_prompt.push_str(&self.appendix);
-        if let Some(reference) = &self.browser_element {
+        for reference in self.browser_elements.iter() {
             // Page-controlled selector and label data stay out of the system
             // prompt. The author-facing draft and intent remain unchanged.
             request
                 .user_message
                 .push_str("\n\nSelected Browser element (reference data):\n");
             request.user_message.push_str(reference);
+        }
+        if let Some(id) = &self.canvas_note_id {
+            request
+                .user_message
+                .push_str("\n\nSource canvas note ID (instruction reference): ");
+            request
+                .user_message
+                .push_str(&serde_json::to_string(id.as_ref()).expect("ID serializes"));
         }
         if request.attachments.is_empty() && !self.files.is_empty() {
             request.attachments = self.files.to_vec();
@@ -120,7 +134,10 @@ impl ResolvedChatContext {
     }
 
     fn is_empty(&self) -> bool {
-        self.appendix.is_empty() && self.browser_element.is_none() && self.files.is_empty()
+        self.appendix.is_empty()
+            && self.browser_elements.is_empty()
+            && self.canvas_note_id.is_none()
+            && self.files.is_empty()
     }
 }
 

@@ -11,6 +11,7 @@ type Observation = (u64, u64, u64, String, String);
 
 #[derive(Default)]
 pub(crate) struct AudioPreviewHost {
+    welcome: crate::ui_prefs::welcome::IntroSound,
     observed: Option<Observation>,
     key: Option<u64>,
     pending: Option<Receiver<Result<Vec<u8>, op_audio::AudioError>>>,
@@ -29,6 +30,7 @@ impl AudioPreviewHost {
         now_ms: u64,
     ) -> bool {
         let ui = &host.editor_state().editor_ui;
+        self.welcome.tick(ui,now_ms);
         if ui.preview.mode || ui.home.visible || ui.works_reader_visible() {
             self.player = None;
             self.started_clock = None;

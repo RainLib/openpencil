@@ -240,6 +240,9 @@ impl WidgetHostNative {
         self.lose_prototype_link_capture();
         self.last_viewport_w = viewport_width;
         self.last_viewport_h = viewport_height;
+        if self.press_welcome(x, y, viewport_width, viewport_height) {
+            return true;
+        }
         if self.locate_dialog_press(Point2D::new(x, y)) {
             return true;
         }
@@ -417,6 +420,17 @@ impl WidgetHostNative {
         // modals, import + locale dropdowns.
         if let Some(consumed) = self.press_menu_modal_tiers(&ctx) {
             return consumed;
+        }
+        if self.editor_state.editor_ui.product_menu.canvas_only
+            && self.editor_state.editor_ui.professional_canvas_visible()
+        {
+            return self.press_canvas_tier(&ctx).unwrap_or(false);
+        }
+        if y >= op_editor_ui::widgets::TOP_BAR_HEIGHT
+            && op_editor_ui::widgets::editor_workspace::chat_expanded(&self.editor_state)
+            && !self.editor_state.editor_ui.chat_model_picker.open
+        {
+            return self.press_git_and_chat_tiers(&ctx, false).unwrap_or(true);
         }
         // Tier 3 — image-fill popover, StatusBar, resize gutter, and the
         // model-picker slice that lifts above the TopBar.

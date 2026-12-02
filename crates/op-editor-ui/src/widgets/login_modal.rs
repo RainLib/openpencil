@@ -231,7 +231,7 @@ fn paint_brand_badge(backend: &mut dyn RenderBackend, theme: &Theme, panel: Rect
 
 /// Paint the app tile with the same vector mark used by the editor chrome.
 /// Return false while the raster is loading so the badge can use vector art.
-fn paint_brand_logo_png(backend: &mut dyn RenderBackend, rect: Rect) -> bool {
+pub(crate) fn paint_brand_logo_png(backend: &mut dyn RenderBackend, rect: Rect) -> bool {
     #[cfg(not(target_arch = "wasm32"))]
     let bytes = BRAND_LOGO_PNG;
     #[cfg(target_arch = "wasm32")]

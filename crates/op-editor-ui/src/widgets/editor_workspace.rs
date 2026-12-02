@@ -193,16 +193,8 @@ impl EditorWorkspaceLayout {
         } else {
             MIN_CANVAS_WIDTH
         };
-        let mut sidebar_right =
+        let sidebar_right =
             (INSET + ui.editor_sidebar_width.max(0.0)).min((right - reserve).max(0.0));
-        if chat_expanded(state) {
-            // Widen the actual dock and leave a canvas band on its right.
-            // Stage geometry and the user's ordinary sidebar width stay fixed.
-            let available = (right - INSET * 2.0 - sidebar_right).max(0.0);
-            let zoom_reserve = super::status_bar::status_bar_width(state) + INSET * 2.0 + 1.0;
-            let growth = (right - sidebar_right - zoom_reserve).max(0.0);
-            sidebar_right += (available * 0.75).floor().min(growth);
-        }
         (sidebar_right, inspector_w, right)
     }
 
@@ -323,6 +315,19 @@ impl EditorWorkspaceLayout {
             composer,
         }
     }
+}
+
+pub(super) const EXPANDED_HISTORY_MIN: f32 = 116.0;
+
+/// Keep the transcript centered on wide screens and clear of history on narrow desktops.
+pub fn expanded_conversation_rect(width: f32, height: f32) -> Rect {
+    let width = width.max(0.0);
+    let right = (width - 16.0).max(0.0);
+    let history = (width * 0.4).min(EXPANDED_HISTORY_MIN);
+    let left = ((width - 720.0) * 0.5).max(16.0 + history).min(right);
+    let w = (right - left).min(720.0);
+    let top = 89.0_f32.min(height.max(0.0));
+    Rect::xywh(left, top, w, (height - top - 16.0).max(0.0))
 }
 
 pub fn chat_expanded(state: &EditorState) -> bool {

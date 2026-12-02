@@ -110,7 +110,10 @@ fn pen_dev_document_loads_with_op_paint_order() {
     assert_eq!(label["type"], "text");
     assert_eq!(label["fontSize"], "$font-body");
     assert_eq!(label["content"], "");
-    assert_eq!(child("memo")["type"], "text");
+    let note = child("memo");
+    assert_eq!(note["type"], "frame");
+    assert_eq!(note["role"], "canvas_note");
+    assert_eq!(note["children"][0]["content"], "Check copy");
 }
 
 #[test]
@@ -507,5 +510,81 @@ fn variable_font_size_and_radius_resolve_for_canvas_and_round_trip() {
     assert!(saved.contains(r#""fontSize":"$font-body""#), "{saved}");
     assert!(saved.contains(r#""cornerRadius":"$radius-md""#), "{saved}");
     let reloaded = load_canonical(&saved).expect("reload").value;
+    assert_eq!(reloaded, doc);
+}
+
+#[test]
+fn canvas_note_preserves_authored_geometry_color_text_and_ids_across_reload() {
+    let doc = load_canonical(
+        r##"{"version":"2.26","children":[
+        {"type":"note","id":"todo","color":"#AEDEFF","x":3828,"y":893,
+         "width":400,"height":219,"content":"Inspect the dashboard.","children":[
+             {"type":"text","id":"tag","content":"Reviewed"}
+         ]},
+        {"type":"rectangle","id":"todo-body","width":4,"height":4},
+        {"type":"text","id":"ordinary","name":"Note","content":"Just a label"}
+    ]}"##,
+    )
+    .unwrap()
+    .value;
+    let read = |nodes: &[PenNode]| {
+        let json =
+            serde_json::to_value(nodes.iter().find(|n| n.base().id == "todo").unwrap()).unwrap();
+        assert_eq!(json["fill"][0]["color"], "#AEDEFF");
+        assert_eq!(
+            (json["x"].as_f64(), json["y"].as_f64()),
+            (Some(3828.0), Some(893.0))
+        );
+        assert_eq!(json["children"][0]["id"], "todo-body-2");
+        assert_eq!(json["children"][0]["content"], "Inspect the dashboard.");
+        assert_eq!(json["children"][1]["id"], "tag");
+        assert!(nodes
+            .iter()
+            .find(|n| n.base().id == "ordinary")
+            .and_then(op_editor_core::canvas_note::body)
+            .is_none());
+        json
+    };
+    let before = read(&doc.children);
+    let reopened = load_canonical(&serde_json::to_string(&doc).unwrap())
+        .unwrap()
+        .value;
+    assert_eq!(read(&reopened.children), before);
+}
+
+#[test]
+fn native_note_paper_renders_intrinsic_corners_without_serializing_an_override() {
+    let doc = load_canonical(r##"{"version":"2.13","children":[
+        {"type":"prompt","id":"legacy","x":3828,"y":893,"width":400,"height":219,"content":"Inspect"},
+        {"type":"note","id":"paper","content":"Review"},
+        {"type":"prompt","id":"square","color":"#FFAAAA","cornerRadius":0,"content":"Square"},
+        {"type":"note","id":"custom","cornerRadius":9,"content":"Custom"},
+        {"type":"note","id":"authored","cornerRadius":24,"content":"Authored"},
+        {"type":"frame","id":"frame","width":100,"height":100}
+    ]}"##).unwrap().value;
+    let scene = crate::layout_scene::pen_document_to_layout_scene(&doc, &Default::default(), 0);
+    let children = &scene.active_page().unwrap().children;
+    let rendered_radius = |id: &str| children.iter().find(|n| n.id == id).unwrap().corner_radius;
+    for (id, color, override_radius, rendered) in [
+        ("legacy", "#AEDEFF", None, 24.),
+        ("paper", "#FEE484", None, 24.),
+        ("square", "#FFAAAA", Some(0.), 0.),
+        ("custom", "#FEE484", Some(9.), 9.),
+        ("authored", "#FEE484", Some(24.), 24.),
+    ] {
+        let raw =
+            serde_json::to_value(doc.children.iter().find(|n| n.base().id == id).unwrap()).unwrap();
+        assert_eq!(raw["fill"][0]["color"], color, "{id}");
+        assert_eq!(
+            raw.get("cornerRadius").and_then(serde_json::Value::as_f64),
+            override_radius,
+            "{id}"
+        );
+        assert_eq!(rendered_radius(id), rendered, "{id}");
+    }
+    assert_eq!(rendered_radius("frame"), 0.);
+    let reloaded = load_canonical(&serde_json::to_string(&doc).unwrap())
+        .unwrap()
+        .value;
     assert_eq!(reloaded, doc);
 }

@@ -62,6 +62,7 @@ pub struct EditorUiState {
     /// Drafting-table Home chrome state. Transient except for
     /// `entry_surface`, which is persisted in app settings.
     pub home: HomeState,
+    pub welcome: super::onboarding::Welcome,
     /// Studio generation-workspace chrome state (docked chat + real
     /// canvas on the same document). Fully transient — never persisted.
     pub workspace: WorkspaceState,
@@ -89,11 +90,10 @@ pub struct EditorUiState {
     pub preferred_agent_team_size: u32,
 
     // --- Collaboration ---------------------------------------------
-    /// Sanitized collaboration display state shared by native and web
-    /// widgets. Transport handles, tickets, subjects, and device ids never
-    /// enter this paint-state projection.
+    /// Sanitized collaboration state for native and web widgets.
     pub collab: crate::collab_ui_state::CollabUiState,
 
+    pub product_menu: super::chrome::ProductMenuState,
     pub file_menu_open: bool,
     pub browser_library_menu: super::chrome::BrowserLibraryMenu,
     pub file_menu: jian_widgets::components::menu::MenuState,

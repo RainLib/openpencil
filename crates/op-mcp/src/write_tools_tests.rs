@@ -1,11 +1,7 @@
 //! Tests for `mcp::write_tools`.
 //!
-//! Ported off the old shell-core `Document` / `McpCommand` onto
-//! `op_editor_core::EditorState` / `EditorCommand`. These cover the
-//! tool layer — argument validation + `EditorCommand` emission, plus a
-//! handful of end-to-end checks through `EditorState::apply`. The
-//! apply-path correctness itself is exhaustively covered by
-//! `op-editor-core`'s own `command_tests.rs`.
+//! Cover argument validation, command emission, and a handful of
+//! end-to-end checks against `op_editor_core::EditorState`.
 
 use super::reparent_tools::move_node_snapshot;
 use super::test_fixtures::{add_theme_axis, add_variable, sample, state_with};
@@ -392,8 +388,9 @@ fn insert_node_preserves_ts_leaf_data_with_extra_fields_as_subtree() {
     let mut args = BTreeMap::new();
     args.insert("data".into(), r##"{"type":"text","name":"Hero","content":"Welcome","x":0,"y":0,"width":240,"height":48,"fontSize":24}"##.into());
     let outcome = insert_node_snapshot().call(&args);
-    let ToolOutcome::OkWithCommand(_, EditorCommand::InsertSubtree { nodes, .. }) = outcome else {
-        panic!("expected InsertSubtree preserving TS leaf data");
+    let ToolOutcome::OkWithCommand(_, EditorCommand::InsertCanvasLayers { nodes, .. }) = outcome
+    else {
+        panic!("expected InsertCanvasLayers preserving TS leaf data");
     };
     let [jian_ops_schema::node::PenNode::Text(text)] = nodes.as_slice() else {
         panic!("expected one text node, got {nodes:?}");
@@ -416,10 +413,11 @@ fn insert_node_accepts_ts_data_tree_as_subtree() {
     match tool.call(&args) {
         ToolOutcome::OkWithCommand(
             _,
-            EditorCommand::InsertSubtree {
+            EditorCommand::InsertCanvasLayers {
                 nodes,
                 parent_id,
                 page_id,
+                ..
             },
         ) => {
             assert_eq!(parent_id.as_str(), "n10");
@@ -431,7 +429,7 @@ fn insert_node_accepts_ts_data_tree_as_subtree() {
             assert_eq!(children.len(), 1);
             assert_eq!(children[0].base().name.as_deref(), Some("Title"));
         }
-        other => panic!("expected InsertSubtree command from TS data tree, got {other:?}"),
+        other => panic!("expected InsertCanvasLayers command from TS data tree, got {other:?}"),
     }
 }
 

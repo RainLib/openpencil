@@ -65,6 +65,7 @@ impl DesktopApp {
             &mut self.current_design,
         );
         if drained {
+            self.prune_reset_chat_history();
             self.host
                 .editor_state_mut()
                 .chat
@@ -179,6 +180,7 @@ impl DesktopApp {
         } else if let Some(running) = self.chat_running_tab {
             self.chat_running_tab = op_editor_core::adjust_running_tab_after_close(running, idx);
         }
+        self.forget_chat_history_tab(idx);
         self.host.editor_state_mut().chat.close_tab(idx);
         self.host.editor_state_mut().rebuild_chat_models();
         // Session set mutated (possibly same-index replacement): rotate the
@@ -215,6 +217,7 @@ impl DesktopApp {
         // New active session: rotate the transcript-cache owner so the
         // event-time cursor hint reads `None` until this tab's first paint.
         self.host.force_rotate_chat_owner();
+        self.host.show_new_chat_landing();
         self.host.mark_editor_state_dirty();
     }
 }

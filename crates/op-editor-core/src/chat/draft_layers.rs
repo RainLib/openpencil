@@ -140,6 +140,10 @@ impl ChatState {
         self.draft_layers.generation.is_some()
     }
 
+    pub(crate) fn has_pinned_draft_layers(&self) -> bool {
+        self.draft_layers.inline.atoms.iter().any(|atom| !atom.live)
+    }
+
     pub fn draft_layer_atoms(&self) -> &[DraftLayerAtom] {
         &self.draft_layers.inline.atoms
     }
@@ -515,6 +519,7 @@ impl ChatState {
 
     pub(super) fn reset_layers(&mut self) {
         self.draft_layers = DraftLayers::default();
+        self.note_instruction = None;
     }
 
     pub(super) fn set_plain_input_caret(&mut self, byte: usize, now: u64) {
@@ -589,7 +594,8 @@ impl EditorState {
 
     pub fn prepare_chat_composer_send(&mut self, now: u64) {
         self.sync_chat_draft_layers(now);
-        if self.editor_ui.chat_composer_only() {
+        self.refresh_canvas_note_instruction();
+        if self.editor_ui.chat_composer_only() && self.editor_ui.sidebar_open {
             self.editor_ui.enter_chat_tab();
         }
     }

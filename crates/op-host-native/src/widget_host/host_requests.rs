@@ -229,6 +229,13 @@ impl WidgetHostNative {
     /// Next millisecond at which the host should wake to repaint
     /// the caret blink phase. `None` = no animation pending.
     pub fn next_animation_deadline_ms(&self) -> Option<u64> {
+        let ui = &self.editor_state.editor_ui;
+        if ui.welcome.step.is_some() && !self.welcome_modal_open() {
+            return ui
+                .welcome
+                .animating(self.now_ms, ui.reduced_motion)
+                .then_some((self.now_ms / 16 + 1) * 16);
+        }
         // Indicators + layout transition + caret blink are shared with the
         // web host; only the clauses below are native-platform concerns.
         let mut next = bookkeeping::base_animation_deadline_ms(

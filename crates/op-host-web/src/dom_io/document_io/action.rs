@@ -52,7 +52,9 @@ pub(crate) fn drain_pending_file_action<C: RepaintContext + 'static>(inner: &Inn
         FileAction::New => new_document(inner),
         // Native test builds type-check the browser IO without desktop sessions.
         #[cfg(not(target_arch = "wasm32"))]
-        FileAction::ActivateDocumentTab(_) | FileAction::CloseDocumentTab(_) => {}
+        FileAction::ActivateDocumentTab(_)
+        | FileAction::CloseDocumentTab(_)
+        | FileAction::OpenChatHistory(_) => {}
         FileAction::OpenBundledLibrary => {
             let locale =
                 crate::bundled_library::file_menu_locale(inner.borrow().host().editor_state());

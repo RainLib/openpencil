@@ -274,6 +274,17 @@ impl WidgetHost {
         if let Some(consumed) = self.press_menu_modal_tiers(&ctx) {
             return consumed;
         }
+        if self.editor_state.editor_ui.product_menu.canvas_only
+            && self.editor_state.editor_ui.professional_canvas_visible()
+        {
+            return self.press_canvas_tier(&ctx).unwrap_or(false);
+        }
+        if y >= op_editor_ui::widgets::TOP_BAR_HEIGHT
+            && op_editor_ui::widgets::editor_workspace::chat_expanded(&self.editor_state)
+            && !self.editor_state.editor_ui.chat_model_picker.open
+        {
+            return self.press_chat_tier(&ctx).unwrap_or(true);
+        }
         // Tier 4 — image-fill popover, StatusBar, and the model-picker
         // slice that lifts above the TopBar.
         if let Some(consumed) = self.press_rail_overlay_tiers(&ctx) {

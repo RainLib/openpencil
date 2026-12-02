@@ -216,6 +216,14 @@ pub(super) fn pump_design_session_indicator(
     state: &mut EditorState,
     running_tab: Option<usize>,
 ) {
+    // Direct canvas chat registers only the layers it actually committed.
+    if current_design
+        .as_ref()
+        .is_some_and(|session| session.canvas_document_epoch().is_some())
+    {
+        *indicator = None;
+        return;
+    }
     let identity = current_design
         .is_some()
         .then(|| ensure_design_session_transcript_identity(state, running_tab))

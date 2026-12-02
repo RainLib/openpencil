@@ -189,6 +189,9 @@ fn effects(node: &PenNode) -> Option<&[PenEffect]> {
 fn corner_radius(node: &PenNode) -> Option<CornerRadius> {
     let uniform = |r: Option<f64>| r.map(CornerRadius::Uniform);
     match node {
+        PenNode::Frame(n) if op_editor_core::canvas_note::has_intrinsic_radius(n) => Some(
+            CornerRadius::Uniform(op_editor_core::canvas_note::INTRINSIC_RADIUS),
+        ),
         PenNode::Frame(n) => n.container.corner_radius.clone(),
         PenNode::Group(n) => n.container.corner_radius.clone(),
         PenNode::Rectangle(n) => n.container.corner_radius.clone(),

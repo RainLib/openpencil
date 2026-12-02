@@ -64,13 +64,13 @@ fn eleven_cli_mcp_payload_keeps_its_toggles_and_leaves_zcode_off() {
     )
     .unwrap();
     let mut dst = EditorState::new();
-    dst.editor_ui.agent_settings.mcp_cli_enabled = [true; 13];
+    dst.editor_ui.agent_settings.mcp_cli_enabled = [true; 14];
 
     apply_payload(&mut dst, payload);
 
     assert_eq!(
         dst.editor_ui.agent_settings.mcp_cli_enabled,
-        [true, false, true, false, true, false, true, true, false, true, false, false, false]
+        [true, false, true, false, true, false, true, true, false, true, false, false, false, false]
     );
 }
 
@@ -86,7 +86,7 @@ fn eight_cli_mcp_payload_drops_gemini_without_shifting_later_clis() {
 
     assert_eq!(
         dst.editor_ui.agent_settings.mcp_cli_enabled,
-        [true, false, false, true, false, true, true, false, false, false, false, false, false]
+        [true, false, false, true, false, true, true, false, false, false, false, false, false, false]
     );
 }
 

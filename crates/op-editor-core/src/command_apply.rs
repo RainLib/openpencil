@@ -41,9 +41,8 @@ mod helpers;
 
 pub(crate) use helpers::command_marks_document_dirty;
 use helpers::{
-    apply_authored_subtree_on_page, apply_import_svg_on_active_page,
-    apply_insert_node_on_active_page, apply_kit_component_on_page, command_page_index,
-    parse_align_action, parse_tool, parse_variable_kind,
+    apply_import_svg_on_active_page, apply_insert_node_on_active_page, apply_kit_component_on_page,
+    apply_subtree_command, command_page_index, parse_align_action, parse_tool, parse_variable_kind,
 };
 
 impl EditorState {
@@ -271,40 +270,12 @@ impl EditorState {
                 }
                 changed?
             }
-            EditorCommand::InsertSubtree {
-                nodes,
-                parent_id,
-                page_id,
-            } => {
-                let Some(target_page_index) = command_page_index(self, page_id.as_deref()) else {
-                    return Ok(false);
-                };
-                let original_page_index = self.ui.active_page_index;
-                if page_id.is_some() {
-                    self.ui.active_page_index = target_page_index;
-                }
-                let snap = self.snapshot_for_history();
-                let inserted = self.cmd_insert_subtree_with_allocator(nodes, &parent_id, allocator);
-                if page_id.is_some() && target_page_index != original_page_index {
-                    self.ui.active_page_index = original_page_index;
-                }
-                if inserted? {
-                    self.history_push_past(snap);
-                    true
-                } else {
-                    false
-                }
+            insert @ (EditorCommand::InsertSubtree { .. }
+            | EditorCommand::InsertCanvasLayers { .. }
+            | EditorCommand::InsertAuthoredSubtree { .. }
+            | EditorCommand::InsertAuthoredSubtreePreservingRoots { .. }) => {
+                apply_subtree_command(self, insert, allocator)?
             }
-            EditorCommand::InsertAuthoredSubtree {
-                nodes,
-                parent_id,
-                page_id,
-            } => apply_authored_subtree_on_page(self, nodes, &parent_id, page_id.as_deref(), false),
-            EditorCommand::InsertAuthoredSubtreePreservingRoots {
-                nodes,
-                parent_id,
-                page_id,
-            } => apply_authored_subtree_on_page(self, nodes, &parent_id, page_id.as_deref(), true),
             EditorCommand::AdoptSceneTemplate { template_id } => {
                 // A missing document is a corrupt or renamed asset rather
                 // than a user error, and on wasm it can simply not be

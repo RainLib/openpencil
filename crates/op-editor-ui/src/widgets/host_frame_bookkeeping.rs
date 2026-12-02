@@ -142,6 +142,9 @@ pub fn base_animation_deadline_ms(
     now_ms: u64,
 ) -> Option<u64> {
     let mut next = op_editor_core::agent_indicators::next_reveal_deadline_ms(now_ms);
+    if let Some(deadline) = op_editor_core::browser_layer::canvas_body_click_deadline(state) {
+        next = earliest(next, deadline);
+    }
     if let Some(deadline) = state.editor_ui.editor_chrome_motion.deadline(now_ms) {
         next = earliest(next, deadline);
     }

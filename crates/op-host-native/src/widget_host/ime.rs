@@ -109,6 +109,9 @@ impl WidgetHostNative {
     /// `Ime::Preedit` — canvas text edit and chat paint inline composition;
     /// other inputs keep the legacy no-floating-overlay behavior.
     pub fn apply_ime_preedit(&mut self, text: &str, cursor: Option<(usize, usize)>) -> bool {
+        if self.editor_state.editor_ui.welcome.step.is_some() && !self.welcome_modal_open() {
+            return true;
+        }
         if self.linked_library_locate_owns_input() {
             return true;
         }
@@ -199,6 +202,9 @@ impl WidgetHostNative {
     /// `Ime::Commit` — clear the preedit and land the candidate
     /// string into whichever input owns the keyboard.
     pub fn apply_ime_commit(&mut self, text: &str) -> bool {
+        if self.editor_state.editor_ui.welcome.step.is_some() && !self.welcome_modal_open() {
+            return true;
+        }
         if self.linked_library_locate_owns_input() {
             return true;
         }
@@ -324,6 +330,28 @@ impl WidgetHostNative {
     /// image-popover inputs take priority over a stale chat-focus bit.
     pub fn ime_anchor_rect(&mut self, viewport_w: f32, viewport_h: f32) -> Option<Rect> {
         use op_editor_ui::widgets::ai_chat_model_picker::composer;
+        let welcome = &self.editor_state.editor_ui.welcome;
+        if !self.welcome_modal_open() && welcome.step.is_some() {
+            return None;
+        }
+        if !self.welcome_modal_open() && welcome.landing {
+            let panel = op_editor_ui::widgets::AIChatPlaceholder::from_editor_at(
+                &self.editor_state,
+                self.now_ms,
+            );
+            let rect = op_editor_ui::widgets::welcome::landing_composer_rect(
+                &self.editor_state,
+                viewport_w,
+                viewport_h,
+                self.now_ms,
+            );
+            if composer::search_focused(&self.editor_state) {
+                return composer::ime_anchor(&self.editor_state, rect);
+            }
+            if self.editor_state.chat.focused {
+                return Some(panel.input_text_rect(rect));
+            }
+        }
         if composer::search_focused(&self.editor_state) {
             return composer::ime_anchor(
                 &self.editor_state,

@@ -268,6 +268,7 @@ impl WidgetHostNative {
                 (total_dx, total_dy),
                 (dx.into(), dy.into()),
             );
+            let before_translation = self.editor_state.document_revision();
             let translated = self.editor_state.translate_selected(scene_dx, scene_dy);
             if !translated && (scene_dx != 0.0 || scene_dy != 0.0) {
                 self.editor_state.editor_ui.active_guides.clear();
@@ -275,9 +276,18 @@ impl WidgetHostNative {
             if translated && !self.editor_state_dirty {
                 let ids =
                     op_editor_ui::widgets::drag_flow::drag_scene_translate_ids(&self.editor_state);
-                let _ = self
-                    .layout_scene
-                    .translate_nodes(&ids, scene_dx as f32, scene_dy as f32);
+                let patched =
+                    self.layout_scene
+                        .translate_nodes(&ids, scene_dx as f32, scene_dy as f32);
+                if patched {
+                    if let Some(index) = self.canvas_drop_index.as_mut() {
+                        index.record_drag_translation(
+                            &ids,
+                            before_translation,
+                            self.editor_state.document_revision(),
+                        );
+                    }
+                }
                 // The scene is now patched away from the last cached build, but
                 // `scene_cache.last` still reflects the pre-drag inputs. Invalidate
                 // it so a later refresh always rebuilds — otherwise, if the doc
@@ -290,7 +300,7 @@ impl WidgetHostNative {
                 self.mark_dirty();
             }
             if let Some(drag) = self.node_drag {
-                self.apply_live_node_drag_preview(&drag);
+                self.apply_live_node_drag_preview(&drag, (dx.into(), dy.into()));
             }
             return Some(true);
         }
@@ -535,6 +545,9 @@ impl WidgetHostNative {
     }
 
     fn apply_cursor_move_inner(&mut self, x: f32, y: f32) -> bool {
+        if let Some(changed) = self.welcome_hover(x, y) {
+            return changed;
+        }
         let browser_changed = op_editor_core::browser_layer::set_canvas_pointer(
             &mut self.editor_state,
             Point2D::new(x, y),

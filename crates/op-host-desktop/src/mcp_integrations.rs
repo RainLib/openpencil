@@ -37,9 +37,9 @@ pub(crate) fn set_cli_enabled(
     set_cli_enabled_at_path(cli, enabled, &url, path)
 }
 
-pub(crate) fn detect_enabled_clis() -> [bool; 13] {
+pub(crate) fn detect_enabled_clis() -> [bool; 14] {
     let Some(home) = dirs::home_dir() else {
-        return [false; 13];
+        return [false; 14];
     };
     detect_enabled_clis_for_home(&home, true)
 }
@@ -75,12 +75,12 @@ pub(crate) fn set_cli_profile_at_home(
 }
 
 /// Like [`detect_enabled_clis`] but against an explicit home dir (no env).
-pub(crate) fn detect_enabled_clis_at_home(home: &Path) -> [bool; 13] {
+pub(crate) fn detect_enabled_clis_at_home(home: &Path) -> [bool; 14] {
     detect_enabled_clis_for_home(home, false)
 }
 
-fn detect_enabled_clis_for_home(home: &Path, use_env: bool) -> [bool; 13] {
-    let mut flags = [false; 13];
+fn detect_enabled_clis_for_home(home: &Path, use_env: bool) -> [bool; 14] {
+    let mut flags = [false; 14];
     for (idx, cli) in McpCli::ALL.iter().copied().enumerate() {
         flags[idx] = if cli == McpCli::Antigravity {
             antigravity_config_has_openpencil(&config_path(cli, home, use_env))
@@ -100,6 +100,15 @@ fn set_cli_enabled_at_path(
     path: PathBuf,
 ) -> Result<PathBuf, McpConfigError> {
     match cli {
+        McpCli::ClaudeDesktop => {
+            let binary = std::env::current_exe()
+                .map_err(|err| McpConfigError::AtomicFile(err.to_string()))?;
+            update_mcp_servers_json(
+                &path,
+                enabled,
+                serde_json::json!({"command":binary,"args":["--mcp-live-stdio",url]}),
+            )?
+        }
         McpCli::Codex => update_codex_config(&path, enabled, url)?,
         McpCli::GrokBuild => update_grok_config(&path, enabled, url)?,
         McpCli::Antigravity => return Err(McpConfigError::AntigravityNeedsHome),
@@ -136,6 +145,7 @@ fn cli_config_has_openpencil(cli: McpCli, path: &Path) -> bool {
         | McpCli::GeminiCli
         | McpCli::QwenCode
         | McpCli::Cursor
+        | McpCli::ClaudeDesktop
         | McpCli::Kimi => json_config_has_openpencil(path),
     }
 }
@@ -143,6 +153,26 @@ fn cli_config_has_openpencil(cli: McpCli, path: &Path) -> bool {
 fn config_path(cli: McpCli, home: &Path, use_env: bool) -> PathBuf {
     match cli {
         McpCli::ClaudeCode => home.join(".claude.json"),
+        McpCli::ClaudeDesktop => {
+            let root = if cfg!(target_os = "macos") {
+                home.join("Library/Application Support")
+            } else if cfg!(target_os = "windows") {
+                if use_env {
+                    std::env::var_os("APPDATA")
+                        .map(PathBuf::from)
+                        .unwrap_or_else(|| home.join("AppData/Roaming"))
+                } else {
+                    home.join("AppData/Roaming")
+                }
+            } else if use_env {
+                std::env::var_os("XDG_CONFIG_HOME")
+                    .map(PathBuf::from)
+                    .unwrap_or_else(|| home.join(".config"))
+            } else {
+                home.join(".config")
+            };
+            root.join("Claude/claude_desktop_config.json")
+        }
         McpCli::Codex => {
             if use_env {
                 std::env::var_os("CODEX_HOME")

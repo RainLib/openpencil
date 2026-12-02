@@ -246,6 +246,16 @@ impl EditorState {
                     })?;
                 if zoom != props.zoom.unwrap_or(1.0) {
                     props.zoom = Some(zoom);
+                    if let Some(device) = props.device() {
+                        let size = [
+                            f64::from(device.width) * zoom,
+                            f64::from(device.height) * zoom,
+                        ];
+                        return self
+                            .write_browser_properties_and_size(props, Some(size))
+                            .then_some(())
+                            .ok_or("Could not resize this Browser layer.");
+                    }
                 }
             }
         }
@@ -313,7 +323,11 @@ impl EditorState {
                 props.responsive_size = Some(current);
             }
             props.device_id = Some(preset.id.into());
-            [f64::from(preset.width), f64::from(preset.height)]
+            let zoom = props.page_zoom();
+            [
+                f64::from(preset.width) * zoom,
+                f64::from(preset.height) * zoom,
+            ]
         } else if props.device().is_some() {
             props.device_id = None;
             props

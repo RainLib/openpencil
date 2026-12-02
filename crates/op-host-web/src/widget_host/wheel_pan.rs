@@ -538,6 +538,23 @@ impl WidgetHost {
         if self.try_scroll_icon_picker(x, y, dy, viewport_width, viewport_height) {
             return true;
         }
+        if dx.abs() > dy.abs() {
+            if let Some(rect) = self.scene_template_panel_rect(viewport_width, viewport_height) {
+                if let Some(changed) =
+                    op_editor_ui::widgets::scene_template_panel::scroll_featured_row(
+                        &mut self.editor_state,
+                        rect,
+                        op_editor_ui::Point2D::new(x, y),
+                        dx,
+                    )
+                {
+                    if changed {
+                        self.mark_dirty();
+                    }
+                    return true;
+                }
+            }
+        }
         if self.try_scroll_scene_template_center(x, y, dy, viewport_width, viewport_height) {
             return true;
         }

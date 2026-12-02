@@ -19,9 +19,8 @@ fn top_bar_gap_press_blurs_chat_and_model_picker() {
         .chat_model_picker_input
         .set_text("gpt");
 
-    // Dead centre of the top bar — between the left file controls and
-    // the right chrome chips.
-    assert!(host.apply_press(VW / 2.0, 20.0, VW, VH));
+    // Press the clear bottom edge of the top strip, outside all button rows.
+    assert!(host.apply_press(VW * 0.25, 49.0, VW, VH));
 
     assert!(
         !host.editor_state.chat.focused,

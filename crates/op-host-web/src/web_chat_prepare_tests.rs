@@ -432,3 +432,57 @@ fn provider_heuristic_groups_known_id_shapes() {
         AgentProvider::ClaudeCode
     );
 }
+
+#[test]
+fn modify_receipts_use_bound_chat_identity_and_existing_geometry() {
+    use op_editor_core::canvas_write_activity::CursorMode;
+    let mut state = EditorState::from_document(
+        serde_json::from_value(serde_json::json!({
+            "version":"2.8", "children":[{"type":"frame","id":"board"}]
+        }))
+        .unwrap(),
+    );
+    state.chat.set_input_text("Edit the board.");
+    assert!(state.chat.begin_send());
+    apply_event_to_chat(
+        &mut state.chat,
+        &AiEvent::AgentIdentity {
+            name: "Nova".into(),
+            color: "#91ccff".into(),
+        },
+    );
+    state.chat.new_tab();
+    let case = |state: &mut EditorState, phase: &str, now| {
+        let event = crate::web_ai_transport::parse_event(phase).unwrap();
+        let AiEvent::CanvasModify(receipt) = event else {
+            panic!("expected structured modification event")
+        };
+        apply_canvas_modify_event(state, Some(0), receipt, now);
+    };
+    case(
+        &mut state,
+        r##"{"canvasModify":{"phase":"inspect","target":"board"}}"##,
+        10,
+    );
+    let cursor = state.canvas_write_activity().unwrap().cursor(10).unwrap();
+    assert_eq!(
+        (cursor.mode, cursor.name.as_str(), cursor.color.as_str()),
+        (CursorMode::Inspect, "Nova", "#91ccff")
+    );
+    case(
+        &mut state,
+        r##"{"canvasModify":{"phase":"committed","target":"board","added":[]}}"##,
+        99,
+    );
+    assert_eq!(
+        state
+            .canvas_write_activity()
+            .unwrap()
+            .cursor(99)
+            .unwrap()
+            .mode,
+        CursorMode::Write
+    );
+    state.cancel_canvas_modification();
+    assert!(state.canvas_write_activity().is_none());
+}

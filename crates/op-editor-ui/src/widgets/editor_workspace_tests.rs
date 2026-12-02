@@ -28,11 +28,19 @@ fn measured_wide_geometry_and_nonoverlap_at_narrow_widths() {
     assert_eq!(wide.inspector.size.x, 221.0);
     assert_eq!(wide.inspector.origin.y + wide.inspector.size.y, 1021.0);
     let rail = geometry::toolbar_rect_for(&state, 1298.0, 1029.0);
-    assert_eq!(rail, Rect::xywh(394.0, 296.5, 36.0, 436.0));
+    let height = if cfg!(target_arch = "wasm32") {
+        468.0
+    } else {
+        424.0
+    };
+    assert_eq!(
+        rail,
+        Rect::xywh(394.0, (1029.0 - height) / 2.0, 36.0, height)
+    );
     assert_eq!(
         Toolbar::for_editor(&state).sidebar_button_rect(rail),
         if cfg!(target_arch = "wasm32") {
-            Rect::xywh(398.0, 300.5, 28.0, 28.0)
+            Rect::xywh(398.0, 284.5, 28.0, 28.0)
         } else {
             Rect::ZERO
         }
@@ -64,7 +72,7 @@ fn measured_wide_geometry_and_nonoverlap_at_narrow_widths() {
 }
 
 #[test]
-fn compact_comments_and_expanded_chat_leave_canvas_and_zoom_reachable() {
+fn expanded_chat_owns_the_viewport_and_restores_the_comment_workspace() {
     let mut state = selected_editor();
     state.editor_ui.enter_chat_tab();
     let (w, h) = (820.0, 760.0);
@@ -79,10 +87,10 @@ fn compact_comments_and_expanded_chat_leave_canvas_and_zoom_reachable() {
     let zoom = geometry::status_bar_rect(&state, w, h).unwrap();
     state.editor_ui.pinned_chat_header.expanded = true;
     let expanded = EditorWorkspaceLayout::new(&state, w, h);
-    assert!(expanded.sidebar.size.x > regular.sidebar.size.x + 45.0);
+    assert_eq!(expanded.sidebar, regular.sidebar);
     assert_eq!(geometry::status_bar_rect(&state, w, h), Some(zoom));
     assert!(expanded.canvas.contains(zoom.origin));
-    assert!(geometry::over_canvas(&state, 500.0, 320.0, w, h));
+    assert!(!geometry::over_canvas(&state, 500.0, 320.0, w, h));
     assert_eq!(geometry::canvas_origin(&state), origin);
     assert_eq!(state.viewport, camera);
 
@@ -342,7 +350,13 @@ fn compact_sidebar_body_and_tools_share_their_painted_and_accessible_edges() {
     let capsule = backend.round_fills[0].0;
     assert_eq!((capsule.origin.x, capsule.size.x), (394.0, 36.0));
     assert!(!geometry::over_canvas(&state, 384.0, 590.0, w, h));
-    assert!(geometry::over_canvas(&state, 395.0, 590.0, w, h));
+    assert!(geometry::over_canvas(
+        &state,
+        395.0,
+        rail.origin.y + rail.size.y + 2.0,
+        w,
+        h
+    ));
     assert!(!geometry::over_canvas(&state, 399.0, 265.0, w, h));
     assert!(geometry::over_canvas(&state, 431.0, 265.0, w, h));
 }
@@ -375,14 +389,15 @@ fn halfway_motion_uses_one_clock_for_hit_boxes_composer_and_camera() {
         assert_eq!(rail.origin.x, dock.canvas.origin.x + INSET);
         let toolbar = Toolbar::for_editor(&state);
         let point = rail.origin + Point2D::splat(18.0);
-        assert_eq!(
-            geometry::over_canvas(&state, point.x, point.y, 1298.0, 1029.0),
-            !cfg!(target_arch = "wasm32")
-        );
-        let expected_hit = cfg!(target_arch = "wasm32").then_some(
-            super::super::ToolbarHit::Action(op_editor_core::ToolbarAction::ToggleSidebar),
-        );
-        assert_eq!(toolbar.hit_test(rail, point), expected_hit);
+        assert!(!geometry::over_canvas(
+            &state, point.x, point.y, 1298.0, 1029.0
+        ));
+        let top_control = if cfg!(target_arch = "wasm32") {
+            super::super::ToolbarHit::Action(op_editor_core::ToolbarAction::ToggleSidebar)
+        } else {
+            super::super::ToolbarHit::Tool(op_editor_core::Tool::Select)
+        };
+        assert_eq!(toolbar.hit_test(rail, point), Some(top_control));
         let top = top_bar_rect(1298.0);
         let bar = super::super::TopBar::for_editor(&state);
         let control = bar

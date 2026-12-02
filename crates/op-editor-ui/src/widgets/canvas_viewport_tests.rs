@@ -88,6 +88,7 @@ struct RecordingBackend {
     stroke_is_line: Vec<bool>,
     stroke_rects: Vec<(Rect, Color)>,
     stroke_lines: Vec<(Point2D, Point2D, Color)>,
+    stroke_line_widths: Vec<f32>,
     svg_clips: Vec<(String, Rect, bool)>,
 }
 
@@ -135,7 +136,8 @@ impl crate::RenderBackend for RecordingBackend {
         self.rotations.push((radians, pivot));
         self.ops.push(Op::Rotate);
     }
-    fn stroke_line(&mut self, from: Point2D, to: Point2D, color: Color, _: f32) {
+    fn stroke_line(&mut self, from: Point2D, to: Point2D, color: Color, width: f32) {
+        self.stroke_line_widths.push(width);
         self.strokes += 1;
         self.stroke_colors.push(color);
         self.stroke_is_line.push(true);

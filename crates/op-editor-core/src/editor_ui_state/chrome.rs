@@ -5,6 +5,13 @@
 //! Split out of the `editor_ui_state` spine (800-line file ceiling);
 //! every type is re-exported from there, so import paths are unchanged.
 
+/// Transient state for the standalone editor wordmark and its canvas-only view.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ProductMenuState {
+    pub showing_resources: bool,
+    pub canvas_only: bool,
+}
+
 /// Light / dark UI theme switch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ThemeMode {
@@ -85,6 +92,8 @@ pub enum FileAction {
     ActivateDocumentTab(super::document_tabs::DocumentTabId),
     #[cfg(not(target_arch = "wasm32"))]
     CloseDocumentTab(super::document_tabs::DocumentTabId),
+    #[cfg(not(target_arch = "wasm32"))]
+    OpenChatHistory(super::onboarding::HistoryTarget),
     Open,
     OpenBundledLibrary,
     LinkProjectAssets,

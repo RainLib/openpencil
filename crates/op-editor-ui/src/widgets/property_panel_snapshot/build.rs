@@ -264,7 +264,12 @@ impl NodeSnapshot {
             _ => None,
         };
         Self {
-            kind: kind.label().to_string(),
+            kind: if op_editor_core::canvas_note::body(node).is_some() {
+                "Note"
+            } else {
+                kind.label()
+            }
+            .to_string(),
             name: base.name.clone().unwrap_or_default(),
             x: base.x.unwrap_or(bounds.x),
             y: base.y.unwrap_or(bounds.y),

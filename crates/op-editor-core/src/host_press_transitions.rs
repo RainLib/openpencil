@@ -70,6 +70,11 @@ pub fn toggle_import_menu(ui: &mut EditorUiState) {
 /// hover afterwards (that wash lives in host geometry state).
 pub fn toggle_file_menu(ui: &mut EditorUiState) {
     ui.file_menu_open ^= true;
+    ui.product_menu.showing_resources = ui.file_menu_open
+        && ui.professional_canvas_visible()
+        && ui.embed == crate::EmbedHost::None
+        && ui.browser_library_menu
+            != crate::editor_ui_state::chrome::BrowserLibraryMenu::DownloadCopy;
     ui.file_menu.hover = None;
     ui.file_menu_scroll = 0.0;
     ui.file_menu_return_focus = !ui.file_menu_open;

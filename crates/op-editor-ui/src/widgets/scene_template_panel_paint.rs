@@ -119,6 +119,11 @@ impl SceneTemplatePanel<'_> {
         cx.backend.clip_round_rect(panel, PANEL_RADIUS);
         self.paint_header(cx, panel);
         self.paint_tab_chips(cx, panel);
+        if self.featured() {
+            self.paint_featured(cx, panel);
+            cx.backend.restore();
+            return;
+        }
         if self.tab().has_search() {
             self.paint_search(cx, panel);
             self.paint_filter_chips(cx, panel);
@@ -128,12 +133,7 @@ impl SceneTemplatePanel<'_> {
             AssetCenterTab::Templates => self.paint_cards(cx, panel),
             AssetCenterTab::Styles => self.paint_style_cards(cx, panel),
             AssetCenterTab::Shaders => self.paint_shader_gallery(cx, panel),
-            AssetCenterTab::DesignSystems => self.paint_unconnected(
-                cx,
-                panel,
-                "No design systems connected",
-                "Use local scene templates and DESIGN.md styles from this gallery.",
-            ),
+            AssetCenterTab::DesignSystems => self.paint_systems(cx, panel),
             AssetCenterTab::Scripts => self.paint_unconnected(
                 cx,
                 panel,
@@ -174,7 +174,9 @@ impl SceneTemplatePanel<'_> {
     /// pills said neither thing — they read as filters that happened to be
     /// mutually exclusive by luck.
     fn paint_tab_chips(&self, cx: &mut PaintCx<'_>, panel: Rect) {
+        self.measure_tab_labels(cx.backend);
         let track = self.tab_track_rect(panel);
+        let chips = self.tab_chip_rects(panel);
         let tabs = AssetCenterTab::ALL;
         let center = &self.state.editor_ui.scene_template_center;
         let labels = tabs.map(|tab| self.tab_label(tab));
@@ -192,8 +194,9 @@ impl SceneTemplatePanel<'_> {
             background: self.theme.muted,
             ..self.theme
         };
-        paint_segmented_control(cx, &theme, track, &labels, &states);
-        for (rect, tab) in self.tab_chip_rects(panel) {
+        let rects: Vec<_> = chips.iter().map(|(rect, _)| *rect).collect();
+        paint_segmented_control(cx, &theme, track, &rects, &labels, &states);
+        for (rect, tab) in chips {
             if center.chrome_focus == AssetCenterFocus::Tab(tab) {
                 cx.backend
                     .stroke_round_rect(rect, 7.0, self.theme.ring, 1.0);

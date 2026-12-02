@@ -270,24 +270,24 @@ fn drop_preview_reuses_container_index_across_pointer_frames() {
     seed(&mut host, &overlapping_container_stack(200));
     host.editor_state_mut()
         .set_single_selection(NodeId::new("dragged"));
-    host.node_drag = Some(NodeDragState {
-        last_screen_x: 0.0,
-        last_screen_y: 0.0,
-        press_screen_x: 0.0,
-        press_screen_y: 0.0,
-        moved: true,
-        total_dx: 0.0,
-        total_dy: 0.0,
-        overlay_bounds: None,
-    });
     host.refresh_layout_scene();
-    let drag = host.node_drag.expect("active drag");
+    let (x, y) = screen_at(&host, 720.0, 320.0);
+    host.start_node_drag(x, y);
     super::canvas_select_drag::reset_drop_index_build_count();
 
-    host.apply_live_node_drag_preview(&drag);
-    host.apply_live_node_drag_preview(&drag);
-
+    assert!(host.apply_cursor_move(x + 8.0, y));
+    assert_eq!(child_order(&host, "frame-199"), ["dragged"]);
     assert_eq!(super::canvas_select_drag::drop_index_build_count(), 1);
+
+    // Reparenting invalidates the cached source path and its parent geometry.
+    assert!(host.apply_cursor_move(x + 9.0, y));
+    assert_eq!(super::canvas_select_drag::drop_index_build_count(), 2);
+    for offset in 10..26 {
+        assert!(host.apply_cursor_move(x + offset as f32, y));
+        assert_eq!(super::canvas_select_drag::drop_index_build_count(), 2);
+    }
+    release(&mut host);
+    assert_eq!(child_order(&host, "frame-199"), ["dragged"]);
 }
 
 #[test]

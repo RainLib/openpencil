@@ -19,11 +19,12 @@ mod authoring;
 mod inline_preview;
 pub use authoring::{creation_bounds, draft, BrowserDraft, BrowserField};
 pub use inline_preview::{
-    arm_canvas_body_press, can_preview_inline, cancel_canvas_body_press, canvas_pointer,
-    clear_canvas_body_press, inline_active, inline_capable, release_canvas_body_press,
-    request_inline_for_canvas_hit, request_inline_preview, set_canvas_pointer, set_inline_active,
-    set_inline_capability, take_inline_preview_activation, take_inline_preview_request,
-    InlineActivation,
+    arm_canvas_body_press, can_preview_inline, cancel_canvas_body_press,
+    canvas_body_click_deadline, canvas_pointer, clear_canvas_body_press,
+    hand_off_canvas_body_click, inline_active, inline_capable, release_canvas_body_press,
+    request_inline_for_canvas_hit, request_inline_preview, same_canvas_body_point,
+    set_canvas_pointer, set_inline_active, set_inline_capability, settle_canvas_body_click,
+    take_inline_preview_activation, take_inline_preview_request, InlineActivation,
 };
 #[cfg(test)]
 #[path = "browser_layer/authoring_tests.rs"]
@@ -239,8 +240,8 @@ pub struct BrowserPresentation {
     inline_available: bool,
     inline_active: bool,
     inline_pending: Option<(BrowserTarget, bool)>,
-    inline_body_press: Option<Point2D>,
-    inline_body_tap: Option<(Point2D, u64)>,
+    inline_body_press: Option<(Point2D, u64, BrowserTarget)>,
+    inline_body_tap: Option<(Point2D, u64, BrowserTarget)>,
     canvas_pointer: Option<Point2D>,
     pub sidebar_available: bool,
     pub sidebar_open: bool,
@@ -262,7 +263,7 @@ enum SidebarTarget {
     Show(BrowserTarget),
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct BrowserTarget {
     generation: u64,
     revision: u64,
@@ -493,11 +494,12 @@ pub fn canvas_slot<'a>(state: &'a EditorState, id: &NodeId) -> Option<&'a Rectan
         && container.effects.as_deref().is_none_or(|e| e.is_empty())
         && numeric_size(&container.width)
         && numeric_size(&container.height)
-        && match rect.children.as_deref() {
-            None | Some([]) => true,
-            Some([child]) => marker(child),
-            _ => false,
-        };
+        && (is_authored(rect)
+            || match rect.children.as_deref() {
+                None | Some([]) => true,
+                Some([child]) => marker(child),
+                _ => false,
+            });
     plain.then_some(rect)
 }
 

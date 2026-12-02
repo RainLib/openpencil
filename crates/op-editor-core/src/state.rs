@@ -764,15 +764,8 @@ mod tests {
 
     #[test]
     fn external_apply_marks_dirty_while_open_stays_clean() {
-        // Locks the editor-core invariant the wasm-only live-sync glue relies
-        // on: an undoable external apply (AI turn / MCP client) reads dirty ON
-        // ITS OWN — `replace_document_with_undo` bumps the content revision via
-        // `history_push_past` → `mark_document_changed`, so the glue needs no
-        // manual bump — while the plain open path (`replace_document`) stays
-        // clean. Locking the invariant here means a future refactor of
-        // `history_push_past` can't silently break external-apply dirtiness.
-        // The glue ordering itself is compile-gated wasm-only; this guards the
-        // primitives it composes.
+        // Web live sync uses these two operations. An external undoable write
+        // advances the content revision on its own. Opening a file keeps it clean.
         let mut s = EditorState::new();
         s.replace_document(empty_document()); // mount-time pull: clean baseline
         assert!(!s.is_dirty());

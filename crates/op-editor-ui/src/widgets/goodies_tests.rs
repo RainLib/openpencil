@@ -365,7 +365,22 @@ fn goodies_catalog_only_offers_posters_for_intersecting_media() {
             .visible_shader_posters(panel)
             .collect::<Vec<_>>()
     };
-    assert!(iterator(&state).is_empty());
+    // Featured shows one poster for each visible family. The Shaders tab
+    // below shows every variant stacked in its own family row.
+    let featured = iterator(&state);
+    assert_eq!(featured.len(), 5);
+    for (family, (_, url)) in featured.iter().enumerate() {
+        assert_eq!(
+            *url,
+            pen_shader_catalog::tile(family * 5).unwrap().1.still_url()
+        );
+    }
+    let short_view = Rect::xywh(panel.origin.x, panel.origin.y, panel.size.x, 320.0);
+    assert!(SceneTemplatePanel::for_editor(&state)
+        .unwrap()
+        .visible_shader_posters(short_view)
+        .next()
+        .is_none());
     goodies_keyboard::activate(&mut state, Focus::Tab(Tab::Shaders), WIDE, 1200);
     let first = iterator(&state);
     assert_eq!(first.len(), 10);
@@ -380,4 +395,51 @@ fn goodies_catalog_only_offers_posters_for_intersecting_media() {
     let late = iterator(&state);
     assert!(!late.is_empty() && late.len() < 15);
     assert!(!late.iter().any(|entry| entry == &first[0]));
+}
+
+#[test]
+fn featured_rows_scroll_independently_and_apply_the_same_editable_systems_as_the_detail_tab() {
+    use super::goodies_featured::scroll_featured_row;
+    let mut state = state();
+    let panel = gallery(&mut state, WIDE);
+    let style = Point2D::new(panel.origin.x + 32., panel.origin.y + 160.);
+    let view = SceneTemplatePanel::for_editor(&state).unwrap();
+    let first = view.hit_test(panel, style);
+    assert!(matches!(
+        first,
+        Some(SceneTemplateHit::CopyFeaturedStyle(_))
+    ));
+    assert_eq!(
+        scroll_featured_row(&mut state, panel, style, -250.),
+        Some(true)
+    );
+    let view = SceneTemplatePanel::for_editor(&state).unwrap();
+    assert_ne!(view.hit_test(panel, style), first);
+    assert_eq!(
+        state.editor_ui.scene_template_center.featured_scroll_x,
+        [250., 0., 0.]
+    );
+    assert!(!view
+        .visible_shader_posters(panel)
+        .collect::<Vec<_>>()
+        .is_empty());
+    goodies_keyboard::activate(&mut state, Focus::Tab(Tab::DesignSystems), WIDE, 1300);
+    let view = SceneTemplatePanel::for_editor(&state).unwrap();
+    let card = Point2D::new(panel.origin.x + 40., panel.origin.y + 115.);
+    assert_eq!(
+        view.hit_test(panel, card),
+        Some(SceneTemplateHit::ApplyDesignSystem(0))
+    );
+    let before = state.doc.variables.clone();
+    assert_eq!(
+        press_flow::press_scene_template_center(&mut state, panel, card, WIDE, 1300),
+        Some(true)
+    );
+    assert!(state
+        .doc
+        .variables
+        .as_ref()
+        .is_some_and(|v| v.contains_key("--primary")));
+    assert!(state.undo());
+    assert_eq!(state.doc.variables, before);
 }

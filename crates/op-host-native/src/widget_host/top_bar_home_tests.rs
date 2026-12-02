@@ -3,7 +3,7 @@
 use super::WidgetHostNative;
 use op_editor_core::editor_ui_state::FileAction;
 use op_editor_core::TopBarButton;
-use op_editor_ui::widgets::file_menu::{FileMenu, FileMenuChoice};
+use op_editor_ui::widgets::file_menu::{FileMenu, FileMenuChoice, ProductMenuAction};
 use op_editor_ui::widgets::{TopBar, TOP_BAR_HEIGHT};
 use op_editor_ui::{Point2D, Rect};
 
@@ -176,13 +176,24 @@ fn file_menu_studio_still_queues_file_action_home() {
     let anchor = TopBar::for_editor_ui(ui).file_menu_rect_for(top_bar_rect());
     let button = anchor.origin + anchor.size * 0.5;
     assert!(host.apply_press(button.x, button.y, VIEWPORT_W, VIEWPORT_H));
-    let ui = &host.editor_state.editor_ui;
-    assert!(ui.file_menu_open);
-    let menu = FileMenu::from_editor_ui(ui, 0);
-    let panel = menu.rect_at(anchor);
-    let studio = panel.origin + Point2D::new(20.0, 18.0);
-    assert_eq!(menu.hit_test(panel, studio), Some(FileMenuChoice::Home));
-    assert!(host.apply_press(studio.x, studio.y, VIEWPORT_W, VIEWPORT_H));
+    for choice in [
+        FileMenuChoice::Product(ProductMenuAction::Files),
+        FileMenuChoice::Home,
+    ] {
+        let ui = &host.editor_state.editor_ui;
+        assert!(ui.file_menu_open);
+        let menu = FileMenu::from_editor_ui(ui, 0);
+        let panel = menu.rect_in(anchor, VIEWPORT_W, VIEWPORT_H);
+        let entry = (0..)
+            .map_while(|i| menu.choice_for_row(i).map(|item| (i, item)))
+            .find(|(_, item)| *item == choice)
+            .and_then(|(i, _)| menu.visible_row_rect(panel, i))
+            .expect("visible menu choice");
+        let center = entry.origin + entry.size * 0.5;
+        assert_eq!(menu.hit_test(panel, center), Some(choice));
+        assert!(host.apply_press(center.x, center.y, VIEWPORT_W, VIEWPORT_H));
+        host.apply_release_with_viewport(VIEWPORT_W, VIEWPORT_H);
+    }
     assert!(!host.editor_state.editor_ui.home.dashboard.interactive());
     assert_eq!(
         host.editor_state.editor_ui.pending_file_action,

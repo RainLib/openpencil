@@ -153,6 +153,17 @@ pub struct IsolatedTurn {
 }
 
 impl IsolatedTurn {
+    /// A transient empty working directory for a canvas protocol session.
+    pub(crate) fn canvas_codex() -> io::Result<Self> {
+        Ok(Self {
+            dir: create_turn_dir(CliName::Codex)?,
+            prompt_file: None,
+            claude_config_dir: None,
+            home_dir: None,
+            prompt: String::new(),
+        })
+    }
+
     pub fn prepare(
         cli: Option<CliName>,
         prompt: &str,

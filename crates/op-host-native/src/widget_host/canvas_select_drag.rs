@@ -175,7 +175,11 @@ impl WidgetHostNative {
         );
     }
 
-    pub(in crate::widget_host) fn apply_live_node_drag_preview(&mut self, drag: &NodeDragState) {
+    pub(in crate::widget_host) fn apply_live_node_drag_preview(
+        &mut self,
+        drag: &NodeDragState,
+        step: (f64, f64),
+    ) {
         if !self.collab_allows_document_mutation(op_editor_core::CollabDocumentMutation::NodeMove) {
             return;
         }
@@ -192,13 +196,20 @@ impl WidgetHostNative {
         let Some(index) = self.canvas_drop_index.as_ref() else {
             return;
         };
+        let (dx, dy) = drag_flow::drop_delta(
+            &self.layout_scene,
+            &id,
+            drag.overlay_bounds,
+            step,
+            (drag.total_dx, drag.total_dy),
+        );
         let Some(preview) = drag_flow::apply_live_drag_preview_indexed(
             &mut self.editor_state,
             &self.layout_scene,
             index,
             &id,
-            drag.total_dx,
-            drag.total_dy,
+            dx,
+            dy,
         ) else {
             return;
         };
@@ -246,11 +257,18 @@ impl WidgetHostNative {
         // Free-node translations were committed live into the doc;
         // re-derive the scene so the policy reads dropped positions.
         self.refresh_layout_scene();
+        let (dx, dy) = drag_flow::drop_delta(
+            &self.layout_scene,
+            &self.editor_state.selection.anchor,
+            drag.overlay_bounds,
+            (0.0, 0.0),
+            (drag.total_dx, drag.total_dy),
+        );
         let mutated = drag_flow::commit_node_drag(
             &mut self.editor_state,
             &self.layout_scene,
-            drag.total_dx,
-            drag.total_dy,
+            dx,
+            dy,
             &self.option_drag_source_ids,
         );
         if mutated {

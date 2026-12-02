@@ -27,6 +27,34 @@ fn capture(state: &EditorState) -> CanvasSnap {
     .expect("a free root Rectangle has a resolved snap basis")
 }
 
+#[test]
+fn root_drag_uses_pointer_steps_after_a_free_frame_accepts_it() {
+    use op_editor_core::drag_mutators::DragDropTarget;
+    let mut state = fixture(
+        r#"{"type":"frame","id":"receiver","x":100,"y":120,"width":300,"height":300,"layout":"none","children":[]}"#,
+        30.,
+        47.,
+    );
+    let basis = capture(&state);
+    assert!(state.move_node_to_drop_target(
+        &NodeId::new("moving"),
+        DragDropTarget::Container {
+            parent_id: NodeId::new("receiver"),
+            parent_abs_x: 100.,
+            parent_abs_y: 120.,
+            index: 0
+        },
+        155.,
+        151.,
+        30.,
+        47.,
+    ));
+    assert_eq!(
+        move_delta(&mut state, Some(&basis), (9., 127.), (2., 3.)),
+        (2., 3.)
+    );
+}
+
 fn origin(state: &EditorState) -> (f64, f64) {
     let base = state.selected_node().unwrap().base();
     (base.x.unwrap(), base.y.unwrap())

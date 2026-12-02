@@ -47,9 +47,28 @@ pub fn resolve_canvas_press(
     shift_held: bool,
 ) -> Option<CanvasPressResolve> {
     let deepest = hit_path.last()?.clone();
-    let targets =
-        resolve_canvas_depth_targets(hit_path, state.editor_ui.entered_container.as_ref())?;
     let direct = state.editor_ui.canvas_direct_select_held;
+    let mut targets =
+        resolve_canvas_depth_targets(hit_path, state.editor_ui.entered_container.as_ref())?;
+    let selected = &state.selection.anchor;
+    // A selected wrapper owns its body until the user drills into it. A
+    // browser import often has several nested frames of exactly the same
+    // size, so retargeting its first press would leave its border behind.
+    if !direct
+        && !shift_held
+        && state.selection_count() == 1
+        && selected != &targets.primary
+        && state.editor_ui.entered_container.as_ref() != Some(selected)
+    {
+        if let Some(child) = hit_path.windows(2).find(|pair| &pair[0] == selected) {
+            if !state.can_edit_selected_image_crop() {
+                targets = CanvasDepthTargets {
+                    primary: selected.clone(),
+                    secondary_under_pointer: Some(child[1].clone()),
+                };
+            }
+        }
+    }
     let is_double = !direct
         && matches!(
             &state.editor_ui.last_canvas_click,
@@ -103,6 +122,12 @@ pub fn enter_child_scope(state: &mut EditorState, primary: NodeId, secondary: No
 /// edit; container targets keep the level-by-level drill. Returns
 /// `true` when a session opened.
 pub fn jump_to_deepest_text_edit(state: &mut EditorState, hit_path: &[NodeId]) -> bool {
+    for id in hit_path.iter().rev() {
+        if state.start_canvas_note_edit(id) {
+            state.editor_ui.canvas_hover_node = Some(id.clone());
+            return true;
+        }
+    }
     let Some(deepest) = hit_path.last().cloned() else {
         return false;
     };

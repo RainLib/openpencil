@@ -5,24 +5,25 @@ use op_editor_ui::{widgets::browser_canvas, Rect};
 
 use super::{rect, Mode, Partition};
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub(in crate::browser_presentation) enum Placement {
     Present,
     Sidebar(Partition),
     Canvas(CanvasSurface),
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub(in crate::browser_presentation) struct CanvasSurface {
     pub page: browser_canvas::Placement,
     pub frame: Rect,
+    pub cutouts: Vec<browser_canvas::ChromeCutout>,
     pub live: bool,
     pub handle: Option<Rect>,
     pub expand: Option<Rect>,
 }
 
 impl CanvasSurface {
-    pub(super) fn local(self, child: Rect) -> NSRect {
+    pub(super) fn local(&self, child: Rect) -> NSRect {
         panel_frame(
             rect(0.0, 0.0, self.frame.size.x.into(), self.frame.size.y.into()),
             false,
@@ -35,7 +36,7 @@ impl CanvasSurface {
 }
 
 impl Placement {
-    pub(super) fn mode(self) -> Mode {
+    pub(super) fn mode(&self) -> Mode {
         match self {
             Self::Present => Mode::Present,
             Self::Sidebar(_) => Mode::Sidebar,

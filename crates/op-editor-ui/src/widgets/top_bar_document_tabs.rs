@@ -83,6 +83,17 @@ impl DocumentTabsLayout<'_> {
 }
 
 impl TopBar {
+    pub(super) fn document_tabs_preferred_width(&self) -> Option<f32> {
+        let strip = self
+            .document_tabs
+            .as_ref()
+            .filter(|strip| !strip.tabs.is_empty())?;
+        Some(
+            strip.tabs.iter().map(tab_width).sum::<f32>()
+                + GAP * strip.tabs.len().saturating_sub(1) as f32,
+        )
+    }
+
     pub(crate) fn document_tabs_layout(&self, top: Rect) -> Option<DocumentTabsLayout<'_>> {
         let strip = self.document_tabs.as_ref()?;
         if strip.tabs.is_empty() || !self.file_controls_visible() {

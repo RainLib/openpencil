@@ -402,6 +402,7 @@ pub struct SceneTemplateCenterState {
     /// Monotonic entrance epoch for the triggered gallery. Other entry
     /// points keep their existing direct-open behaviour.
     pub entrance_started_ms: Option<u64>,
+    pub featured_scroll_x: [f32; 3],
     pub chrome_focus: AssetCenterFocus,
     /// Search text, caret, selection, and IME state.
     pub search: jian_core::text_input::TextInputState,
@@ -488,6 +489,7 @@ impl Default for SceneTemplateCenterState {
             pending_save_current: false,
             open: false,
             entrance_started_ms: None,
+            featured_scroll_x: [0.0; 3],
             chrome_focus: AssetCenterFocus::Editor,
             search: Default::default(),
             generate: Default::default(),
@@ -540,6 +542,7 @@ impl SceneTemplateCenterState {
         self.tab = AssetCenterTab::Templates;
         self.open(now_ms, false);
         self.chrome_focus = AssetCenterFocus::Trigger;
+        self.featured_scroll_x = [0.0; 3];
         self.entrance_started_ms = Some(now_ms);
     }
 

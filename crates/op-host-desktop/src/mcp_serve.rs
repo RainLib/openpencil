@@ -7,6 +7,9 @@
 //! arg falls through to GUI mode instead of being a usage error.
 //! `main` calls it before opening the GUI window.
 
+#[path = "mcp_live_stdio.rs"]
+mod live_stdio;
+
 /// If argv requests a headless server mode, run it and return `true` —
 /// the caller (`main`) should then exit. Returns `false` for normal
 /// GUI mode. Exits the process on a malformed invocation.
@@ -23,6 +26,14 @@ pub fn run_cli_if_requested() -> bool {
     let Some(first) = args.next() else {
         return false;
     };
+    if first == "--mcp-live-stdio" {
+        let endpoint = args.next().unwrap_or_default();
+        if let Err(error) = live_stdio::run(&endpoint) {
+            eprintln!("openpencil-desktop: {error}");
+            std::process::exit(1);
+        }
+        return true;
+    }
     match op_host_services::cli_modes::run_cli_mode("openpencil-desktop", &first, args) {
         Some(0) => true,
         Some(code) => std::process::exit(code),

@@ -1,7 +1,7 @@
 //! Paint feedback for external MCP writes. Layout, hit testing and document
 //! history continue to use the committed nodes, never a preview copy.
 
-use op_editor_core::canvas_write_activity::CanvasWriteActivity;
+use op_editor_core::canvas_write_activity::{CanvasWriteActivity, CursorMode};
 
 use crate::layout_scene::SceneNode;
 use crate::{Point2D, Rect};
@@ -17,6 +17,8 @@ pub(super) fn paint_cursor(
     origin: Point2D,
     zoom: f32,
     now_ms: u64,
+    style: op_editor_core::PencilCursorStyle,
+    reduced_motion: bool,
 ) {
     let Some(cursor) = activity.cursor(now_ms) else {
         return;
@@ -41,18 +43,28 @@ pub(super) fn paint_cursor(
         .and_then(|id| locate(id, 0.42, 0.68))
         .or_else(|| locate(&cursor.target, 0.10, 0.12))
         .unwrap_or(target);
-    let t = cursor.travel(now_ms);
+    let t = if reduced_motion {
+        1.0
+    } else {
+        cursor.travel(now_ms)
+    };
     let pos = Point2D::new(
         from.x + (target.x - from.x) * t,
         from.y + (target.y - from.y) * t,
     );
-    paint_external_cursor(
-        cx,
-        pos,
-        parse_hex(&cursor.color).unwrap_or(SKELETON_BLUE),
-        &cursor.name,
-        cursor.opacity(now_ms),
-    );
+    let color = parse_hex(&cursor.color).unwrap_or(SKELETON_BLUE);
+    if cursor.mode == CursorMode::Write {
+        super::canvas_agent_cursor::paint_named_pen(
+            cx,
+            pos,
+            color,
+            &cursor.name,
+            style,
+            cursor.opacity(now_ms),
+        );
+    } else {
+        paint_external_cursor(cx, pos, color, &cursor.name, cursor.opacity(now_ms));
+    }
 }
 
 pub(super) fn paint_highlight(cx: &mut PaintCx<'_>, bounds: Rect, progress: Option<f32>) {

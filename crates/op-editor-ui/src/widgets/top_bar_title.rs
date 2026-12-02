@@ -30,6 +30,16 @@ pub(super) struct TopBarTitleLayout {
 }
 
 impl TopBar {
+    pub(super) fn single_title_preferred_width(&self) -> f32 {
+        let status = if self.edited {
+            EDITED_GAP + estimated_text_width(self.label_edited, FILE_STATUS_SIZE)
+        } else {
+            0.0
+        };
+        (2.0 * TITLE_PAD + status + estimated_text_width(&self.file_name, FILE_LABEL_SIZE))
+            .clamp(MIN_LABEL_WITH_GIT, TITLE_MAX)
+    }
+
     pub(super) fn title_divider_rect(&self, top: Rect) -> Rect {
         let home = self.home_button_rect(top);
         Rect::xywh(

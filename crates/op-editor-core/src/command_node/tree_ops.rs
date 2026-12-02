@@ -9,6 +9,34 @@ use crate::pen_node_ext::PenNodeExt;
 use jian_ops_schema::node::PenNode;
 use std::collections::HashSet;
 
+/// Place sequential canvas writes above existing freeform siblings. The
+/// scene stores front-to-back order, while layout consumes flow order.
+pub(crate) fn insert_new_layers(
+    roots: &mut Vec<PenNode>,
+    parent_id: &NodeId,
+    nodes: impl DoubleEndedIterator<Item = PenNode>,
+    stack_freeform: bool,
+) -> bool {
+    let (siblings, freeform) = if parent_id.is_real() {
+        let Some(parent) = crate::walkers::find_node_mut(roots, parent_id) else {
+            return false;
+        };
+        let freeform = !parent.is_auto_layout_container();
+        let Some(children) = parent.children_mut() else {
+            return false;
+        };
+        (children, freeform)
+    } else {
+        (roots, true)
+    };
+    if stack_freeform && freeform {
+        siblings.splice(..0, nodes.rev());
+    } else {
+        siblings.extend(nodes);
+    }
+    true
+}
+
 /// Replace the node with `target` id with `replacement` at its current
 /// slot, preserving sibling order. True on the first match.
 pub fn replace_node_in_children(

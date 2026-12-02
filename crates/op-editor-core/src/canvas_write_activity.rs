@@ -11,6 +11,10 @@ use jian_ops_schema::node::PenNode;
 
 use crate::{EditorCommand, EditorState, PenNodeExt};
 
+#[path = "canvas_modify_feedback.rs"]
+mod modification;
+pub use modification::{CanvasModifyEvent, FrameModification};
+
 pub const WRITE_FADE_MS: u64 = 360;
 pub const WRITE_HIGHLIGHT_MS: u64 = 1_050;
 pub const CURSOR_TRAVEL_MS: u64 = 340;
@@ -22,15 +26,24 @@ pub struct CanvasWriteActivity {
     page: Option<String>,
     starts: Arc<HashMap<String, u64>>,
     cursor: Option<WriteCursor>,
+    modification: Option<FrameModification>,
 }
 
 #[derive(Clone, Debug)]
 pub struct WriteCursor {
+    pub mode: CursorMode,
     pub name: String,
     pub color: String,
     pub from: Option<String>,
     pub target: String,
     at_ms: u64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CursorMode {
+    External,
+    Inspect,
+    Write,
 }
 
 impl WriteCursor {
@@ -40,15 +53,27 @@ impl WriteCursor {
     }
 
     pub fn opacity(&self, now_ms: u64) -> f32 {
-        1.0 - progress(
-            self.at_ms.saturating_add(CURSOR_HOLD_MS),
-            now_ms,
-            CURSOR_FADE_MS,
-        )
+        if self.mode == CursorMode::Inspect {
+            return 1.0;
+        }
+        1.0 - progress(self.fade_start(), now_ms, CURSOR_FADE_MS)
+    }
+
+    fn fade_start(&self) -> u64 {
+        self.at_ms
+            .saturating_add(if self.mode == CursorMode::Write {
+                WRITE_HIGHLIGHT_MS
+            } else {
+                CURSOR_HOLD_MS
+            })
     }
 
     fn deadline(&self, now_ms: u64) -> Option<u64> {
-        let fade = self.at_ms.saturating_add(CURSOR_HOLD_MS);
+        if self.mode == CursorMode::Inspect {
+            let arrive = self.at_ms.saturating_add(CURSOR_TRAVEL_MS);
+            return (now_ms < arrive).then(|| (now_ms + 16).min(arrive));
+        }
+        let fade = self.fade_start();
         if now_ms < fade {
             Some(fade)
         } else if now_ms < fade.saturating_add(CURSOR_FADE_MS) {
@@ -72,7 +97,14 @@ impl CanvasWriteActivity {
         color: String,
         now_ms: u64,
     ) {
-        let Some(target) = ids.last().cloned() else {
+        // Freeform siblings are stored front-to-back, not in write order.
+        // Editor-minted n{N} ids retain the allocation sequence. For
+        // authored ids without a sequence, keep the last supplied target.
+        let Some(target) = ids
+            .iter()
+            .max_by_key(|id| id.strip_prefix('n').and_then(|n| n.parse::<u64>().ok()))
+            .cloned()
+        else {
             return;
         };
         if self.page != page {
@@ -90,6 +122,7 @@ impl CanvasWriteActivity {
             .filter(|cursor| cursor.name == name && cursor.opacity(now_ms) > 0.0)
             .map(|cursor| cursor.target.clone());
         self.cursor = Some(WriteCursor {
+            mode: CursorMode::External,
             name,
             color,
             from,
@@ -99,18 +132,34 @@ impl CanvasWriteActivity {
     }
 
     pub fn highlight_progress(&self, id: &str, now_ms: u64) -> Option<f32> {
-        let t = progress(*self.starts.get(id)?, now_ms, WRITE_HIGHLIGHT_MS);
+        let t = progress(self.start(id)?, now_ms, WRITE_HIGHLIGHT_MS);
         (t < 1.0).then_some(t)
     }
 
     pub fn content_opacity(&self, id: &str, now_ms: u64) -> f32 {
-        self.starts.get(id).map_or(1.0, |start| {
-            let t = progress(*start, now_ms, WRITE_FADE_MS);
+        self.start(id).map_or(1.0, |start| {
+            let t = progress(start, now_ms, WRITE_FADE_MS);
             1.0 - (1.0 - t).powi(2)
         })
     }
 
+    fn start(&self, id: &str) -> Option<u64> {
+        self.starts.get(id).copied().max(
+            self.modification
+                .as_ref()
+                .and_then(|m| m.fresh.get(id).copied()),
+        )
+    }
+
     pub fn cursor(&self, now_ms: u64) -> Option<&WriteCursor> {
+        self.modification
+            .as_ref()
+            .map(|m| &m.cursor)
+            .filter(|c| c.opacity(now_ms) > 0.0)
+            .or_else(|| self.external_cursor(now_ms))
+    }
+
+    fn external_cursor(&self, now_ms: u64) -> Option<&WriteCursor> {
         self.cursor
             .as_ref()
             .filter(|cursor| cursor.opacity(now_ms) > 0.0)
@@ -119,7 +168,21 @@ impl CanvasWriteActivity {
     pub fn deadline_ms(&self, now_ms: u64) -> Option<u64> {
         // The latest write is newer than every other draw, so its own
         // highlight window covers all earlier unfinished highlights.
-        let cursor = self.cursor.as_ref()?;
+        let external = self
+            .cursor
+            .as_ref()
+            .and_then(|c| self.track_deadline(c, now_ms));
+        let modification = self
+            .modification
+            .as_ref()
+            .and_then(|m| self.track_deadline(&m.cursor, now_ms));
+        external.into_iter().chain(modification).min()
+    }
+
+    fn track_deadline(&self, cursor: &WriteCursor, now_ms: u64) -> Option<u64> {
+        if cursor.mode == CursorMode::Inspect {
+            return cursor.deadline(now_ms);
+        }
         let settle = cursor.at_ms.saturating_add(WRITE_HIGHLIGHT_MS);
         if now_ms < settle {
             Some(now_ms.saturating_add(16).min(settle))
@@ -153,7 +216,7 @@ impl EditorState {
 
     pub fn canvas_write_activity(&self) -> Option<&CanvasWriteActivity> {
         (self.canvas_writes.page.as_deref() == self.canvas_write_page()
-            && self.canvas_writes.cursor.is_some())
+            && (self.canvas_writes.cursor.is_some() || self.canvas_writes.modification.is_some()))
         .then_some(&self.canvas_writes)
     }
 
@@ -189,6 +252,7 @@ pub fn can_add_canvas_content(command: &EditorCommand) -> bool {
         EditorCommand::InsertNode { .. }
         | EditorCommand::BatchInsert { .. }
         | EditorCommand::InsertSubtree { .. }
+        | EditorCommand::InsertCanvasLayers { .. }
         | EditorCommand::InsertAuthoredSubtree { .. }
         | EditorCommand::InsertAuthoredSubtreePreservingRoots { .. }
         | EditorCommand::CopyNode { .. }

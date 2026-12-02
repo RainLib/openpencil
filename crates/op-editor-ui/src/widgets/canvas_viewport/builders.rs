@@ -89,6 +89,7 @@ impl<'a> CanvasViewport<'a> {
             id: WidgetId::new(4000),
             viewport,
             scene,
+            reduced_motion: state.editor_ui.reduced_motion,
             canvas_writes: (!reading)
                 .then(|| state.canvas_write_activity())
                 .flatten()
@@ -125,6 +126,7 @@ impl<'a> CanvasViewport<'a> {
             ),
             ascii_effect_badge: super::super::ascii_effect_badge::Badge::from_editor(state, scene),
             variant_selection: super::super::canvas_variant_controls::selection(state),
+            note_badge: super::super::canvas_note_controls::Badge::from_editor(state, scene),
             pen_in_progress: state
                 .ui
                 .pen_in_progress
@@ -223,6 +225,7 @@ impl<'a> CanvasViewport<'a> {
             id: WidgetId::new(4000),
             viewport,
             scene,
+            reduced_motion: false,
             canvas_writes: None,
             focused_board: None,
             selected: String::new(),
@@ -235,6 +238,7 @@ impl<'a> CanvasViewport<'a> {
             gradient_stops: None,
             ascii_effect_badge: None,
             variant_selection: None,
+            note_badge: None,
             pen_in_progress: None,
             starter_ghost: None,
             pencil_cursor_style: Default::default(),
@@ -293,6 +297,7 @@ impl<'a> CanvasViewport<'a> {
             self.selection_transform_enabled = false;
             self.gradient_stops = None;
             self.ascii_effect_badge = None;
+            self.note_badge = None;
             self.variant_selection = self.variant_selection.map(|_| false);
         }
     }
@@ -366,6 +371,9 @@ fn collect_frame_labels(state: &EditorState) -> Vec<FrameLabel> {
         .iter()
         .filter_map(|node| {
             use jian_ops_schema::node::PenNode;
+            if op_editor_core::canvas_note::body(node).is_some() {
+                return None;
+            }
             let name = node.base().name.clone().unwrap_or_default();
             if name.is_empty() {
                 return None;
@@ -376,7 +384,9 @@ fn collect_frame_labels(state: &EditorState) -> Vec<FrameLabel> {
             let variant = op_editor_core::component_variants::ComponentVariantSet::has_marker(node);
             let color = if variant {
                 super::super::canvas_variant_controls::ACCENT
-            } else if generating || state.selection.contains(&id) {
+            } else if state.selection.contains(&id) {
+                super::super::canvas_viewport_overlay::SELECTION_ACCENT
+            } else if generating {
                 theme.primary
             } else {
                 match node {

@@ -26,7 +26,11 @@ impl Delegate {
         };
         let space = toolbar.layout(bounds, inline);
         let zoom_supported = web.respondsToSelector(sel!(setPageZoom:));
-        let (frame, zoom) = if zoom_supported {
+        let (frame, zoom) = if zoom_supported && inline.is_some() {
+            // The layer already received its initial device size from the
+            // authoring command. Direct resizing changes the live CSS viewport.
+            (space, self.ivars().zoom.get())
+        } else if zoom_supported {
             let (w, h, zoom) = self.ivars().device.get().preview(
                 space.size.width,
                 space.size.height,
@@ -100,6 +104,9 @@ impl Delegate {
                 state.picker.state(),
                 self.capture_web().is_some() && !state.capture_busy.get(),
             );
+            if state.picker.sync_trail(&toolbar, self) {
+                self.layout(state.bounds.get());
+            }
         }
     }
 
@@ -111,7 +118,7 @@ impl Delegate {
         let token = picker.token();
         picker.reset();
         if let Some(web) = self.ivars().web.load() {
-            picker::cancel(&web);
+            picker::cancel(&web, token);
         }
         self.sync_sidebar_controls();
         self.send(super::BrowserAction::PickerContextChanged(token));
@@ -123,7 +130,7 @@ impl Delegate {
         // example, navigation or a capture lease finishing mid-handoff).
         if !self.clear_pick() {
             if let Some(web) = self.ivars().web.load() {
-                picker::cancel(&web);
+                picker::cancel(&web, self.picker().token());
             }
         }
     }
@@ -136,7 +143,7 @@ impl Delegate {
             .update(|epoch| epoch.wrapping_add(1));
         // The old world is discarded on a commit. Cancel here too so a
         // blocked or failed provisional navigation cannot leave a picker active.
-        self.clear_pick();
+        self.leave_canvas_pick();
         self.sync_sidebar_controls();
     }
 

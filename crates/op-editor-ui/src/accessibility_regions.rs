@@ -103,6 +103,26 @@ pub fn is_chat_mention_suggestion(id: u64) -> bool {
     crate::widgets::ai_chat_mention_picker::is_suggestion(id)
 }
 
+/// Add the same model picker, suggestions and footer actions to every host of the composer.
+pub fn extend_chat_composer(
+    tree: &mut accesskit::TreeUpdate,
+    panel: &AIChatPlaceholder<'_>,
+    state: &EditorState,
+    rect: Rect,
+    viewport: (f32, f32),
+    now_ms: u64,
+) {
+    crate::widgets::ai_chat_team_navigation::extend(tree, panel, state, rect);
+    crate::widgets::ai_chat_run_settings::accessibility::extend(
+        tree, state, rect, viewport, now_ms,
+    );
+    composer_model_a11y::extend(tree, panel, state, rect, viewport.0);
+    composer_context_a11y::extend(tree, panel, rect);
+    crate::widgets::ai_chat_mention_picker::extend(tree, panel, rect, viewport.1);
+    crate::widgets::ai_chat_pinned_composer::input::extend(tree, panel, rect);
+    panel.append_inline_layers_to_access_tree(tree, rect);
+}
+
 /// Host-resolved placement of the floating / band regions.
 ///
 /// The fixed rails (top bar, layer panel, property panel) are derived
@@ -335,6 +355,12 @@ pub fn editor_tree_update(
         );
     }
     if !ui.preview.mode {
+        crate::widgets::canvas_note_controls::extend(
+            &mut tree,
+            state,
+            scene,
+            (viewport_width, viewport_height),
+        );
         crate::widgets::canvas_variant_controls::extend(
             &mut tree,
             state,
@@ -375,24 +401,14 @@ pub fn editor_tree_update(
     if !ui.preview.mode {
         if !crate::widgets::editor_navigation::owns_text(state) {
             if let Some(rect) = ai_chat_rect {
-                crate::widgets::ai_chat_team_navigation::extend(&mut tree, &chat, state, rect);
-                crate::widgets::ai_chat_run_settings::accessibility::extend(
+                extend_chat_composer(
                     &mut tree,
+                    &chat,
                     state,
                     rect,
                     (viewport_width, viewport_height),
                     now_ms,
                 );
-                composer_model_a11y::extend(&mut tree, &chat, state, rect, viewport_width);
-                composer_context_a11y::extend(&mut tree, &chat, rect);
-                crate::widgets::ai_chat_mention_picker::extend(
-                    &mut tree,
-                    &chat,
-                    rect,
-                    viewport_height,
-                );
-                crate::widgets::ai_chat_pinned_composer::input::extend(&mut tree, &chat, rect);
-                chat.append_inline_layers_to_access_tree(&mut tree, rect);
                 crate::widgets::ai_chat_workspace_header::extend(&mut tree, &chat, state, rect);
             }
         }
@@ -491,6 +507,13 @@ pub fn apply_region_action(
     target: u64,
     is_focus: bool,
 ) -> bool {
+    if let Some(acted) = crate::widgets::editor_canvas_conversation::action(host, target, is_focus)
+    {
+        return acted;
+    }
+    if target == crate::widgets::canvas_note_controls::ID && !is_focus {
+        return crate::widgets::canvas_note_controls::action(host);
+    }
     if target == crate::widgets::canvas_variant_controls::ID && !is_focus {
         return crate::widgets::canvas_variant_controls::action(host);
     }

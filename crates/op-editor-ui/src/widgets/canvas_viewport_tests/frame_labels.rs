@@ -147,7 +147,7 @@ fn generating_frame_label_paints_vector_icon_and_keeps_full_hit_area() {
 }
 
 #[test]
-fn selected_root_frame_label_uses_primary_active_color() {
+fn selected_root_frame_label_uses_the_canvas_selection_color() {
     let scene = sample_scene();
     let mut state = EditorState::new();
     state.doc.children = vec![named_frame_node("n1", "Frame")];
@@ -161,7 +161,10 @@ fn selected_root_frame_label_uses_primary_active_color() {
         .map(|label| label.color)
         .expect("root frame label should be collected");
 
-    assert_eq!(color, viewport.theme.primary);
+    assert_eq!(
+        color,
+        crate::widgets::canvas_viewport_overlay::SELECTION_ACCENT
+    );
 }
 
 #[test]

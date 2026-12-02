@@ -604,7 +604,7 @@ pub(crate) fn extend(
     for (i, (rect, hit, label)) in chips(panel, dock).enumerate() {
         let id = NodeId(FIRST_CHIP + i as u64);
         let mut item = node(Role::Button, &format!("Remove {label}"), rect);
-        if hit == AIChatHit::RemoveBrowserElement {
+        if matches!(hit, AIChatHit::RemoveBrowserElement(_)) {
             item.set_description("Selected Browser element");
         }
         item.add_action(Action::Click);

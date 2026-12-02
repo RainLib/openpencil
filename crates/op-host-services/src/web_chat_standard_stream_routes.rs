@@ -66,8 +66,28 @@ pub(super) fn stream_modify_route<W: Write>(
     hub: &SseHub,
     write_barrier: Option<&crate::web_canvas_server::WriteBarrier>,
 ) -> std::io::Result<()> {
-    write_delta_event(out, STANDARD_MODIFY_STEP)?;
+    use op_editor_core::canvas_write_activity::CanvasModifyEvent;
     let target_frame_ids = plan.target_frame_ids;
+    let source_generation = state
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .editor
+        .document_generation();
+    if let Some(target) = target_frame_ids.first() {
+        if let Some(identity) =
+            op_orchestrator::agent_identity::assign_agent_identities_seeded(1, web_identity_seed())
+                .pop()
+        {
+            write_agent_identity_event(out, &identity)?;
+            super::events::write_canvas_modify_event(
+                out,
+                &CanvasModifyEvent::Inspect {
+                    target: target.clone(),
+                },
+            )?;
+        }
+    }
+    write_delta_event(out, STANDARD_MODIFY_STEP)?;
     let request = ChatRequest {
         system_prompt: plan.system_prompt,
         user_message: plan.user_message,
@@ -91,44 +111,48 @@ pub(super) fn stream_modify_route<W: Write>(
     let nodes = crate::chat_intent::parse_modify_nodes(&full_response);
     if !nodes.is_empty() {
         write_delta_event(out, &format!("\n{full_response}"))?;
-        let (applied, tick) = {
+        let (applied, tick, receipt) = {
             let mut guard = state.lock().unwrap_or_else(|p| p.into_inner());
             // `apply_design_modification` writes a batch straight into the
             // editor, so the gate runs before it rather than per command.
-            if guard
-                .gate_daemon_mutation(
-                    op_editor_core::CollabGateAction::Document(
-                        op_editor_core::CollabDocumentMutation::NodePropertyBatch,
-                    ),
-                    op_editor_core::CollabEditSource::Ai,
-                )
-                .is_err()
+            if source_generation != guard.editor.document_generation()
+                || guard
+                    .gate_daemon_mutation(
+                        op_editor_core::CollabGateAction::Document(
+                            op_editor_core::CollabDocumentMutation::NodePropertyBatch,
+                        ),
+                        op_editor_core::CollabEditSource::Ai,
+                    )
+                    .is_err()
             {
-                (0, None)
+                (0, None, None)
             } else {
                 // Shutting down: the reply still streams, the document is left
                 // exactly as the flush will find it.
                 let admitted = admit_document_write(write_barrier).ok();
-                let (count, mutated) = if admitted.is_none() {
-                    (0, false)
+                let (count, receipt) = if admitted.is_none() {
+                    (0, None)
                 } else {
-                    crate::chat_canvas_tools::apply_design_modification(
+                    crate::chat_canvas_tools::apply_design_modification_with_receipt(
                         &mut guard.editor,
                         &nodes,
                         &target_frame_ids,
                     )
                 };
-                let tick = if mutated {
+                let tick = if receipt.is_some() {
                     guard.version += 1;
                     Some(guard.sse_tick())
                 } else {
                     None
                 };
-                (count, tick)
+                (count, tick, receipt)
             }
         };
         if let Some(tick) = tick {
             hub.broadcast(tick);
+        }
+        if let Some(receipt) = receipt {
+            super::events::write_canvas_modify_event(out, &receipt)?;
         }
         if applied > 0 {
             write_delta_event(out, "\n\n<!-- APPLIED -->")?;

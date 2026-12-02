@@ -78,7 +78,8 @@ impl WidgetHost {
         let point = Point2D::new(x, y);
         let view = (viewport_width, viewport_height);
         if self.move_layout_is_stable()
-            && (op_editor_ui::widgets::canvas_variant_controls::press(self, point, view)
+            && (op_editor_ui::widgets::canvas_note_controls::press(self, point, view)
+                || op_editor_ui::widgets::canvas_variant_controls::press(self, point, view)
                 || self.press_ascii_effect_badge(point, view))
         {
             return Some(true);
@@ -232,20 +233,25 @@ impl WidgetHost {
             .layout_scene
             .node_path_at_doc_point(doc_point, self.editor_state.viewport.zoom);
         if let Some(hit_path) = hit_path {
-            let browser_hit = hit_path.last().filter(|_| plain).and_then(|hit| {
+            let browser_hit = if plain {
                 browser_canvas::prepare_body_press(
                     &mut self.editor_state,
                     &self.layout_scene,
                     viewport_width,
                     viewport_height,
                     points.1,
-                    hit,
+                    &hit_path,
                 )
-            });
-            let hit_path = hit_path
-                .into_iter()
-                .map(op_editor_core::NodeId::new)
-                .collect();
+            } else {
+                None
+            };
+            let hit_path = match &browser_hit {
+                Some(id) => vec![id.clone()],
+                None => hit_path
+                    .into_iter()
+                    .map(op_editor_core::NodeId::new)
+                    .collect(),
+            };
             let changed =
                 self.apply_canvas_node_press(hit_path, x, y, text_edit_was_active, viewport_height);
             if let Some(id) = browser_hit {
@@ -253,6 +259,7 @@ impl WidgetHost {
                     &mut self.editor_state,
                     &id,
                     points.1,
+                    self.now_ms,
                 );
             }
             return changed;

@@ -148,7 +148,8 @@ impl WidgetHostNative {
             Choice::SaveAs => Gate::SaveFork,
             // Templates and the other local surfaces gate their actual document
             // replacement separately when the user commits to an operation.
-            Choice::Home
+            Choice::Product(_)
+            | Choice::Home
             | Choice::NewFromTemplate
             | Choice::SaveAsTemplate
             | Choice::ExportImage
@@ -169,6 +170,11 @@ impl WidgetHostNative {
         }
         let ui = &mut self.editor_state.editor_ui;
         match choice {
+            Choice::Product(action) => {
+                if let Some(url) = action.activate(ui) {
+                    crate::widget_host::press_helpers::open_external_url(url);
+                }
+            }
             Choice::NewFromTemplate => ui.open_scene_template_center(self.now_ms),
             Choice::SaveAsTemplate => {
                 ui.scene_template_center.request_save_current();

@@ -497,3 +497,29 @@ fn measured_truncation_stays_inside_its_budget() {
     assert!(measure(&output) <= 98.0, "{output:?}");
     assert_eq!(truncate_to_width_measured("abc", 0.0, measure), "");
 }
+
+#[test]
+fn product_menu_keeps_file_actions_and_canvas_visibility_reversible() {
+    use crate::widgets::file_menu::ProductMenuAction as Action;
+    let mut ui = op_editor_core::EditorUiState::default();
+    op_editor_core::host_press_transitions::toggle_file_menu(&mut ui);
+    assert!(ui.product_menu.showing_resources);
+    let anchor = crate::Rect::xywh(92., 8., 78., 30.);
+    let menu = FileMenu::from_editor_ui(&ui, 0);
+    let panel = menu.rect_in(anchor, 1200., 900.);
+    assert_eq!(panel.size.x, 216.);
+    assert_eq!(panel.origin.y, 39.);
+    assert_eq!(
+        menu.choice_for_row(5),
+        Some(FileMenuChoice::Product(Action::ToggleUi))
+    );
+    Action::ToggleUi.activate(&mut ui);
+    assert!(ui.product_menu.canvas_only);
+    Action::ToggleUi.activate(&mut ui);
+    assert!(!ui.product_menu.canvas_only);
+    Action::Files.activate(&mut ui);
+    assert_eq!(
+        FileMenu::from_editor_ui(&ui, 0).choice_for_row(3),
+        Some(FileMenuChoice::OpenFile)
+    );
+}

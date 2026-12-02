@@ -1,10 +1,16 @@
 // WKWebView calls this body with the generation and stylesheet arguments in
 // the private capture world. Only the DOM (not this object) is shared.
+const serial = BigInt(generation);
+if (serial <= (globalThis.__openPencilPickerGeneration ?? -1n)) return "cancelled";
+globalThis.__openPencilPickerGeneration = serial;
 globalThis.__openPencilPick?.cancel();
 
 const lifetime = new AbortController();
 const captureLeases = new Set();
-const options = { capture: true, signal: lifetime.signal };
+const listeners = [];
+const commits = [];
+let appendNext = false;
+let spaceHeld = false;
 let finishPicking, finishSession;
 const firstPick = new Promise((resolve) => { finishPicking = resolve; });
 const ended = new Promise((resolve) => { finishSession = resolve; });
@@ -79,6 +85,7 @@ const labels = layers.slice(0, 3).map((layer) => sides.map((side) => {
   return { group, line, background, number: svg("text", group) };
 }));
 
+const inline = surface.hasAttribute("data-inline");
 const badge = html("div", "badge", surface);
 badge.setAttribute("aria-hidden", "true");
 const tag = html("span", "tag", badge);
@@ -89,7 +96,13 @@ const header = html("div", "header", panel);
 const mode = html("span", "mode", header);
 const trail = html("nav", "trail", header);
 trail.setAttribute("aria-label", "Element ancestry");
-const facts = html("div", "facts", panel);
+const details = document.createElement("details");
+details.className = "information";
+details.open = inline;
+panel.append(details);
+const summary = html("summary", "detail-toggle", details);
+text(summary, "Box model");
+const facts = html("div", "facts", details);
 function fact(parent, name, kind) {
   const item = html("div", `fact ${kind}`, parent);
   text(html("span", "key", item), name);
@@ -98,7 +111,7 @@ function fact(parent, name, kind) {
 const size = fact(facts, "Size", "content");
 const position = fact(facts, "Position", "position");
 const layout = fact(facts, "Layout", "layout");
-const edges = html("div", "edges", panel);
+const edges = html("div", "edges", details);
 const edgeValues = layers.slice(0, 3).map((layer) => {
   const row = html("div", `edge ${layer}`, edges);
   text(html("span", "key", row), `${layer} · px`);
@@ -130,21 +143,42 @@ function mount() {
 
 const pick = (globalThis.__openPencilPick = {
   generation, element: null, ended, contextRevision: 0, contextAttached: false,
-  context() {
+  context(forWatcher = false) {
     const context = this.contextAttached && this.element?.isConnected
       ? describeContext(this.element) : null;
-    return { revision: this.contextRevision, ended: lifetime.signal.aborted, element: context };
+    const inspected = this.element ? (this.contextAttached ? this.element : null) : trailEnd;
+    const trail = inline || lifetime.signal.aborted ? null : sidebarTrail(inspected);
+    const batch = forWatcher ? commits.slice(0, 16) : [...commits];
+    const revision = batch.length < commits.length ? batch[batch.length - 1].revision : this.contextRevision;
+    return { revision, ended: lifetime.signal.aborted, element: context, commits: batch, trail };
+  },
+  selectTrail(index, revision) {
+    const inspected = this.element || trailEnd;
+    if (inline || revision !== this.contextRevision || !inspected?.isConnected) return false;
+    if (index === -1) {
+      details.open = !details.open;
+      surface.toggleAttribute("data-details", details.open);
+      return true;
+    }
+    const node = trailNodes(inspected)[index];
+    if (!Number.isInteger(index) || !node?.isConnected) return false;
+    select(node);
+    return true;
   },
   async waitForContext(revision) {
     // The host supplies the last revision it consumed. Never poll a guest
     // or publish a hover to the composer. Cancellation releases this wait.
+    while (commits.length && commits[0].revision <= revision) commits.shift();
     if (this.contextRevision === revision && !lifetime.signal.aborted) {
       await selectionChanged;
     }
-    return this.context();
+    return this.context(true);
   },
   cancel() {
+    if (lifetime.signal.aborted) return;
     lifetime.abort();
+    for (const [type, listener] of listeners) window.removeEventListener(type, listener, true);
+    listeners.length = 0;
     cancelAnimationFrame(frame);
     host.remove();
     captureLeases.clear();
@@ -166,15 +200,16 @@ const pick = (globalThis.__openPencilPick = {
     return "hidden";
   },
   restoreAfterCapture(lease) {
-    if (captureLeases.delete(lease) && !captureLeases.size) {
+    if (!lifetime.signal.aborted && captureLeases.delete(lease) && !captureLeases.size) {
       mount();
       queue();
     }
   },
 });
 
-function publishContext() {
+function publishContext(commit) {
   pick.contextRevision++;
+  if (commit && !inline) commits.push({ revision: pick.contextRevision, ...commit });
   const resolve = publishSelectionChange;
   selectionChanged = nextSelectionChange();
   resolve();
@@ -204,6 +239,12 @@ function describeContext(element) {
       }
       const tag = CSS.escape(node.localName);
       if (!tag || tag.length > 64) return null;
+      // The inspector is a temporary sibling of body. Keep an attached
+      // selector valid after capture hides it or Escape removes it.
+      if (node === document.body || node === document.documentElement) {
+        path.push(tag);
+        break;
+      }
       let index = 1;
       for (let sibling = node.previousElementSibling; sibling; sibling = sibling.previousElementSibling) {
         if (++index > 4096) return null;
@@ -237,13 +278,32 @@ let trailEnd = null;
 let crumbs = [];
 let lastActiveCrumb = null;
 let lastTrailWidth = 0;
-function drawTrail(element) {
+function trailNodes(element) {
   const chain = [];
   for (let node = trailEnd; node; node = node.parentElement || node.getRootNode().host) {
-    chain.push(node);
+    if (inline || node !== document.documentElement) chain.push(node);
   }
   // Keep the descendant available so a pick can move back down the trail.
-  const next = chain.includes(element) ? chain.reverse() : [element];
+  const nodes = chain.includes(element) ? chain.reverse() : [element];
+  if (inline || nodes.length <= 32) return nodes;
+  const start = Math.max(0, Math.min(nodes.indexOf(element) - 15, nodes.length - 32));
+  return nodes.slice(start, start + 32);
+}
+
+function sidebarTrail(element) {
+  if (!element?.isConnected) return null;
+  const nodes = trailNodes(element);
+  const rect = element.getBoundingClientRect();
+  const label = describe(element).replace(/[\u0000-\u001f\u007f]/g, "").slice(0, 100);
+  return {
+    labels: nodes.map(node => node.localName.slice(0, 64)),
+    active: nodes.indexOf(element),
+    detail: `${label} — ${Math.round(rect.width)}×${Math.round(rect.height)}`,
+  };
+}
+
+function drawTrail(element) {
+  const next = trailNodes(element);
   const changed = next.length !== crumbs.length || next.some((node, index) => node !== crumbs[index].node);
   if (changed) {
     trail.replaceChildren();
@@ -299,14 +359,16 @@ const overlaps = (a, b) => a.left < b.right + 3 && a.right + 3 > b.left &&
 
 function drawSpacing(boxes, values, width, height, badgeBox) {
   const used = [badgeBox];
+  const hasPadding = values[2].some((v) => v > 0);
   for (let layer = 0; layer < labels.length; layer++) {
     const outer = boxes[layer], inner = boxes[layer + 1];
-    const along = [0.24, 0.5, 0.76][layer];
+    const along = inline ? [0.24, 0.5, 0.76][layer] : 0.5;
     for (let side = 0; side < sides.length; side++) {
       const label = labels[layer][side];
       const value = values[layer][side];
       label.group.style.display = "none";
-      if (value <= 0) continue;
+      if (value <= 0 || (!inline && (layer === 1 ||
+          (layer === 0 && hasPadding) || (layer === 2 && pick.element)))) continue;
       const horizontal = side % 2 === 0;
       const primary = horizontal ? [inner.left, inner.right] : [inner.top, inner.bottom];
       const thickness = [
@@ -321,7 +383,7 @@ function drawSpacing(boxes, values, width, height, badgeBox) {
       const cross = start + (end - start) * along;
       const depth = (near + far) / 2;
       const [anchorX, anchorY] = horizontal ? [cross, depth] : [depth, cross];
-      const valueText = `${compact(value)}px`;
+      const valueText = inline ? `${compact(value)}px` : compact(value);
       const halfW = valueText.length * 3.3 + 5;
       const halfH = 8;
       if (width < halfW * 2 + 8 || height < halfH * 2 + 8) continue;
@@ -329,7 +391,7 @@ function drawSpacing(boxes, values, width, height, badgeBox) {
         const x = clamp(anchorX + (horizontal ? offset : 0), halfW + 4, width - halfW - 4);
         const y = clamp(anchorY + (horizontal ? 0 : offset), halfH + 4, height - halfH - 4);
         const place = rectangle(x - halfW, y - halfH, x + halfW, y + halfH);
-        if (used.some((other) => overlaps(place, other))) continue;
+        if (inline && used.some((other) => overlaps(place, other))) continue;
         used.push(place);
         attr(label.line, "x1", anchorX);
         attr(label.line, "y1", anchorY);
@@ -362,14 +424,13 @@ function drawBox(rect, values) {
   drawing.style.display = visible ? "" : "none";
   if (!visible) return;
 
-  const dockTop = surface.hasAttribute("data-inline") && !pick.element
-    ? height : panel.getBoundingClientRect().top;
+  const dockTop = inline && pick.element ? panel.getBoundingClientRect().top : height;
   const badgeW = badge.offsetWidth, badgeH = badge.offsetHeight;
   const usableHeight = Math.min(height, dockTop - 4);
   const preferredY = outer.top - badgeH - 6;
   const y = clamp(preferredY >= 6 ? preferredY : outer.bottom + 6, 6, usableHeight - badgeH - 4);
   const x = clamp(rect.left, 6, width - badgeW - 6);
-  const key = [width, usableHeight, x, y, badgeW, badgeH, rect.left, rect.top,
+  const key = [Boolean(pick.element), width, usableHeight, x, y, badgeW, badgeH, rect.left, rect.top,
     rect.width, rect.height, ...values.flat()].join("/");
   if (key === lastGeometry) return;
   lastGeometry = key;
@@ -391,12 +452,12 @@ function render(element) {
   const selected = pick.element !== null;
   surface.toggleAttribute("data-selected", selected);
   text(mode, selected ? "Selected" : "Hover");
-  drawTrail(element);
+  if (inline) drawTrail(element);
   const rect = element.getBoundingClientRect();
   const rendered = isRendered(element);
   if (selected && pick.contextAttached !== rendered) {
     pick.contextAttached = rendered;
-    publishContext();
+    publishContext({ element: rendered ? describeContext(element) : null, append: false });
   }
   missing.hidden = rendered;
   facts.hidden = edges.hidden = !rendered;
@@ -445,14 +506,22 @@ function hit(x, y) {
   return element;
 }
 
+function updateHover(target) {
+  if (target === host) return;
+  hover = target;
+  if (trailEnd === target) return;
+  trailEnd = target;
+  if (!inline) publishContext();
+}
+
 function queue() {
   if (frame || lifetime.signal.aborted || captureLeases.size) return;
   frame = requestAnimationFrame(() => {
     frame = 0;
+    if (lifetime.signal.aborted || globalThis.__openPencilPick !== pick) return;
     if (!host.isConnected) mount();
     if (!pick.element && pointer) {
-      const target = hit(...pointer);
-      if (target !== host) trailEnd = hover = target;
+      updateHover(hit(...pointer));
     }
     render(pick.element || hover);
     // Read a single box per frame to keep up with nested scroll, motion and
@@ -461,44 +530,82 @@ function queue() {
   });
 }
 
-function select(element) {
+function select(element, append = false) {
   const first = !pick.element;
   const attached = isRendered(element);
-  const changed = pick.element !== element || pick.contextAttached !== attached;
   pick.element = element;
   pick.contextAttached = attached;
-  if (changed) publishContext();
+  publishContext({ element: attached ? describeContext(element) : null, append });
+  // A trusted click can arrive while WebKit is between display frames.
+  // Commit the outline together with its selection and ancestry.
+  if (!captureLeases.size) render(element);
   queue();
   if (first) finishPicking("picked");
 }
 
-window.addEventListener("pointermove", (event) => {
+function listen(type, handle) {
+  const listener = (event) => {
+    if (!lifetime.signal.aborted && globalThis.__openPencilPick === pick) handle(event);
+  };
+  window.addEventListener(type, listener, true);
+  listeners.push([type, listener]);
+}
+
+listen("pointermove", (event) => {
   if (!event.isTrusted || pick.element) return;
   pointer = [event.clientX, event.clientY];
+  if (!hover && !captureLeases.size) {
+    updateHover(hit(...pointer));
+    render(hover);
+  }
   queue();
-}, options);
-window.addEventListener("pointerout", (event) => {
+});
+listen("pointerout", (event) => {
   if (!event.isTrusted || event.relatedTarget || pick.element) return;
-  pointer = hover = trailEnd = null;
+  // Keep the ancestry available when the pointer crosses into the native row.
+  pointer = hover = null;
+  if (!captureLeases.size) render(null);
   queue();
-}, options);
-window.addEventListener("click", (event) => {
-  if (!event.isTrusted || pick.element || event.composedPath().includes(host)) return;
+});
+// Keep pointer focus in the inspected page. A picked link, form or button
+// must not navigate the guest while the native selector owns the gesture.
+listen("pointerdown", (event) => {
+  if (!event.isTrusted || event.button !== 0 || event.composedPath().includes(host)) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+});
+listen("click", (event) => {
+  if (!event.isTrusted || event.composedPath().includes(host)) return;
   const element = hit(event.clientX, event.clientY);
   if (!element || element === host) return;
   event.preventDefault();
   event.stopImmediatePropagation();
   trailEnd = element;
-  select(element);
-}, options);
-window.addEventListener("keydown", (event) => {
-  if (!event.isTrusted || event.key !== "Escape" || event.altKey || event.ctrlKey ||
-      event.metaKey || event.shiftKey) return;
+  select(element, appendNext || spaceHeld);
+  appendNext = false;
+});
+listen("keydown", (event) => {
+  if (!event.isTrusted || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (event.key === " " && !inline) {
+    if (event.composedPath().some(node => node?.isContentEditable ||
+        node?.matches?.("input,textarea,select,[role=textbox]"))) return;
+    if (!event.repeat) appendNext = true;
+    spaceHeld = true;
+  } else if (event.key !== "Escape") return;
   event.preventDefault();
   event.stopImmediatePropagation();
-  pick.cancel();
-}, options);
-window.addEventListener("pagehide", (event) => { if (event.isTrusted) pick.cancel(); }, options);
+  if (event.key === "Escape") pick.cancel();
+});
+listen("keyup", (event) => {
+  if (!event.isTrusted || event.key !== " " || !spaceHeld) return;
+  spaceHeld = false;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+});
+listen("blur", event => {
+  if (event.target === window) spaceHeld = appendNext = false;
+});
+listen("pagehide", (event) => { if (event.isTrusted) pick.cancel(); });
 
 mount();
 return await firstPick;

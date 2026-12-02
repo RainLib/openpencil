@@ -235,6 +235,11 @@ pub fn pinned_chat(state: &EditorState, viewport_w: f32, viewport_h: f32) -> Opt
         return None;
     }
     if editor_workspace::active(state) {
+        if editor_workspace::chat_expanded(state) {
+            return Some(PinnedChat::At(
+                editor_workspace::expanded_conversation_rect(viewport_w, viewport_h),
+            ));
+        }
         let layout = EditorWorkspaceLayout::new(state, viewport_w, viewport_h);
         if slides_panel_flow::chat_tab_active(state)
             && layout.sidebar_open
@@ -476,6 +481,9 @@ pub fn canvas_rect(state: &EditorState, viewport_w: f32, viewport_h: f32) -> Rec
 /// The visible working band, excluding docked chrome. Unlike `canvas_rect`,
 /// its origin is not the document's transform origin.
 pub fn usable_canvas_rect(state: &EditorState, w: f32, h: f32) -> Rect {
+    if state.editor_ui.product_menu.canvas_only && editor_workspace::active(state) {
+        return canvas_rect(state, w, h);
+    }
     if editor_workspace::active(state) {
         EditorWorkspaceLayout::canvas(state, w, h)
     } else {
@@ -709,6 +717,12 @@ pub fn marquee_rect(m: &MarqueeDragState) -> Option<Rect> {
 /// Whether `(x, y)` is inside the canvas region (inclusive of its
 /// edges, matching the paint clip).
 pub fn over_canvas(state: &EditorState, x: f32, y: f32, viewport_w: f32, viewport_h: f32) -> bool {
+    if state.editor_ui.product_menu.canvas_only && editor_workspace::active(state) {
+        return canvas_rect(state, viewport_w, viewport_h).contains(Point2D::new(x, y));
+    }
+    if editor_workspace::chat_expanded(state) {
+        return false;
+    }
     let rect = usable_canvas_rect(state, viewport_w, viewport_h);
     let point = Point2D::new(x, y);
     if !(rect.size.x > 0.0 && rect.size.y > 0.0 && rect.contains(point)) {

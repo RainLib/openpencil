@@ -20,15 +20,46 @@ pub struct ChatToolRequest {
     pub ack: SyncSender<ChatToolResult>,
 }
 
+pub const INSPECT_MODIFY_FRAME: &str = "__openpencil_inspect_modify_frame";
+
 /// Worker-side [`ChatToolExecutor`] that forwards calls over a channel and
 /// blocks until the host acks with the real tool result.
 pub struct UiChatToolExecutor {
     tx: Mutex<Sender<ChatToolRequest>>,
+    report_inspection: bool,
 }
 
 impl UiChatToolExecutor {
     pub fn new(tx: Sender<ChatToolRequest>) -> Self {
-        Self { tx: Mutex::new(tx) }
+        Self {
+            tx: Mutex::new(tx),
+            report_inspection: false,
+        }
+    }
+
+    pub fn with_canvas_inspection(mut self) -> Self {
+        self.report_inspection = true;
+        self
+    }
+
+    /// The host receives the real modification scope as soon as it is read.
+    /// This notification never blocks the provider or enters its tool history.
+    pub fn report_canvas_inspection(&self, targets: &[String]) {
+        if !self.report_inspection {
+            return;
+        }
+        if let Some(target) = targets.first() {
+            let (ack, _) = mpsc::sync_channel(1);
+            let _ = self
+                .tx
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .send(ChatToolRequest {
+                    name: INSPECT_MODIFY_FRAME.into(),
+                    args_json: target.clone(),
+                    ack,
+                });
+        }
     }
 }
 
@@ -243,6 +274,7 @@ pub struct ChatSession {
     viewport_fitted: bool,
     hosted_session_epoch: Option<u64>,
     draft_layer_targets: Option<Vec<op_editor_core::NodeId>>,
+    pub modify_document_epoch: Option<u64>,
 }
 
 /// Provider-thread evidence for a desktop design subagent. Document commits
@@ -579,6 +611,7 @@ impl ChatSession {
             viewport_fitted: false,
             hosted_session_epoch,
             draft_layer_targets: None,
+            modify_document_epoch: None,
         }
     }
 
@@ -602,6 +635,11 @@ impl ChatSession {
 
     pub fn hosted_session_epoch(&self) -> Option<u64> {
         self.hosted_session_epoch
+    }
+
+    pub fn with_modify_document(mut self, epoch: u64) -> Self {
+        self.modify_document_epoch = Some(epoch);
+        self
     }
 
     pub fn with_draft_layer_targets(mut self, ids: Option<Vec<op_editor_core::NodeId>>) -> Self {
@@ -674,6 +712,7 @@ impl ChatSession {
             viewport_fitted: false,
             hosted_session_epoch: None,
             draft_layer_targets: None,
+            modify_document_epoch: None,
         }
     }
 

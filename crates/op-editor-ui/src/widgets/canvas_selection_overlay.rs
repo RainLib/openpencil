@@ -26,6 +26,7 @@ pub(super) struct SelectionPaintInput<'a> {
     pub(super) selection_label: Option<&'a str>,
     pub(super) scale_geometry: Option<(Rect, f32)>,
     pub(super) variant: Option<bool>,
+    pub(super) note_outline: bool,
 }
 
 pub(super) fn paint_selected_node(
@@ -52,6 +53,18 @@ pub(super) fn paint_selected_node(
     let accent = input
         .variant
         .map_or(SELECTION_ACCENT, |_| super::canvas_variant_controls::ACCENT);
+    if input.note_outline {
+        let zoom = input.viewport.zoom;
+        if let Some(radii) =
+            super::canvas_viewport_overlay::scaled_non_uniform_corner_radii(node, zoom)
+        {
+            cx.backend
+                .stroke_round_rect_per_corner(world_rect, radii, accent, 1.);
+        } else if node.corner_radius > 0. {
+            cx.backend
+                .stroke_round_rect(world_rect, node.corner_radius * zoom, accent, 1.);
+        }
+    }
     paint_selection_overlay(cx, world_rect, accent, show_handles);
     let show_label = show_handles && selection_grips_visible(world_rect);
     if let (true, Some(label)) = (

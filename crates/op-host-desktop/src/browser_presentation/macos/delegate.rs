@@ -240,15 +240,26 @@ declare_class!(
             }
         }
 
+        #[method(selectBrowserAncestor:)]
+        fn select_browser_ancestor(&self, sender: &NSButton) {
+            if let Some(web) = self.ivars().web.load() {
+                picker::select_trail(self, &web, unsafe { sender.tag() });
+                self.focus_web(&web);
+            }
+        }
+
         #[method(pickBrowserElement:)]
         fn pick_element(&self, _sender: Option<&AnyObject>) {
             if self.ivars().picker.state() != picker::PickState::Idle {
                 self.clear_pick();
                 self.status("");
+                if let Some(web) = self.capture_web() {
+                    self.focus_web(&web);
+                }
                 return;
             }
             if let Some(web) = self.capture_web() {
-                self.status("Click an element on the page, or press Esc to cancel.");
+                self.status("Click an element. Press Space before clicking to add another.");
                 if let Some(window) = web.window() {
                     window.makeFirstResponder(Some(&web));
                 }
@@ -578,10 +589,7 @@ impl Delegate {
         // Its back/forward list, form inputs and in-memory DOM live in the view.
         self.ivars().capture_busy.set(false);
         self.ivars().inline_layout.set(None);
-        if self.ivars().picker.state() == picker::PickState::Selecting {
-            self.clear_pick();
-            self.status("");
-        }
+        self.leave_canvas_pick();
         if let Some((_, toolbar)) = self.ivars().toolbar.take() {
             toolbar.detach();
         }

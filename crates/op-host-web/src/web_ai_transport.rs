@@ -31,6 +31,7 @@ pub enum AiEvent {
         name: String,
         color: String,
     },
+    CanvasModify(op_editor_core::canvas_write_activity::CanvasModifyEvent),
     /// A token / text fragment to append to the in-flight assistant turn.
     Delta(String),
     /// A reasoning fragment (`{"thinking":"…"}`) — the chat transcript
@@ -276,6 +277,11 @@ pub(crate) fn parse_event(payload: &str) -> Option<AiEvent> {
         {
             return Some(AiEvent::AgentIdentity { name, color });
         }
+    }
+    if let Some(receipt) = obj.get("canvasModify") {
+        return serde_json::from_value(receipt.clone())
+            .ok()
+            .map(AiEvent::CanvasModify);
     }
     if let Some(report) = obj.get("qualityReport") {
         return serde_json::from_value(report.clone())

@@ -57,7 +57,7 @@ fn press(app: &mut DesktopApp, id: DocumentTabId) {
     assert_eq!(active(app), id);
 }
 
-fn read_only_capture(app: &mut DesktopApp, env: &str, name: &str) {
+pub(super) fn read_only_capture(app: &mut DesktopApp, env: &str, name: &str) {
     let Some(out) = std::env::var_os(env) else {
         return;
     };

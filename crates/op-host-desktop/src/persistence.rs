@@ -451,6 +451,7 @@ pub fn run_action(
     match action {
         FileAction::ActivateDocumentTab(_)
         | FileAction::CloseDocumentTab(_)
+        | FileAction::OpenChatHistory(_)
         | FileAction::OpenBundledLibrary => ActionOutcome::Noop,
         FileAction::New => {
             if !crate::persistence_replace_guard::confirm_replace(host, current_path, window) {

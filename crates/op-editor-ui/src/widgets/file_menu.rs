@@ -75,6 +75,8 @@ const RECENT_COLUMN_GAP: f32 = 10.0;
 
 mod file_menu_accessibility;
 mod file_menu_input;
+mod product;
+pub use product::ProductMenuAction;
 #[path = "file_menu_paint.rs"]
 mod paint;
 pub(crate) use file_menu_accessibility::{available, extend_accessibility, semantic_action};
@@ -90,6 +92,7 @@ pub(crate) use paint::truncate_to_width;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FileMenuChoice {
+    Product(ProductMenuAction),
     Home,
     NewFile,
     /// Open the Scene Template Center to start from a finished document.
@@ -143,7 +146,7 @@ impl FileMenuChoice {
             Self::Share => FileAction::Share,
             Self::OpenRecent(i) => FileAction::OpenRecent(i),
             Self::ClearRecent => FileAction::ClearRecent,
-            Self::NewFromTemplate | Self::SaveAsTemplate => return None,
+            Self::Product(_) | Self::NewFromTemplate | Self::SaveAsTemplate => return None,
         })
     }
 }
@@ -179,8 +182,9 @@ enum Item {
 }
 
 impl Item {
-    fn height(self) -> f32 {
+    fn height(self, product: bool) -> f32 {
         match self {
+            Self::Action(_) if product => 24.0,
             Self::Divider => DIVIDER_GAP * 2.0 + 1.0,
             Self::Header => HEADER_HEIGHT,
             _ => ROW_HEIGHT,
@@ -309,7 +313,10 @@ impl<'a> FileMenu<'a> {
     }
 
     pub fn height(&self) -> f32 {
-        self.items().map(Item::height).sum::<f32>() + PAD_Y * 2.0
+        self.items()
+            .map(|i| i.height(self.ui.product_menu.showing_resources))
+            .sum::<f32>()
+            + PAD_Y * 2.0
     }
 
     pub fn rect_at(&self, anchor: Rect) -> Rect {
@@ -319,9 +326,10 @@ impl<'a> FileMenu<'a> {
     /// Position the same clipped viewport for drawing, hit-testing and
     /// keyboard scroll. The larger local action catalog stays scrollable.
     pub fn rect_in(&self, anchor: Rect, w: f32, h: f32) -> Rect {
-        let width = (w - 16.0).clamp(0.0, MENU_WIDTH);
+        let resources = self.ui.product_menu.showing_resources;
+        let width = (w - 16.0).clamp(0.0, if resources { 216.0 } else { MENU_WIDTH });
         let x = (anchor.origin.x + 1.0).clamp(8.0, (w - width - 8.0).max(8.0));
-        let y = anchor.origin.y + anchor.size.y + 9.0;
+        let y = anchor.origin.y + anchor.size.y + if resources { 1.0 } else { 9.0 };
         let height = self.height().min(MENU_MAX_HEIGHT);
         let height = if h <= 0.0 {
             height
@@ -332,6 +340,20 @@ impl<'a> FileMenu<'a> {
     }
 
     fn items(&self) -> impl Iterator<Item = Item> {
+        if self.ui.product_menu.showing_resources {
+            return vec![
+                Item::Action(0),
+                Item::Action(1),
+                Item::Action(2),
+                Item::Action(3),
+                Item::Divider,
+                Item::Action(4),
+                Item::Action(5),
+                Item::Divider,
+                Item::Action(6),
+            ]
+            .into_iter();
+        }
         if self.ui.browser_library_menu == BrowserLibraryMenu::DownloadCopy {
             return vec![Item::Action(0)].into_iter();
         }
@@ -364,14 +386,15 @@ impl<'a> FileMenu<'a> {
 
     fn slots(&self, panel: Rect) -> impl Iterator<Item = (Item, Rect)> {
         let mut y = panel.origin.y + PAD_Y - self.offset(panel);
+        let product = self.ui.product_menu.showing_resources;
         self.items().map(move |item| {
             let rect = Rect::xywh(
                 panel.origin.x + PAD_Y,
                 y,
                 (panel.size.x - PAD_Y * 2.0).max(0.0),
-                item.height(),
+                item.height(product),
             );
-            y += item.height();
+            y += item.height(product);
             (item, rect)
         })
     }
@@ -405,6 +428,12 @@ impl<'a> FileMenu<'a> {
     }
 
     pub fn choice_for_row(&self, row: usize) -> Option<FileMenuChoice> {
+        if self.ui.product_menu.showing_resources {
+            return ProductMenuAction::ROWS
+                .get(row)
+                .copied()
+                .map(FileMenuChoice::Product);
+        }
         if self.ui.browser_library_menu == BrowserLibraryMenu::DownloadCopy {
             return (row == 0).then_some(FileMenuChoice::SaveAs);
         }

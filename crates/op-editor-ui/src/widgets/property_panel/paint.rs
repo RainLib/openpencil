@@ -362,7 +362,7 @@ impl Widget for PropertyPanel {
         }
         if let Some(profile) = self
             .shape
-            .filter(|profile| !profile.text() && !profile.mixed())
+            .filter(|profile| !profile.note && !profile.text() && !profile.mixed())
         {
             if profile.has_stroke {
                 shape_paint::button_icon(

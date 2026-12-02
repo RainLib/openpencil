@@ -40,6 +40,8 @@ pub(crate) struct LiveBrowserView {
     page_zoom: f64,
     rect: BrowserPlacement,
     clip: Option<BrowserPlacement>,
+    cutouts: Vec<[f32; 5]>,
+    corners: [bool; 4],
     move_handle: Option<BrowserPlacement>,
     expand_button: Option<BrowserPlacement>,
     // Layout the page at document-pixel size. Zoom only changes its display
@@ -111,7 +113,7 @@ impl WidgetHost {
             Point2D::new(x + viewport.pan_x, y + viewport.pan_y),
             viewport.zoom,
         );
-        let area = browser_canvas::clear_area(state, w, h);
+        let area = geometry::usable_canvas_rect(state, w, h);
         let clip = if browser_canvas::covered(state)
             || slot.is_none()
             || (retained_id.is_none() && !browser_layer::interactive_canvas_available(state))
@@ -155,6 +157,15 @@ impl WidgetHost {
             logical_height: h,
             rect: projected.into(),
             clip: clip.map(Into::into),
+            corners: visible.map_or([false; 4], |p| p.visible_corners()),
+            cutouts: visible
+                .into_iter()
+                .flat_map(|p| browser_canvas::floating_chrome(state, w, h, p.chrome_bounds(area)))
+                .map(|hole| {
+                    let r = hole.bounds;
+                    [r.origin.x, r.origin.y, r.size.x, r.size.y, hole.radius]
+                })
+                .collect(),
             move_handle,
             expand_button: visible
                 .and_then(browser_canvas::preview_button)
@@ -171,7 +182,13 @@ impl WidgetHost {
         h: f32,
         retained_key: Option<&str>,
     ) -> LiveBrowserSync {
+        let now = self.now_ms;
         let state = self.editor_state_mut();
+        if browser_canvas::covered(state) {
+            browser_layer::cancel_canvas_body_press(state);
+        } else {
+            browser_layer::settle_canvas_body_click(state, now);
+        }
         let present = browser_layer::take_presentation_request(state);
         let sidebar = browser_layer::take_sidebar_request(state);
         let inline = browser_layer::take_inline_preview_activation(state);
@@ -327,6 +344,81 @@ impl WidgetHost {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn double_click_browser_descendant_with_sidebar_open_targets_its_own_guest() {
+        const W: f32 = 1440.0;
+        const H: f32 = 900.0;
+        let mut host = WidgetHost::new();
+        let doc = jian_ops_schema::load_str(include_str!(
+            "../../../../docs/testing/fixtures/browser-with-fallback.op"
+        ))
+        .unwrap()
+        .value;
+        *host.editor_state_mut() = op_editor_core::EditorState::from_document(doc);
+        host.mark_editor_state_dirty();
+        let state = host.editor_state_mut();
+        state.editor_ui.home.hide();
+        state.editor_ui.sidebar_open = false;
+        browser_layer::set_sidebar_capability(state, true, true);
+        browser_layer::set_inline_capability(state, true);
+        state
+            .editor_ui
+            .editor_navigation
+            .browser_presentation
+            .available = true;
+        state.set_single_selection(NodeId::new("other"));
+        let document = state.doc.clone();
+        let camera = state.viewport;
+        host.refresh_layout_scene();
+        let title = host
+            .layout_scene
+            .active_page()
+            .unwrap()
+            .find("guest-title")
+            .unwrap()
+            .bounds;
+        let doc_point = title.origin + title.size * 0.5;
+        assert_eq!(
+            host.layout_scene
+                .node_path_at_doc_point(doc_point, camera.zoom)
+                .unwrap()
+                .last()
+                .map(String::as_str),
+            Some("guest-title"),
+        );
+        let (cx, cy, _, _) = host.canvas_region(W, H);
+        let x = cx + camera.pan_x + doc_point.x * camera.zoom;
+        let y = cy + camera.pan_y + doc_point.y * camera.zoom;
+        // Repeat on the already-selected Browser as after Escape. Opening on either
+        // first release would deliver the second down to the live page.
+        for start in [1_000, 2_000] {
+            host.set_now_ms(start);
+            host.apply_press(x, y, W, H);
+            host.apply_release_with_viewport(W, H);
+            assert_eq!(host.editor_state().selection.anchor, NodeId::new("browser"));
+            assert!(browser_layer::take_presentation_request(host.editor_state_mut()).is_none());
+            assert!(
+                browser_layer::take_inline_preview_activation(host.editor_state_mut()).is_none()
+            );
+            host.set_now_ms(start + 140);
+            host.apply_press(x, y, W, H);
+            assert!(browser_layer::take_presentation_request(host.editor_state_mut()).is_none());
+            assert!(
+                browser_layer::take_inline_preview_activation(host.editor_state_mut()).is_none()
+            );
+            host.apply_release_with_viewport(W, H);
+            assert!(
+                browser_layer::take_inline_preview_activation(host.editor_state_mut()).is_none()
+            );
+            let present =
+                browser_layer::take_presentation_request(host.editor_state_mut()).unwrap();
+            assert_eq!(present.url(), "https://example.org/desk");
+        }
+        assert_eq!(host.editor_state().selection.anchor, NodeId::new("browser"));
+        assert_eq!(host.editor_state().doc, document);
+        assert_eq!(host.editor_state().viewport, camera);
+    }
 
     #[test]
     fn browser_geometry_keeps_unclipped_origin_and_clips_pointer_plane() {

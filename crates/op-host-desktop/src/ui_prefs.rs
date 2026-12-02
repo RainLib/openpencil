@@ -1,6 +1,9 @@
 //! Cross-launch UI preferences (`~/.openpencil/ui.json`) — small,
 //! non-secret editor chrome choices that should survive a restart.
 
+#[path = "welcome_startup.rs"]
+pub(crate) mod welcome;
+
 use op_editor_core::PencilCursorStyle;
 
 const FILE: &str = "ui.json";

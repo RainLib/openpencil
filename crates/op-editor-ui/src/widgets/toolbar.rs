@@ -21,7 +21,7 @@ const BUTTON: f32 = 28.0;
 const INSET: f32 = 4.0;
 const GAP: f32 = 8.0;
 const DISCLOSURE: f32 = 12.0;
-const TOOL_COUNT: usize = 10;
+const TOOL_COUNT: usize = 11;
 const COLUMN_HEIGHT: f32 =
     INSET * 2.0 + TOOL_COUNT as f32 * BUTTON + (TOOL_COUNT - 1) as f32 * INSET + DISCLOSURE * 2.0;
 const HEIGHT: f32 = TOOLBAR_WIDTH * 2.0 + GAP * 2.0 + COLUMN_HEIGHT;
@@ -120,11 +120,19 @@ impl<'a> Toolbar<'a> {
     /// targets instead of sending the bottom button out of the viewport.
     fn band(&self, rect: Rect, x: f32, y: f32, w: f32, h: f32) -> Rect {
         let scale = rect.size.y / self.intrinsic_height();
-        Rect::xywh(rect.origin.x + x, rect.origin.y + y * scale, w, h * scale)
+        let top = self.bands()[0].0;
+        Rect::xywh(
+            rect.origin.x + x,
+            rect.origin.y + (y - top) * scale,
+            w,
+            h * scale,
+        )
     }
 
     fn intrinsic_height(&self) -> f32 {
-        self.bands().last().map_or(HEIGHT, |&(y, h)| y + h)
+        let bands = self.bands();
+        let (y, h) = bands[bands.len() - 1];
+        y + h - bands[0].0
     }
 
     fn hides_sidebar_circle(&self) -> bool {
@@ -142,8 +150,8 @@ impl<'a> Toolbar<'a> {
             } else {
                 &EDIT_BANDS_WITHOUT_BROWSER
             };
-            // Remove only the standalone circle; preserve the established
-            // positions of the main rail and the separate command palette.
+            // On desktop the top bar owns the sidebar action. Center the
+            // remaining visible rail and palette together.
             &bands[usize::from(self.hides_sidebar_circle())..]
         }
     }
@@ -186,9 +194,10 @@ impl<'a> Toolbar<'a> {
             ToolbarHit::Tool(Tool::Pen),
             ToolbarHit::Tool(Tool::Text),
             ToolbarHit::Tool(Tool::Frame),
-            Action(ToggleComments),
+            ToolbarHit::Tool(Tool::Note),
             ToolbarHit::Tool(Tool::Browser),
             ToolbarHit::Tool(Tool::Hand),
+            Action(ToggleComments),
             Action(ToggleVariablesPanel),
             Action(FindLayers),
         ];
@@ -208,7 +217,7 @@ impl<'a> Toolbar<'a> {
             ),
             i if i == count + 3 => slot(
                 Action(CommandPalette),
-                self.intrinsic_height() - TOOLBAR_WIDTH + INSET,
+                self.bands().last().expect("command palette band").0 + INSET,
                 BUTTON,
             ),
             i if i > count + 3 => Slot {
@@ -326,10 +335,14 @@ impl<'a> Toolbar<'a> {
             .map(|slot| slot.rect)
     }
 
-    pub fn owns_surface(&self, rect: Rect, point: Point2D) -> bool {
+    pub(super) fn surface_rects(&self, rect: Rect) -> impl Iterator<Item = Rect> + '_ {
         self.bands()
             .iter()
-            .any(|&(y, h)| self.band(rect, 0.0, y, TOOLBAR_WIDTH, h).contains(point))
+            .map(move |&(y, h)| self.band(rect, 0.0, y, TOOLBAR_WIDTH, h))
+    }
+
+    pub fn owns_surface(&self, rect: Rect, point: Point2D) -> bool {
+        self.surface_rects(rect).any(|band| band.contains(point))
     }
 
     pub fn consumes_press(&self, rect: Rect, point: Point2D) -> bool {
@@ -377,6 +390,7 @@ impl<'a> Toolbar<'a> {
             ToolbarHit::Tool(Tool::Pen) => ("shapes.pen", Some("P")),
             ToolbarHit::Tool(Tool::Text) => ("toolbar.text", Some("T")),
             ToolbarHit::Tool(Tool::Frame) => ("toolbar.frame", Some("F")),
+            ToolbarHit::Tool(Tool::Note) => ("editorRail.note", None),
             ToolbarHit::Tool(Tool::Browser) => ("editorRail.browser", None),
             ToolbarHit::Tool(Tool::Hand) => ("toolbar.hand", Some("H")),
             ToolbarHit::ToggleShapePicker => ("editorRail.primitives", None),
@@ -472,8 +486,7 @@ impl Widget for Toolbar<'_> {
                 Color::rgb_u8(63, 63, 70),
             )
         };
-        for &(y, h) in self.bands() {
-            let band = self.band(rect, 0.0, y, TOOLBAR_WIDTH, h);
+        for band in self.surface_rects(rect) {
             let radius = band.size.min_element() / 2.0;
             cx.backend.fill_round_rect(band, radius, surface);
             paint_hairline(cx.backend, band, radius, border);

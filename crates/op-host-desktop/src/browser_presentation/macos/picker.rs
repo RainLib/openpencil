@@ -14,6 +14,7 @@ use std::cell::{Cell, RefCell};
 
 use super::delegate::Delegate;
 use super::BrowserAction;
+use crate::browser_presentation::sidebar_chat_context::PickCommit;
 
 #[path = "picker_context.rs"]
 pub(super) mod context;
@@ -32,6 +33,7 @@ pub(super) struct Picker {
     state: Cell<PickState>,
     capture_lease: Cell<u64>,
     context: RefCell<Option<context::Snapshot>>,
+    commits: RefCell<Vec<PickCommit>>,
 }
 
 impl Picker {
@@ -43,18 +45,31 @@ impl Picker {
         self.token.update(|token| token.wrapping_add(1));
         self.state.set(PickState::Idle);
         self.context.borrow_mut().take();
+        self.commits.borrow_mut().clear();
     }
 
     pub(super) fn token(&self) -> u64 {
         self.token.get()
     }
 
-    pub(super) fn context(
+    pub(super) fn sync_trail(
         &self,
-    ) -> Option<(u64, Option<op_editor_core::chat::BrowserElementReference>)> {
-        let context = self.context.borrow();
-        let current = context.as_ref()?;
-        Some((current.revision, current.element.clone()))
+        toolbar: &super::controls::Toolbar,
+        delegate: &Delegate,
+    ) -> bool {
+        let snapshot = self.context.borrow();
+        let trail = snapshot
+            .as_ref()
+            .and_then(|snapshot| Some((self.token(), snapshot.revision, snapshot.trail.as_ref()?)));
+        toolbar.update_trail(delegate, trail)
+    }
+
+    pub(super) fn revision(&self) -> Option<u64> {
+        self.context.borrow().as_ref().map(|s| s.revision)
+    }
+
+    pub(super) fn take_context(&self) -> Option<(u64, Vec<PickCommit>)> {
+        Some((self.revision()?, self.commits.take()))
     }
 }
 
@@ -87,13 +102,13 @@ pub(super) fn start(delegate: &Delegate, web: &WKWebView) {
     picker.state.set(PickState::Selecting);
     delegate.send(BrowserAction::PickerStarted(attempt.token));
     let inline = delegate.mode() == Some(super::Mode::Canvas);
-    let delegate = Weak::new(delegate);
+    let owner = Weak::new(delegate);
     let guest = Weak::new(web);
     let completed = RcBlock::new(move |value: *mut AnyObject, error: *mut NSError| {
         if MainThreadMarker::new().is_none() {
             return;
         }
-        let Some(delegate) = delegate.load() else {
+        let Some(delegate) = owner.load() else {
             return;
         };
         if !attempt.matches(&delegate, PickState::Selecting) {
@@ -115,9 +130,8 @@ pub(super) fn start(delegate: &Delegate, web: &WKWebView) {
         if let Some(web) = guest.load() {
             if picked {
                 watch_end(&delegate, &web, attempt);
-                context::watch(&delegate, &web, attempt, 0);
             } else if !error.is_null() {
-                cancel(&web);
+                cancel(&web, attempt.token);
             }
         }
     });
@@ -146,6 +160,9 @@ pub(super) fn start(delegate: &Delegate, web: &WKWebView) {
             Some(&completed),
         );
     }
+    // Both calls run in order in the same WebKit world. The toolbar follows
+    // hover from the first move, while only committed clicks reach the draft.
+    context::watch(delegate, web, attempt, 0);
 }
 
 fn watch_end(delegate: &Delegate, web: &WKWebView, attempt: Attempt) {
@@ -182,11 +199,44 @@ fn watch_end(delegate: &Delegate, web: &WKWebView, attempt: Attempt) {
     }
 }
 
-pub(super) fn cancel(web: &WKWebView) {
-    // SAFETY: only our isolated world can set the object cancelled here.
+pub(super) fn select_trail(delegate: &Delegate, web: &WKWebView, index: isize) {
+    let picker = delegate.picker();
+    let snapshot = picker.context.borrow();
+    let Some(snapshot) = snapshot.as_ref() else {
+        return;
+    };
+    if picker.state() == PickState::Idle || snapshot.trail.is_none() {
+        return;
+    }
+    let script = format!(
+        "const pick = globalThis.__openPencilPick; if (pick?.generation === '{}') pick.selectTrail({index}, {});",
+        picker.token(), snapshot.revision
+    );
+    // SAFETY: all values are native integers and the action is confined to the pick's private world.
     unsafe {
-        web.evaluateJavaScript_inFrame_inContentWorld_completionHandler(
-            &NSString::from_str("globalThis.__openPencilPick?.cancel()"),
+        web.callAsyncJavaScript_arguments_inFrame_inContentWorld_completionHandler(
+            &NSString::from_str(&script),
+            None,
+            None,
+            &world(),
+            None,
+        );
+    }
+}
+
+pub(super) fn cancel(web: &WKWebView, through: u64) {
+    let arguments = NSDictionary::<NSString, AnyObject>::from_id_slice(
+        &[&*NSString::from_str("generation")],
+        &[Retained::into_super(Retained::into_super(
+            NSString::from_str(&through.to_string()),
+        ))],
+    );
+    // A late cancellation must not disarm a newer session. Recording the
+    // generation also prevents a queued, not-yet-installed picker returning.
+    unsafe {
+        web.callAsyncJavaScript_arguments_inFrame_inContentWorld_completionHandler(
+            &NSString::from_str(include_str!("element_picker_cancel.js")),
+            Some(&arguments),
             None,
             &world(),
             None,

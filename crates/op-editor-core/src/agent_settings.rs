@@ -130,6 +130,7 @@ pub enum McpCli {
     Kimi,
     ZCode,
     Dsh,
+    ClaudeDesktop,
 }
 
 impl McpCli {
@@ -139,7 +140,7 @@ impl McpCli {
     /// saved toggles to the wrong CLIs. New CLIs must be appended at the
     /// end (12 → 13) and appended to `DISPLAY` wherever the product wants
     /// the row to show.
-    pub const ALL: [McpCli; 13] = [
+    pub const ALL: [McpCli; 14] = [
         McpCli::ClaudeCode,
         McpCli::Codex,
         McpCli::OpenCode,
@@ -153,6 +154,7 @@ impl McpCli {
         McpCli::Kimi,
         McpCli::ZCode,
         McpCli::Dsh,
+        McpCli::ClaudeDesktop,
     ];
 
     /// Row order on the MCP tab's terminal-integrations list. Deliberately
@@ -160,7 +162,7 @@ impl McpCli {
     /// (row `i` shows `DISPLAY[i]`) while the toggle state is read through
     /// [`McpCli::index`] into the append-only `mcp_cli_enabled` layout.
     /// Kept a permutation of `ALL`; `tests_agent_settings.rs` asserts that.
-    pub const DISPLAY: [McpCli; 13] = [
+    pub const DISPLAY: [McpCli; 14] = [
         McpCli::ClaudeCode,
         McpCli::Codex,
         McpCli::Dsh,
@@ -174,6 +176,7 @@ impl McpCli {
         McpCli::Cursor,
         McpCli::Kimi,
         McpCli::ZCode,
+        McpCli::ClaudeDesktop,
     ];
 
     /// Position in [`McpCli::ALL`] — the index of this CLI's toggle in
@@ -200,6 +203,7 @@ impl McpCli {
             McpCli::Kimi => "Kimi CLI",
             McpCli::ZCode => "ZCode",
             McpCli::Dsh => "DeepSeek Harness",
+            McpCli::ClaudeDesktop => "Claude Desktop",
         }
     }
 }
@@ -353,7 +357,7 @@ pub struct AgentSettings {
     pub acp_preset_installed: BTreeMap<String, bool>,
     pub scroll_y: jian_core::scroll::ScrollState,
     pub mcp_server: McpServer,
-    pub mcp_cli_enabled: [bool; 13],
+    pub mcp_cli_enabled: [bool; 14],
     /// Install the lean six-tool MCP profile (`/mcp/lean`) into terminal
     /// integrations instead of the full catalog. Persisted.
     pub mcp_lean_profile: bool,
@@ -459,7 +463,7 @@ impl Default for AgentSettings {
             acp_preset_installed: BTreeMap::new(),
             scroll_y: Default::default(),
             mcp_server: McpServer::default(),
-            mcp_cli_enabled: [false; 13],
+            mcp_cli_enabled: [false; 14],
             mcp_lean_profile: false,
             mcp_client_config_copied_at_ms: None,
             hover_agent_settings_close: false,

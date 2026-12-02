@@ -239,21 +239,47 @@ pub fn apply_design_modification(
     nodes: &[DesignModificationOp],
     target_frame_ids: &[String],
 ) -> (usize, bool) {
-    state
-        .with_history_group(|state| apply_design_modification_group(state, nodes, target_frame_ids))
+    let (count, changed) = state.with_history_group(|state| {
+        apply_design_modification_group(state, nodes, target_frame_ids)
+    });
+    (count, changed.is_some())
+}
+
+/// The same scoped edit with a receipt of the actual touched layer and new roots.
+/// Acknowledged no-ops and rejected operations never trigger canvas motion.
+pub fn apply_design_modification_with_receipt(
+    state: &mut EditorState,
+    nodes: &[DesignModificationOp],
+    frames: &[String],
+) -> (
+    usize,
+    Option<op_editor_core::canvas_write_activity::CanvasModifyEvent>,
+) {
+    let before = state.scoped_node_ids(frames);
+    let (count, changed) =
+        state.with_history_group(|state| apply_design_modification_group(state, nodes, frames));
+    (
+        count,
+        changed.map(
+            |target| op_editor_core::canvas_write_activity::CanvasModifyEvent::Committed {
+                target,
+                added: state.scoped_inserted_roots(frames, &before),
+            },
+        ),
+    )
 }
 
 fn apply_design_modification_group(
     state: &mut EditorState,
     nodes: &[DesignModificationOp],
     target_frame_ids: &[String],
-) -> (usize, bool) {
+) -> (usize, Option<String>) {
     if !valid_modify_scope(state, target_frame_ids) {
-        return (0, false);
+        return (0, None);
     }
     let implicit_parent = (target_frame_ids.len() == 1).then(|| target_frame_ids[0].as_str());
     let mut count = 0usize;
-    let mut mutated = false;
+    let mut touched = None;
     for (parent, node) in nodes {
         let id = node.get("id").and_then(|v| v.as_str());
         let explicit_parent = parent != "null";
@@ -277,15 +303,22 @@ fn apply_design_modification_group(
             (0, false)
         };
         count += applied;
-        mutated |= did_mutate;
+        if did_mutate {
+            touched = if parent_in_scope {
+                Some(parent.as_str())
+            } else {
+                existing_id.or(implicit_parent)
+            }
+            .map(str::to_owned);
+        }
     }
-    if mutated {
+    if touched.is_some() {
         op_orchestrator::geometry_validation::repair_scoped_tutorial_labels(
             state,
             target_frame_ids,
         );
     }
-    (count, mutated)
+    (count, touched)
 }
 
 fn valid_modify_scope(state: &EditorState, target_frame_ids: &[String]) -> bool {
