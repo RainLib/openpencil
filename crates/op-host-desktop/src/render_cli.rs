@@ -17,9 +17,7 @@ use op_editor_ui::layout_scene::{stable_image_source_id, SceneNode};
 use op_editor_ui::widgets::canvas_viewport_image::{
     has_cached_image_bytes, has_pending_remote_image_requests, note_remote_image_miss,
 };
-use op_host_services::export::{
-    export_node_raster_with_margin, with_browser_font_assets, RasterFormat,
-};
+use op_host_services::export::{export_node_raster_with_margin, with_editor_fonts, RasterFormat};
 use std::time::{Duration, Instant};
 
 use crate::render_cli_error::RenderCliError;
@@ -104,7 +102,7 @@ pub fn run_cli_if_requested() -> bool {
 
     prefetch_remote_images(&page.children);
     let total = page.children.len();
-    let ok = with_browser_font_assets(&state.browser_fonts, || {
+    let ok = with_editor_fonts(&state, || {
         let mut ok = 0usize;
         for node in &page.children {
             let target = out_dir.join(format!("{}.png", sanitize(&node.id)));

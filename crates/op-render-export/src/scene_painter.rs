@@ -20,6 +20,7 @@
 //! `pdf.rs` uses the same shared painter but its canvas has no native
 //! color surface to bind.
 
+#[cfg(target_os = "macos")]
 use op_editor_core::browser_fonts::BrowserFonts;
 use op_editor_ui::layout_scene::SceneNode;
 use op_editor_ui::widgets::{canvas_viewport_paint, PaintCx};
@@ -39,31 +40,37 @@ thread_local! {
 
 /// Use the document's browser font assets for one synchronous export scope.
 /// The previous renderer-local faces are restored even if rendering fails.
+#[cfg(target_os = "macos")]
 pub fn with_browser_font_assets<R>(fonts: &BrowserFonts, render: impl FnOnce() -> R) -> R {
+    struct Restore<'a> {
+        backend: &'a NativeFrameResources,
+        previous: BrowserFonts,
+    }
+
+    impl Drop for Restore<'_> {
+        fn drop(&mut self) {
+            self.backend
+                .backend_mut()
+                .replace_browser_fonts(&self.previous);
+        }
+    }
+
+    EXPORT_BACKEND.with(|backend| {
+        let previous = backend.backend_mut().replace_browser_fonts(fonts);
+        let _restore = Restore { backend, previous };
+        render()
+    })
+}
+
+/// Scope export to the document's fonts on platforms that load them.
+pub fn with_editor_fonts<R>(state: &op_editor_core::EditorState, render: impl FnOnce() -> R) -> R {
     #[cfg(target_os = "macos")]
     {
-        struct Restore<'a> {
-            backend: &'a NativeFrameResources,
-            previous: BrowserFonts,
-        }
-
-        impl Drop for Restore<'_> {
-            fn drop(&mut self) {
-                self.backend
-                    .backend_mut()
-                    .replace_browser_fonts(&self.previous);
-            }
-        }
-
-        EXPORT_BACKEND.with(|backend| {
-            let previous = backend.backend_mut().replace_browser_fonts(fonts);
-            let _restore = Restore { backend, previous };
-            render()
-        })
+        with_browser_font_assets(&state.browser_fonts, render)
     }
     #[cfg(not(target_os = "macos"))]
     {
-        let _ = fonts;
+        let _ = state;
         render()
     }
 }

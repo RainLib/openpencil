@@ -44,7 +44,9 @@ pub use editor::{
     ExportArtifact,
 };
 pub use error::ExportError;
+#[cfg(target_os = "macos")]
 pub use scene_painter::with_browser_font_assets;
+pub use scene_painter::with_editor_fonts;
 use scene_painter::ScenePaint;
 pub use scene_painter::{paint_node, paint_nodes};
 pub use svg::{export_node_svg, export_svg, render_node_svg_bytes, render_svg_bytes};

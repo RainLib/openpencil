@@ -58,15 +58,14 @@ pub fn export_editor_state(
     state: &EditorState,
     scope: &EditorExportScope,
 ) -> Result<ExportArtifact, ExportError> {
-    let (mime_type, bytes) =
-        crate::with_browser_font_assets(&state.browser_fonts, || match scope {
-            EditorExportScope::DeckBoards(boards) => Ok((
-                "application/pdf",
-                render_deck_pdf_boards_bytes(state, boards)?,
-            )),
-            EditorExportScope::Configured => render_configured(state),
-            EditorExportScope::Motion(request) => render_motion(state, request),
-        })?;
+    let (mime_type, bytes) = crate::with_editor_fonts(state, || match scope {
+        EditorExportScope::DeckBoards(boards) => Ok((
+            "application/pdf",
+            render_deck_pdf_boards_bytes(state, boards)?,
+        )),
+        EditorExportScope::Configured => render_configured(state),
+        EditorExportScope::Motion(request) => render_motion(state, request),
+    })?;
     Ok(ExportArtifact {
         file_name: default_export_file_name(state, scope),
         mime_type,
