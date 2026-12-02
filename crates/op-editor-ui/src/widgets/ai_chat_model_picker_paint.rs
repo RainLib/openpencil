@@ -21,6 +21,9 @@ use crate::widgets::property_panel_text_input::paint_text_input_view;
 use crate::widgets::text_metrics;
 use crate::widgets::PaintCx;
 use crate::{Color, Point2D, Rect, RenderBackend, TextLayout};
+
+#[path = "composer_model_rows.rs"]
+mod composer_rows;
 use jian_core::text_input::TextInputState;
 use jian_widgets::components::select::SelectState;
 use op_editor_core::chat::ModelEntry;
@@ -355,49 +358,74 @@ pub(super) fn paint_model_picker_with_layout(
         cx.backend.clip_rect(list_rect);
         cx.backend.translate(Point2D::new(0.0, -scroll));
         let query_empty = normalized_query(search).is_empty();
-        walk_rows(models, search, list_rect.origin.y, |row, y, _h| match row {
-            Row::Header { first_group, label } => {
-                paint_group_header(cx, &tokens, rect, y, *first_group, label);
-            }
-            Row::Model {
-                idx,
-                first_in_group,
-            } => {
-                paint_model_row(
-                    cx,
-                    &tokens,
-                    rect,
-                    models,
-                    *idx,
-                    selected,
-                    state.hover,
-                    state.pressed,
-                    *first_in_group,
-                    query_empty,
-                    locale,
-                    y,
-                    picker.floating,
-                );
-            }
-        });
+        walk_rows(
+            models,
+            search,
+            list_rect.origin.y,
+            picker.rows(),
+            |row, y, h| {
+                if y + h <= list_rect.origin.y + scroll
+                    || y >= list_rect.origin.y + list_rect.size.y + scroll
+                {
+                    return;
+                }
+                if picker.floating {
+                    let band = Rect::xywh(rect.origin.x, y, rect.size.x, h);
+                    composer_rows::paint(cx, theme, &tokens, band, row, models, selected, state);
+                    return;
+                }
+                match row {
+                    Row::Header { first_group, label } => {
+                        paint_group_header(cx, &tokens, rect, y, *first_group, label);
+                    }
+                    Row::Model {
+                        idx,
+                        first_in_group,
+                    } => {
+                        paint_model_row(
+                            cx,
+                            &tokens,
+                            rect,
+                            models,
+                            *idx,
+                            selected,
+                            state.hover,
+                            state.pressed,
+                            *first_in_group,
+                            query_empty,
+                            locale,
+                            y,
+                        );
+                    }
+                }
+            },
+        );
         cx.backend.restore();
 
         // Scrollbar thumb — drawn after `restore()` so it sits in
         // unscrolled card space. Shown only when the content
         // overflows; its length stays proportional to the visible
         // fraction of the list.
-        let content_h = super::picker_list_height(models, search);
+        let content_h = super::picker_list_height(models, search, picker.rows());
         let view_h = list_rect.size.y;
         let track_h = (view_h - 8.0).max(0.0);
         if let Some(thumb_geom) = (jian_core::scroll::ScrollState { offset: scroll })
             .thumb(track_h, content_h, view_h, 24.0)
         {
             let thumb_y = list_rect.origin.y + 4.0 + thumb_geom.offset;
-            let thumb = Rect {
-                origin: Point2D::new(rect.origin.x + rect.size.x - 6.0, thumb_y),
-                size: Point2D::new(3.0, thumb_geom.len),
+            let width = if picker.floating { 6.0 } else { 3.0 };
+            let thumb = Rect::xywh(
+                rect.origin.x + rect.size.x - width - 3.0,
+                thumb_y,
+                width,
+                thumb_geom.len,
+            );
+            let ink = if picker.floating {
+                tokens.ink.with_alpha(0.35)
+            } else {
+                tokens.muted
             };
-            cx.backend.fill_round_rect(thumb, 1.5, tokens.muted);
+            cx.backend.fill_round_rect(thumb, width * 0.5, ink);
         }
     }
     if !picker.floating {
@@ -482,7 +510,6 @@ fn paint_model_row(
     query_empty: bool,
     locale: Locale,
     y: f32,
-    reasoning_controls: bool,
 ) {
     let is_selected = idx == selected;
     let pill = model_row_pill_rect(rect, y);
@@ -497,21 +524,6 @@ fn paint_model_row(
             .fill_round_rect(pill, PILL_RADIUS, tokens.hover_fill);
     }
     let entry = models.get(idx);
-    use super::composer::reasoning;
-    let effort = reasoning_controls && entry.is_some_and(reasoning::available);
-    let mut text_rect = rect;
-    if effort {
-        text_rect.size.x = (text_rect.size.x - 25.0).max(0.0);
-        let hit = reasoning::button(Rect::xywh(rect.origin.x, y, rect.size.x, MODEL_ROW_H));
-        draw_icon(
-            cx.backend,
-            Icon::ChevronRight,
-            hit.origin + Point2D::new(6.0, 8.0),
-            14.0,
-            tokens.muted,
-            1.4,
-        );
-    }
     // Provider mark — the builtin / ACP key/plug state moved from
     // the header glyph to the qualifier line, so every row shows its
     // provider's mark.
@@ -528,7 +540,7 @@ fn paint_model_row(
     let detail = row_qualifier(entry, first_in_group, query_empty, locale);
     let label = fit_row_text(
         cx.backend,
-        text_rect,
+        rect,
         is_selected,
         entry.map(|m| m.display_name.as_str()).unwrap_or(""),
         detail.as_deref(),
@@ -566,7 +578,7 @@ fn paint_model_row(
             cx.backend,
             Icon::Check,
             Point2D::new(
-                text_rect.origin.x + text_rect.size.x - ROW_INSET_X - CHECK_SIZE - 8.0,
+                rect.origin.x + rect.size.x - ROW_INSET_X - CHECK_SIZE - 8.0,
                 y + (MODEL_ROW_H - CHECK_SIZE) / 2.0,
             ),
             CHECK_SIZE,

@@ -7,7 +7,7 @@ use op_editor_core::editor_ui_state::pickers::ComposerModelFocus as Focus;
 use op_editor_core::EditorState;
 
 use super::super::paint::{paint_frame, PickerTokens};
-use super::super::{picker_list_height, PickerLayout, MODEL_PICKER_MAX_H};
+use super::super::{picker_list_height, PickerLayout, COMPOSER_ROWS};
 use super::{node, CONNECT, IMAGE, IMAGE_CHOICE, IMAGE_EMPTY, IMAGE_MENU, SVG};
 use crate::widgets::icons::{draw_icon, Icon};
 use crate::widgets::{text_metrics, AIChatHit, AIChatPlaceholder, PaintCx, TOP_BAR_HEIGHT};
@@ -19,6 +19,7 @@ pub(super) mod svg;
 const BORDER: f32 = 1.0;
 const SEARCH_H: f32 = 33.0;
 const EMPTY_H: f32 = 36.0;
+const MODEL_LIST_MAX_H: f32 = 418.0;
 const ROW_H: f32 = 33.0;
 const MENU_W: f32 = 166.0;
 const MENU_GAP: f32 = 2.0;
@@ -36,9 +37,9 @@ pub(super) fn height(models: &[op_editor_core::chat::ModelEntry], query: &str) -
     let list = if super::super::visible_model_indices(models, query).is_empty() {
         EMPTY_H
     } else {
-        picker_list_height(models, query)
+        picker_list_height(models, query, COMPOSER_ROWS).min(MODEL_LIST_MAX_H)
     };
-    (BORDER * 2.0 + SEARCH_H + list + ROW_H * 3.0).min(MODEL_PICKER_MAX_H)
+    BORDER * 2.0 + SEARCH_H + list + ROW_H * 3.0
 }
 
 #[derive(Clone, Copy)]

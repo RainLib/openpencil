@@ -10,14 +10,17 @@ use super::{
     icons::{draw_icon, Icon},
     AIChatHit, AIChatPlaceholder, PaintCx,
 };
-use crate::{Color, Point2D, Rect};
+use crate::{Color, Point2D, Rect, TextLayout};
 
 pub(super) const INPUT_INSET: f32 = 11.0;
 pub(super) const TEXT_INSET: f32 = INPUT_INSET - super::ai_chat_input_text::INPUT_TEXT_X_PAD;
 pub(super) const TEXT_TRIM: f32 = 5.0;
 
 const ACTION_D: f32 = 20.0;
-const MODEL_W: f32 = 18.0;
+const MODEL_ARROW_W: f32 = 18.0;
+const MODEL_PAD_X: f32 = 5.0;
+const MODEL_FONT: f32 = 11.5;
+const MODEL_MAX_W: f32 = 158.0;
 
 #[derive(Clone, Copy)]
 pub(super) struct Footer {
@@ -37,7 +40,15 @@ pub(super) fn footer(panel: &AIChatPlaceholder<'_>, dock: Rect) -> Option<Footer
     let y = dock.origin.y + dock.size.y - 22.0 + 1.5 * panel.composer_sidebar_fraction;
     let at = |x, w, h| Rect::xywh(x, y - h * 0.5, w, h);
     let action = at(right - 31.0, ACTION_D, ACTION_D);
-    let model = at(action.origin.x - 8.0 - MODEL_W, MODEL_W, 16.0);
+    let model_right = action.origin.x - 8.0;
+    let room =
+        (model_right - (left + 31.0 + 6.0 + TRIGGER_W + 6.0)).clamp(MODEL_ARROW_W, MODEL_MAX_W);
+    let measured =
+        super::ai_chat_panel::footer_label_width(panel.composer_model_label(), MODEL_FONT);
+    // The chevron stays anchored next to Send. The name and its hit area
+    // expand to the left, moving Run Settings without crowding the add button.
+    let model_w = (measured.ceil() + MODEL_ARROW_W + 2.0 * MODEL_PAD_X + 4.0).min(room);
+    let model = at(model_right - model_w, model_w, 20.0);
     Some(Footer {
         add: at(left + 7.0, 24.0, 24.0),
         run: at(model.origin.x - 6.0 - TRIGGER_W, TRIGGER_W, TRIGGER_H),
@@ -59,6 +70,14 @@ impl AIChatPlaceholder<'_> {
 
     pub(super) fn composer_model_trigger(&self, dock: Rect) -> Option<Rect> {
         footer(self, dock).map(|row| row.model)
+    }
+
+    pub(super) fn composer_model_label(&self) -> &str {
+        self.state
+            .selected_model_entry()
+            .map(|model| model.display_name.trim())
+            .filter(|name| !name.is_empty())
+            .unwrap_or_else(|| op_i18n::translate(self.locale, "ai.chooseModel"))
     }
 
     pub(super) fn composer_text_rect(&self, rect: Rect) -> Rect {
@@ -183,10 +202,33 @@ pub(super) fn paint(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, row: Fo
         cx.backend
             .stroke_round_rect(row.model, 6.0, theme.ring, 1.0);
     }
+    let label_w = row.model.size.x - MODEL_ARROW_W - 2.0 * MODEL_PAD_X;
+    if label_w >= 14.0 {
+        let label = super::text_metrics::fit_chrome(
+            cx.backend,
+            panel.composer_model_label(),
+            label_w,
+            MODEL_FONT,
+        );
+        let text = TextLayout::single_run(
+            &label,
+            "system-ui",
+            MODEL_FONT,
+            theme.muted_foreground.to_jian(),
+            Point2D::ZERO,
+        );
+        cx.backend.draw_text(
+            &text,
+            Point2D::new(
+                row.model.origin.x + MODEL_PAD_X,
+                jian_widgets::centered_text_baseline_y(row.model, MODEL_FONT),
+            ),
+        );
+    }
     draw_icon(
         cx.backend,
         Icon::ChevronDown,
-        row.model.origin + (row.model.size - Point2D::splat(10.0)) * 0.5,
+        row.model.origin + Point2D::new(row.model.size.x - 14.0, (row.model.size.y - 10.0) * 0.5),
         10.0,
         theme.muted_foreground,
         1.4,

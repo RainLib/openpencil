@@ -340,6 +340,59 @@ fn tree_node(tree: &TreeUpdate, id: u64) -> &Node {
 }
 
 #[test]
+fn full_catalog_keeps_a_named_trigger_and_tall_scrollable_model_list() {
+    let mut state = editor();
+    let models = (0..26)
+        .map(|i| format!("Fixture Model {i:02}"))
+        .collect::<Vec<_>>();
+    state.editor_ui.agent_settings.add_builtin_agent_configs(
+        "Fixture provider",
+        "fixture-not-a-secret",
+        models.clone(),
+        BuiltinAgentKind::OpenAiCompat,
+        "http://127.0.0.1:9/v1",
+    );
+    state.rebuild_chat_models();
+    state.chat.set_input_text("Keep the draft");
+    let dock = canvas_composer_rect(&state, 1100.0, 900.0).unwrap();
+    let panel = AIChatPlaceholder::from_editor(&state);
+    assert_eq!(panel.composer_model_label(), models[0]);
+    let trigger = panel.composer_model_trigger(dock).unwrap();
+    assert!(
+        trigger.size.x > 75.0,
+        "the name must be clickable, not just the chevron"
+    );
+    let on_name = trigger.origin + Point2D::new(8.0, trigger.size.y * 0.5);
+    assert_eq!(
+        panel.hit_test(dock, on_name),
+        Some(AIChatHit::ToggleModelPicker)
+    );
+    open(&mut state, dock);
+    let panel = AIChatPlaceholder::from_editor(&state);
+    let card = panel.model_picker_bounds(dock).unwrap();
+    assert_eq!(card.size, Point2D::new(240.0, 552.0));
+    let bands = Bands::new(card);
+    assert_eq!(bands.picker.list.size.y, 418.0);
+    let tree = chooser_tree(&state, dock, 1100.0);
+    assert!(tree_node(&tree, LIST).children().len() >= 13);
+    assert!(text(&mut state, "Fixture Model 25", 11));
+    press(&mut state, dock, "ArrowDown");
+    press(&mut state, dock, "Enter");
+    assert_eq!(
+        AIChatPlaceholder::from_editor(&state).composer_model_label(),
+        models[25]
+    );
+    assert_eq!(state.chat.input.text(), "Keep the draft");
+    assert!(state.chat.pending_send.is_none());
+    let dock = canvas_composer_rect(&state, 360.0, 470.0).unwrap();
+    open(&mut state, dock);
+    let card = AIChatPlaceholder::from_editor(&state)
+        .model_picker_bounds(dock)
+        .unwrap();
+    assert!(card.origin.y >= TOP_BAR_HEIGHT && card.size.y < 552.0);
+}
+
+#[test]
 fn floating_groups_keep_the_measured_bands_and_image_child_flips_without_a_fake_svg_menu() {
     for (width, height) in [(820.0, 900.0), (1298.0, 1029.0)] {
         let mut state = editor();
