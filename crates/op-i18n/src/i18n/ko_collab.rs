@@ -1,11 +1,5 @@
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
-        "effects.shaderNoSource" => "셰이더 소스가 설정되지 않았습니다",
-        "shaderCatalog.appliedOne" => "1개 레이어에 {{name}} 적용됨",
-        "shaderCatalog.appliedMany" => "{{count}}개 레이어에 {{name}} 적용됨",
-        "shaderCatalog.failed" => "{{reason}}",
-        "shaderCatalog.copied" => "채우기를 클립보드에 복사했습니다",
-        "shaderCatalog.copyFailed" => "셰이더 채우기를 HTML로 클립보드에 복사할 수 없습니다.",
         "blendMode.linearBurn" => "선형 번",
         "blendMode.linearDodge" => "선형 닷지",
         "layerMenu.frameSelection" => "선택 영역을 프레임으로 묶기",

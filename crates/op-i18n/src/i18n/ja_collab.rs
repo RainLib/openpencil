@@ -1,11 +1,5 @@
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
-        "effects.shaderNoSource" => "シェーダーのソースが設定されていません",
-        "shaderCatalog.appliedOne" => "{{name}} を 1 個のレイヤーに適用しました",
-        "shaderCatalog.appliedMany" => "{{name}} を {{count}} 個のレイヤーに適用しました",
-        "shaderCatalog.failed" => "{{reason}}",
-        "shaderCatalog.copied" => "塗りをクリップボードにコピーしました",
-        "shaderCatalog.copyFailed" => "シェーダーの塗りを HTML としてクリップボードにコピーできませんでした。",
         "blendMode.linearBurn" => "焼き込み（リニア）",
         "blendMode.linearDodge" => "覆い焼き（リニア）",
         "layerMenu.frameSelection" => "選択範囲をフレームにまとめる",
