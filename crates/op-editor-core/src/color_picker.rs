@@ -29,6 +29,7 @@ use crate::fills::{
     first_solid_fill_hex, first_solid_stroke_hex, push_drop_shadow, set_primary_fill_hex,
     set_primary_stroke_hex,
 };
+use crate::path_stroke::indexed_paint_hex;
 use crate::state::EditorState;
 use crate::ui_draft::{ColorPickerDrag, ColorPickerState, ColorTarget};
 use crate::walkers::find_node_mut;
@@ -70,6 +71,8 @@ impl EditorState {
             if is_fill {
                 set_primary_fill_hex(node, hex)
             } else {
+                let retained = crate::path_stroke::retained_rgb_alpha(node, hex);
+                let hex = retained.as_deref().unwrap_or(hex);
                 set_primary_stroke_hex(node, hex)
             }
         } else {
@@ -104,6 +107,21 @@ impl EditorState {
     /// `add_drop_shadow_to_selected`.
     pub fn add_drop_shadow_to_selected(&mut self) -> bool {
         self.add_effect_to_selected(push_drop_shadow)
+    }
+
+    pub fn can_add_inner_shadow_to_selected(&self) -> bool {
+        let id = &self.selection.anchor;
+        id.is_real()
+            && self.is_editable(id)
+            && crate::walkers::find_node(self.active_children(), id)
+                .is_some_and(crate::fills::node_supports_inner_shadow)
+    }
+
+    /// Append one inset shadow using the same authored effect and undo stack
+    /// as the other ordinary effects.
+    pub fn add_inner_shadow_to_selected(&mut self) -> bool {
+        self.can_add_inner_shadow_to_selected()
+            && self.add_effect_to_selected(crate::fills::edits::push_inner_shadow)
     }
 
     /// Append a default Gaussian layer-blur effect to the anchor node.
@@ -169,6 +187,14 @@ impl EditorState {
         if !sel.is_real() || !self.is_editable(&sel) {
             return false;
         }
+        if matches!(target, ColorTarget::StrokePaint(_)) && !self.can_edit_path_stroke() {
+            return false;
+        }
+        if crate::inner_shadow::owns_picker(self, target)
+            && crate::inner_shadow::discard_if_stale(self)
+        {
+            return false;
+        }
         // A Ref root or virtual child seeds from its effective display
         // node so the picker opens on the override-effective colour.
         let display_node;
@@ -197,10 +223,21 @@ impl EditorState {
         let current_hex = match target {
             ColorTarget::Fill => indexed_solid_fill_hex(node, fill_index),
             ColorTarget::Stroke => first_solid_stroke_hex(node).map(str::to_string),
+            ColorTarget::StrokePaint(index) => self
+                .selected_node()
+                .and_then(|node| indexed_paint_hex(node, index))
+                .map(str::to_string),
             ColorTarget::GradientStop(i) => gradient_stop_hex(node, i),
             ColorTarget::EffectColor(i) => effect_color_hex(node, i),
+        };
+        if matches!(
+            target,
+            ColorTarget::EffectColor(_) | ColorTarget::StrokePaint(_)
+        ) && current_hex.is_none()
+        {
+            return false;
         }
-        .unwrap_or_else(|| "#000000".to_string());
+        let current_hex = current_hex.unwrap_or_else(|| "#000000".to_string());
         let (h, s, v) = rgb_to_hsv(parse_hex_rgb(&current_hex).unwrap_or((0.0, 0.0, 0.0)));
         // Preserve authored colour alpha across picker edits. Solid fills
         // normally carry transparency in the separate body-opacity field,
@@ -210,8 +247,9 @@ impl EditorState {
             ColorTarget::Fill | ColorTarget::GradientStop(_) | ColorTarget::EffectColor(_) => {
                 parse_hex_alpha(&current_hex)
             }
-            ColorTarget::Stroke => 1.0,
+            ColorTarget::Stroke | ColorTarget::StrokePaint(_) => 1.0,
         };
+        self.finish_path_stroke_picker();
         self.ui.pending_color_history = Some(self.snapshot_for_history());
         self.ui.color_picker = Some(ColorPickerState {
             target,
@@ -313,6 +351,7 @@ impl EditorState {
             return false;
         };
         let (h, s, v) = rgb_to_hsv(rgb);
+        self.finish_path_stroke_picker();
         self.ui.pending_color_history = Some(self.snapshot_for_history());
         self.ui.color_picker = Some(ColorPickerState {
             // `target` is unused on the variable path but must carry a
@@ -345,6 +384,14 @@ impl EditorState {
     /// `color_picker = None` so hosts can pipe move events
     /// unconditionally.
     pub fn color_picker_set_hsv(&mut self, hue: f32, sat: f32, val: f32) -> bool {
+        let Some(target) = self.ui.color_picker.as_ref().map(|picker| picker.target) else {
+            return false;
+        };
+        let inner = crate::inner_shadow::owns_picker(self, target);
+        if inner && crate::inner_shadow::discard_if_stale(self) {
+            return false;
+        }
+        let revision = self.document_revision();
         let Some(state) = self.ui.color_picker.as_mut() else {
             return false;
         };
@@ -392,6 +439,15 @@ impl EditorState {
             ColorTarget::Stroke => {
                 self.set_selected_color(false, &hex);
             }
+            ColorTarget::StrokePaint(index) => {
+                if self.ui.pending_color_history.as_ref().is_some_and(|snap| {
+                    snap.revision == revision
+                        && snap.selection == self.selection
+                        && snap.active_page_index == self.ui.active_page_index
+                }) {
+                    self.set_path_stroke_paint_rgb_live(index, hex);
+                }
+            }
             ColorTarget::GradientStop(i) => {
                 let hex_with_alpha = splice_alpha(&hex, self.picker_alpha());
                 let _ = self.set_selected_gradient_stop_hex(i, &hex_with_alpha);
@@ -410,6 +466,9 @@ impl EditorState {
         }
         if let Some(scope) = instance_scope {
             self.finish_instance_write(scope);
+        }
+        if inner {
+            crate::inner_shadow::accept_write(self, revision);
         }
         true
     }
@@ -432,10 +491,30 @@ impl EditorState {
         }
     }
 
+    pub(crate) fn finish_path_stroke_picker(&mut self) {
+        if self
+            .ui
+            .color_picker
+            .as_ref()
+            .is_some_and(|picker| matches!(picker.target, ColorTarget::StrokePaint(_)))
+        {
+            self.close_color_picker();
+        }
+    }
+
     /// Close the picker. Pushes the pre-edit snapshot onto the undo
     /// stack when the colour actually changed; drops it otherwise.
     /// Returns true when a picker was open.
     pub fn close_color_picker(&mut self) -> bool {
+        let inner = self
+            .ui
+            .color_picker
+            .as_ref()
+            .is_some_and(|picker| crate::inner_shadow::owns_picker(self, picker.target));
+        if inner && crate::inner_shadow::discard_if_stale(self) {
+            return true;
+        }
+        let revision = self.document_revision();
         let Some(state) = self.ui.color_picker.take() else {
             return false;
         };
@@ -455,6 +534,20 @@ impl EditorState {
             let before = snapshot_variable_hex(&snap, name, &self.ui.variables.active_theme);
             let after = self.resolve_variable(name).and_then(scalar_as_hex);
             before != after
+        } else if let ColorTarget::StrokePaint(index) = state.target {
+            let id = &snap.selection.anchor;
+            let roots = self
+                .doc
+                .pages
+                .as_ref()
+                .and_then(|pages| pages.get(snap.active_page_index))
+                .map_or(self.doc.children.as_slice(), |page| {
+                    page.children.as_slice()
+                });
+            snap.revision == revision
+                && snapshot_find_node(&snap, id).and_then(|node| indexed_paint_hex(node, index))
+                    != crate::walkers::find_node(roots, id)
+                        .and_then(|node| indexed_paint_hex(node, index))
         } else if let Some(ref_id) = match self.selected_node() {
             Some(jian_ops_schema::node::PenNode::Ref(_)) => Some(self.selection.anchor.clone()),
             _ => crate::instance_override::split_instance_child_anchor(
@@ -478,12 +571,14 @@ impl EditorState {
             let before = snapshot_find_node(&snap, &sel).and_then(|n| match state.target {
                 ColorTarget::Fill => indexed_solid_fill_hex(n, fill_index),
                 ColorTarget::Stroke => first_solid_stroke_hex(n).map(str::to_string),
+                ColorTarget::StrokePaint(_) => unreachable!(),
                 ColorTarget::GradientStop(i) => gradient_stop_hex(n, i),
                 ColorTarget::EffectColor(i) => effect_color_hex(n, i),
             });
             let after = self.selected_node().and_then(|n| match state.target {
                 ColorTarget::Fill => indexed_solid_fill_hex(n, fill_index),
                 ColorTarget::Stroke => first_solid_stroke_hex(n).map(str::to_string),
+                ColorTarget::StrokePaint(_) => unreachable!(),
                 ColorTarget::GradientStop(i) => gradient_stop_hex(n, i),
                 ColorTarget::EffectColor(i) => effect_color_hex(n, i),
             });
@@ -491,6 +586,9 @@ impl EditorState {
         };
         if changed {
             self.history_push_past(snap);
+            if inner {
+                crate::inner_shadow::accept_write(self, revision);
+            }
         }
         true
     }

@@ -9,6 +9,31 @@ use super::*;
 use op_editor_core::PenNodeExt;
 
 #[test]
+fn pen_source_opens_all_pages_and_surfaces_layer_diagnostics() {
+    let previous = EditorState::new();
+    let pages = include_str!("../../op-pen-loader/fixtures/pen-dev-2.26-pages.pen");
+    let ingested = ingest_op_source(pages, &previous).expect("multipage .pen opens");
+    assert!(ingested.warnings.is_empty());
+    let mut state = ingested.state;
+    assert_eq!(state.page_count(), 3);
+    assert_eq!(state.active_children().last().unwrap().id_str(), "red");
+    assert!(state.set_active_page(1));
+    assert_eq!(state.active_children().last().unwrap().id_str(), "green");
+
+    let source = include_str!("../../op-pen-loader/fixtures/pen-dev-2.26-unsupported.pen");
+    let ingested =
+        ingest_op_source(source, &previous).expect("unsupported layers do not reject the file");
+    assert!(ingested.warnings.iter().any(|warning| warning
+        .contains("\"chart\" at /children/0/children/1")
+        && warning.contains("not loaded or executed")));
+    assert!(ingested
+        .state
+        .active_children()
+        .iter()
+        .any(|node| node.id_str() == "front"));
+}
+
+#[test]
 fn metadata_free_open_uses_first_nonempty_page_and_legacy_layout_mode() {
     let previous = EditorState::new();
     let source = r#"{
@@ -39,6 +64,26 @@ fn figma_worker_canonical_source_installs_all_pages_eagerly() {
     assert_eq!(pages[1].children.len(), 1);
     assert!(ingested.state.editor_ui.preserve_authored_geometry);
     assert_eq!(ingested.warnings, ["worker warning"]);
+}
+
+#[test]
+fn figma_local_fallback_keeps_precise_geometry_and_its_own_warnings() {
+    let source = r#"{"version":"1","futureHeader":true,"children":[
+        {"type":"rectangle","id":"box","x":3.000000000000001,"width":25.2}
+    ]}"#;
+    let worker = ingest_figma_temp_source(source, r#"["conversion"]"#).unwrap();
+    let fallback = ingest_figma_fallback_source(source, r#"["conversion"]"#).unwrap();
+    assert_eq!(worker.state.doc, fallback.state.doc);
+    assert!(fallback.state.editor_ui.preserve_authored_geometry);
+    assert_eq!(
+        fallback.state.active_children()[0].base().x,
+        Some(3.000000000000001)
+    );
+    assert_eq!(fallback.warnings, ["conversion"]);
+    assert!(worker
+        .warnings
+        .iter()
+        .any(|warning| warning.contains("futureHeader")));
 }
 
 #[test]
@@ -209,6 +254,27 @@ fn export_pdf_request_body_embeds_current_document() {
 }
 
 #[test]
+fn project_image_bindings_travel_only_on_explicit_render_requests() {
+    let mut state = EditorState::new();
+    state.project_images = op_editor_core::project_images::ProjectImages::from_wire(
+        serde_json::json!({ "../shared/café.png": "data:image/png;base64,AA==" }),
+    );
+    for body in [
+        export_pdf_request_body(&state, None).unwrap(),
+        export_raster_request_body(&state).unwrap(),
+    ] {
+        let body: serde_json::Value = serde_json::from_str(&body).unwrap();
+        assert_eq!(
+            body["projectImages"]["../shared/café.png"],
+            "data:image/png;base64,AA=="
+        );
+        assert!(body["document"].get("projectImages").is_none());
+    }
+    let saved = serialize_save_payload(&state, SavePayloadTarget::BrowserDownload).unwrap();
+    assert!(!saved.contains("projectImages"));
+}
+
+#[test]
 fn normal_exports_send_presentation_posture_without_persisting_it() {
     let document = op_pen_loader::load_canonical(include_str!(
         "../../op-pen-loader/fixtures/normal-scroll.op"
@@ -326,6 +392,27 @@ fn parse_raster_download_response_decodes_daemon_payload() {
     // the live document and selection.
     assert_eq!(download.mime, "image/png");
     assert_eq!(download.bytes, b"\x89PNG\r\n\x1a\n");
+}
+
+#[cfg(feature = "canvaskit")]
+#[test]
+fn layer_png_request_reuses_selected_raster_export_without_changing_file_export_settings() {
+    let fixture = include_str!("../../../docs/testing/fixtures/layer-copy-png.op");
+    let doc = op_pen_loader::load_canonical(fixture).unwrap().value;
+    let mut state = EditorState::from_document(doc.clone());
+    let id = op_editor_core::NodeId::new("png-ellipse");
+    state.set_single_selection(id.clone());
+    state.editor_ui.export_format = ExportFormat::Webp;
+    state.editor_ui.export_scale = 3.0;
+    let body = layer_png_request_body(&state, &id).unwrap();
+    let parsed: serde_json::Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(parsed["selectedNodeId"], "png-ellipse");
+    assert_eq!(parsed["format"], "png");
+    assert_eq!(parsed["scale"], 2.0);
+    assert_eq!(state.doc, doc);
+    assert_eq!(state.editor_ui.export_format, ExportFormat::Webp);
+    assert_eq!(state.editor_ui.export_scale, 3.0);
+    assert!(!state.history.can_undo());
 }
 
 #[test]
@@ -494,4 +581,20 @@ fn export_download_file_name_joins_document_and_selected_node() {
     // reaches the download attribute.
     state.editor_ui.file_name_display = Some("re:port/v2.op".to_string());
     assert_eq!(export_download_file_name(&state), "re-port-v2-星图.png");
+}
+#[test]
+fn browser_picker_does_not_open_or_drop_an_unbound_pen_manifest() {
+    let source = r#"{"version":"2.26","imports":{"v":"./v.lib.pen"},"children":[]}"#;
+    assert_eq!(
+        super::ingest_op_source(source, &op_editor_core::EditorState::starter()).err(),
+        Some(super::DocumentIngestError::LinkedPenNeedsFileBinding)
+    );
+    let local = r#"{"version":"2.26","imports":{},"children":[]}"#;
+    assert!(super::ingest_op_source(local, &op_editor_core::EditorState::starter()).is_ok());
+    assert!(matches!(
+        super::parse_save_response(
+            r#"{"ok":false,"error":"Source cannot be overwritten", "linkedPen":true}"#
+        ),
+        Err(super::SavePayloadError::LinkedPen(_))
+    ));
 }

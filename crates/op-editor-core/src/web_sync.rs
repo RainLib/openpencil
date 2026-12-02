@@ -16,6 +16,8 @@
 
 use jian_ops_schema::PenDocument;
 
+use crate::scene_template_catalog::TemplateScene;
+
 #[path = "web_sync_error.rs"]
 mod web_sync_error;
 pub use web_sync_error::WebSyncError;
@@ -29,11 +31,40 @@ pub struct WebSyncDocument {
     pub version: u64,
     pub active_page_index: usize,
     pub preserve_authored_geometry: bool,
-    /// The document's scene tag (`"slides"` marks a deck), when the daemon
-    /// is new enough to send it. Older daemons omit the field — `None` then
-    /// means "unknown", not "no scenario", so appliers keep their current
-    /// value rather than clearing it.
-    pub scenario: Option<crate::scene_template_catalog::TemplateScene>,
+    pub scenario: ScenarioUpdate,
+    pub project_images: crate::project_images::ProjectImages,
+    pub project_file_name: Option<String>,
+    /// Managed native-file metadata, detached from the authored document.
+    pub pen_file: Option<serde_json::Value>,
+}
+
+/// Document-scoped scene metadata. An older peer can omit the field; a
+/// peer sending JSON null explicitly says this is an unclassified document.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum ScenarioUpdate {
+    #[default]
+    Unspecified,
+    Set(Option<TemplateScene>),
+}
+
+impl ScenarioUpdate {
+    /// An unrecognized scene or malformed field is not an explicit clear.
+    pub fn decode(value: &serde_json::Value) -> Option<Self> {
+        match value {
+            serde_json::Value::Null => Some(Self::Set(None)),
+            serde_json::Value::String(name) => {
+                name.parse().ok().map(|scene| Self::Set(Some(scene)))
+            }
+            _ => None,
+        }
+    }
+
+    pub fn resolve(self, fallback: Option<TemplateScene>) -> Option<TemplateScene> {
+        match self {
+            Self::Unspecified => fallback,
+            Self::Set(scene) => scene,
+        }
+    }
 }
 
 #[derive(Debug, Default, serde::Deserialize)]
@@ -71,6 +102,7 @@ pub struct WebSyncClient {
     /// existing document-only hash APIs retain their historical behavior.
     baseline_active_page_index: usize,
     baseline_preserve_authored_geometry: bool,
+    baseline_scenario: Option<TemplateScene>,
 }
 
 /// FNV-1a 64-bit — tiny, dependency-free content hash for the push baseline.
@@ -128,7 +160,7 @@ impl WebSyncClient {
         &self,
         body: &str,
     ) -> Result<Option<WebSyncDocument>, WebSyncError> {
-        let value: serde_json::Value =
+        let mut value: serde_json::Value =
             serde_json::from_str(body).map_err(|e| WebSyncError::ResponseParse(e.to_string()))?;
         let version = value
             .get("version")
@@ -158,14 +190,32 @@ impl WebSyncClient {
             .map_err(|e| WebSyncError::DocumentParse(e.to_string()))?;
         let scenario = value
             .get("scenario")
+            .and_then(ScenarioUpdate::decode)
+            .or_else(|| {
+                document
+                    .get("editorMeta")?
+                    .get("scenario")
+                    .and_then(ScenarioUpdate::decode)
+            })
+            .unwrap_or_default();
+        let project_file_name = value
+            .get("projectFileName")
             .and_then(serde_json::Value::as_str)
-            .and_then(|name| std::str::FromStr::from_str(name).ok());
+            .map(str::to_owned);
+        let project_images = value
+            .get_mut("projectImages")
+            .map(|images| crate::project_images::ProjectImages::from_wire(images.take()))
+            .unwrap_or_default();
+        let pen_file = value.get_mut("penFile").map(serde_json::Value::take);
         Ok(Some(WebSyncDocument {
             document: doc,
             version,
             active_page_index,
             preserve_authored_geometry,
             scenario,
+            project_images,
+            project_file_name,
+            pen_file,
         }))
     }
 
@@ -211,35 +261,35 @@ impl WebSyncClient {
 
     /// Full editor-metadata companion to [`sync`](Self::sync). Active page and
     /// authored-geometry mode are applied as one versioned snapshot while the
-    /// preserve-only helper above remains source compatible.
+    /// preserve-only helper above remains source compatible. Use
+    /// `sync_snapshot` if the caller needs to distinguish absence from null.
     pub fn sync_with_editor_meta<F>(&mut self, body: &str, apply: F) -> Result<bool, WebSyncError>
     where
-        F: FnOnce(
-            PenDocument,
-            u64,
-            usize,
-            bool,
-            Option<crate::scene_template_catalog::TemplateScene>,
-        ) -> bool,
+        F: FnOnce(PenDocument, u64, usize, bool, Option<TemplateScene>) -> bool,
     {
-        match self.next_document_with_metadata(body)? {
-            Some(next) => {
-                let version = next.version;
-                if apply(
-                    next.document,
-                    version,
-                    next.active_page_index,
-                    next.preserve_authored_geometry,
-                    next.scenario,
-                ) {
-                    self.mark_applied(version);
-                    Ok(true)
-                } else {
-                    Ok(false)
-                }
+        self.sync_snapshot(body, |next| {
+            apply(
+                next.document,
+                next.version,
+                next.active_page_index,
+                next.preserve_authored_geometry,
+                next.scenario.resolve(None),
+            )
+        })
+    }
+
+    pub fn sync_snapshot<F>(&mut self, body: &str, apply: F) -> Result<bool, WebSyncError>
+    where
+        F: FnOnce(WebSyncDocument) -> bool,
+    {
+        if let Some(next) = self.next_document_with_metadata(body)? {
+            let version = next.version;
+            if apply(next) {
+                self.mark_applied(version);
+                return Ok(true);
             }
-            None => Ok(false),
         }
+        Ok(false)
     }
 
     /// Build the `POST /api/mcp/document` request body for pushing a local edit
@@ -305,13 +355,40 @@ impl WebSyncClient {
         preserve_authored_geometry: bool,
         metadata_only: bool,
     ) -> String {
+        Self::wrap_push_body_with_scenario(
+            doc_json,
+            base_version,
+            active_page_index,
+            preserve_authored_geometry,
+            metadata_only,
+            ScenarioUpdate::Unspecified,
+        )
+    }
+
+    /// Whole-document pushes carry the scene even if it is explicitly null.
+    /// A page/geometry-only patch doesn't speak for the document's scene.
+    pub fn wrap_push_body_with_scenario(
+        doc_json: &str,
+        base_version: u64,
+        active_page_index: usize,
+        preserve_authored_geometry: bool,
+        metadata_only: bool,
+        scenario: ScenarioUpdate,
+    ) -> String {
         let metadata_only_field = if metadata_only {
             r#","metadataOnly":true"#
         } else {
             ""
         };
+        let scenario_field = match (metadata_only, scenario) {
+            (false, ScenarioUpdate::Set(Some(scene))) => {
+                format!(r#","scenario":"{}""#, scene.as_str())
+            }
+            (false, ScenarioUpdate::Set(None)) => r#","scenario":null"#.to_owned(),
+            _ => String::new(),
+        };
         format!(
-            r#"{{"document":{doc_json},"baseVersion":{base_version},"activePageIndex":{active_page_index},"preserveAuthoredGeometry":{preserve_authored_geometry}{metadata_only_field}}}"#
+            r#"{{"document":{doc_json},"baseVersion":{base_version},"activePageIndex":{active_page_index},"preserveAuthoredGeometry":{preserve_authored_geometry}{metadata_only_field}{scenario_field}}}"#
         )
     }
 
@@ -385,6 +462,10 @@ impl WebSyncClient {
         self.baseline_preserve_authored_geometry = preserve_authored_geometry;
     }
 
+    pub fn note_synced_scenario(&mut self, scenario: Option<TemplateScene>) {
+        self.baseline_scenario = scenario;
+    }
+
     /// Record a daemon-installed snapshot when its typed-document byte hash is
     /// not available without a second large serialization. The sync gate owns
     /// the exact generation/revision baseline; leaving the content hash
@@ -437,6 +518,18 @@ impl WebSyncClient {
         self.initialized
             && (self.baseline_hash != Some(fnv1a64(doc_json.as_bytes()))
                 || self.editor_meta_needs_push(active_page_index, preserve_authored_geometry))
+    }
+
+    /// Type changes can replace a document without changing its typed bytes.
+    pub fn should_push_scene_snapshot(
+        &self,
+        doc_json: &str,
+        active_page_index: usize,
+        preserve_authored_geometry: bool,
+        scenario: Option<TemplateScene>,
+    ) -> bool {
+        self.should_push_with_editor_meta(doc_json, active_page_index, preserve_authored_geometry)
+            || (self.initialized && self.baseline_scenario != scenario)
     }
 
     /// Bootstrap pushes are intentionally disabled. A refreshed web page first

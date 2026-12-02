@@ -1,0 +1,10 @@
+body {
+  background: #0f2523;
+  color: #eef8f5;
+  font: 17px/1.4 system-ui, sans-serif;
+  margin: 0;
+  padding: 22px;
+}
+
+main { background: #176b59; border: 2px solid #8deac4; border-radius: 12px; padding: 18px; }
+a { color: #e8fd99; }

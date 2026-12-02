@@ -13,13 +13,47 @@ const MAX_PATH_ROWS: usize = 256;
 pub(crate) const MOTION_WINDOW: &str = "motionWindow";
 mod camera_path;
 
+#[cfg(all(target_arch = "wasm32", feature = "browser-text-assets"))]
+use wasm_bindgen::prelude::wasm_bindgen;
+
+#[cfg(all(target_arch = "wasm32", feature = "browser-text-assets"))]
+#[wasm_bindgen(raw_module = "./assets/editor-text-assets.js")]
+extern "C" {
+    #[wasm_bindgen(js_name = motionPresetSource)]
+    fn browser_program(index: u32) -> String;
+}
+
+#[derive(Clone, Copy)]
+enum MotionProgram {
+    Candlesticks,
+    SparkBurst,
+    IridescentGlass,
+}
+
+impl MotionProgram {
+    fn source(self) -> &'static str {
+        #[cfg(all(target_arch = "wasm32", feature = "browser-text-assets"))]
+        {
+            static SOURCES: [std::sync::OnceLock<String>; 3] =
+                [const { std::sync::OnceLock::new() }; 3];
+            SOURCES[self as usize].get_or_init(|| browser_program(self as u32))
+        }
+        #[cfg(not(all(target_arch = "wasm32", feature = "browser-text-assets")))]
+        match self {
+            Self::Candlesticks => include_str!("shader_motion/candlesticks.sksl"),
+            Self::SparkBurst => include_str!("shader_motion/spark_burst.sksl"),
+            Self::IridescentGlass => include_str!("shader_motion/iridescent_glass.sksl"),
+        }
+    }
+}
+
 pub(crate) fn expand(body: &ShaderFillBody) -> Option<ExpandedShaderPreset> {
     match body.preset.as_deref()? {
         "candlesticks_3d" => candlesticks(body),
         "spark_burst" => {
             let mut preset = effect(
                 body,
-                include_str!("shader_motion/spark_burst.sksl"),
+                MotionProgram::SparkBurst.source(),
                 &[
                     ("origin", &[0.5, 0.65]),
                     ("burst", &[0.0, 1.5, 220.0, 90.0]),
@@ -43,7 +77,7 @@ pub(crate) fn expand(body: &ShaderFillBody) -> Option<ExpandedShaderPreset> {
         }
         "iridescent_glass" => effect(
             body,
-            include_str!("shader_motion/iridescent_glass.sksl"),
+            MotionProgram::IridescentGlass.source(),
             &[("sphere", &[0.5, 0.5, 0.4, 1.0])],
             false,
         ),
@@ -55,7 +89,9 @@ fn values(body: &ShaderFillBody, name: &str) -> Option<Vec<f32>> {
     let values = match body.uniforms.as_ref()?.get(name)? {
         ShaderUniformValue::Float(value) => vec![*value],
         ShaderUniformValue::Vec(values) => values.clone(),
-        ShaderUniformValue::Color(_) => return None,
+        ShaderUniformValue::Color(_)
+        | ShaderUniformValue::Texture(_)
+        | ShaderUniformValue::Bool(_) => return None,
     };
     values.iter().all(|v| v.is_finite()).then_some(values)
 }
@@ -153,7 +189,8 @@ fn candlesticks(body: &ShaderFillBody) -> Option<ExpandedShaderPreset> {
         ""
     };
     source.push_str(
-        &include_str!("shader_motion/candlesticks.sksl")
+        &MotionProgram::Candlesticks
+            .source()
             .replace("VIEW_SAMPLE", view_sample)
             .replace("CAMERA_SAMPLE", camera_sample),
     );

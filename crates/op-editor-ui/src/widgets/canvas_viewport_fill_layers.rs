@@ -1,12 +1,21 @@
 //! Multi-layer fill painter for layout-scene nodes.
 
-use crate::layout_scene::{SceneFillLayer, SceneGradient, SceneNode};
+use crate::layout_scene::{SceneFillLayer, SceneGradient, SceneNode, SceneShader};
+use crate::pen_sdf_painter;
+use crate::render_backend::{TextureBlend, TextureComposite, TextureLayer};
+use crate::widgets::canvas_text_edit::TextEditLayout;
 use crate::widgets::canvas_viewport_image::paint_image_node;
 use crate::widgets::canvas_viewport_overlay::{
     paint_gradient_rect, paint_node_stroke, paint_shader_rect, scaled_non_uniform_corner_radii,
 };
+use crate::widgets::pen_sdf_fill::FillSdfPlan;
+use crate::widgets::texture_paint::{
+    accepts_fill_geometry, generated_fill_uses_capture, paint_generated_fill, paint_shader,
+    prepare_images, with_layer,
+};
 use crate::widgets::PaintCx;
 use crate::{ImageBlendMode, Rect};
+use jian_ops_schema::style::ShaderTexture;
 use std::sync::Arc;
 
 /// Paint the complete front-to-back fill stack and then the node outline.
@@ -33,73 +42,284 @@ pub(super) fn paint_fill_layers(
     world_rect: Rect,
     zoom: f32,
 ) -> bool {
-    paint_fill_layers_with(cx, node, world_rect, |cx, layer| {
+    let target = FillTarget {
+        bounds: world_rect,
+        zoom,
+        clip: None,
+        text: None,
+    };
+    paint_fill_stack(cx, node, target, None, |cx, layer| {
         paint_rect_fill_layer(cx, node, layer, world_rect, zoom);
     })
+    .is_some()
 }
 
-/// Paint the complete front-to-back fill stack through a shape-specific
-/// callback. Ordering, node opacity, and per-layer blend isolation stay shared
-/// while callers choose the geometry used for each layer.
-pub(super) fn paint_fill_layers_with(
-    cx: &mut PaintCx<'_>,
-    node: &SceneNode,
-    world_rect: Rect,
-    mut paint_layer: impl FnMut(&mut PaintCx<'_>, &SceneFillLayer),
-) -> bool {
-    if node.fill_layers.is_empty() {
-        return false;
-    }
-
-    // Node opacity belongs to the assembled background, not to each paint.
-    // A non-Normal layer also needs this transparent outer backdrop even at
-    // opacity 1, otherwise it would blend with canvas content behind the node.
-    let isolate_stack = node.opacity < 1.0
-        || node
-            .fill_layers
-            .iter()
-            .any(|layer| layer.blend_mode() != ImageBlendMode::Normal);
-    if isolate_stack {
-        cx.backend
-            .push_composite_layer(world_rect, node.opacity, ImageBlendMode::Normal);
-    }
-    // Canonical fills are front-to-back, whereas raster painting proceeds
-    // back-to-front. This keeps CSS's first background-image topmost.
-    for layer in node.fill_layers.iter().rev() {
-        let blend_mode = layer.blend_mode();
-        let isolated = blend_mode != ImageBlendMode::Normal;
-        if isolated {
-            cx.backend.push_composite_layer(world_rect, 1.0, blend_mode);
-        }
-        paint_layer(cx, layer);
-        if isolated {
-            cx.backend.restore();
-        }
-    }
-    if isolate_stack {
-        cx.backend.restore();
-    }
-    true
-}
-
-/// Paint a stack inside an exact shape clip. The clip save surrounds the
-/// node-opacity and blend layers, so image/gradient AABB painters cannot leak
-/// beyond the node silhouette and every restore remains strictly nested.
+/// Install the shape clip on the actual fill target, including the texture
+/// capture. Clipping only the final blit would let a shader sample paint from
+/// outside the path/ellipse before the final clip discarded those pixels.
 pub(super) fn paint_clipped_fill_layers_with(
     cx: &mut PaintCx<'_>,
     node: &SceneNode,
     world_rect: Rect,
-    clip: impl FnOnce(&mut dyn crate::RenderBackend),
+    zoom: f32,
+    clip: impl Fn(&mut dyn crate::RenderBackend),
     paint_layer: impl FnMut(&mut PaintCx<'_>, &SceneFillLayer),
 ) -> bool {
-    if node.fill_layers.is_empty() {
+    let target = FillTarget {
+        bounds: world_rect,
+        zoom,
+        clip: Some(&clip),
+        text: None,
+    };
+    paint_fill_stack(cx, node, target, None, paint_layer).is_some()
+}
+
+/// Paint a text fill stack in its local box, then clip the assembled paint
+/// once to rasterized glyph coverage. The ordinary text path remains the
+/// fallback for painters that do not support pixel masks. Applying the mask
+/// inside the texture capture preserves the parent's backdrop for a sampler.
+pub(super) fn paint_text_shader_fills(
+    cx: &mut PaintCx<'_>,
+    node: &SceneNode,
+    bounds: Rect,
+    layout: &TextEditLayout,
+    mut glyphs: impl FnMut(&mut PaintCx<'_>),
+) -> bool {
+    if !node
+        .fill_layers
+        .iter()
+        .any(|layer| matches!(layer, SceneFillLayer::Shader { .. }))
+        || !cx.backend.supports_pixel_masks()
+        || !bounds.size.is_finite()
+        || bounds.size.min_element() <= 0.0
+    {
         return false;
     }
-    cx.backend.save();
-    clip(cx.backend);
-    let painted = paint_fill_layers_with(cx, node, world_rect, paint_layer);
-    cx.backend.restore();
-    painted
+    let mut mask = |cx: &mut PaintCx<'_>| {
+        cx.backend.push_mask_source_layer(false);
+        glyphs(cx);
+        cx.backend.restore();
+    };
+    // Text is already drawn through the viewport's doc-space transform.
+    let target = FillTarget {
+        bounds,
+        zoom: 1.0,
+        clip: None,
+        text: Some(layout),
+    };
+    paint_fill_stack(cx, node, target, Some(&mut mask), |cx, layer| {
+        paint_rect_fill_layer(cx, node, layer, bounds, 1.0);
+    })
+    .unwrap_or(false)
+}
+
+type ShapeClip<'a> = &'a dyn Fn(&mut dyn crate::RenderBackend);
+type CoverageMask<'a> = &'a mut dyn FnMut(&mut PaintCx<'_>);
+
+#[cfg(test)]
+mod generated_tests;
+
+struct FillTarget<'a> {
+    bounds: Rect,
+    zoom: f32,
+    clip: Option<ShapeClip<'a>>,
+    text: Option<&'a TextEditLayout>,
+}
+
+/// `None` selects the legacy painter. `Some(false)` is a resolved stack
+/// that did not draw, so only text uses its ordinary glyph fallback.
+fn paint_fill_stack(
+    cx: &mut PaintCx<'_>,
+    node: &SceneNode,
+    target: FillTarget<'_>,
+    mut mask: Option<CoverageMask<'_>>,
+    mut paint_layer: impl FnMut(&mut PaintCx<'_>, &SceneFillLayer),
+) -> Option<bool> {
+    if node.fill_layers.is_empty() {
+        return None;
+    }
+    let FillTarget {
+        bounds: world_rect,
+        zoom,
+        clip,
+        text,
+    } = target;
+    let can_plan = node.fill_layers.iter().any(|layer| {
+        matches!(layer, SceneFillLayer::Shader { shader, .. } if accepts_fill_geometry(shader))
+    });
+    let plan = can_plan
+        .then(|| pen_sdf_painter::current(cx.backend))
+        .flatten()
+        .and_then(|scope| match text {
+            Some(layout) => FillSdfPlan::for_text(node, layout, scope.camera_dpr),
+            None => FillSdfPlan::for_vector(node, scope.camera_dpr),
+        });
+    let layers = node.fill_layers.iter().filter(|layer| match layer {
+        SceneFillLayer::Shader { shader, .. } if !shader.generated_textures.is_empty() => {
+            plan.is_some() && accepts_fill_geometry(shader)
+        }
+        _ => true,
+    });
+    if layers.clone().next().is_none() {
+        return Some(false);
+    }
+    let needs_capture = |layer: &SceneFillLayer| match layer {
+        SceneFillLayer::Shader { shader, .. } if !shader.generated_textures.is_empty() => {
+            generated_fill_uses_capture(shader)
+        }
+        SceneFillLayer::Shader { shader, .. } => shader.has_children(),
+        _ => false,
+    };
+    // A generated stage supplies its own exact output silhouette, so it
+    // must not also inherit the legacy winding clip of editable paths.
+    let stack_clip = clip.filter(|_| plan.is_none());
+    let ordinary_clip = clip.filter(|_| plan.is_some());
+    let mut draw =
+        |cx: &mut PaintCx<'_>,
+         captured: bool,
+         paint_layer: &mut dyn FnMut(&mut PaintCx<'_>, &SceneFillLayer)| {
+            if let Some(clip) = stack_clip {
+                cx.backend.save();
+                clip(cx.backend);
+            }
+            // Canonical fills are front-to-back whereas raster paint goes in reverse.
+            let isolate_stack = !captured
+                && (mask.is_some()
+                    || node.opacity < 1.0
+                    || layers
+                        .clone()
+                        .any(|layer| layer.blend_mode() != ImageBlendMode::Normal));
+            if isolate_stack {
+                cx.backend
+                    .push_composite_layer(world_rect, node.opacity, ImageBlendMode::Normal);
+            }
+            let mut drew = false;
+            for layer in layers.clone().rev() {
+                let mode = layer.blend_mode();
+                if let SceneFillLayer::Shader { shader, .. } = layer {
+                    if !shader.generated_textures.is_empty() {
+                        if let Some(plan) =
+                            plan.as_ref().filter(|_| captured || !needs_capture(layer))
+                        {
+                            drew |= paint_generated_fill(cx, shader, world_rect, zoom, mode, plan);
+                        }
+                        // No raw fallback, even for mixed generated/ordinary children.
+                        continue;
+                    }
+                }
+                if let Some(clip) = ordinary_clip {
+                    cx.backend.save();
+                    clip(cx.backend);
+                }
+                let isolated =
+                    mode != ImageBlendMode::Normal && !(captured && needs_capture(layer));
+                if isolated {
+                    cx.backend.push_composite_layer(world_rect, 1.0, mode);
+                }
+                if let SceneFillLayer::Shader { shader, .. } = layer {
+                    if !captured && !shader.textures.is_empty() {
+                        // Failed capture must never accidentally sample the scene
+                        // root as "previous fills". Keep the normal shader fallback.
+                        let mut fallback = shader.clone();
+                        fallback.textures.clear();
+                        paint_layer(
+                            cx,
+                            &SceneFillLayer::Shader {
+                                shader: fallback,
+                                blend_mode: mode,
+                            },
+                        );
+                    } else {
+                        paint_layer(cx, layer);
+                    }
+                } else {
+                    paint_layer(cx, layer);
+                }
+                if isolated {
+                    cx.backend.restore();
+                }
+                if ordinary_clip.is_some() {
+                    cx.backend.restore();
+                }
+                drew = true;
+            }
+            if drew {
+                if let Some(mask) = mask.as_deref_mut() {
+                    mask(cx);
+                }
+            }
+            if isolate_stack {
+                cx.backend.restore();
+            }
+            if stack_clip.is_some() {
+                cx.backend.restore();
+            }
+            drew
+        };
+    for layer in layers.clone() {
+        if let SceneFillLayer::Shader { shader, .. } = layer {
+            prepare_images(cx, shader, world_rect);
+        }
+    }
+    if layers.clone().any(needs_capture) {
+        let backdrop = layers.clone().any(|layer| match layer {
+            SceneFillLayer::Shader { shader, .. } => shader
+                .textures
+                .iter()
+                .any(|t| matches!(t.input, ShaderTexture::Backdrop)),
+            _ => false,
+        });
+        let layer = TextureLayer {
+            bounds: Some(world_rect),
+            backdrop,
+            composite: TextureComposite::Color {
+                opacity: node.opacity,
+                mode: ImageBlendMode::Normal,
+            },
+        };
+        if let Some(drew) = with_layer(cx, layer, |cx| draw(cx, true, &mut paint_layer)) {
+            return Some(drew);
+        }
+    }
+    Some(draw(cx, false, &mut paint_layer))
+}
+
+fn paint_shader_fill(
+    cx: &mut PaintCx<'_>,
+    shader: &SceneShader,
+    rect: Rect,
+    zoom: f32,
+    radii: (f32, Option<[f32; 4]>),
+    mode: ImageBlendMode,
+) {
+    let (radius, corners) = radii;
+    let textured = !shader.textures.is_empty();
+    if textured {
+        let clipped = corners.is_some() || radius > 0.0;
+        if clipped {
+            cx.backend.save();
+            if let Some(corners) = corners {
+                cx.backend.clip_round_rect_per_corner(rect, corners);
+            } else {
+                cx.backend.clip_round_rect(rect, radius);
+            }
+        }
+        let painted = paint_shader(cx, shader, rect, zoom, TextureBlend::Color(mode));
+        if clipped {
+            cx.backend.restore();
+        }
+        if painted {
+            return;
+        }
+    }
+    let isolated = textured && mode != ImageBlendMode::Normal;
+    if isolated {
+        cx.backend.push_composite_layer(rect, 1.0, mode);
+    }
+    paint_shader_rect(cx, shader, rect, radius, corners);
+    if isolated {
+        cx.backend.restore();
+    }
 }
 
 fn paint_rect_fill_layer(
@@ -127,8 +347,15 @@ fn paint_rect_fill_layer(
         SceneFillLayer::Gradient { gradient, .. } => {
             paint_gradient_rect(cx, gradient, world_rect, radius, corner_radii);
         }
-        SceneFillLayer::Shader { shader, .. } => {
-            paint_shader_rect(cx, shader, world_rect, radius, corner_radii);
+        SceneFillLayer::Shader { shader, blend_mode } => {
+            paint_shader_fill(
+                cx,
+                shader,
+                world_rect,
+                zoom,
+                (radius, corner_radii),
+                *blend_mode,
+            );
         }
         SceneFillLayer::Image { .. } => {
             paint_image_fill_layer(cx, node, layer, world_rect, zoom);
@@ -195,8 +422,8 @@ pub(super) fn paint_clipped_shape_rich_fill_layer(
             paint_gradient_rect(cx, gradient, world_rect, 0.0, None);
             true
         }
-        SceneFillLayer::Shader { shader, .. } => {
-            paint_shader_rect(cx, shader, world_rect, 0.0, None);
+        SceneFillLayer::Shader { shader, blend_mode } => {
+            paint_shader_fill(cx, shader, world_rect, zoom, (0.0, None), *blend_mode);
             true
         }
         SceneFillLayer::Image { .. } => {
@@ -218,6 +445,8 @@ pub(super) fn fill_layer_fallback_color(layer: &SceneFillLayer) -> Option<crate:
         SceneFillLayer::Solid { color, .. } => Some(*color),
         SceneFillLayer::Gradient { gradient, .. } => match gradient {
             SceneGradient::Linear { opacity, stops, .. }
+            | SceneGradient::BoxLinear { opacity, stops, .. }
+            | SceneGradient::BoxRadial { opacity, stops, .. }
             | SceneGradient::Radial { opacity, stops, .. } => {
                 stops.first().map(|stop| fold_opacity(stop.color, *opacity))
             }
@@ -249,6 +478,7 @@ pub(super) fn paint_svg_path_fill_layers(
         cx,
         node,
         world_rect,
+        zoom,
         |backend| backend.clip_svg_path_in_rect(d, world_rect, node.even_odd_fill),
         |cx, layer| match layer {
             SceneFillLayer::Solid { color, .. } => {
@@ -262,8 +492,8 @@ pub(super) fn paint_svg_path_fill_layers(
                 // so linear/radial paths do not receive AA twice.
                 paint_gradient_rect(cx, gradient, world_rect, 0.0, None);
             }
-            SceneFillLayer::Shader { shader, .. } => {
-                paint_shader_rect(cx, shader, world_rect, 0.0, None);
+            SceneFillLayer::Shader { shader, blend_mode } => {
+                paint_shader_fill(cx, shader, world_rect, zoom, (0.0, None), *blend_mode);
             }
             SceneFillLayer::Image { .. } => {
                 paint_image_fill_layer(cx, node, layer, world_rect, zoom);
@@ -281,6 +511,13 @@ pub(super) fn paint_svg_path_gradient(
     mesh_fallback: Option<crate::Color>,
 ) {
     match gradient {
+        SceneGradient::BoxLinear { .. } | SceneGradient::BoxRadial { .. } => {
+            cx.backend.save();
+            cx.backend
+                .clip_svg_path_in_rect(d, world_rect, node.even_odd_fill);
+            paint_gradient_rect(cx, gradient, world_rect, 0.0, None);
+            cx.backend.restore();
+        }
         SceneGradient::Linear {
             angle_deg,
             opacity,
@@ -343,13 +580,18 @@ pub(super) fn paint_svg_path_gradient(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::layout_scene::{NodeKind, SceneStroke, SceneStrokeAlign};
+    use crate::layout_scene::{
+        GeneratedShaderInput, NodeKind, SceneGeneratedShaderTexture, SceneShaderTexture,
+        SceneStroke, SceneStrokeAlign,
+    };
     use crate::{Color, Point2D, RenderBackend, TextLayout};
 
     #[derive(Debug, PartialEq)]
     enum Op {
         Composite(Rect, f32, ImageBlendMode),
         Fill(u8),
+        TextureAttempt,
+        RawShader,
         Stroke,
         Restore,
     }
@@ -369,6 +611,25 @@ mod tests {
             self.ops.push(Op::Stroke);
         }
         fn draw_text(&mut self, _: &TextLayout, _: Point2D) {}
+        fn with_texture_layer(
+            &mut self,
+            _: TextureLayer,
+            _: &mut dyn FnMut(&mut dyn RenderBackend),
+        ) -> bool {
+            self.ops.push(Op::TextureAttempt);
+            false
+        }
+        fn fill_round_rect_shader(
+            &mut self,
+            _: Rect,
+            _: f32,
+            _: &str,
+            _: &[(&str, &[f32])],
+            _: f32,
+            _: Color,
+        ) {
+            self.ops.push(Op::RawShader);
+        }
         fn clip_rect(&mut self, _: Rect) {}
         fn stroke_line(&mut self, _: Point2D, _: Point2D, _: Color, _: f32) {
             self.ops.push(Op::Stroke);
@@ -475,5 +736,64 @@ mod tests {
         ));
 
         assert_eq!(backend.ops, vec![Op::Fill(7)]);
+    }
+
+    #[test]
+    fn unbound_geometry_stage_keeps_lower_paint_without_a_color_capture() {
+        let mut node = SceneNode::leaf("automatic-fill", NodeKind::Rect);
+        let bounds = Rect::xywh(30.0, 40.0, 20.0, 20.0);
+        node.bounds = bounds;
+        for mixed in [false, true] {
+            let shader = SceneShader {
+                sksl: "half4 main(float2 p) { return half4(1, 0, 1, 1); }".into(),
+                sample_time: None,
+                uniforms: Vec::new(),
+                textures: mixed
+                    .then(|| SceneShaderTexture {
+                        name: "backdrop".into(),
+                        input: ShaderTexture::Backdrop,
+                        image_id: 0,
+                    })
+                    .into_iter()
+                    .collect(),
+                generated_textures: vec![SceneGeneratedShaderTexture {
+                    position: 0,
+                    name: "field".into(),
+                    input: GeneratedShaderInput::GeometrySdf,
+                }],
+                opacity: 1.0,
+                fallback: Color::RED,
+            };
+            node.fill_layers = vec![
+                SceneFillLayer::Shader {
+                    shader: shader.clone(),
+                    blend_mode: ImageBlendMode::Multiply,
+                },
+                solid(17, ImageBlendMode::Normal),
+            ];
+            let mut backend = CaptureBackend::default();
+            let mut cx = PaintCx {
+                backend: &mut backend,
+            };
+            assert!(paint_fill_layers(&mut cx, &node, bounds, 1.0));
+            // The legacy mirrored shader cannot run childless either.
+            paint_shader_rect(&mut cx, &shader, bounds, 0.0, None);
+            assert_eq!(backend.ops, [Op::Fill(17)]);
+
+            node.fill_layers.pop();
+            let mut backend = CaptureBackend::default();
+            assert!(paint_fill_layers(
+                &mut PaintCx {
+                    backend: &mut backend
+                },
+                &node,
+                bounds,
+                1.0
+            ));
+            assert!(
+                backend.ops.is_empty(),
+                "a generated-only stack must not fall through"
+            );
+        }
     }
 }

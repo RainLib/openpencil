@@ -1,0 +1,18 @@
+{
+  "platform": "macOS",
+  "oneWindow": true,
+  "windowPoints": [
+    133,
+    141
+  ],
+  "delivery": "background",
+  "postStateVerified": true,
+  "actions": {
+    "componentsOpen": "AXPress",
+    "newTab": "AXPress",
+    "returnPreservesComponents": "AXPress",
+    "closeInactiveTab": "AXPress"
+  },
+  "fixtureSha256": "0d16a4ddf42c2dbb282244c37ed7cc5460558ada118364471cddc319829a54b3",
+  "onDiskFixtureUnchanged": true
+}

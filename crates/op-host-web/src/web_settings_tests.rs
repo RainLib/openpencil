@@ -59,6 +59,8 @@ fn settings_payload_round_trips_recent_files_and_mcp_preferences() {
     src.editor_ui.locale = Locale::Ja;
     src.editor_ui.agent_settings.mcp_server.port = 4321;
     src.editor_ui.agent_settings.mcp_cli_enabled[1] = true;
+    src.editor_ui.agent_settings.mcp_cli_enabled[op_editor_core::McpCli::ClaudeDesktop.index()] =
+        true;
     src.editor_ui.agent_settings.images_advanced_open = true;
     src.editor_ui.agent_settings.auto_update_enabled = false;
     src.editor_ui.agent_settings.experimental_features_enabled = true;
@@ -84,46 +86,14 @@ fn settings_payload_round_trips_recent_files_and_mcp_preferences() {
     assert_eq!(dst.editor_ui.locale, Locale::Ja);
     assert_eq!(dst.editor_ui.agent_settings.mcp_server.port, 4321);
     assert!(dst.editor_ui.agent_settings.mcp_cli_enabled[1]);
+    assert!(
+        dst.editor_ui.agent_settings.mcp_cli_enabled[op_editor_core::McpCli::ClaudeDesktop.index()]
+    );
     assert!(dst.editor_ui.agent_settings.images_advanced_open);
     assert!(!dst.editor_ui.agent_settings.auto_update_enabled);
     assert!(dst.editor_ui.agent_settings.experimental_features_enabled);
     assert_eq!(dst.editor_ui.recent_files.len(), 2);
     assert_eq!(dst.editor_ui.recent_files[0].path, "/tmp/a.op");
-}
-
-#[test]
-fn legacy_mcp_flags_drop_gemini_without_shifting_google_antigravity() {
-    let legacy = r#"{
-        "version":1,
-        "mcp_cli_enabled":[true,false,true,false,true,false,true,true]
-    }"#;
-    let mut state = EditorState::new();
-    let mut writes = Vec::new();
-
-    let loaded = load_into_with(&mut state, Some(legacy), None, |key, json| {
-        writes.push((key.to_string(), json.to_string()));
-        true
-    });
-
-    assert!(
-        !loaded.loaded,
-        "ordinary settings do not contain a credential payload"
-    );
-    assert_eq!(
-        state.editor_ui.agent_settings.mcp_cli_enabled,
-        [true, false, false, true, false, true, true, false, false, false, false, false, false]
-    );
-    let rewritten = writes
-        .iter()
-        .find_map(|(key, json)| (*key == super::settings_storage_key()).then_some(json))
-        .expect("legacy positional settings should be rewritten");
-    let value: serde_json::Value = serde_json::from_str(rewritten).expect("rewritten settings");
-    assert_eq!(
-        value["mcp_cli_enabled"],
-        serde_json::json!([
-            true, false, false, true, false, true, true, false, false, false, false, false, false
-        ])
-    );
 }
 
 #[test]

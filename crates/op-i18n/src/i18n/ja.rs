@@ -2,6 +2,13 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "editorRail.note" => "付箋",
+        "canvasChat.new" => "新規",
+        "canvasChat.inspectFrame" => "フレーム「{{frame}}」を確認。",
+        "canvasChat.inspectFrameVariables" => "フレーム「{{frame}}」と変数を確認。",
+        "canvasChat.activity" => "エージェントの作業状況の表示を切り替え",
+        "canvasChat.history" => "チャット履歴",
+        "canvasNote.sendToAgent" => "エージェントに送信",
         "common.rename" => "名前を変更",
         "common.duplicate" => "複製",
         "common.delete" => "削除",
@@ -308,6 +315,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "ai.loadingModels" => "モデルを読み込み中...",
         "ai.noModelsConnected" => "モデルが接続されていません",
         "ai.searchModels" => "モデルを検索...",
+        "ai.chooseModel" => "モデルを選択",
+        "ai.models" => "モデル",
         "ai.noModelsFound" => "モデルが見つかりません",
         "ai.quickAction.loginScreen" => "モバイルログイン画面をデザイン",
         "ai.quickAction.loginScreenPrompt" => "メール入力、パスワード入力、ログインボタン、ソーシャルログインオプションを含む、モダンなモバイルログイン画面をデザインしてください",

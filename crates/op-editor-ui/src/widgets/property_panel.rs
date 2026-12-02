@@ -9,7 +9,9 @@
 //! `property_panel/` submodules. Splitting the file keeps the pieces
 //! under the openpencil 800-line ceiling.
 //!
-//! Sections (top → bottom, mirroring TS order):
+//! The professional workspace uses the compact shape plan in `shape` for
+//! a single ordinary Frame or Rectangle. Other inspector variants retain
+//! the following section stack:
 //!   1. Tab strip (Design / Code)
 //!   2. Header (kind label) + Create component button
 //!   3. Position — X / Y / rotation / R
@@ -37,13 +39,39 @@ use op_editor_core::PropertyFocus;
 // `impl PropertyPanel` — sibling submodules kept under the 800-line
 // ceiling. They contribute inherent methods, so every existing call
 // site resolves unchanged.
+mod alignment;
+pub(crate) mod alignment_input;
+pub(crate) mod ascii_motion;
 mod build;
 mod density;
 mod hit;
 mod menus;
+pub(crate) mod mixed;
+mod mixed_stroke;
+pub(crate) mod mixed_stroke_edges;
+mod mixed_typography;
+pub(crate) mod move_alignment;
+pub(crate) mod note;
+pub(crate) mod open_stroke_cap;
 mod paint;
+pub(crate) mod path_alignment;
+pub(crate) mod path_appearance;
+pub(crate) mod path_context;
+pub(crate) mod path_inspector;
+pub(crate) mod path_stroke;
+pub mod scale;
+pub mod scale_accessibility;
+mod scale_host;
+pub(crate) mod shape;
+mod shape_paint;
+pub(crate) mod shape_style;
+pub(crate) mod workspace_ime;
+pub(crate) mod workspace_text;
+pub(crate) mod workspace_text_fields;
 
 pub use build::ColorVariableOption;
+pub use path_stroke::Button as PathStrokeButton;
+pub use shape::ShapeAction;
 
 pub const PROPERTY_PANEL_WIDTH: f32 = 280.0;
 
@@ -80,6 +108,26 @@ pub enum EffectAddMenuHit {
 pub struct PropertyPanel {
     pub id: WidgetId,
     pub snapshot: NodeSnapshot,
+    pub(crate) browser: Option<super::browser_layer_ui::Inspector>,
+    shape: Option<shape::ShapeProfile>,
+    scale: Option<scale::ScaleView>,
+    ascii_motion: Option<ascii_motion::Values>,
+    can_add_inner_shadow: bool,
+    can_add_effect_shader: bool,
+    move_alignment: bool,
+    move_alignment_focus: Option<op_editor_core::AlignAction>,
+    path_alignment: Option<path_alignment::PathAlignment>,
+    path_appearance: Option<path_appearance::PathAppearance>,
+    path_context: Option<path_context::PathContext>,
+    pub(crate) mixed: Option<mixed::MixedFields>,
+    open_stroke_cap: Option<mixed_stroke_edges::CurrentValue>,
+    pub(crate) path_stroke: Option<path_stroke::Profile>,
+    stroke_edge_focus: Option<(
+        op_editor_core::editor_ui_state::mixed_stroke_edges::StrokeEdge,
+        Option<usize>,
+    )>,
+    stroke_edges_enabled: bool,
+    pub(crate) shape_context: String,
     pub theme: Theme,
     /// Paint / hit-test scale for touch chrome. Desktop stays exactly 1:1.
     pub(crate) density_scale: f32,
@@ -116,10 +164,12 @@ pub struct PropertyPanel {
     pub size_flags: sections::SizeFlags,
     /// Active fill type — drives the dropdown label + picker.
     pub fill_type: op_editor_core::FillType,
+    pub(crate) primary_linear_editor: bool,
     pub fill_type_picker: SelectState,
     /// Which fill row the open fill-type dropdown targets (the Fill
     /// section stacks one type dropdown per fill).
     pub fill_type_picker_index: usize,
+    pub(crate) fill_type_picker_shader_sources: bool,
     /// Shared two-column Blend / one-column Mask picker state.
     pub compositing_picker: SelectState,
     pub compositing_picker_target: Option<CompositingTarget>,
@@ -132,6 +182,7 @@ pub struct PropertyPanel {
     pub instance_component_target: Option<String>,
     /// Whether the inline component list is expanded for this anchor.
     pub instance_component_picker_open: bool,
+    pub(crate) component_variants: crate::widgets::property_panel_variants::VariantView,
     pub corner_expand_open: bool,
     /// Whether the Effects "+" add-menu is
     /// open.
@@ -142,12 +193,13 @@ pub struct PropertyPanel {
     /// Row index hovered in the open Interactions popover (`None` =
     /// none).
     pub interaction_menu_hover: Option<usize>,
+    pub interaction_menu_scroll: f32,
     /// Which Interactions dropdown is open (`Some` iff
     /// `interaction_menu_open`).
     pub interaction_menu_target:
         Option<op_editor_core::interaction_edit_apply::InteractionMenuTarget>,
-    /// Picker sources for the Interactions menus — the page's screens
-    /// and the layers of the selection's screen.
+    /// Picker sources for the Interactions menus — document routes and
+    /// the layers of the selection's own screen.
     pub interaction_ctx: op_editor_core::interaction_edit_apply::InteractionContext,
     pub color_variable_picker_open: Option<op_editor_core::ColorTarget>,
     /// Scroll offset (px, ≥ 0) of the open colour-variable popup's own
@@ -261,9 +313,21 @@ impl PropertyPanel {
     /// silently.
     pub(crate) fn capabilities(&self) -> SectionCapabilities {
         if self.is_multi {
-            SectionCapabilities::for_multi()
+            let mut caps = SectionCapabilities::for_multi();
+            if self.mixed.is_some() {
+                // Unsupported batch sections must not advertise dead actions.
+                caps.effects = false;
+                caps.export = false;
+            }
+            caps
         } else {
-            SectionCapabilities::for_kind(&self.snapshot.kind_variant)
+            let mut caps = SectionCapabilities::for_kind(&self.snapshot.kind_variant);
+            if self.shape.is_some_and(|profile| profile.note) {
+                caps.stroke = false;
+                caps.create_component = false;
+                caps.flex_layout = false;
+            }
+            caps
         }
     }
 }
@@ -288,7 +352,7 @@ impl PropertyPanel {
         Rect {
             origin: Point2D::new(
                 panel_rect.origin.x,
-                panel_rect.origin.y - self.effective_scroll(panel_rect),
+                panel_rect.origin.y + self.browser_height() - self.effective_scroll(panel_rect),
             ),
             size: panel_rect.size,
         }
@@ -299,8 +363,61 @@ impl PropertyPanel {
     /// band must not fall through to a section row scrolled up
     /// under it (paint clips there; hit-test must agree).
     fn point_in_section_viewport(&self, panel_rect: Rect, point: Point2D) -> bool {
-        panel_rect.contains(point)
-            && point.y >= panel_rect.origin.y + crate::widgets::property_panel_inputs::TAB_HEIGHT
+        panel_rect.contains(point) && point.y >= panel_rect.origin.y + self.pinned_height()
+    }
+
+    pub(crate) fn pinned_height(&self) -> f32 {
+        self.base_pinned_height() + self.browser_height()
+    }
+
+    pub(super) fn base_pinned_height(&self) -> f32 {
+        if self.content_sized() || self.aggregate_move_alignment() {
+            shape::HEADER_H
+        } else {
+            crate::widgets::property_panel_inputs::TAB_HEIGHT
+        }
+    }
+
+    fn browser_height(&self) -> f32 {
+        self.browser
+            .as_ref()
+            .map_or(0.0, super::browser_layer_ui::Inspector::height)
+    }
+
+    pub(crate) fn browser_rect(&self, panel: Rect) -> Option<Rect> {
+        let height = self.browser_height();
+        let header = self.base_pinned_height();
+        (height > 0.0 && panel.size.x >= 80.0 && panel.size.y >= header + height).then(|| {
+            Rect::xywh(
+                panel.origin.x,
+                panel.origin.y + header,
+                panel.size.x,
+                height,
+            )
+        })
+    }
+
+    pub(crate) fn scrolling_viewport(&self, panel: Rect) -> Rect {
+        let top = self.pinned_height().min(panel.size.y);
+        Rect::xywh(
+            panel.origin.x,
+            panel.origin.y + top,
+            panel.size.x,
+            panel.size.y - top,
+        )
+    }
+
+    /// Whether this selection uses the compact, content-sized workspace plan.
+    pub fn content_sized(&self) -> bool {
+        self.shape.is_some() || self.scale.is_some() || self.ascii_motion.is_some()
+    }
+
+    pub fn has_ordered_tab_stops(&self) -> bool {
+        self.content_sized()
+            || self.path_context.is_some_and(|p| p.expanded && p.editable)
+            || self.path_appearance.is_some_and(|p| p.opacity_editable)
+            || (self.open_stroke_cap.is_some() && self.stroke_edges_enabled)
+            || self.path_stroke.as_ref().is_some_and(|p| p.layout.editable)
     }
 
     /// Total height (px) of the panel's section content — drives the
@@ -309,17 +426,24 @@ impl PropertyPanel {
         self.physical_length(self.logical_content_height(self.logical_rect(panel_rect)))
     }
 
-    fn logical_content_height(&self, panel_rect: Rect) -> f32 {
+    pub(crate) fn logical_content_height(&self, panel_rect: Rect) -> f32 {
+        if let Some(values) = &self.ascii_motion {
+            return values.height();
+        }
+        if let Some(layout) = self.scale_layout(panel_rect) {
+            return layout.height();
+        }
         if self.page_only {
             return crate::widgets::property_panel_page::content_height();
         }
-        sections::property_panel_content_height(
-            panel_rect,
-            self.visible_sections(),
-            &self.snapshot.effects,
-            &self.snapshot.fills,
-            &self.snapshot.interactions,
-        )
+        self.browser_height()
+            + sections::property_panel_content_height(
+                panel_rect,
+                self.visible_sections(),
+                &self.snapshot.effects,
+                &self.snapshot.fills,
+                &self.snapshot.interactions,
+            )
     }
 
     /// Section-visibility mask for the current selection, threaded
@@ -337,9 +461,17 @@ impl PropertyPanel {
             crate::widgets::property_panel_visibility::ComponentButtonState::Create
         };
         sections::VisibleSections {
+            shape: self.shape,
+            move_alignment: self.move_alignment,
+            path_alignment: self.path_alignment,
+            path_appearance: self.path_appearance,
+            path_context: self.path_context,
             create_component: self.snapshot.is_instance
-                || (caps.create_component && self.snapshot.can_create_component),
+                || (caps.create_component
+                    && self.snapshot.can_create_component
+                    && !self.component_variants.is_set()),
             component_button,
+            variant_rows: self.component_variants.rows(),
             flex_layout: caps.flex_layout,
             flex_layout_mode: self.snapshot.flex_layout,
             padding_edit_mode: self.padding_edit_mode,
@@ -367,13 +499,17 @@ impl PropertyPanel {
             opacity: caps.opacity,
             compositing: !self.is_multi,
             corner_radius: self.snapshot.has_corner_radius,
-            corner_per_corner: self.snapshot.supports_per_corner,
-            corner_expand: self.corner_expand_open,
+            corner_per_corner: self.snapshot.supports_per_corner
+                && !self.shape.is_some_and(|shape| shape.intrinsic_note_radius),
+            corner_expand: self.corner_expand_open
+                && !self.shape.is_some_and(|shape| shape.intrinsic_note_radius),
             path_fill_rule: self.snapshot.path_fill_rule,
             polygon_sides: self.snapshot.polygon_sides.is_some(),
             ellipse_arc: self.snapshot.ellipse_arc.is_some(),
             fill: caps.fill,
             stroke: caps.stroke,
+            open_stroke_cap: self.open_stroke_cap.is_some(),
+            path_stroke: self.path_stroke.as_ref().map(|p| p.layout),
             stroke_edit_mode: self.stroke_edit_mode,
             stroke_mode_popover_open: self.stroke_mode_popover_open,
             color_variable_count: self.color_variable_count,
@@ -383,6 +519,7 @@ impl PropertyPanel {
             export: caps.export,
             fill_type: self.fill_type,
             gradient_stop_count: self.snapshot.gradient_stops.len(),
+            primary_linear_editor: self.primary_linear_editor,
             interactions: caps.interactions,
         }
     }

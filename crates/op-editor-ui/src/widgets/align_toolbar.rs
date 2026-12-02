@@ -1,5 +1,6 @@
 //! Floating align / distribute toolbar — appears above the canvas
-//! whenever the active selection has 2+ nodes (distribute also
+//! outside Scale when the active selection has 2+ nodes and the Move
+//! Inspector does not own alignment (distribute also
 //! requires 3+; the 2-node case still shows the buttons, but the
 //! distribute presses no-op gracefully via `align_selected`).
 //!
@@ -16,7 +17,7 @@ use crate::widgets::icons::Icon;
 use crate::{Color, Point2D, Rect, RenderBackend};
 use jian_ops_schema::node::PenNode;
 use op_editor_core::walkers::find_node;
-use op_editor_core::{AlignAction, BooleanOp, EditorState};
+use op_editor_core::{AlignAction, BooleanOp, EditorState, Tool};
 
 pub const ALIGN_TOOLBAR_HEIGHT: f32 = 36.0;
 const BUTTON_SIZE: f32 = 28.0;
@@ -74,11 +75,14 @@ pub struct AlignToolbar {
 }
 
 impl AlignToolbar {
-    /// Build a toolbar centered horizontally inside `canvas_region`
-    /// when the editor selection has 2+ nodes. Returns `None`
-    /// otherwise so the host can skip paint + hit-test entirely.
+    /// Build the visible toolbar centered horizontally inside `canvas_region`.
+    /// Paint, hover, and press all use this gate so Scale leaves no hit target.
     pub fn for_canvas_region(canvas_region: Rect, state: &EditorState) -> Option<Self> {
-        if state.selection.len() < 2 {
+        if state.tool == Tool::Scale
+            || state.read_only_canvas()
+            || state.selection.len() < 2
+            || super::property_panel::move_alignment::supported(state)
+        {
             return None;
         }
         // Center horizontally, then clamp into
@@ -395,6 +399,7 @@ mod tests {
 
     fn doc_with_two_rects_selected() -> EditorState {
         let mut state = EditorState::new();
+        state.editor_ui.property_panel_collapsed = true;
         state
             .active_children_mut()
             .push(rect_node("n10", 0.0, 0.0, 100.0, 80.0));
@@ -435,6 +440,29 @@ mod tests {
         assert_eq!(tb.rect.origin.y, 16.0);
         assert_eq!(tb.rect.size.x, ALIGN_TOOLBAR_WIDTH);
         assert_eq!(tb.rect.size.y, ALIGN_TOOLBAR_HEIGHT);
+    }
+
+    #[test]
+    fn scale_hides_the_floating_toolbar_until_move_returns() {
+        let mut doc = doc_with_two_rects_selected();
+        let original = AlignToolbar::for_canvas_region(canvas(), &doc)
+            .unwrap()
+            .rect();
+        doc.tool = Tool::Scale;
+        assert!(AlignToolbar::for_canvas_region(canvas(), &doc).is_none());
+        assert!(
+            can_boolean_op(&doc),
+            "toolbar visibility must not gate context menu actions"
+        );
+
+        doc.tool = Tool::Select;
+        let restored = AlignToolbar::for_canvas_region(canvas(), &doc).unwrap();
+        assert_eq!(restored.rect(), original);
+        let left = restored.button_rect(0);
+        assert_eq!(
+            restored.hit_test(left.origin + left.size * 0.5),
+            Some(AlignAction::Left)
+        );
     }
 
     #[test]

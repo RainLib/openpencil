@@ -171,6 +171,7 @@ fn rename_fingerprint(state: &EditorState) -> u64 {
                     1u8.hash(&mut h);
                     i.hash(&mut h);
                 }
+                LayerContextTarget::Canvas => 2u8.hash(&mut h),
             }
             rename.input.text().hash(&mut h);
         }
@@ -187,6 +188,19 @@ thread_local! {
     /// Observable rebuild counter — increments only when a fresh build
     /// runs. Lets tests prove a cache hit does not recompute.
     static BUILD_COUNT: Cell<u64> = const { Cell::new(0) };
+}
+
+/// Coordinates are absent from the layer row model. Carry forward a known
+/// matching slot after a pure translation, without masking any intervening
+/// rename, topology change, visibility edit, or other owner's rebuild.
+pub(super) fn advance_geometry_revision(owner: u64, previous: u64, next: u64) {
+    CACHE.with(|cache| {
+        if let Some((cached_owner, key, _)) = cache.borrow_mut().as_mut() {
+            if *cached_owner == owner && key.revision == previous {
+                key.revision = next;
+            }
+        }
+    });
 }
 
 /// Owner-scoped resolve. When `owner` is [`UNOWNED`] the shared slot is

@@ -3,8 +3,7 @@
 use crate::widgets::agent_settings_i18n::t as t_settings;
 use crate::widgets::agent_settings_panel::{
     AGENTS_HERO_HEIGHT, CARD_GAP, CARD_HEIGHT, CONNECT_BTN_H, CONNECT_BTN_W, CONTENT_BOTTOM_PAD,
-    HEADER_HEIGHT, PAD, SECTION_GAP, STATUS_PILL_HEIGHT, STATUS_PILL_SLOT, TAB_BAR_TOP, TAB_GAP,
-    TAB_HEIGHT, TAB_MAX_WIDTH, TAB_MIN_WIDTH,
+    CONTENT_TOP_PAD, SECTION_GAP, STATUS_PILL_HEIGHT, STATUS_PILL_SLOT,
 };
 use crate::widgets::{agent_settings_acp, agent_settings_builtin};
 use crate::{Point2D, Rect};
@@ -25,10 +24,6 @@ pub(super) const PROVIDER_SECTION_HEADER_H: f32 =
     crate::widgets::agent_settings_metrics::SECTION_HEADER_H;
 /// Muted hint under a connected Claude Code row.
 pub(super) const CLAUDE_HINT_H: f32 = 24.0;
-/// Space kept clear at the right of the left-aligned tab strip so a wide
-/// strip can never slide under the close button.
-const TAB_STRIP_SIDE_RESERVE: f32 = 72.0;
-
 const FULL_TABS_WITHOUT_ACCOUNT: [AgentSettingsTab; 5] = [
     AgentSettingsTab::Agents,
     AgentSettingsTab::Mcp,
@@ -86,14 +81,18 @@ pub(super) fn status_pill_slot_rect_at(card: Rect) -> Rect {
     }
 }
 
+pub(super) fn desktop_rail_width(panel: Rect) -> f32 {
+    233.0_f32.min(panel.size.x * 0.32)
+}
+
 pub(super) fn content_rect(panel: Rect) -> Rect {
-    Rect {
-        origin: Point2D::new(panel.origin.x + PAD, panel.origin.y + HEADER_HEIGHT),
-        size: Point2D::new(
-            panel.size.x - PAD * 2.0,
-            panel.size.y - HEADER_HEIGHT - CONTENT_BOTTOM_PAD,
-        ),
-    }
+    let left = desktop_rail_width(panel) + 32.0;
+    Rect::xywh(
+        panel.origin.x + left,
+        panel.origin.y + CONTENT_TOP_PAD,
+        (panel.size.x - left - 43.0).max(0.0),
+        (panel.size.y - CONTENT_TOP_PAD - CONTENT_BOTTOM_PAD).max(0.0),
+    )
 }
 
 /// Paint-only clip for the scrollable settings body. Full-width cards sit
@@ -108,30 +107,22 @@ pub(super) fn content_paint_clip_rect(panel: Rect) -> Rect {
     }
 }
 
-/// One pill in the left-aligned horizontal tab strip. All pills share a
-/// width derived from the panel width and the visible-tab `count`, so the
-/// geometry needs no text measurement; paint centres icon + label inside.
-pub(super) fn nav_item_rect(panel: Rect, i: usize, count: usize) -> Rect {
-    let count = count.max(1);
-    let available = (panel.size.x - PAD - TAB_STRIP_SIDE_RESERVE).max(TAB_MIN_WIDTH);
-    let tab_w = ((available - TAB_GAP * (count - 1) as f32) / count as f32)
-        .clamp(TAB_MIN_WIDTH, TAB_MAX_WIDTH);
-    let x = panel.origin.x + PAD + i as f32 * (tab_w + TAB_GAP);
-    Rect {
-        origin: Point2D::new(x, panel.origin.y + TAB_BAR_TOP),
-        size: Point2D::new(tab_w, TAB_HEIGHT),
-    }
+pub(super) fn nav_item_rect(panel: Rect, index: usize, _count: usize) -> Rect {
+    Rect::xywh(
+        panel.origin.x + 21.0,
+        panel.origin.y + 73.0 + index as f32 * 37.0,
+        (desktop_rail_width(panel) - 42.0).max(0.0),
+        36.0,
+    )
 }
 
 pub(super) fn close_rect(panel: Rect) -> Rect {
-    let s = 16.0;
-    Rect {
-        origin: Point2D::new(
-            panel.origin.x + panel.size.x - 16.0 - s,
-            panel.origin.y + TAB_BAR_TOP + (TAB_HEIGHT - s) / 2.0,
-        ),
-        size: Point2D::new(s, s),
-    }
+    Rect::xywh(
+        panel.origin.x + panel.size.x - 43.0,
+        panel.origin.y + 15.0,
+        28.0,
+        28.0,
+    )
 }
 
 /// First y of the Agents tab body — everything below the tab intro

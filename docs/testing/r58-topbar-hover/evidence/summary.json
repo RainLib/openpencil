@@ -1,0 +1,689 @@
+{
+  "controls": [
+    {
+      "size": "wide",
+      "reduced": false,
+      "controls": 8,
+      "beforeDuplicateStamps": 37,
+      "afterDuplicateStamps": 0,
+      "hover": {
+        "tag": "hover-only",
+        "before": {
+          "submits": 39,
+          "duplicateStamps": 10,
+          "outsideRaf": 1,
+          "firstTipMs": 449.9,
+          "landingWindowMs": 782.1,
+          "firstStableWashMs": 151.1,
+          "uniqueIntermediateWash": 17
+        },
+        "after": {
+          "submits": 12,
+          "duplicateStamps": 0,
+          "outsideRaf": 1,
+          "firstTipMs": 467.1,
+          "landingWindowMs": 784.2,
+          "firstStableWashMs": 151,
+          "uniqueIntermediateWash": 8
+        },
+        "deckLaunch": null,
+        "deckEscape": null
+      },
+      "pressingWithTip": {
+        "tag": "press-after-tip",
+        "before": {
+          "submits": 38,
+          "duplicateStamps": 10,
+          "outsideRaf": 0,
+          "firstTipMs": 449.9,
+          "landingWindowMs": 552.8,
+          "firstStableWashMs": 150.3,
+          "uniqueIntermediateWash": 17
+        },
+        "after": {
+          "submits": 11,
+          "duplicateStamps": 0,
+          "outsideRaf": 0,
+          "firstTipMs": 467.2,
+          "landingWindowMs": 552.3,
+          "firstStableWashMs": 151.6,
+          "uniqueIntermediateWash": 8
+        },
+        "deckLaunch": 27,
+        "deckEscape": 23
+      }
+    },
+    {
+      "size": "wide",
+      "reduced": true,
+      "controls": 8,
+      "beforeDuplicateStamps": 4,
+      "afterDuplicateStamps": 0,
+      "hover": {
+        "tag": "hover-only",
+        "before": {
+          "submits": 30,
+          "duplicateStamps": 1,
+          "outsideRaf": 0,
+          "firstTipMs": 466.8,
+          "landingWindowMs": 780.2,
+          "firstStableWashMs": 0.4,
+          "uniqueIntermediateWash": 0
+        },
+        "after": {
+          "submits": 2,
+          "duplicateStamps": 0,
+          "outsideRaf": 0,
+          "firstTipMs": 469.1,
+          "landingWindowMs": 782.1,
+          "firstStableWashMs": 0.4,
+          "uniqueIntermediateWash": 0
+        },
+        "deckLaunch": null,
+        "deckEscape": null
+      },
+      "pressingWithTip": {
+        "tag": "press-after-tip",
+        "before": {
+          "submits": 29,
+          "duplicateStamps": 1,
+          "outsideRaf": 0,
+          "firstTipMs": 451,
+          "landingWindowMs": 552.9,
+          "firstStableWashMs": 0.2,
+          "uniqueIntermediateWash": 0
+        },
+        "after": {
+          "submits": 2,
+          "duplicateStamps": 0,
+          "outsideRaf": 0,
+          "firstTipMs": 468.1,
+          "landingWindowMs": 551.7,
+          "firstStableWashMs": 0.1,
+          "uniqueIntermediateWash": 0
+        },
+        "deckLaunch": 1,
+        "deckEscape": 1
+      }
+    },
+    {
+      "size": "narrow",
+      "reduced": false,
+      "controls": 8,
+      "beforeDuplicateStamps": 37,
+      "afterDuplicateStamps": 0,
+      "hover": {
+        "tag": "hover-only",
+        "before": {
+          "submits": 39,
+          "duplicateStamps": 10,
+          "outsideRaf": 1,
+          "firstTipMs": 449.9,
+          "landingWindowMs": 782.2,
+          "firstStableWashMs": 149.8,
+          "uniqueIntermediateWash": 17
+        },
+        "after": {
+          "submits": 12,
+          "duplicateStamps": 0,
+          "outsideRaf": 1,
+          "firstTipMs": 465.3,
+          "landingWindowMs": 782,
+          "firstStableWashMs": 151.1,
+          "uniqueIntermediateWash": 8
+        },
+        "deckLaunch": null,
+        "deckEscape": null
+      },
+      "pressingWithTip": {
+        "tag": "press-after-tip",
+        "before": {
+          "submits": 38,
+          "duplicateStamps": 10,
+          "outsideRaf": 0,
+          "firstTipMs": 450.4,
+          "landingWindowMs": 553.5,
+          "firstStableWashMs": 150.4,
+          "uniqueIntermediateWash": 17
+        },
+        "after": {
+          "submits": 11,
+          "duplicateStamps": 0,
+          "outsideRaf": 0,
+          "firstTipMs": 450.5,
+          "landingWindowMs": 553.5,
+          "firstStableWashMs": 150.5,
+          "uniqueIntermediateWash": 8
+        },
+        "deckLaunch": 27,
+        "deckEscape": 21
+      }
+    },
+    {
+      "size": "narrow",
+      "reduced": true,
+      "controls": 8,
+      "beforeDuplicateStamps": 4,
+      "afterDuplicateStamps": 0,
+      "hover": {
+        "tag": "hover-only",
+        "before": {
+          "submits": 29,
+          "duplicateStamps": 1,
+          "outsideRaf": 0,
+          "firstTipMs": 451,
+          "landingWindowMs": 782.1,
+          "firstStableWashMs": 0.4,
+          "uniqueIntermediateWash": 0
+        },
+        "after": {
+          "submits": 2,
+          "duplicateStamps": 0,
+          "outsideRaf": 0,
+          "firstTipMs": 465.9,
+          "landingWindowMs": 782.4,
+          "firstStableWashMs": 0.4,
+          "uniqueIntermediateWash": 0
+        },
+        "deckLaunch": null,
+        "deckEscape": null
+      },
+      "pressingWithTip": {
+        "tag": "press-after-tip",
+        "before": {
+          "submits": 29,
+          "duplicateStamps": 1,
+          "outsideRaf": 0,
+          "firstTipMs": 449.9,
+          "landingWindowMs": 551.5,
+          "firstStableWashMs": 0.1,
+          "uniqueIntermediateWash": 0
+        },
+        "after": {
+          "submits": 2,
+          "duplicateStamps": 0,
+          "outsideRaf": 0,
+          "firstTipMs": 467.6,
+          "landingWindowMs": 552.1,
+          "firstStableWashMs": 0.1,
+          "uniqueIntermediateWash": 0
+        },
+        "deckLaunch": 1,
+        "deckEscape": 1
+      }
+    }
+  ],
+  "paths": [
+    {
+      "lane": "attr-tween-wide",
+      "tag": "hover-only",
+      "variant": "release-with-names",
+      "commandDigest": true,
+      "duplicateStamps": 11,
+      "noBetweenInput": 11,
+      "identicalSignatures": 1,
+      "example": [
+        {
+          "begin": 2540.5,
+          "rafTime": 2534.1,
+          "callbackId": 24,
+          "signature": [
+            280582723,
+            740069784
+          ],
+          "washAlpha": 0.05999999865889549,
+          "stack": [
+            "op_host_web::canvaskit::inner::CkInner::repaint::h6c6e2c338d181b70",
+            "op_host_web::repaint_coalescer::schedule_frame::{{closure}}::hb061849fe6b3cebf"
+          ]
+        },
+        {
+          "begin": 2543.7999999970198,
+          "rafTime": 2534.1,
+          "callbackId": 25,
+          "signature": [
+            280582723,
+            740069784
+          ],
+          "washAlpha": 0.05999999865889549,
+          "stack": [
+            "op_host_web::canvaskit::inner::CkInner::repaint::h6c6e2c338d181b70",
+            "op_host_web::tooltip_pump::ensure::{{closure}}::h111b63fccf342712",
+            "op_host_web::raf_pump::start::{{closure}}::h9354d91862db56f0"
+          ]
+        }
+      ]
+    },
+    {
+      "lane": "attr-tween-wide",
+      "tag": "press-0",
+      "variant": "release-with-names",
+      "commandDigest": true,
+      "duplicateStamps": 1,
+      "noBetweenInput": 1,
+      "identicalSignatures": 0,
+      "example": [
+        {
+          "begin": 5286.5999999940395,
+          "rafTime": 5284,
+          "callbackId": 82,
+          "signature": [
+            2913096808,
+            914738659
+          ],
+          "washAlpha": 0,
+          "stack": [
+            "op_host_web::canvaskit::inner::CkInner::repaint::h6c6e2c338d181b70",
+            "op_host_web::repaint_coalescer::schedule_frame::{{closure}}::hb061849fe6b3cebf"
+          ]
+        },
+        {
+          "begin": 5288.79999999702,
+          "rafTime": 5284,
+          "callbackId": 83,
+          "signature": [
+            3054078661,
+            1928319766
+          ],
+          "washAlpha": 0.000022899708710610867,
+          "stack": [
+            "op_host_web::canvaskit::inner::CkInner::repaint::h6c6e2c338d181b70",
+            "op_host_web::tooltip_pump::ensure::{{closure}}::h111b63fccf342712",
+            "op_host_web::raf_pump::start::{{closure}}::h9354d91862db56f0"
+          ]
+        }
+      ],
+      "mousedown": {
+        "time": 5287.0999999940395,
+        "entry": 5291.699999988079
+      }
+    },
+    {
+      "lane": "attr-reduce-wide",
+      "tag": "hover-only",
+      "variant": "release-with-names",
+      "commandDigest": true,
+      "duplicateStamps": 1,
+      "noBetweenInput": 1,
+      "identicalSignatures": 1,
+      "example": [
+        {
+          "begin": 2398.7999999970198,
+          "rafTime": 2391.9,
+          "callbackId": 4,
+          "signature": [
+            280582723,
+            740069784
+          ],
+          "washAlpha": 0.05999999865889549,
+          "stack": [
+            "op_host_web::canvaskit::inner::CkInner::repaint::h6c6e2c338d181b70",
+            "op_host_web::repaint_coalescer::schedule_frame::{{closure}}::hb061849fe6b3cebf"
+          ]
+        },
+        {
+          "begin": 2402.2000000029802,
+          "rafTime": 2391.9,
+          "callbackId": 5,
+          "signature": [
+            280582723,
+            740069784
+          ],
+          "washAlpha": 0.05999999865889549,
+          "stack": [
+            "op_host_web::canvaskit::inner::CkInner::repaint::h6c6e2c338d181b70",
+            "op_host_web::tooltip_pump::ensure::{{closure}}::h111b63fccf342712",
+            "op_host_web::raf_pump::start::{{closure}}::h9354d91862db56f0"
+          ]
+        }
+      ]
+    },
+    {
+      "lane": "attr-reduce-wide",
+      "tag": "press-0",
+      "variant": "release-with-names",
+      "commandDigest": true,
+      "duplicateStamps": 1,
+      "noBetweenInput": 1,
+      "identicalSignatures": 1,
+      "example": [
+        {
+          "begin": 5331.20000000298,
+          "rafTime": 5325.1,
+          "callbackId": 47,
+          "signature": [
+            280582723,
+            740069784
+          ],
+          "washAlpha": 0.05999999865889549,
+          "stack": [
+            "op_host_web::canvaskit::inner::CkInner::repaint::h6c6e2c338d181b70",
+            "op_host_web::repaint_coalescer::schedule_frame::{{closure}}::hb061849fe6b3cebf"
+          ]
+        },
+        {
+          "begin": 5333.4000000059605,
+          "rafTime": 5325.1,
+          "callbackId": 48,
+          "signature": [
+            280582723,
+            740069784
+          ],
+          "washAlpha": 0.05999999865889549,
+          "stack": [
+            "op_host_web::canvaskit::inner::CkInner::repaint::h6c6e2c338d181b70",
+            "op_host_web::tooltip_pump::ensure::{{closure}}::h111b63fccf342712",
+            "op_host_web::raf_pump::start::{{closure}}::h9354d91862db56f0"
+          ]
+        }
+      ],
+      "mousedown": {
+        "time": 5331.79999999702,
+        "entry": 5335.70000000298
+      }
+    },
+    {
+      "lane": "stock-control-wide",
+      "tag": "hover-only",
+      "variant": "stock-release",
+      "commandDigest": true,
+      "duplicateStamps": 1,
+      "noBetweenInput": 1,
+      "identicalSignatures": 1,
+      "example": [
+        {
+          "begin": 2431.9000000059605,
+          "rafTime": 2429,
+          "callbackId": 4,
+          "signature": [
+            280582723,
+            740069784
+          ],
+          "washAlpha": 0.05999999865889549,
+          "stack": []
+        },
+        {
+          "begin": 2436.5,
+          "rafTime": 2429,
+          "callbackId": 5,
+          "signature": [
+            280582723,
+            740069784
+          ],
+          "washAlpha": 0.05999999865889549,
+          "stack": []
+        }
+      ]
+    },
+    {
+      "lane": "stock-control-wide",
+      "tag": "press-0",
+      "variant": "stock-release",
+      "commandDigest": true,
+      "duplicateStamps": 1,
+      "noBetweenInput": 1,
+      "identicalSignatures": 1,
+      "example": [
+        {
+          "begin": 5447.9000000059605,
+          "rafTime": 5445.5,
+          "callbackId": 47,
+          "signature": [
+            280582723,
+            740069784
+          ],
+          "washAlpha": 0.05999999865889549,
+          "stack": []
+        },
+        {
+          "begin": 5451.600000008941,
+          "rafTime": 5445.5,
+          "callbackId": 48,
+          "signature": [
+            280582723,
+            740069784
+          ],
+          "washAlpha": 0.05999999865889549,
+          "stack": []
+        }
+      ],
+      "mousedown": {
+        "time": 5448.800000011921,
+        "entry": 5456
+      }
+    },
+    {
+      "lane": "fixed-fast-digest-wide",
+      "tag": "hover-only",
+      "variant": "stock-release",
+      "commandDigest": true,
+      "duplicateStamps": 0,
+      "noBetweenInput": 0,
+      "identicalSignatures": 0,
+      "example": []
+    },
+    {
+      "lane": "fixed-fast-digest-wide",
+      "tag": "press-0",
+      "variant": "stock-release",
+      "commandDigest": true,
+      "duplicateStamps": 0,
+      "noBetweenInput": 0,
+      "identicalSignatures": 0,
+      "example": [],
+      "mousedown": {
+        "time": 5032.9000000059605,
+        "entry": 5034.70000000298
+      }
+    }
+  ],
+  "independent": [
+    {
+      "lane": "attr-tween-wide",
+      "tag": "hover-only",
+      "msAfterLanding": 37.7,
+      "stack": [
+        "op_host_web::canvaskit::inner::CkInner::repaint::h6c6e2c338d181b70",
+        "op_host_web::web_fonts::apply_system_font_families::hb7e3211b64366bab"
+      ]
+    }
+  ],
+  "reference": [
+    {
+      "lane": "pen-wide-final",
+      "tag": "hold-1",
+      "reduced": false,
+      "settledWashMs": 151.6,
+      "firstVisibleTooltipMs": 565,
+      "first": [
+        {
+          "text": "Start presentation⌘↩︎",
+          "opacity": 0.0326147,
+          "transform": "none",
+          "animation": "none",
+          "visibility": "visible",
+          "rect": [
+            1136.942626953125,
+            45.70978546142578,
+            151.680908203125,
+            26.645660400390625
+          ]
+        }
+      ]
+    },
+    {
+      "lane": "pen-wide-final",
+      "tag": "hold-2",
+      "reduced": false,
+      "settledWashMs": 150.1,
+      "firstVisibleTooltipMs": 550.1,
+      "first": [
+        {
+          "text": "Start presentation⌘↩︎",
+          "opacity": 0.0324457,
+          "transform": "none",
+          "animation": "none",
+          "visibility": "visible",
+          "rect": [
+            1136.9437255859375,
+            45.70973205566406,
+            151.6795654296875,
+            26.645423889160156
+          ]
+        }
+      ]
+    },
+    {
+      "lane": "pen-wide-final",
+      "tag": "leave-early",
+      "reduced": false,
+      "settledWashMs": 150.6,
+      "firstVisibleTooltipMs": null,
+      "first": []
+    },
+    {
+      "lane": "pen-narrow-final",
+      "tag": "hold-1",
+      "reduced": true,
+      "settledWashMs": 149,
+      "firstVisibleTooltipMs": 548.3,
+      "first": [
+        {
+          "text": "Start presentation⌘↩︎",
+          "opacity": 0.0330577,
+          "transform": "none",
+          "animation": "none",
+          "visibility": "visible",
+          "rect": [
+            658.9396362304688,
+            45.70991516113281,
+            151.68450927734375,
+            26.646286010742188
+          ]
+        }
+      ]
+    },
+    {
+      "lane": "pen-narrow-final",
+      "tag": "hold-2",
+      "reduced": true,
+      "settledWashMs": 149.4,
+      "firstVisibleTooltipMs": 549.1,
+      "first": [
+        {
+          "text": "Start presentation⌘↩︎",
+          "opacity": 0.0328514,
+          "transform": "none",
+          "animation": "none",
+          "visibility": "visible",
+          "rect": [
+            658.9409790039062,
+            45.70985412597656,
+            151.68292236328125,
+            26.64599609375
+          ]
+        }
+      ]
+    },
+    {
+      "lane": "pen-narrow-final",
+      "tag": "leave-early",
+      "reduced": true,
+      "settledWashMs": 149.6,
+      "firstVisibleTooltipMs": null,
+      "first": []
+    }
+  ],
+  "play": [
+    {
+      "rep": 1,
+      "tag": "a-replay",
+      "submits": 50,
+      "observedRaf": 50
+    },
+    {
+      "rep": 1,
+      "tag": "a-to-b",
+      "submits": 50,
+      "observedRaf": 50
+    },
+    {
+      "rep": 1,
+      "tag": "b-settled",
+      "submits": 84,
+      "observedRaf": 84
+    },
+    {
+      "rep": 1,
+      "tag": "b-to-a",
+      "submits": 58,
+      "observedRaf": 58
+    },
+    {
+      "rep": 1,
+      "tag": "closed-idle",
+      "submits": 0,
+      "observedRaf": 18
+    },
+    {
+      "rep": 2,
+      "tag": "a-replay",
+      "submits": 50,
+      "observedRaf": 50
+    },
+    {
+      "rep": 2,
+      "tag": "a-to-b",
+      "submits": 50,
+      "observedRaf": 50
+    },
+    {
+      "rep": 2,
+      "tag": "b-settled",
+      "submits": 84,
+      "observedRaf": 84
+    },
+    {
+      "rep": 2,
+      "tag": "b-to-a",
+      "submits": 58,
+      "observedRaf": 58
+    },
+    {
+      "rep": 2,
+      "tag": "closed-idle",
+      "submits": 0,
+      "observedRaf": 18
+    },
+    {
+      "rep": 3,
+      "tag": "a-replay",
+      "submits": 50,
+      "observedRaf": 50
+    },
+    {
+      "rep": 3,
+      "tag": "a-to-b",
+      "submits": 52,
+      "observedRaf": 52
+    },
+    {
+      "rep": 3,
+      "tag": "b-settled",
+      "submits": 84,
+      "observedRaf": 84
+    },
+    {
+      "rep": 3,
+      "tag": "b-to-a",
+      "submits": 58,
+      "observedRaf": 58
+    },
+    {
+      "rep": 3,
+      "tag": "closed-idle",
+      "submits": 0,
+      "observedRaf": 18
+    }
+  ]
+}

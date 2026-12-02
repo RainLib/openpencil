@@ -1,32 +1,32 @@
 //! Press-dispatch flow shared by the native and web widget hosts.
-//!
-//! The two `widget_host/press.rs` twins used to carry these blocks as
-//! copy-pasted inline code. They now map their hit-test result through
-//! the functions here and run only the platform tail each step asks for
-//! (`mark_dirty`, `blur_text_inputs_on_blank_press`, viewport fits,
-//! toolbar actions, …). Everything below is pure `EditorState` mutation
-//! plus widget-layer types, so it stays wasm32-clean.
 
 use op_editor_core::host_press_transitions as core_press;
+use op_editor_core::svg_import::SvgLinearPlacement;
 use op_editor_core::ui_draft::LayerContextTarget;
 use op_editor_core::{editor_ui_state::EditorUiState, EditorState, ExportQuickRow, Locale, Tool};
 
 use crate::widgets::export_quick_menu::{ExportQuickMenu, ExportQuickMenuHit};
-use crate::widgets::layer_context_menu::LayerContextAction;
+use crate::widgets::layer_context_menu::{LayerContextAction, LayerContextMenu};
 use crate::widgets::property_panel_fill;
 use crate::widgets::{
-    LayerPanelHit, LocalePicker, PropertyPanel, PropertyPanelAction, ShapeChoice, ShapePicker,
-    TopBarHit,
+    LayerPanel, LayerPanelHit, LocalePicker, PropertyPanel, PropertyPanelAction, ShapeChoice,
+    ShapePicker,
 };
 use crate::{Point2D, Rect};
 
 pub use super::layer_context_flow::{
     apply_layer_context_action, apply_layer_context_action_with_allocator, LayerContextStep,
 };
+#[path = "press_flow_top_bar.rs"]
+mod top_bar_flow;
+pub(super) use top_bar_flow::toggle_collaboration_panel;
+pub use top_bar_flow::{apply_shared_top_bar_hit, TopBarPress};
+
 pub use super::prompt_center_press_flow::press_prompt_center;
 pub use super::scene_template_press_flow::{
     fail_style_import_unreadable, hover_scene_template_center, import_style_guide_text,
-    press_scene_template_center, scroll_scene_template_center,
+    press_scene_template_center, press_scene_template_center_in_viewport,
+    scroll_scene_template_center,
 };
 
 /// Screen rect of the right-hand property rail. Both hosts derive it
@@ -70,12 +70,12 @@ pub fn press_fill_type_picker_in_rect(
     if let Some(panel) = PropertyPanel::for_selection(state) {
         match panel.fill_type_picker_hit(property_rect, point) {
             property_panel_fill::SelectHit::Row(idx) => {
-                if let Some(fill_type) = property_panel_fill::fill_type_at(idx) {
-                    let index = state.editor_ui.fill_type_picker_index;
-                    return PropertyOverlayPress::Action(PropertyPanelAction::SetFillType {
-                        index,
-                        fill_type,
-                    });
+                if let Some(action) = super::property_panel_fill_picker::action_for_row(
+                    state.editor_ui.fill_type_picker_index,
+                    idx,
+                    state.editor_ui.fill_type_picker_shader_sources,
+                ) {
+                    return PropertyOverlayPress::Action(action);
                 }
             }
             property_panel_fill::SelectHit::Inside => return PropertyOverlayPress::Swallow,
@@ -215,17 +215,21 @@ pub fn press_locale_picker(
     let picker = LocalePicker::for_editor_ui(&state.editor_ui);
     match picker.hit_popup(panel_rect, point) {
         crate::widgets::locale_picker::SelectHit::Row(idx) => {
-            if let Some(locale) = LocalePicker::locale_at(idx) {
-                if select_locale(&mut state.editor_ui, locale, op_i18n::catalog_ready(locale)) {
-                    op_editor_core::web_assets::request(&op_i18n::catalog_route(locale));
-                }
-            }
-            core_press::close_locale_picker(&mut state.editor_ui);
+            activate_locale_picker_row(state, idx);
             LocalePickerPress::Selected
         }
         crate::widgets::locale_picker::SelectHit::Inside => LocalePickerPress::Swallow,
         crate::widgets::locale_picker::SelectHit::Outside => LocalePickerPress::Outside,
     }
+}
+
+pub fn activate_locale_picker_row(state: &mut EditorState, index: usize) {
+    if let Some(locale) = LocalePicker::locale_at(index) {
+        if select_locale(&mut state.editor_ui, locale, op_i18n::catalog_ready(locale)) {
+            op_editor_core::web_assets::request(&op_i18n::catalog_route(locale));
+        }
+    }
+    core_press::close_locale_picker(&mut state.editor_ui);
 }
 
 fn select_locale(ui: &mut EditorUiState, locale: Locale, catalog_ready: bool) -> bool {
@@ -347,118 +351,14 @@ pub fn apply_shape_picker_choice(
         Some(ShapeChoice::ImportImageOrSvg) => {
             // Neither host owns a file-picker service here — both
             // raise the same pending flag for their host loop.
-            state.editor_ui.pending_file_action =
-                Some(op_editor_core::editor_ui_state::FileAction::ImportImageOrSvg);
+            state.editor_ui.pending_file_action = Some(
+                op_editor_core::editor_ui_state::FileAction::ImportImageOrSvg(
+                    SvgLinearPlacement::PenEndpoints,
+                ),
+            );
             ShapePickerPress::Close
         }
         None => ShapePickerPress::Swallow,
-    }
-}
-
-// ─── TopBar ────────────────────────────────────────────────────────────
-
-/// Outcome of a TopBar hit routed through the shared arms.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum TopBarPress {
-    /// Handled — the host marks dirty and consumes the press.
-    Handled,
-    /// The file menu was toggled: the host also clears the layer-panel
-    /// hover wash, then marks dirty and consumes the press.
-    FileMenuToggled,
-    /// Platform-specific hit (fullscreen / preview / git panel /
-    /// account) — the host handles it itself.
-    Platform,
-}
-
-/// Apply the TopBar hits whose behaviour is identical on both hosts.
-/// The platform arms stay in each host's `press.rs`.
-pub fn apply_shared_top_bar_hit(
-    state: &mut EditorState,
-    hit: TopBarHit,
-    now_ms: u64,
-) -> TopBarPress {
-    match hit {
-        TopBarHit::ToggleSidebar => {
-            let v = &mut state.editor_ui.sidebar_open;
-            *v = !*v;
-            TopBarPress::Handled
-        }
-        TopBarHit::ToggleTheme => {
-            state.editor_ui.theme_mode = state.editor_ui.theme_mode.flipped();
-            TopBarPress::Handled
-        }
-        TopBarHit::ToggleLocale => {
-            core_press::toggle_locale_picker(&mut state.editor_ui);
-            TopBarPress::Handled
-        }
-        TopBarHit::OpenExportMenu => {
-            core_press::toggle_export_quick_menu(&mut state.editor_ui);
-            TopBarPress::Handled
-        }
-        // Same dismissal set the export button applies: the Asset Center is
-        // a full-size panel, so leaving a dropdown open would float it over
-        // a grid the user can no longer reach past.
-        TopBarHit::OpenAssetCenter => {
-            core_press::close_export_quick_menu(&mut state.editor_ui);
-            core_press::close_locale_picker(&mut state.editor_ui);
-            state.editor_ui.file_menu_open = false;
-            state.editor_ui.file_menu.hover = None;
-            state.editor_ui.import_menu_open = false;
-            state.editor_ui.import_menu.open = false;
-            state.editor_ui.import_menu.hover = None;
-            state.editor_ui.account_menu_open = false;
-            state.editor_ui.open_scene_template_center(now_ms);
-            state.chat.blur_input(now_ms);
-            TopBarPress::Handled
-        }
-        TopBarHit::OpenAgentSettings => {
-            state.editor_ui.agent_settings_open = true;
-            state.chat.blur_input(now_ms);
-            TopBarPress::Handled
-        }
-        TopBarHit::Collaboration => {
-            let phase = state.editor_ui.collab.phase;
-            let panel = &mut state.editor_ui.collab.panel;
-            panel.open = !panel.open;
-            panel.hover = None;
-            if panel.open {
-                panel.view = if phase.is_authenticated() {
-                    op_editor_core::CollabPanelView::Session
-                } else if phase == op_editor_core::CollabConnectionPhase::Discovering {
-                    op_editor_core::CollabPanelView::Join
-                } else {
-                    op_editor_core::CollabPanelView::Home
-                };
-                state.editor_ui.file_menu_open = false;
-                state.editor_ui.import_menu_open = false;
-                state.editor_ui.import_menu.open = false;
-                core_press::close_locale_picker(&mut state.editor_ui);
-                state.editor_ui.account_menu_open = false;
-            }
-            state.chat.blur_input(now_ms);
-            TopBarPress::Handled
-        }
-        TopBarHit::OpenImportMenu => {
-            core_press::toggle_import_menu(&mut state.editor_ui);
-            TopBarPress::Handled
-        }
-        TopBarHit::Home => {
-            // Same path as File ▸ 制图台 (`FileMenuChoice::Home`).
-            state.editor_ui.pending_file_action =
-                Some(op_editor_core::editor_ui_state::FileAction::Home);
-            state.editor_ui.file_menu_open = false;
-            state.editor_ui.file_menu.hover = None;
-            TopBarPress::Handled
-        }
-        TopBarHit::ToggleFileMenu => {
-            core_press::toggle_file_menu(&mut state.editor_ui);
-            TopBarPress::FileMenuToggled
-        }
-        TopBarHit::ToggleFullscreen
-        | TopBarHit::TogglePreview
-        | TopBarHit::ReplayMotion
-        | TopBarHit::ToggleGitPanel
-        | TopBarHit::Account => TopBarPress::Platform,
     }
 }
 
@@ -483,13 +383,19 @@ pub enum LayerPanelClick {
 /// activation, row selection, and the history-guarded row toggles.
 pub fn apply_layer_panel_click(
     state: &mut EditorState,
+    panel: &LayerPanel,
     hit: LayerPanelHit,
     now_ms: u64,
     shift_held: bool,
 ) -> LayerPanelClick {
     // Build the op-editor-core context target for the double-click
     // rename detection.
+    let toggle_row = state.editor_ui.canvas_direct_select_held;
     let target_for_double_click = match &hit {
+        LayerPanelHit::Layer(_) if shift_held || toggle_row => {
+            state.editor_ui.last_layer_click = None;
+            None
+        }
         LayerPanelHit::Layer(id) => Some(LayerContextTarget::Layer(id.clone())),
         LayerPanelHit::Page(idx) => Some(LayerContextTarget::Page(*idx)),
         _ => None,
@@ -500,6 +406,7 @@ pub fn apply_layer_panel_click(
                 let started = match &target {
                     LayerContextTarget::Layer(id) => state.start_rename_layer(id.clone()),
                     LayerContextTarget::Page(idx) => state.start_rename_page(*idx),
+                    LayerContextTarget::Canvas => false,
                 };
                 if started {
                     if let Some(rename) = state.ui.layer_rename.as_mut() {
@@ -528,7 +435,9 @@ pub fn apply_layer_panel_click(
             }
         }
         LayerPanelHit::Layer(node_id) => {
-            if shift_held {
+            if shift_held && !panel.metrics.touch {
+                panel.extend_selection_to(state, &node_id);
+            } else if shift_held || toggle_row {
                 state.toggle_selection(node_id);
             } else {
                 state.set_single_selection(node_id);
@@ -593,6 +502,82 @@ pub enum LayerContextMenuPress {
     Missed,
 }
 
+/// Canvas and Layers use the same target depth and action handlers.
+/// Secondary presses never advance the primary double-click tracker.
+pub fn canvas_context_target(
+    state: &EditorState,
+    scene: &crate::layout_scene::LayoutScene,
+    point: Point2D,
+    width: f32,
+    height: f32,
+) -> Option<LayerPanelHit> {
+    if state.editor_ui.preview.mode
+        || state.editor_ui.workspace.visible
+        || state.editor_ui.home.visible
+    {
+        return None;
+    }
+    let point =
+        super::host_canvas_geometry::canvas_doc_point(state, point.x, point.y, width, height)?;
+    let path: Vec<_> = scene
+        .node_path_at_doc_point(point, state.viewport.zoom)?
+        .into_iter()
+        .map(op_editor_core::NodeId::new)
+        .collect();
+    let id = path
+        .iter()
+        .rev()
+        .find(|id| state.is_selected(id))
+        .cloned()
+        .or_else(|| {
+            op_editor_core::selection_resolve::resolve_canvas_depth_targets(
+                &path,
+                state.editor_ui.entered_container.as_ref(),
+            )
+            .map(|targets| targets.primary)
+        })?;
+    Some(LayerPanelHit::Layer(id))
+}
+
+pub fn open_context_menu_in_viewport(
+    state: &mut EditorState,
+    hit: Option<LayerPanelHit>,
+    point: Point2D,
+    width: f32,
+    height: f32,
+) -> LayerContextMenuPress {
+    let outcome = open_layer_context_menu(state, hit, point.x, point.y);
+    if outcome == LayerContextMenuPress::Opened {
+        anchor_context_menu(state, width, height);
+    }
+    outcome
+}
+
+pub(super) fn anchor_context_menu(state: &mut EditorState, width: f32, height: f32) {
+    let Some(menu) = state.editor_ui.layer_context_menu.clone() else {
+        return;
+    };
+    let size = LayerContextMenu::for_state(state, menu).rect().size;
+    let rail = super::editor_menus::layer_open(state);
+    let menu = state.editor_ui.layer_context_menu.as_mut().unwrap();
+    if rail {
+        let edge = 5.0;
+        let max_x = (width - size.x - edge).max(edge);
+        let mut x = menu.anchor_x + 2.0;
+        if menu.target == LayerContextTarget::Canvas && x > max_x {
+            let left = menu.anchor_x - 2.0 - size.x;
+            if left >= edge {
+                x = left;
+            }
+        }
+        menu.anchor_x = x.clamp(edge, max_x);
+        menu.anchor_y = (menu.anchor_y - 5.0).clamp(edge, (height - size.y - edge).max(edge));
+    } else {
+        menu.anchor_x = menu.anchor_x.min((width - size.x - 8.0).max(0.0));
+        menu.anchor_y = menu.anchor_y.min((height - size.y - 8.0).max(0.0));
+    }
+}
+
 /// Open the layer / page context menu for a right-press hit, or
 /// dismiss an already-open menu.
 pub fn open_layer_context_menu(
@@ -613,6 +598,7 @@ pub fn open_layer_context_menu(
             }
             state.editor_ui.layer_context_menu = Some(LayerContextMenuState {
                 target: LayerContextTarget::Layer(id),
+                canvas_paste_point: None,
                 anchor_x,
                 anchor_y,
                 menu: Default::default(),
@@ -622,6 +608,7 @@ pub fn open_layer_context_menu(
         Some(LayerPanelHit::Page(idx)) => {
             state.editor_ui.layer_context_menu = Some(LayerContextMenuState {
                 target: LayerContextTarget::Page(idx),
+                canvas_paste_point: None,
                 anchor_x,
                 anchor_y,
                 menu: Default::default(),
@@ -661,11 +648,27 @@ pub fn press_open_layer_context_menu(
     state: &EditorState,
     point: Point2D,
 ) -> Option<OpenLayerMenuPress> {
+    press_open_layer_context_menu_at(state, point, None)
+}
+
+pub fn press_open_layer_context_menu_at(
+    state: &EditorState,
+    point: Point2D,
+    now: Option<u64>,
+) -> Option<OpenLayerMenuPress> {
     use crate::widgets::layer_context_menu::{LayerContextMenu, MenuHit};
     let menu_state = state.editor_ui.layer_context_menu.clone()?;
-    let menu = LayerContextMenu::for_state(state, menu_state.clone());
+    if state
+        .editor_ui
+        .editor_menus
+        .closing(op_editor_core::editor_ui_state::editor_menus::MenuKind::Layer)
+    {
+        return Some(OpenLayerMenuPress::Swallow);
+    }
+    let menu = LayerContextMenu::for_state_at(state, menu_state.clone(), now);
     Some(match menu.hit(point) {
         MenuHit::Row(_) => match menu.hit_test(point) {
+            Some(action) if action.disclosure() => OpenLayerMenuPress::Swallow,
             Some(action) => OpenLayerMenuPress::Action {
                 action,
                 target: menu_state.target,

@@ -52,6 +52,9 @@ fn draw_size_exceeds_threshold(tool: Tool, raw_w: f32, raw_h: f32) -> bool {
 
 impl WidgetHost {
     pub(in crate::widget_host) fn start_create_drag_at(&mut self, doc_point: Point2D) -> bool {
+        if self.editor_state.is_bundled_library() {
+            return false;
+        }
         let tool = self.editor_state.tool;
         if defers_until_drag(tool) {
             self.create_drag = Some(CreateDragState {
@@ -96,6 +99,14 @@ impl WidgetHost {
         };
 
         self.editor_state.history_push_past(pre_create);
+        if tool == Tool::Note {
+            self.editor_state.tool = Tool::Select;
+            self.editor_state.start_canvas_note_edit(&node_id);
+            self.editor_state.ui.text_edit_input.touch(self.now_ms);
+            self.editor_state.ui.text_edit_last_ms = self.now_ms.max(1);
+            self.mark_dirty();
+            return true;
+        }
         self.editor_state.set_single_selection(node_id.clone());
         if is_text_tool && self.editor_state.start_text_edit(node_id) {
             self.editor_state.ui.text_edit_input.touch(self.now_ms);
@@ -191,5 +202,41 @@ impl WidgetHost {
         self.editor_state.tool = Tool::Select;
         self.mark_dirty();
         true
+    }
+}
+
+#[cfg(test)]
+mod canvas_note_tests {
+    use super::*;
+    use op_editor_core::{EditorState, Locale};
+
+    #[test]
+    fn web_canvas_note_create_edit_and_send_stages_text_with_offline_models() {
+        let mut host = WidgetHost::new();
+        host.editor_state = EditorState::new();
+        let ui = &mut host.editor_state.editor_ui;
+        ui.home.hide();
+        ui.workspace.enter_professional();
+        ui.sidebar_open = false;
+        ui.set_host_locale_override(Some(Locale::EnUs));
+        host.editor_state.tool = Tool::Note;
+        assert!(host.start_create_drag_at(Point2D::new(300., 250.)));
+        assert!(host.create_drag.is_none());
+        assert!(host.editor_state.text_edit_insert("Check usage per day", 3));
+        host.editor_state.text_edit_commit();
+        let note = host.editor_state.selection.anchor.clone();
+        host.editor_state_dirty = true;
+        let tree = host.accessibility_tree_update(1200., 800.);
+        let (id, button) = tree
+            .nodes
+            .iter()
+            .find(|(_, n)| n.label() == Some("Send to Agent"))
+            .unwrap();
+        let rect = button.bounds().unwrap();
+        assert!(rect.x1 > rect.x0 && rect.y1 > rect.y0);
+        assert!(host.apply_a11y_action(id.0, false));
+        assert_eq!(host.editor_state.chat.input.text(), "Check usage per day");
+        assert_eq!(host.editor_state.chat.staged_layer_ids(), Some(vec![note]));
+        assert!(host.editor_state.chat.focused);
     }
 }

@@ -249,6 +249,26 @@ pub struct ChatAttachment {
 }
 
 impl ChatAttachment {
+    pub fn media_type_for_name(name: &str) -> &'static str {
+        match name
+            .rsplit_once('.')
+            .map(|(_, ext)| ext.to_ascii_lowercase())
+            .as_deref()
+        {
+            Some("png") => "image/png",
+            Some("jpg" | "jpeg") => "image/jpeg",
+            Some("gif") => "image/gif",
+            Some("webp") => "image/webp",
+            Some("svg") => "image/svg+xml",
+            Some("md" | "markdown") => "text/markdown",
+            Some("txt" | "log") => "text/plain",
+            Some("csv") => "text/csv",
+            Some("json" | "op" | "pen") => "application/json",
+            Some("pdf") => "application/pdf",
+            _ => "application/octet-stream",
+        }
+    }
+
     /// True when this attachment is an image — the only kind every
     /// provider can ingest (as an image content block).
     pub fn is_image(&self) -> bool {
@@ -373,6 +393,14 @@ pub trait ChatProvider: Send + Sync {
     ) -> Box<dyn Iterator<Item = ChatDelta> + Send> {
         self.send(request)
     }
+}
+
+/// Start a cancellable transport without an external cancellation flag.
+pub fn send_untracked(
+    provider: &dyn ChatProvider,
+    request: ChatRequest,
+) -> Box<dyn Iterator<Item = ChatDelta> + Send> {
+    provider.send_cancellable(request, Arc::new(AtomicBool::new(false)))
 }
 
 /// One canvas tool exposed to a tool-capable chat transport (the

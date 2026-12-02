@@ -1,0 +1,630 @@
+{
+  "editorSha256": "295cac0280e6cb7b89f560f5192c57464cd0a61380d4055c41d37893a458fe2a",
+  "figmaSha256": "c6047051697656e3af9e857523f3965428df19eed1113e64c9dd4ae9423939f2",
+  "editorWasmGzip": 6259086,
+  "gzipLimit": 6291456,
+  "envImports": {
+    "editor": 0,
+    "figma": 0
+  },
+  "svg": [
+    {
+      "mode": "stroke-css",
+      "editorHash": "295cac0280e6cb7b89f560f5192c57464cd0a61380d4055c41d37893a458fe2a",
+      "dpr": 1,
+      "origin": [
+        639,
+        404
+      ],
+      "pixels": {
+        "radialCenter": [
+          245,
+          81,
+          123
+        ],
+        "radialLeft": [
+          54,
+          56,
+          172
+        ],
+        "radialTop": [
+          54,
+          56,
+          172
+        ],
+        "radialFar": [
+          49,
+          56,
+          174
+        ],
+        "focusNear": [
+          100,
+          62,
+          160
+        ],
+        "focusCenter": [
+          242,
+          81,
+          124
+        ],
+        "rotateA": [
+          105,
+          63,
+          159
+        ],
+        "rotateB": [
+          156,
+          70,
+          146
+        ]
+      },
+      "deltas": {
+        "radialCenter": 4,
+        "radialLeft": 5,
+        "radialTop": 2,
+        "radialFar": 3,
+        "focusNear": 5,
+        "focusCenter": 3,
+        "rotateA": 3,
+        "rotateB": 4
+      },
+      "editable": {
+        "dash": {
+          "thickness": 8,
+          "join": "bevel",
+          "cap": "round",
+          "dashPattern": [
+            12,
+            10
+          ],
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#f24919"
+            }
+          ]
+        },
+        "css": {
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#dd651f"
+            }
+          ],
+          "stroke": {
+            "thickness": 4,
+            "join": "miter",
+            "cap": "none",
+            "fill": [
+              {
+                "type": "solid",
+                "color": "#6419e6"
+              }
+            ]
+          }
+        }
+      },
+      "strokeCss": {
+        "dash": [
+          [
+            18,
+            37
+          ],
+          [
+            40,
+            59
+          ],
+          [
+            62,
+            81
+          ],
+          [
+            84,
+            103
+          ],
+          [
+            106,
+            125
+          ]
+        ],
+        "cssFill": [
+          221,
+          101,
+          31
+        ],
+        "cssStroke": [
+          100,
+          25,
+          230
+        ],
+        "cssMarker": [
+          231,
+          162,
+          12
+        ],
+        "smilMarker": [
+          20,
+          135,
+          227
+        ]
+      },
+      "cssEdit": {
+        "edited": "#2981CD",
+        "untouchedStroke": {
+          "thickness": 4,
+          "join": "miter",
+          "cap": "none",
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#6419e6"
+            }
+          ]
+        }
+      },
+      "checked": [
+        "trusted picker",
+        "direct path select",
+        "edit one real stop",
+        "undo stop once",
+        "undo import once",
+        "redo once",
+        "save 200",
+        "editable patterned stroke and static class paint",
+        "one typed CSS fill and undo",
+        "stationary source motion markers",
+        "trusted non-unit wheel zoom",
+        "new daemon and cold browser"
+      ],
+      "zoomed": {
+        "zoom": 0.6993464052287581,
+        "origin": [
+          680.6013071895425,
+          433.6
+        ],
+        "paint": {
+          "dash": [
+            [
+              17.728971962616846,
+              36.31775700934582
+            ],
+            [
+              40.60747663551405,
+              57.766355140186946
+            ],
+            [
+              62.05607476635517,
+              80.64485981308414
+            ],
+            [
+              84.93457943925236,
+              102.09345794392526
+            ],
+            [
+              106.3831775700935,
+              123.54205607476639
+            ]
+          ],
+          "cssFill": [
+            221,
+            101,
+            31
+          ],
+          "cssStroke": [
+            100,
+            25,
+            230
+          ],
+          "cssMarker": [
+            231,
+            162,
+            12
+          ],
+          "smilMarker": [
+            20,
+            135,
+            227
+          ]
+        }
+      },
+      "coldPaint": {
+        "dash": [
+          [
+            18,
+            37
+          ],
+          [
+            40,
+            59
+          ],
+          [
+            62,
+            81
+          ],
+          [
+            84,
+            103
+          ],
+          [
+            106,
+            125
+          ]
+        ],
+        "cssFill": [
+          221,
+          101,
+          31
+        ],
+        "cssStroke": [
+          100,
+          25,
+          230
+        ],
+        "cssMarker": [
+          231,
+          162,
+          12
+        ],
+        "smilMarker": [
+          20,
+          135,
+          227
+        ]
+      }
+    },
+    {
+      "mode": "stroke-css",
+      "editorHash": "295cac0280e6cb7b89f560f5192c57464cd0a61380d4055c41d37893a458fe2a",
+      "dpr": 2,
+      "origin": [
+        638.5,
+        404
+      ],
+      "pixels": {
+        "radialCenter": [
+          250,
+          82,
+          122
+        ],
+        "radialLeft": [
+          50,
+          56,
+          174
+        ],
+        "radialTop": [
+          52,
+          56,
+          173
+        ],
+        "radialFar": [
+          53,
+          56,
+          173
+        ],
+        "focusNear": [
+          96,
+          62,
+          162
+        ],
+        "focusCenter": [
+          245,
+          81,
+          123
+        ],
+        "rotateA": [
+          102,
+          63,
+          160
+        ],
+        "rotateB": [
+          161,
+          70,
+          145
+        ]
+      },
+      "deltas": {
+        "radialCenter": 1,
+        "radialLeft": 1,
+        "radialTop": 0,
+        "radialFar": 1,
+        "focusNear": 1,
+        "focusCenter": 1,
+        "rotateA": 1,
+        "rotateB": 1
+      },
+      "editable": {
+        "dash": {
+          "thickness": 8,
+          "join": "bevel",
+          "cap": "round",
+          "dashPattern": [
+            12,
+            10
+          ],
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#f24919"
+            }
+          ]
+        },
+        "css": {
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#dd651f"
+            }
+          ],
+          "stroke": {
+            "thickness": 4,
+            "join": "miter",
+            "cap": "none",
+            "fill": [
+              {
+                "type": "solid",
+                "color": "#6419e6"
+              }
+            ]
+          }
+        }
+      },
+      "strokeCss": {
+        "dash": [
+          [
+            18,
+            38
+          ],
+          [
+            40,
+            60
+          ],
+          [
+            62,
+            82
+          ],
+          [
+            84,
+            104
+          ],
+          [
+            106,
+            126
+          ]
+        ],
+        "cssFill": [
+          221,
+          101,
+          31
+        ],
+        "cssStroke": [
+          100,
+          25,
+          230
+        ],
+        "cssMarker": [
+          231,
+          162,
+          12
+        ],
+        "smilMarker": [
+          20,
+          135,
+          227
+        ]
+      },
+      "cssEdit": {
+        "edited": "#2981CD",
+        "untouchedStroke": {
+          "thickness": 4,
+          "join": "miter",
+          "cap": "none",
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#6419e6"
+            }
+          ]
+        }
+      },
+      "checked": [
+        "trusted picker",
+        "direct path select",
+        "edit one real stop",
+        "undo stop once",
+        "undo import once",
+        "redo once",
+        "save 200",
+        "editable patterned stroke and static class paint",
+        "one typed CSS fill and undo",
+        "stationary source motion markers",
+        "trusted non-unit wheel zoom",
+        "new daemon and cold browser"
+      ],
+      "zoomed": {
+        "zoom": 0.7009803921568627,
+        "origin": [
+          1360.1960784313726,
+          866.2
+        ],
+        "paint": {
+          "dash": [
+            [
+              18.40559440559437,
+              37.66433566433563
+            ],
+            [
+              40.517482517482485,
+              59.776223776223745
+            ],
+            [
+              61.916083916083885,
+              81.17482517482514
+            ],
+            [
+              84.027972027972,
+              103.28671328671327
+            ],
+            [
+              106.13986013986012,
+              125.39860139860137
+            ]
+          ],
+          "cssFill": [
+            221,
+            101,
+            31
+          ],
+          "cssStroke": [
+            100,
+            25,
+            230
+          ],
+          "cssMarker": [
+            231,
+            162,
+            12
+          ],
+          "smilMarker": [
+            20,
+            135,
+            227
+          ]
+        }
+      },
+      "coldPaint": {
+        "dash": [
+          [
+            18,
+            38
+          ],
+          [
+            40,
+            60
+          ],
+          [
+            62,
+            82
+          ],
+          [
+            84,
+            104
+          ],
+          [
+            106,
+            126
+          ]
+        ],
+        "cssFill": [
+          221,
+          101,
+          31
+        ],
+        "cssStroke": [
+          100,
+          25,
+          230
+        ],
+        "cssMarker": [
+          231,
+          162,
+          12
+        ],
+        "smilMarker": [
+          20,
+          135,
+          227
+        ]
+      }
+    }
+  ],
+  "library": {
+    "openerEditedX": 26,
+    "archiveSha256": "8952c20404ea680680b3c3e09118e0612ec0d67d82dcbf85a01f042f589a02e6",
+    "editorSha256": "295cac0280e6cb7b89f560f5192c57464cd0a61380d4055c41d37893a458fe2a",
+    "libraryViewport": {
+      "size": [
+        1280,
+        1130,
+        1
+      ],
+      "zoom": "40%"
+    },
+    "commentsAfterReload": true,
+    "libraryDaemonRequests": 0,
+    "boundSave": true,
+    "malformedRejected": true,
+    "editableReopen": true
+  },
+  "canvasPlay": [
+    {
+      "editorHash": "295cac0280e6cb7b89f560f5192c57464cd0a61380d4055c41d37893a458fe2a",
+      "dpr": 1,
+      "zoom": 0.4105263157894737,
+      "raster": [
+        1280,
+        1130
+      ],
+      "devicePixelsPerDocumentUnit": [
+        0.4105263157894737,
+        0.4125
+      ],
+      "samples": {
+        "padded": [
+          255,
+          51,
+          191
+        ],
+        "inside": [
+          255,
+          51,
+          191
+        ],
+        "emptyLeft": [
+          16,
+          21,
+          35
+        ],
+        "emptyAbove": [
+          16,
+          21,
+          35
+        ]
+      }
+    },
+    {
+      "editorHash": "295cac0280e6cb7b89f560f5192c57464cd0a61380d4055c41d37893a458fe2a",
+      "dpr": 2,
+      "zoom": 0.45789473684210524,
+      "raster": [
+        2560,
+        2260
+      ],
+      "devicePixelsPerDocumentUnit": [
+        0.9157894736842105,
+        0.9208333333333333
+      ],
+      "samples": {
+        "padded": [
+          255,
+          51,
+          191
+        ],
+        "inside": [
+          255,
+          51,
+          191
+        ],
+        "emptyLeft": [
+          16,
+          21,
+          35
+        ],
+        "emptyAbove": [
+          16,
+          21,
+          35
+        ]
+      }
+    }
+  ]
+}

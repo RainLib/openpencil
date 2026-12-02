@@ -1,0 +1,549 @@
+{
+  "view": [
+    1298,
+    1029,
+    2
+  ],
+  "browser": "Chrome/158.0.8127.37",
+  "online": true,
+  "reduced": false,
+  "editorAsset": null,
+  "wasmSha256": "ac90859aa17d9faa07ff3e18648f5cfc6e8aeb9f32b826e8f4aa49c18ffe6271",
+  "reordered": true,
+  "initialRows": [
+    [
+      20,
+      155,
+      374,
+      315
+    ],
+    [
+      20,
+      319,
+      374,
+      479
+    ],
+    [
+      20,
+      483,
+      374,
+      643
+    ]
+  ],
+  "heldButtonsOneMoves": 8,
+  "cancellations": {
+    "outside": {
+      "order": [
+        "R48 A",
+        "R48 C",
+        "R48 B"
+      ],
+      "selected": [
+        "R48 C"
+      ],
+      "actorUnchanged": true
+    },
+    "direct-up": {
+      "order": [
+        "R48 A",
+        "R48 C",
+        "R48 B"
+      ],
+      "selected": [
+        "R48 C"
+      ],
+      "actorUnchanged": true
+    },
+    "escape": {
+      "order": [
+        "R48 A",
+        "R48 C",
+        "R48 B"
+      ],
+      "selected": [
+        "R48 C"
+      ],
+      "actorUnchanged": true
+    },
+    "same-slot": {
+      "order": [
+        "R48 A",
+        "R48 C",
+        "R48 B"
+      ],
+      "selected": [
+        "R48 C"
+      ],
+      "actorUnchanged": true
+    }
+  },
+  "stageVisibleEditorRows": 0,
+  "earlyCaptureBracketMs": [
+    6,
+    124
+  ],
+  "phases": {
+    "before": {
+      "order": "ACB",
+      "selected": "C",
+      "centers": [
+        [
+          242,
+          114,
+          100
+        ],
+        [
+          112,
+          169,
+          248
+        ],
+        [
+          69,
+          187,
+          137
+        ]
+      ],
+      "edges": [
+        [
+          35,
+          34,
+          37
+        ],
+        [
+          40,
+          55,
+          81
+        ],
+        [
+          35,
+          34,
+          37
+        ]
+      ],
+      "stroke": {
+        "width": 0,
+        "y": null
+      }
+    },
+    "pressed": {
+      "order": "ACB",
+      "selected": "C",
+      "centers": [
+        [
+          242,
+          114,
+          100
+        ],
+        [
+          112,
+          169,
+          248
+        ],
+        [
+          69,
+          187,
+          137
+        ]
+      ],
+      "edges": [
+        [
+          49,
+          49,
+          51
+        ],
+        [
+          40,
+          55,
+          81
+        ],
+        [
+          35,
+          34,
+          37
+        ]
+      ],
+      "stroke": {
+        "width": 0,
+        "y": null
+      }
+    },
+    "between": {
+      "order": "ACB",
+      "selected": "C",
+      "centers": [
+        [
+          109,
+          65,
+          61
+        ],
+        [
+          112,
+          169,
+          248
+        ],
+        [
+          69,
+          187,
+          137
+        ]
+      ],
+      "edges": [
+        [
+          37,
+          37,
+          39
+        ],
+        [
+          40,
+          55,
+          81
+        ],
+        [
+          35,
+          34,
+          37
+        ]
+      ],
+      "stroke": {
+        "width": 0,
+        "y": null
+      }
+    },
+    "held": {
+      "order": "ACB",
+      "selected": "C",
+      "centers": [
+        [
+          112,
+          169,
+          248
+        ],
+        [
+          109,
+          65,
+          61
+        ],
+        [
+          69,
+          187,
+          137
+        ]
+      ],
+      "edges": [
+        [
+          40,
+          55,
+          81
+        ],
+        [
+          37,
+          37,
+          39
+        ],
+        [
+          35,
+          34,
+          37
+        ]
+      ],
+      "stroke": {
+        "width": 353,
+        "y": 317.5
+      }
+    },
+    "released": {
+      "order": "CAB",
+      "selected": "C",
+      "centers": [
+        [
+          112,
+          169,
+          248
+        ],
+        [
+          202,
+          99,
+          89
+        ],
+        [
+          69,
+          187,
+          137
+        ]
+      ],
+      "edges": [
+        [
+          40,
+          55,
+          81
+        ],
+        [
+          47,
+          47,
+          49
+        ],
+        [
+          35,
+          34,
+          37
+        ]
+      ],
+      "stroke": {
+        "width": 0,
+        "y": null
+      }
+    },
+    "settled": {
+      "order": "CAB",
+      "selected": "C",
+      "centers": [
+        [
+          112,
+          169,
+          248
+        ],
+        [
+          242,
+          114,
+          100
+        ],
+        [
+          69,
+          187,
+          137
+        ]
+      ],
+      "edges": [
+        [
+          40,
+          55,
+          81
+        ],
+        [
+          49,
+          49,
+          51
+        ],
+        [
+          35,
+          34,
+          37
+        ]
+      ],
+      "stroke": {
+        "width": 0,
+        "y": null
+      }
+    },
+    "undo": {
+      "order": "ACB",
+      "selected": "C",
+      "centers": [
+        [
+          242,
+          114,
+          100
+        ],
+        [
+          112,
+          169,
+          248
+        ],
+        [
+          69,
+          187,
+          137
+        ]
+      ],
+      "edges": [
+        [
+          35,
+          34,
+          37
+        ],
+        [
+          40,
+          55,
+          81
+        ],
+        [
+          35,
+          34,
+          37
+        ]
+      ],
+      "stroke": {
+        "width": 0,
+        "y": null
+      }
+    },
+    "outside-held": {
+      "order": "ACB",
+      "selected": "C",
+      "centers": [
+        [
+          242,
+          114,
+          100
+        ],
+        [
+          112,
+          169,
+          248
+        ],
+        [
+          69,
+          187,
+          137
+        ]
+      ],
+      "edges": [
+        [
+          35,
+          34,
+          37
+        ],
+        [
+          40,
+          55,
+          81
+        ],
+        [
+          35,
+          34,
+          37
+        ]
+      ],
+      "stroke": {
+        "width": 0,
+        "y": null
+      }
+    },
+    "escape-held": {
+      "order": "ACB",
+      "selected": "C",
+      "centers": [
+        [
+          242,
+          114,
+          100
+        ],
+        [
+          112,
+          169,
+          248
+        ],
+        [
+          69,
+          187,
+          137
+        ]
+      ],
+      "edges": [
+        [
+          35,
+          34,
+          37
+        ],
+        [
+          40,
+          55,
+          81
+        ],
+        [
+          35,
+          34,
+          37
+        ]
+      ],
+      "stroke": {
+        "width": 0,
+        "y": null
+      }
+    },
+    "same-slot-held": {
+      "order": "ACB",
+      "selected": "C",
+      "centers": [
+        [
+          109,
+          65,
+          61
+        ],
+        [
+          112,
+          169,
+          248
+        ],
+        [
+          69,
+          187,
+          137
+        ]
+      ],
+      "edges": [
+        [
+          37,
+          37,
+          39
+        ],
+        [
+          40,
+          55,
+          81
+        ],
+        [
+          35,
+          34,
+          37
+        ]
+      ],
+      "stroke": {
+        "width": 0,
+        "y": null
+      }
+    },
+    "return": {
+      "order": "ACB",
+      "selected": "C",
+      "centers": [
+        [
+          242,
+          114,
+          100
+        ],
+        [
+          112,
+          169,
+          248
+        ],
+        [
+          69,
+          187,
+          137
+        ]
+      ],
+      "edges": [
+        [
+          35,
+          34,
+          37
+        ],
+        [
+          40,
+          55,
+          81
+        ],
+        [
+          35,
+          34,
+          37
+        ]
+      ],
+      "stroke": {
+        "width": 0,
+        "y": null
+      }
+    }
+  }
+}

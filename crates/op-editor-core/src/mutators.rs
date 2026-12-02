@@ -22,6 +22,9 @@ use crate::walkers::{self, find_node, find_node_mut, reorder_in_children, Reorde
 use jian_ops_schema::node::PenNode;
 use std::collections::HashSet;
 
+#[path = "mutators/drag_translate.rs"]
+mod drag_translate;
+
 impl EditorState {
     // --- Active-page node access -------------------------------------
 
@@ -86,9 +89,11 @@ impl EditorState {
     }
 
     /// Whether `id` resolves to an editable node on the active page.
-    /// Hidden (`visible == Some(false)`) + locked nodes are not
-    /// editable; everything else is.
+    /// Read-only libraries, hidden nodes and locked nodes are not editable.
     pub fn is_editable(&self, id: &NodeId) -> bool {
+        if self.is_bundled_library() {
+            return false;
+        }
         if self.instance_write_virtual_anchor.as_ref() == Some(id) {
             return true;
         }
@@ -116,7 +121,8 @@ impl EditorState {
     /// every-descendant-visible rule made every imported frame
     /// permanently undeletable and immovable.
     pub fn is_subtree_unlocked(&self, id: &NodeId) -> bool {
-        find_node(self.active_children(), id).is_some_and(subtree_unlocked)
+        !self.is_bundled_library()
+            && find_node(self.active_children(), id).is_some_and(subtree_unlocked)
     }
 
     /// Largest editor-minted `n{N}` id suffix anywhere in the
@@ -159,6 +165,12 @@ impl EditorState {
     /// layouts where that tab is available; a retained Compact Code value is
     /// treated as Design.
     pub fn property_panel_visible(&self) -> bool {
+        self.inspector_presentation()
+            == crate::editor_ui_state::inspector_presentation::InspectorPresentation::Full
+    }
+
+    /// Content availability is independent of the inspector's disclosure.
+    pub fn has_property_panel_content(&self) -> bool {
         if self.editor_ui.effective_property_tab() == crate::PropertyTab::Code {
             return true;
         }
@@ -201,8 +213,7 @@ impl EditorState {
 
     // --- Selection ---------------------------------------------------
 
-    /// Replace the selection with `id` + anchor on it. A NONE id
-    /// clears the selection. Idempotent.
+    /// Replace the selection with `id`. A NONE id clears it. Idempotent.
     pub fn set_single_selection(&mut self, id: NodeId) {
         let next = if id.is_real() {
             SelectionState {
@@ -213,20 +224,33 @@ impl EditorState {
             SelectionState::empty()
         };
         if self.selection != next {
+            self.prepare_selection_change();
+            self.editor_ui.prototype_link.cancel();
             self.editor_ui.image_panel.close_popovers();
             self.editor_ui.image_crop_editing = None;
+            self.dismiss_ascii_effect_inspector();
+            crate::inner_shadow::close(self);
+            self.editor_ui.inspector_alignment_focus = None;
+            self.editor_ui.path_context_focus = None;
+            self.editor_ui.path_appearance_focus = None;
             self.selection = next;
         }
     }
 
-    /// Shift-click semantics: toggle `id` in / out of the set,
-    /// keeping the anchor invariant (anchor == last entry).
+    /// Shift-click toggles `id` while keeping the anchor at the last entry.
     pub fn toggle_selection(&mut self, id: NodeId) {
         if !id.is_real() {
             return;
         }
+        self.prepare_selection_change();
+        self.editor_ui.prototype_link.cancel();
         self.editor_ui.image_panel.close_popovers();
         self.editor_ui.image_crop_editing = None;
+        self.dismiss_ascii_effect_inspector();
+        crate::inner_shadow::close(self);
+        self.editor_ui.inspector_alignment_focus = None;
+        self.editor_ui.path_context_focus = None;
+        self.editor_ui.path_appearance_focus = None;
         if let Some(pos) = self.selection.set.iter().position(|n| *n == id) {
             self.selection.set.remove(pos);
             self.selection.anchor = self.selection.set.last().cloned().unwrap_or(NodeId::NONE);
@@ -238,10 +262,17 @@ impl EditorState {
 
     /// Clear both anchor + set. Idempotent.
     pub fn clear_selection(&mut self) {
+        self.prepare_selection_change();
+        self.editor_ui.prototype_link.cancel();
         if !self.selection.is_empty() {
             self.editor_ui.image_panel.close_popovers();
         }
         self.editor_ui.image_crop_editing = None;
+        self.dismiss_ascii_effect_inspector();
+        crate::inner_shadow::close(self);
+        self.editor_ui.inspector_alignment_focus = None;
+        self.editor_ui.path_context_focus = None;
+        self.editor_ui.path_appearance_focus = None;
         self.selection = SelectionState::empty();
     }
 
@@ -264,7 +295,13 @@ impl EditorState {
         }
         let next_anchor = ids.last().cloned().unwrap_or(NodeId::NONE);
         if self.selection.anchor != next_anchor || self.selection.set != ids {
+            self.prepare_selection_change();
             self.editor_ui.image_panel.close_popovers();
+            self.dismiss_ascii_effect_inspector();
+            crate::inner_shadow::close(self);
+            self.editor_ui.inspector_alignment_focus = None;
+            self.editor_ui.path_context_focus = None;
+            self.editor_ui.path_appearance_focus = None;
         }
         self.selection.anchor = next_anchor;
         self.selection.set = ids;
@@ -333,34 +370,14 @@ impl EditorState {
     /// offset to ensure the selected node's row exists in the flattened
     /// row list.
     pub fn expand_layer_ancestors(&mut self, node_id: &NodeId) -> bool {
-        if !node_id.is_real() {
+        if !node_id.is_real() || self.editor_ui.collapsed_layers.is_empty() {
             return false;
         }
 
-        let children = self.active_children();
-
-        // Walk the ancestor chain by repeatedly finding the parent of the
-        // current node, collecting all ancestor ids.
+        // Find the path once. A deep web import otherwise repeats the same
+        // search through preceding siblings for every parent in the chain.
         let mut ancestors = Vec::new();
-        let mut current = node_id.clone();
-
-        loop {
-            match walkers::find_parent_and_index(children, &current) {
-                Some((None, _)) => {
-                    // current is a top-level child; we've reached the root.
-                    break;
-                }
-                Some((Some(parent_id), _)) => {
-                    // current's parent exists in the tree.
-                    ancestors.push(parent_id.clone());
-                    current = parent_id;
-                }
-                None => {
-                    // current is not in the tree; stop walking.
-                    break;
-                }
-            }
-        }
+        walkers::collect_ancestor_ids(self.active_children(), node_id, &mut ancestors);
 
         // Remove all ancestors from the collapsed set.
         let mut changed = false;
@@ -392,50 +409,6 @@ impl EditorState {
     // Selection-handle resize lives in `drag_mutators.rs` — split out to
     // keep this file under the 800-line ceiling. It changes only the selected
     // node; descendants adapt through normal layout resolution.
-
-    /// Translate every node in the selection set by `(dx, dy)` doc
-    /// px. Containers carry their subtree (child coords are parent-
-    /// relative); an ancestor-already-in-set dedup stops descendants
-    /// shifting twice. A child of an auto-layout (flex) parent is
-    /// engine-positioned; materializing x/y here flips it to
-    /// `Position::Absolute` in jian-core and detaches it from flex
-    /// flow, so such a node is skipped (a free drag of it is a no-op).
-    ///
-    /// Single recursive walk over `active_children` (Task 10):
-    /// previously this ran three full-tree walks (`is_flow_child_of_flex`
-    /// / `is_ancestor_in_set` / `find_node_mut`) PER selected id —
-    /// O(|selection| × nodes), near-quadratic on select-all. The editable
-    /// set is collected once into a `HashSet<&str>` and
-    /// [`walkers::translate_editable_subtree`] threads both skip
-    /// conditions down the recursion as it descends, so the whole tree
-    /// is visited exactly once regardless of selection size.
-    pub fn translate_selected(&mut self, dx: f64, dy: f64) -> bool {
-        if self.selection.set.is_empty() || (dx == 0.0 && dy == 0.0) {
-            return false;
-        }
-        // Owned, not borrowed from `self.selection` — the `HashSet<&str>`
-        // built below borrows these local `NodeId`s instead, so it can
-        // coexist with the `&mut self` borrow `active_children_mut()`
-        // needs.
-        let editable: Vec<NodeId> = self
-            .selection
-            .set
-            .iter()
-            .filter(|id| self.is_editable(id))
-            .cloned()
-            .collect();
-        if editable.is_empty() {
-            return false;
-        }
-        let editable_set: HashSet<&str> = editable.iter().map(NodeId::as_str).collect();
-        let children = self.active_children_mut();
-        let translated =
-            walkers::translate_editable_subtree(children, &editable_set, dx, dy, false, false);
-        if translated {
-            self.mark_document_changed();
-        }
-        translated
-    }
 
     // --- Tree ops ----------------------------------------------------
 
@@ -565,6 +538,9 @@ impl EditorState {
         if walkers::descendant_contains(source_ref, &parent) || !parent_accepts {
             return false;
         }
+        if walkers::find_parent_and_index(children, &source) == Some((Some(parent.clone()), 0)) {
+            return false;
+        }
         let children = self.active_children_mut();
         let Some(node) = walkers::extract_node(children, &source) else {
             return false;
@@ -586,7 +562,22 @@ impl EditorState {
         if walkers::descendant_contains(source_ref, &anchor) {
             return false;
         }
-        if !walkers::contains_node(children, &anchor) {
+        let Some((anchor_parent, anchor_index)) = walkers::find_parent_and_index(children, &anchor)
+        else {
+            return false;
+        };
+        let Some((source_parent, source_index)) = walkers::find_parent_and_index(children, &source)
+        else {
+            return false;
+        };
+        // An already-adjacent drop changes neither order nor parent. Keep
+        // the original revision and undo/redo stacks in that case.
+        let adjacent = if before {
+            source_index + 1 == anchor_index
+        } else {
+            anchor_index + 1 == source_index
+        };
+        if source_parent == anchor_parent && adjacent {
             return false;
         }
         let children = self.active_children_mut();

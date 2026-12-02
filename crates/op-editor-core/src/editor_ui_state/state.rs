@@ -1,17 +1,13 @@
 //! [`EditorUiState`] — the editor-UI overlay + panel state struct itself.
 //!
-//! Split out of the `editor_ui_state` spine (800-line file ceiling); the
-//! spine re-exports the struct, so every import path is unchanged.
+//! Split out of and re-exported by the `editor_ui_state` spine.
 
 use super::exports::*;
 use crate::node_id::NodeId;
 use crate::tool::Tool;
 use std::collections::HashSet;
 
-/// Editor-UI overlay + panel state — the widget-layer toggles, hover
-/// targets, menu / modal open flags and panel metrics that the ~30
-/// editor widgets paint from. Faithful superset of the UI subset
-/// of shell-core's `UiState`.
+/// Widget-layer overlays, hover targets, menu flags, and panel metrics.
 ///
 /// The *editor-state* subset of `UiState` (focused property field +
 /// drafts, pen-tool path, color picker, text-edit drafts, variable
@@ -22,12 +18,17 @@ pub struct EditorUiState {
     // --- Sidebar + panel metrics -----------------------------------
     pub sidebar_open: bool,
     pub layer_panel_width: f32,
+    pub editor_sidebar_width: f32,
+    pub editor_chrome_motion: super::editor_chrome_motion::EditorChromeMotion,
     pub property_panel_width: f32,
+    pub property_panel_collapsed: bool, // Explicit user fold, not the workspace default.
+    pub inspector_workspace: super::inspector_presentation::InspectorWorkspace,
+    pub inspector_sections: crate::property_panel_state::InspectorSections,
+    pub property_panel_disclosure_hovered: bool,
     /// Whether this session's Chat-tab width bump has run (`CHAT_TAB_MIN_WIDTH`).
-    /// Transient; the user's own drag is never overridden after the first bump.
     pub chat_tab_width_bumped: bool,
-    /// Transient host ownership of chat; hides the internal Agent tab.
-    pub host_owns_chat: bool,
+    pub host_owns_chat: bool, // Hides the internal Agent tab.
+    pub chat_mention_sources: crate::chat::composer_mentions::ChatMentionSources,
     /// Responsive layout: live size class, touch density (≥44pt targets,
     /// bottom dock, sheets), and the single open mobile sheet.
     pub size_class: crate::size_class::EditorSizeClass,
@@ -52,7 +53,7 @@ pub struct EditorUiState {
     /// User's OpenPencil theme preference — TopBar Sun icon flips it.
     pub theme_mode: ThemeMode,
     /// Page-lifetime color scheme imposed by an embedding host. Paint-only;
-    /// separate from `theme_mode`, so host theme changes never persist.
+    /// This override never persists.
     pub host_theme_override: Option<ThemeMode>,
     /// First-launch surface preference. Home and Canvas share one document;
     /// this only decides which chrome is visible when the app starts without
@@ -61,6 +62,7 @@ pub struct EditorUiState {
     /// Drafting-table Home chrome state. Transient except for
     /// `entry_surface`, which is persisted in app settings.
     pub home: HomeState,
+    pub welcome: super::onboarding::Welcome,
     /// Studio generation-workspace chrome state (docked chat + real
     /// canvas on the same document). Fully transient — never persisted.
     pub workspace: WorkspaceState,
@@ -88,24 +90,18 @@ pub struct EditorUiState {
     pub preferred_agent_team_size: u32,
 
     // --- Collaboration ---------------------------------------------
-    /// Sanitized collaboration display state shared by native and web
-    /// widgets. Transport handles, tickets, subjects, and device ids never
-    /// enter this paint-state projection.
+    /// Sanitized collaboration state for native and web widgets.
     pub collab: crate::collab_ui_state::CollabUiState,
 
-    // --- File menu --------------------------------------------------
-    /// File-menu dropdown open (anchored under folder + chevron).
+    pub product_menu: super::chrome::ProductMenuState,
     pub file_menu_open: bool,
-    /// Shared file-menu interaction state; `hover = None` means no
-    /// actionable row hovered.
+    pub browser_library_menu: super::chrome::BrowserLibraryMenu,
     pub file_menu: jian_widgets::components::menu::MenuState,
-    /// TopBar export quick-menu dropdown open (anchored under the
-    /// download button in the right cluster). Shares the file menu's
-    /// overlay tier — only one chrome dropdown is reachable at a time.
+    pub file_menu_scroll: f32,
+    pub file_menu_return_focus: bool,
+    /// Export dropdown shares the file menu's exclusive overlay tier.
     pub export_quick_menu_open: bool,
-    /// Which export quick-menu row the cursor is over.
     pub export_quick_menu_hover: Option<crate::export_quick_menu_state::ExportQuickRow>,
-    /// Pending file-menu action for the host runner to handle.
     pub pending_file_action: Option<FileAction>,
     /// One-shot request for the mobile shell to present its native
     /// account-center screen (set by the touch more-panel's Account tile;
@@ -132,11 +128,17 @@ pub struct EditorUiState {
     /// Derived from `EditorState::revision != saved_revision`; painted
     /// by the TopBar only, never serialized.
     pub document_dirty: bool,
+    /// Window-owned session views, never serialized.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub document_tabs: Option<super::document_tabs::DocumentTabStrip>,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub document_tab_scroll_x: f32,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub document_tab_presentation: Option<super::document_tabs::DocumentTabPresentation>,
     /// The platform asks for reduced motion (macOS Reduce Motion, the
     /// browser's `prefers-reduced-motion`, or `OPENPENCIL_REDUCED_MOTION=1`).
     /// Hosts refresh it; chrome animations read it through `motion_stamp`.
     pub reduced_motion: bool,
-
     // --- Modals -----------------------------------------------------
     /// Raster export scale (1.0 / 2.0 / 3.0). Default 2.0.
     pub export_scale: f32,
@@ -158,25 +160,26 @@ pub struct EditorUiState {
     /// (drives the row hover highlight). `None` when no popup is
     /// open or the cursor is off every row.
     pub export_picker_hover: Option<usize>,
-    /// Index into the PropertyPanel's `action_button_rects_with_fill_picker`
-    /// walker of the action button the cursor is over — drives its
-    /// `theme.button_hover` wash. Stable per frame (same VisibleSections
-    /// + fill-picker state feed paint + the host hover update).
+    /// Hovered Inspector action index in the shared paint and hit-test
+    /// geometry, stable within a frame.
     pub property_action_hover: Option<usize>,
     /// PropertyPanel Design / Code tab currently under the cursor. Drives a
     /// visible pill on inactive tabs.
     pub property_tab_hover: Option<PropertyTab>,
     /// Vertical scroll offset of the right-rail PropertyPanel, in px
-    /// (≥ 0). A wheel / trackpad pan over the inspector advances it;
-    /// paint + hit-test shift the section content up by this amount
-    /// so a tall inspector (many effects, etc.) stays reachable.
+    /// (≥ 0). Wheel and trackpad pan advance it. Paint and hit-test
+    /// shift content up by this amount so tall inspectors stay reachable.
     pub property_panel_scroll: jian_core::scroll::ScrollState,
+    pub mixed_stroke_edge: Option<super::mixed_stroke_edges::StrokeEdgeFocus>,
+    pub inspector_alignment_focus: Option<(crate::SelectionState, crate::AlignAction)>,
+    pub path_context_focus: Option<crate::NodeId>,
+    pub path_appearance_focus: Option<crate::property_panel_state::PathAppearanceFocus>,
+    pub open_stroke_cap_layout: Option<super::mixed_stroke_edges::OpenStrokeCapLayout>,
     /// Vertical scroll offset (px, ≥ 0) of the LayerPanel's 页面
     /// (Pages) section — that section has a bounded height, so a
     /// long page list scrolls within it.
     pub layer_pages_scroll: jian_core::scroll::ScrollState,
     /// Vertical scroll offset (px, ≥ 0) of the LayerPanel's 图层
-    /// (Layers) section row viewport.
     pub layer_layers_scroll: jian_core::scroll::ScrollState,
     /// Horizontal scroll offset (px, ≥ 0) of the LayerPanel's 页面
     /// row content. The row chrome stays fixed; only tree content shifts.
@@ -247,6 +250,9 @@ pub struct EditorUiState {
     /// drag bookkeeping. The tab row itself only appears for scenario
     /// documents that have a page navigator to offer.
     pub slides_panel: SlidesPanelState,
+    pub left_assets: super::left_assets::LeftAssetsState,
+    /// Transient editor-only fit for a completed Slides row click.
+    pub slide_camera: Option<super::slide_camera::SlideCamera>,
     /// Floating `Cmd+,` agent-settings modal open.
     pub agent_settings_open: bool,
     pub agent_settings: crate::agent_settings::AgentSettings,
@@ -266,14 +272,13 @@ pub struct EditorUiState {
     /// login flow (browser pairing + WebSocket push) — see
     /// `AccountState::dev_fake_signed_in` for the dev-only fast path.
     pub account: crate::account_state::AccountState,
-    /// TopBar avatar-button dropdown (signed-in state) open.
+    /// TopBar account dropdown open.
     pub account_menu_open: bool,
     /// Which account-dropdown row the cursor is over.
     pub account_menu_hover: Option<crate::account_state::AccountMenuRow>,
-    /// Show the "MCP Tokens" row in the signed-in account dropdown. Set
-    /// true only by the online/hub-served web host (a `?tenant=` page);
-    /// native desktop and self-hosted serve-web leave it false so the row
-    /// — which opens the hub portal's token page — never appears there.
+    /// The account dropdown's keyboard target, independent of pointer hover.
+    pub account_menu_focus: Option<crate::account_state::AccountMenuRow>,
+    /// Show the hub-only "MCP Tokens" row in the signed-in account dropdown.
     pub account_mcp_tokens_entry: bool,
     /// Sign-in modal (signed-out state) open.
     pub login_modal_open: bool,
@@ -294,6 +299,8 @@ pub struct EditorUiState {
     /// Toolbar button currently hovered — drives the per-button
     /// `theme.button_hover` wash on the vertical tool column.
     pub toolbar_hover: Option<crate::toolbar_state::ToolbarHover>,
+    pub editor_navigation: crate::toolbar_state::EditorNavigationState,
+    pub canvas_direct_select_held: bool,
     /// Last-selected shape tool — drives the toolbar shape slot's
     /// icon. Always one of Rect / Ellipse / Polygon / Line / Pen.
     pub shape_tool: Tool,
@@ -315,20 +322,22 @@ pub struct EditorUiState {
     /// Queued "load more" request drained asynchronously by desktop.
     pub icon_picker_load_more_request: Option<crate::icon_picker_state::IconifyLoadMoreRequest>,
 
-    // --- AI chat model picker --------------------------------------
+    pub composer_context_focus: super::pickers::ComposerContextFocus,
     /// AI chat model-picker dropdown interaction state.
     pub chat_model_picker: jian_widgets::components::select::SelectState,
     /// Text filter, caret, selection, and blink state for the chat
     /// model-picker search box.
     pub chat_model_picker_input: jian_core::text_input::TextInputState,
-    /// Hovered chat design JSON card `(message_index, block_index)`;
-    /// drives the TS-style hover reveal of the card's copy affordance.
+    pub composer_model_focus: Option<super::pickers::ComposerModelFocus>,
+    pub pinned_composer_action_focused: bool,
+    /// Hovered chat design card `(message_index, block_index)`.
     pub chat_design_block_hover: Option<(usize, usize)>,
+    pub chat_team_result_hover: Option<NodeId>,
     /// Index of the empty-state quick action card under the cursor.
     pub chat_example_hover: Option<usize>,
-    /// Which bare chat header button (chevron / maximize / new-chat)
-    /// the cursor is over — drives their `theme.button_hover` wash.
+    /// Chat header hover feedback and the professional dock's transient controls.
     pub chat_header_hover: Option<crate::chat_button_state::ChatHeaderButton>,
+    pub pinned_chat_header: crate::chat_button_state::PinnedChatHeader,
     /// Which bottom-toolbar chat control the cursor is over.
     pub chat_footer_hover: Option<crate::chat_button_state::ChatFooterButton>,
     /// Index of the tab-row tab the cursor is over — drives the × close glyph
@@ -346,12 +355,9 @@ pub struct EditorUiState {
     pub chat_selected_agent: usize,
     /// Account-scoped model routes; never part of saved provider settings.
     pub hosted_model_catalog: crate::hosted_model_catalog::HostedModelCatalog,
-    /// Whether the Parallel Agents picker dropdown is open.
-    /// Set by `toggle_parallel_agents_picker`; cleared on outside-click or row select.
+    /// Run Settings intent and its transient popup state.
     pub parallel_agents_picker_open: bool,
-    /// Which row (1–6) the cursor is over inside the Parallel Agents picker —
-    /// drives the hover-highlight wash. `None` = no hover / picker closed.
-    pub parallel_agents_picker_hover: Option<u32>,
+    pub run_settings: super::run_settings::RunSettingsState,
 
     /// Primary-pointer pressed button target. Button feedback is exclusive
     /// across chrome families, so one field covers toolbar / topbar /
@@ -369,17 +375,11 @@ pub struct EditorUiState {
     /// `theme.button_hover` wash on the sidebar / file-menu / figma /
     /// theme / locale / fullscreen / git / agent-chip buttons.
     pub topbar_button_hover: Option<crate::topbar_state::TopBarButton>,
-    /// When the cursor entered the TopBar's button row — the dwell clock
-    /// the hover tooltip waits out before it appears. Set on the
-    /// None → Some transition only, so sliding between buttons inside
-    /// one visit does not restart the wait (standard desktop
-    /// behaviour). Meaningless while `topbar_button_hover` is `None`,
-    /// which is why no clear path has to reset it: the next entry
-    /// re-stamps it.
+    /// When the cursor entered the current TopBar button, unless its
+    /// tooltip was dismissed. Consult the shared chrome envelope for a
+    /// warm handoff to an adjacent button.
     pub topbar_hover_since_ms: Option<u64>,
-    /// Which floating status-bar control the cursor is over — drives
-    /// the `theme.button_hover` wash on the search / zoom-out / zoom-in
-    /// controls.
+    /// Hovered floating status-bar control.
     pub statusbar_hover: Option<crate::statusbar_state::StatusBarButton>,
     /// Window is in fullscreen. macOS hides the native traffic
     /// lights then, so the TopBar drops its left-edge reservation.
@@ -443,6 +443,9 @@ pub struct EditorUiState {
     /// the row whose picker is showing. Meaningless when the picker is
     /// closed; defaults to `0`.
     pub fill_type_picker_index: usize,
+    pub fill_type_picker_shader_sources: bool,
+    pub shader_fill_notice: Option<crate::ui_draft::ShaderFillNotice>,
+    pub shader_effect_notice: Option<crate::ui_draft::ShaderFillNotice>,
     /// Shared dropdown interaction state for node blend, node mask, and
     /// per-fill blend-mode options.
     pub compositing_picker: jian_widgets::components::select::SelectState,
@@ -453,6 +456,7 @@ pub struct EditorUiState {
     /// Selection anchor that owns the open component-target list.
     /// Scoping prevents a picker opened on one Ref from leaking to the next.
     pub instance_component_picker_anchor: String,
+    pub component_variant_menu: Option<(crate::NodeId, usize, usize)>,
     /// Whether the Position section shows the per-corner 2×2 radius grid.
     pub corner_expand_open: bool,
     /// Whether the Effects section's three-kind "+" add-menu is open.
@@ -461,15 +465,15 @@ pub struct EditorUiState {
     /// popover highlights the row under the cursor like the other
     /// property-panel dropdowns.
     pub effect_add_menu_hover: Option<usize>,
-    /// Whether the Interactions section's Navigate/Back/Remove popover
-    /// is open. `false` = closed.
+    /// Whether an Interactions popover is open.
     pub interaction_menu_open: bool,
     /// Which Interactions dropdown is open (`Some` iff
     /// `interaction_menu_open`).
     pub interaction_menu_target: Option<crate::interaction_edit_apply::InteractionMenuTarget>,
-    /// Row index hovered in the open Interactions popover (`None` =
-    /// none).
+    /// Hovered row in the open Interactions popover.
     pub interaction_menu_hover: Option<usize>,
+    /// Independent vertical scroll for a long Interactions dropdown.
+    pub interaction_menu_scroll: jian_core::scroll::ScrollState,
     /// Fill/stroke colour-variable dropdown currently open in the
     /// PropertyPanel; `None` means closed.
     pub property_color_variable_picker_open: Option<crate::ui_draft::ColorTarget>,
@@ -504,17 +508,17 @@ pub struct EditorUiState {
     /// App-shipped font families that the active renderer actually
     /// registered. Hosts without bundled font blobs leave this empty.
     pub bundled_font_families: std::sync::Arc<Vec<String>>,
-    /// User-imported font families (from the host `FontStore` /
-    /// `jian-skia` registry). Threaded in by the host exactly like
-    /// `system_font_families`; the picker paints these first, above
-    /// the bundled + system groups. The host refreshes this whenever
-    /// the imported-font generation changes (import / remove), so no
-    /// separate "loaded" flag is needed.
+    /// User-imported font families, refreshed from the host registry when
+    /// its generation changes and shown above bundled and system groups.
     pub imported_font_families: std::sync::Arc<Vec<String>>,
     /// Whether this host can import / remove user fonts. Desktop and the
     /// CanvasKit web host drain these requests; unsupported hosts leave it
     /// `false` so the picker omits dead import/remove controls.
     pub font_import_supported: bool,
+    /// The host can let the user authorize a directory for relative images.
+    pub link_project_assets_supported: bool,
+    /// The host can choose and decode a local raster for a Shader Effect sampler.
+    pub shader_image_file_picker_supported: bool,
     /// Whether this host can export a whole frame set in one action —
     /// it needs a directory picker plus the offscreen raster exporter.
     /// Desktop sets it; hosts that leave it `false` omit the File-menu
@@ -673,6 +677,7 @@ pub struct EditorUiState {
     pub hovered_page_index: Option<usize>,
     /// Open layer-row context menu, or `None`.
     pub layer_context_menu: Option<LayerContextMenuState>,
+    pub editor_menus: super::editor_menus::EditorMenus,
     /// Node ids whose children are collapsed in the LayerPanel.
     /// Editor-only UI state — the canonical `PenNodeBase` has no
     /// `collapsed` field, so the collapse flag lives here rather than
@@ -790,4 +795,6 @@ pub struct EditorUiState {
     pub component_browser_pending_insert: Option<(String, String)>,
     /// Canvas comment mode, open popover, and its input.
     pub comments: crate::comment_ui::CommentUiState,
+    /// Transient canvas prototype-link pointer ownership.
+    pub prototype_link: crate::prototype_link::Pointer,
 }

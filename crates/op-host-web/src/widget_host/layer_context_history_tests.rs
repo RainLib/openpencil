@@ -67,7 +67,7 @@ fn seed_frame(host: &mut WidgetHost) {
 
 fn point_for_layer_row(host: &WidgetHost, id: &str) -> Point2D {
     let panel = LayerPanel::from_editor(&host.editor_state);
-    let rect = host.layer_panel_rect(VIEWPORT_H);
+    let rect = host.layer_panel_rect(VIEWPORT_W, VIEWPORT_H);
     let regions = panel.regions(rect);
     let mut y = regions.layers_rows_top + 2.0;
     while y < regions.layers_rows_top + regions.layers_view_h {
@@ -85,7 +85,7 @@ fn point_for_layer_row(host: &WidgetHost, id: &str) -> Point2D {
 
 fn point_for_page_row(host: &WidgetHost, page_index: usize) -> Point2D {
     let panel = LayerPanel::from_editor(&host.editor_state);
-    let rect = host.layer_panel_rect(VIEWPORT_H);
+    let rect = host.layer_panel_rect(VIEWPORT_W, VIEWPORT_H);
     let regions = panel.regions(rect);
     let mut y = regions.pages_rows_top + 2.0;
     while y < regions.pages_rows_top + regions.pages_view_h {
@@ -158,6 +158,19 @@ fn click_layer_context_action_for(host: &mut WidgetHost, id: &str, action: Layer
         .expect("right press opens layer context menu");
     assert_eq!(state.target, LayerContextTarget::Layer(NodeId::new(id)));
 
+    let child_item = match action {
+        LayerContextAction::RenameLayer => Some(71_281),
+        LayerContextAction::Duplicate => Some(71_282),
+        LayerContextAction::ToggleLock => Some(71_283),
+        LayerContextAction::ToggleVisibility => Some(71_284),
+        _ => None,
+    };
+    if let Some(item) = child_item {
+        let opener = point_for_context_action(host, state, LayerContextAction::LayerTools);
+        assert!(host.apply_press(opener.x, opener.y, VIEWPORT_W, VIEWPORT_H));
+        assert!(host.apply_a11y_action(item, false));
+        return;
+    }
     let action_point = point_for_context_action(host, state, action);
     assert!(host.apply_press(action_point.x, action_point.y, VIEWPORT_W, VIEWPORT_H,));
 }
@@ -183,7 +196,7 @@ fn click_page_context_action(host: &mut WidgetHost, page_index: usize, action: L
 
 fn point_for_layer_toggle(host: &WidgetHost, id: &str, hidden: bool) -> Point2D {
     let panel = LayerPanel::from_editor(&host.editor_state);
-    let rect = host.layer_panel_rect(VIEWPORT_H);
+    let rect = host.layer_panel_rect(VIEWPORT_W, VIEWPORT_H);
     let mut y = rect.origin.y;
     while y < rect.origin.y + rect.size.y {
         let mut x = rect.origin.x;
@@ -211,7 +224,7 @@ fn point_for_layer_toggle(host: &WidgetHost, id: &str, hidden: bool) -> Point2D 
 
 fn point_for_add_page(host: &WidgetHost) -> Point2D {
     let panel = LayerPanel::from_editor(&host.editor_state);
-    let rect = host.layer_panel_rect(VIEWPORT_H);
+    let rect = host.layer_panel_rect(VIEWPORT_W, VIEWPORT_H);
     let mut y = rect.origin.y;
     while y < rect.origin.y + rect.size.y {
         let mut x = rect.origin.x;
@@ -228,12 +241,13 @@ fn point_for_add_page(host: &WidgetHost) -> Point2D {
 }
 
 fn point_for_layer_drop_after(host: &WidgetHost, source: &str, anchor: &str) -> Point2D {
-    let panel = LayerPanel::from_editor_with_drag_source(&host.editor_state, &NodeId::new(source));
-    let rect = host.layer_panel_rect(VIEWPORT_H);
+    let panel = host.layer_panel();
+    let source = NodeId::new(source);
+    let rect = host.layer_panel_rect(VIEWPORT_W, VIEWPORT_H);
     let mut y = rect.origin.y;
     while y < rect.origin.y + rect.size.y {
         let point = Point2D::new(rect.origin.x + 40.0, y);
-        if let Some(drop) = panel.drop_target_at(rect, point) {
+        if let Some(drop) = panel.reorder_drop_target(rect, point, &source) {
             if drop.anchor == NodeId::new(anchor) && matches!(drop.position, DropPosition::After) {
                 return point;
             }
@@ -313,7 +327,7 @@ fn layer_panel_drag_reorder_is_undoable_like_native() {
         active: true,
     };
     let before = history_len(&host);
-    assert!(host.commit_layer_drag(drag, VIEWPORT_H));
+    assert!(host.commit_layer_drag(drag, VIEWPORT_W, VIEWPORT_H));
     assert_eq!(
         active_order(&host),
         vec!["n2".to_string(), "n1".to_string()],

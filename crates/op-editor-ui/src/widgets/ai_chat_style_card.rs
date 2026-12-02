@@ -42,7 +42,7 @@ use crate::{Color, Point2D, Rect, TextLayout};
 /// How long the cursor must rest on the chip before the card appears. The
 /// top bar's dwell, deliberately: two different waits for the same gesture in
 /// one window reads as lag rather than as design.
-pub const STYLE_CARD_DWELL_MS: u64 = crate::widgets::top_bar_tooltip::TOOLTIP_DWELL_MS;
+pub const STYLE_CARD_DWELL_MS: u64 = 450;
 
 /// Widest the card is allowed to be. Past this the description stops reading
 /// as a caption on the chip and starts reading as a paragraph in the panel.
@@ -83,7 +83,7 @@ const DESCRIPTION_LINES: usize = 2;
 /// This is the fact the chip cannot carry and the card exists for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum StyleCardSource {
-    /// A guide baked into this build.
+    /// A guide shipped as part of the product.
     Builtin,
     /// A `DESIGN.md` the user imported.
     Imported,
@@ -139,6 +139,9 @@ impl StyleCard {
             return Some(Self::from_design_md(spec));
         }
         let pinned = state.editor_ui.pinned_style_guide.as_deref()?;
+        if !crate::web_style_guides::pin_ready(pinned) {
+            return None;
+        }
         let card = op_ai_skills::style_guide::style_guide_card(pinned)?;
         Some(Self::from_guide(&card))
     }

@@ -21,7 +21,15 @@ use serde_json::Value;
 use crate::pen_node_ext::PenNodeExt;
 use crate::uikit::{ComponentCategory, KitComponent, UIKit};
 
-static SHADCN_KIT_JSON: &str = include_str!("../assets/shadcn-kit.json");
+#[cfg(all(target_arch = "wasm32", feature = "browser-text-assets"))]
+use wasm_bindgen::prelude::wasm_bindgen;
+
+#[cfg(all(target_arch = "wasm32", feature = "browser-text-assets"))]
+#[wasm_bindgen(raw_module = "./assets/editor-text-assets.js")]
+extern "C" {
+    #[wasm_bindgen(js_name = shadcnKitJson)]
+    fn shadcn_kit_json() -> String;
+}
 
 /// Kit id — matches the TS built-in registry (`shadcn-ui`).
 pub const SHADCN_KIT_ID: &str = "shadcn-ui";
@@ -48,7 +56,13 @@ pub fn shadcn_kit_skipped() -> &'static [String] {
 fn build_shadcn_kit() -> ParsedKit {
     let mut components = Vec::new();
     let mut skipped = Vec::new();
-    let root: Value = match serde_json::from_str(SHADCN_KIT_JSON) {
+    #[cfg(all(target_arch = "wasm32", feature = "browser-text-assets"))]
+    let owned = shadcn_kit_json();
+    #[cfg(all(target_arch = "wasm32", feature = "browser-text-assets"))]
+    let source = owned.as_str();
+    #[cfg(not(all(target_arch = "wasm32", feature = "browser-text-assets")))]
+    let source = include_str!("../assets/shadcn-kit.json");
+    let root: Value = match serde_json::from_str(source) {
         Ok(v) => v,
         Err(_) => {
             return ParsedKit {

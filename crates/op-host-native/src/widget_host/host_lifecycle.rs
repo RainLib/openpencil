@@ -6,6 +6,7 @@
 //! 800-line cap.
 
 use super::*;
+use std::{cell::RefCell, ops::Range};
 
 impl WidgetHostNative {
     pub fn new() -> Self {
@@ -23,11 +24,16 @@ impl WidgetHostNative {
         // re-derive only when `editor_state_dirty` is set.
         let layout_scene = op_pen_loader::editor_state_to_active_page_layout_scene(&editor_state);
         let last_chat_session_index = editor_state.chat.active_index();
+        let mut scene_cache = op_pen_loader::SceneBuildCache::new();
+        scene_cache.set_canvas_text_measure(canvas_text_measure(
+            crate::backend::skia::canvas_font_resolver,
+        ));
         Self {
             editor_state,
             layout_scene,
+            linked_pen_projection: None,
             layout_transition: None,
-            scene_cache: op_pen_loader::SceneBuildCache::new(),
+            scene_cache,
             editor_state_dirty: false,
             document_epoch: 0,
             layout_scene_font_generation,
@@ -57,11 +63,15 @@ impl WidgetHostNative {
             panel_resize: None,
             variables_resize: None,
             node_drag: None,
+            canvas_snap: None,
             canvas_drop_index: None,
             option_drag_source_ids: Vec::new(),
             path_anchor_drag: None,
             arc_handle_drag: None,
             handle_drag: None,
+            scale_gesture: None,
+            move_selection: None,
+            gradient_endpoint_pointer: None,
             rotate_drag: None,
             create_drag: None,
             marquee_drag: None,
@@ -72,6 +82,9 @@ impl WidgetHostNative {
             interaction_hot_until_ms: 0,
             degraded_canvas_on_screen: false,
             pan_cache: None,
+            overview_pan: Default::default(),
+            rigid_drag_raster: Default::default(),
+            moving_raster_warmup: Default::default(),
             pan_cache_restore: None,
             pan_cache_blits: 0,
             pan_cache_scrolls: 0,
@@ -85,6 +98,7 @@ impl WidgetHostNative {
             keyboard_occlusion: 0.0,
             preview: None,
             preview_device_frame: None,
+            preview_frame_raster: Default::default(),
             preview_scroll_y: 0.0,
             preview_manual_pick: None,
             preview_surface_capture: None,
@@ -182,13 +196,6 @@ impl WidgetHostNative {
         )
     }
 
-    /// Push the host's current shift-key state. Runners call this
-    /// on every modifier-change event so `apply_press` can branch
-    /// on shift+click semantics.
-    pub fn set_modifier_shift(&mut self, held: bool) {
-        self.shift_held = held;
-    }
-
     pub fn set_modifier_alt(&mut self, held: bool) {
         self.alt_held = held;
     }
@@ -201,8 +208,14 @@ impl WidgetHostNative {
         viewport_h: f32,
     ) {
         let changed = self.last_viewport_w != viewport_w || self.last_viewport_h != viewport_h;
+        op_editor_ui::widgets::scene_template_panel::reconcile_shader_catalog_viewport(
+            &mut self.editor_state,
+            (viewport_w, viewport_h),
+            changed,
+        );
         self.last_viewport_w = viewport_w;
         self.last_viewport_h = viewport_h;
+        self.editor_state.sync_inspector_viewport(viewport_w);
         if changed {
             self.reveal_property_keyboard_owner();
         }
@@ -281,6 +294,113 @@ impl WidgetHostNative {
             .as_mut()
             .is_some_and(|preview| preview.pump(now_ms).needs_redraw)
     }
+}
+
+pub(super) fn canvas_text_measure(
+    build: impl Fn() -> jian_skia::FontResolver + 'static,
+) -> std::rc::Rc<op_pen_loader::CanvasTextMeasure> {
+    let fonts = std::cell::OnceCell::new();
+    let wrap_fonts = RefCell::new(None);
+    std::rc::Rc::new(move |request| {
+        let fonts = fonts.get_or_init(&build);
+        op_editor_ui::widgets::canvas_text_edit::measure_canvas_text(
+            request,
+            |run, family, size, weight, italic| {
+                fonts.measure_text(run, size, Some(family), weight, italic)
+            },
+            |text, family, size| measure_canvas_line_box(fonts, text, family, size),
+            |text, family, size, width| {
+                measure_canvas_emergency_ranges(fonts, &wrap_fonts, text, family, size, width)
+            },
+        )
+    })
+}
+
+fn measure_canvas_line_box(
+    fonts: &jian_skia::FontResolver,
+    text: &str,
+    family: &str,
+    size: f32,
+) -> Option<op_editor_core::canvas_line_box::CanvasLineBox> {
+    use op_editor_core::canvas_line_box::{canvas_line_box_candidate, CanvasLineBox};
+    if !canvas_line_box_candidate(family) || !size.is_finite() || size <= 0.0 {
+        return None;
+    }
+    jian_skia::with_font_lock(|| {
+        let face = canvas_single_face(fonts, &text.replace('\n', " "), family)?;
+        let (_, metrics) = skia_safe::Font::new(&face, size).metrics();
+        CanvasLineBox::from_face_metrics(
+            -metrics.ascent,
+            metrics.descent - metrics.ascent + metrics.leading,
+        )
+    })
+}
+
+fn canvas_single_face(
+    fonts: &jian_skia::FontResolver,
+    text: &str,
+    family: &str,
+) -> Option<skia_safe::Typeface> {
+    let runs = fonts.segment_text(text, Some(family), 400, false);
+    let [run] = runs.as_slice() else { return None };
+    (run.typeface
+        .family_name()
+        .eq_ignore_ascii_case(family.trim())
+        && !run.synthetic_bold
+        && !run.synthetic_italic)
+        .then(|| run.typeface.clone())
+}
+
+fn measure_canvas_emergency_ranges(
+    fonts: &jian_skia::FontResolver,
+    cache: &RefCell<Option<(u32, skia_safe::textlayout::FontCollection)>>,
+    text: &str,
+    family: &str,
+    size: f32,
+    width: f32,
+) -> Option<Vec<Range<usize>>> {
+    use skia_safe::textlayout::{
+        FontCollection, ParagraphBuilder, ParagraphStyle, TextStyle, TypefaceFontProvider,
+    };
+
+    jian_skia::with_font_lock(|| {
+        let face = canvas_single_face(fonts, text, family)?;
+        if face.font_style() != skia_safe::FontStyle::normal() {
+            return None;
+        }
+        let mut cache = cache.borrow_mut();
+        let id = face.unique_id();
+        if cache.as_ref().is_none_or(|(previous, _)| *previous != id) {
+            let mut provider = TypefaceFontProvider::new();
+            provider.register_typeface(face, Some("Inter"));
+            let mut collection = FontCollection::new();
+            // This paragraph must see only the resolved face. With fallback
+            // disabled, a default-only provider produces no line metrics.
+            collection.set_asset_font_manager(Some(provider.into()));
+            collection.disable_font_fallback();
+            *cache = Some((id, collection));
+        }
+        let mut style = ParagraphStyle::new();
+        let mut run = TextStyle::new();
+        run.set_font_families(&["Inter"]).set_font_size(size);
+        // Shape to find soft breaks only. Pitch and glyph painting still
+        // use the existing editor font path, as on the CanvasKit host.
+        style
+            .turn_hinting_off()
+            .set_apply_rounding_hack(false)
+            .set_text_style(&run);
+        let mut builder = ParagraphBuilder::new(&style, cache.as_ref()?.1.clone());
+        builder.add_text(text);
+        let mut paragraph = builder.build();
+        paragraph.layout(width);
+        Some(
+            paragraph
+                .get_line_metrics()
+                .into_iter()
+                .map(|line| line.start_index..line.end_index)
+                .collect(),
+        )
+    })
 }
 
 impl Default for WidgetHostNative {

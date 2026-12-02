@@ -1,0 +1,47 @@
+{
+  "version": "1.1",
+  "name": "R107 isolated rectangle pair",
+  "pages": [
+    {
+      "id": "r107-pair",
+      "name": "Move witness",
+      "children": [
+        {
+          "type": "rectangle",
+          "id": "a",
+          "name": "R107 Box A",
+          "x": -196.0,
+          "y": -132.0,
+          "width": 132.0,
+          "height": 73.0,
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#CCCCCC"
+            }
+          ]
+        },
+        {
+          "type": "rectangle",
+          "id": "b",
+          "name": "R107 Box B",
+          "x": -23.41269841269842,
+          "y": -34.66666666666667,
+          "width": 76.0,
+          "height": 49.0,
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#CCCCCC"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "children": [],
+  "editorMeta": {
+    "activePageIndex": 0,
+    "preserveAuthoredGeometry": false
+  }
+}

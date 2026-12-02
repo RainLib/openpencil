@@ -2,97 +2,50 @@
 //! root scale + inherited style context, and the recursive element
 //! tree walk.
 
+use super::stylesheet::Stylesheet;
 use super::*;
 
 /// Pull the root `<svg …>` open tag from a document. Returns the
 /// body between `<svg …>` and `</svg>` plus the parsed root attrs.
-/// `None` when the document lacks a balanced `<svg>` element — fed
-/// to the regex-equivalent walker the way `parseSvgRegex` does in
-/// the TS port.
 pub(super) fn extract_svg_root(svg: &str) -> Option<(&str, Vec<(String, String)>)> {
-    let lower: String = svg.chars().map(|c| c.to_ascii_lowercase()).collect();
-    let open = lower.find("<svg")?;
-    let after_open = open + 4;
-    let bytes = svg.as_bytes();
-    let close_of_open = find_tag_end(bytes, after_open)?;
-    let body_start = close_of_open + 1;
-    // Closing tag is the last `</svg>` in the document.
-    let close_marker = lower.rfind("</svg>")?;
-    if close_marker < body_start {
-        return None;
-    }
-    let attrs_str = &svg[after_open..close_of_open].trim_end_matches('/');
-    let attrs = parse_attrs(attrs_str);
-    Some((&svg[body_start..close_marker], attrs))
-}
-
-/// Compute the viewBox-aware scale factor + seed style context. The
-/// TS port caps the longer side at `maxDim` (400 px) and scales
-/// every coord uniformly so an icon authored in a 24-unit viewBox
-/// lands at 400 px instead of 24 px on the canvas.
-pub(super) fn compute_root_scale(root_attrs: &[(String, String)]) -> (f64, StyleCtx) {
-    let attr = |key: &str| -> Option<&str> {
-        root_attrs
-            .iter()
-            .find(|(k, _)| k == key)
-            .map(|(_, v)| v.as_str())
-    };
-    let view_box = attr("viewBox").or_else(|| attr("viewbox"));
-    let mut vb_w = 100.0_f64;
-    let mut vb_h = 100.0_f64;
-    if let Some(vb) = view_box {
-        let nums: Vec<f64> = vb
-            .split(|c: char| c.is_whitespace() || c == ',')
-            .filter(|s| !s.is_empty())
-            .filter_map(|s| s.parse::<f64>().ok())
-            .collect();
-        if nums.len() >= 4 {
-            vb_w = nums[2].max(0.001);
-            vb_h = nums[3].max(0.001);
+    let mut i = 0;
+    while let Some(rel) = svg[i..].find('<') {
+        let start = i + rel;
+        if let Some(len) = special_markup_len(&svg[start..]) {
+            i = start + len;
+            continue;
         }
-    }
-    let parse_dim = |raw: &str| -> Option<f64> {
-        // Strip a trailing `px` so `width="24px"` round-trips; bail
-        // on `%` / `em` / `vh` since they need parent context.
-        let trimmed = raw.trim().trim_end_matches("px");
-        if trimmed.is_empty() {
-            return None;
+        let end = find_tag_end(svg.as_bytes(), start + 1)?;
+        let inner = svg[start + 1..end].trim();
+        let name = inner
+            .split(|c: char| c.is_whitespace() || c == '/')
+            .next()?;
+        if name.eq_ignore_ascii_case("svg") {
+            let attrs = parse_attrs(&inner[name.len()..]);
+            if inner.ends_with('/') {
+                return Some(("", attrs));
+            }
+            let close = find_matching_close(svg, end + 1, "svg")?;
+            return Some((&svg[end + 1..close], attrs));
         }
-        if trimmed.chars().any(|c| !c.is_ascii_digit() && c != '.') {
-            return None;
-        }
-        trimmed.parse::<f64>().ok()
-    };
-    let svg_w = attr("width").and_then(parse_dim).unwrap_or(vb_w);
-    let svg_h = attr("height").and_then(parse_dim).unwrap_or(vb_h);
-    let mut out_w = svg_w;
-    let mut out_h = svg_h;
-    if out_w > SVG_MAX_DIM || out_h > SVG_MAX_DIM {
-        let s = SVG_MAX_DIM / out_w.max(out_h);
-        out_w *= s;
-        out_h *= s;
+        i = end + 1;
     }
-    // Children scale by `out / vb` — matches the TS impl exactly.
-    let scale = (out_w / vb_w).min(out_h / vb_h).max(0.001);
-    let stroke_w = attr("stroke-width")
-        .and_then(|s| s.trim().parse::<f64>().ok())
-        .unwrap_or(1.0);
-    let ctx = StyleCtx {
-        fill: attr("fill").map(|s| s.to_string()),
-        stroke: attr("stroke").map(|s| s.to_string()),
-        stroke_width: stroke_w,
-        fill_rule: extract_style_or_attr(root_attrs, "fill-rule")
-            .as_deref()
-            .and_then(parse_svg_fill_rule),
-    };
-    (scale, ctx)
+    None
 }
 
 /// Recursive tree walker — depth-tracking version of
 /// `parse_svg_elements`. Each opening tag pairs with its matching
 /// `</tag>` so `<g>` children land under the right parent. Skip
-/// tags (`defs` / `style` / …) are filtered out before recursion.
-pub(super) fn parse_svg_tree(body: &str) -> Vec<SvgTree> {
+/// tags are filtered out before recursion. Stylesheets are collected in
+/// document order but never appear as drawable children.
+pub(super) fn parse_svg_tree(
+    body: &str,
+    depth: u8,
+    stylesheet: &mut Stylesheet,
+) -> Option<Vec<SvgTree>> {
+    if depth == 0 && !body.trim().is_empty() {
+        return None;
+    }
     let bytes = body.as_bytes();
     let mut out = Vec::new();
     let mut i = 0usize;
@@ -101,12 +54,8 @@ pub(super) fn parse_svg_tree(body: &str) -> Vec<SvgTree> {
             i += 1;
             continue;
         }
-        // Skip comments.
-        if body[i..].starts_with("<!--") {
-            match body[i..].find("-->") {
-                Some(rel) => i += rel + 3,
-                None => break,
-            }
+        if let Some(len) = special_markup_len(&body[i..]) {
+            i += len;
             continue;
         }
         // Prolog / DOCTYPE / stray closing tag — advance to `>`.
@@ -129,9 +78,20 @@ pub(super) fn parse_svg_tree(body: &str) -> Vec<SvgTree> {
                 continue;
             }
         };
+        if tag_lower == "style" {
+            let start = open_end + 1;
+            i = if self_closing {
+                start
+            } else if let Some(close) = find_matching_close(body, start, "style") {
+                stylesheet.add(&attrs, &body[start..close]);
+                find_tag_end(bytes, close + 1).map_or(body.len(), |end| end + 1)
+            } else {
+                body.len()
+            };
+            continue;
+        }
         if SKIP_TAGS.iter().any(|t| *t == tag_lower) {
-            // Skip its body too so child shapes inside `<defs>` don't
-            // leak into the import.
+            // Neither shapes nor styles inside unsupported subtrees leak.
             i = if self_closing {
                 open_end + 1
             } else {
@@ -154,7 +114,7 @@ pub(super) fn parse_svg_tree(body: &str) -> Vec<SvgTree> {
         out.push(SvgTree {
             tag: tag_lower,
             attrs,
-            children: parse_svg_tree(inner_body),
+            children: parse_svg_tree(inner_body, depth.saturating_sub(1), stylesheet)?,
         });
         // Advance past the close tag itself.
         i = match body[body_end..].find('>') {
@@ -162,10 +122,10 @@ pub(super) fn parse_svg_tree(body: &str) -> Vec<SvgTree> {
             None => body.len(),
         };
     }
-    out
+    Some(out)
 }
 
-/// Index just past the `</tag>` that closes the given open tag at
+/// Index of the `</tag>` that closes the given open tag at
 /// `from`. Handles nested same-name tags so a `<g>` inside a `<g>`
 /// pairs with its own close. Returns `None` when no matching close
 /// exists (malformed SVG); the caller treats the rest of the body
@@ -174,52 +134,42 @@ fn find_matching_close(body: &str, from: usize, tag: &str) -> Option<usize> {
     let bytes = body.as_bytes();
     let mut depth = 1usize;
     let mut i = from;
-    let open_pat = format!("<{tag}");
-    let close_pat = format!("</{tag}");
     while i < bytes.len() {
-        let rest = &body[i..];
-        let lower = rest.to_ascii_lowercase();
-        let next_open = lower.find(&open_pat);
-        let next_close = lower.find(&close_pat);
-        let (idx, is_close) = match (next_open, next_close) {
-            (None, None) => return None,
-            (Some(o), None) => (o, false),
-            (None, Some(c)) => (c, true),
-            (Some(o), Some(c)) => {
-                if o < c {
-                    (o, false)
-                } else {
-                    (c, true)
-                }
-            }
-        };
-        // Confirm the match is followed by `>` or whitespace (so
-        // `<rectangle>` doesn't false-match a `<rect>` close).
-        let abs = i + idx;
-        let after = abs
-            + if is_close {
-                close_pat.len()
-            } else {
-                open_pat.len()
-            };
-        let next_char = body.as_bytes().get(after).copied();
-        let valid = matches!(
-            next_char,
-            Some(b'>') | Some(b' ') | Some(b'\t') | Some(b'\n') | Some(b'\r') | Some(b'/')
-        );
-        if !valid {
-            i = abs + 1;
+        let start = i + body[i..].find('<')?;
+        if let Some(len) = special_markup_len(&body[start..]) {
+            i = start + len;
             continue;
         }
-        if is_close {
-            depth -= 1;
-            if depth == 0 {
-                return Some(abs);
+        let end = find_tag_end(bytes, start + 1)?;
+        let inner = body[start + 1..end].trim();
+        let (name, closes) = match inner.strip_prefix('/') {
+            Some(name) => (name, true),
+            None => (inner, false),
+        };
+        let name = name.split(|c: char| c.is_whitespace() || c == '/').next()?;
+        if name.eq_ignore_ascii_case(tag) {
+            if closes {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(start);
+                }
+            } else if !inner.ends_with('/') {
+                depth += 1;
             }
-            i = abs + close_pat.len();
-        } else {
-            depth += 1;
-            i = abs + open_pat.len();
+        }
+        i = end + 1;
+    }
+    None
+}
+
+// XML comments, processing instructions and CDATA cannot contribute tags.
+fn special_markup_len(markup: &str) -> Option<usize> {
+    for (open, close) in [("<!--", "-->"), ("<?", "?>"), ("<![CDATA[", "]]>")] {
+        if let Some(tail) = markup.strip_prefix(open) {
+            return Some(
+                tail.find(close)
+                    .map_or(markup.len(), |i| open.len() + i + close.len()),
+            );
         }
     }
     None

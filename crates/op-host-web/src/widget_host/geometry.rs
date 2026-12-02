@@ -8,11 +8,15 @@ use op_editor_ui::{Point2D, Rect};
 
 impl WidgetHost {
     pub(in crate::widget_host) fn top_bar(&self) -> TopBar {
-        TopBar::for_editor_ui(&self.editor_state.editor_ui).with_traffic_controls(false)
+        TopBar::for_editor(&self.editor_state).with_traffic_controls(false)
     }
 
     pub(in crate::widget_host) fn top_bar_rect(&self, viewport_w: f32) -> Rect {
         overlay_geometry::top_bar_rect(viewport_w)
+    }
+
+    pub(in crate::widget_host) fn property_rect(&self, viewport_w: f32, viewport_h: f32) -> Rect {
+        canvas_geometry::property_panel_rect(&self.editor_state, viewport_w, viewport_h)
     }
 
     /// Canvas region (logical px, viewport-relative). The math is
@@ -62,20 +66,23 @@ impl WidgetHost {
     /// slides tab row when this document shows one. Every layer-tree
     /// caller goes through here, so the tab row can never shift the
     /// painted rows out from under their own click targets.
-    pub(in crate::widget_host) fn layer_panel_rect(&self, viewport_h: f32) -> Rect {
-        self.layers_content_rect(viewport_h)
-    }
-
-    pub(in crate::widget_host) fn toolbar_rect(&mut self, _viewport_w: f32) -> Rect {
-        self.refresh_layout_scene();
-        canvas_geometry::toolbar_rect_for(&self.editor_state)
+    pub(in crate::widget_host) fn layer_panel_rect(
+        &self,
+        viewport_w: f32,
+        viewport_h: f32,
+    ) -> Rect {
+        self.layers_content_rect(viewport_w, viewport_h)
     }
 
     /// Per-button hover wash on the floating toolbar. Mirrors
     /// `op_host_native::widget_host::geometry::update_toolbar_hover`.
     /// Returns `true` if the hover state changed.
     pub(in crate::widget_host) fn update_toolbar_hover(&mut self, x: f32, y: f32) -> bool {
-        let rect = self.toolbar_rect(self.last_viewport_w);
+        let rect = canvas_geometry::toolbar_rect_for(
+            &self.editor_state,
+            self.last_viewport_w,
+            self.last_viewport_h,
+        );
         let toolbar = Toolbar::for_editor(&self.editor_state);
         let new_hover = toolbar
             .hit_test(rect, Point2D::new(x, y))

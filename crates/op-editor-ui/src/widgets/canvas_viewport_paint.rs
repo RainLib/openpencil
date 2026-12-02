@@ -27,9 +27,9 @@ use crate::widgets::canvas_viewport_fill_layers::{
 };
 use crate::widgets::canvas_viewport_image::{paint_image_node, paint_image_node_without_stroke};
 use crate::widgets::canvas_viewport_overlay::{
-    paint_fill_then_stroke, paint_node_fill, paint_node_stroke, scaled_non_uniform_corner_radii,
+    paint_node_fill, paint_node_stroke, scaled_non_uniform_corner_radii,
 };
-use crate::widgets::canvas_viewport_text::paint_text_node;
+use crate::widgets::canvas_viewport_text::paint_text_node_with_line_box;
 use crate::widgets::canvas_viewport_widget::paint_widget_visual;
 use crate::widgets::PaintCx;
 use crate::{Point2D, Rect};
@@ -41,37 +41,63 @@ use mask::paint_child_siblings;
 
 #[path = "canvas_viewport_layer_bounds.rs"]
 mod layer_bounds;
+pub use layer_bounds::{cached_subtree_visual_bounds, ordered_effect_visual_bounds};
 use layer_bounds::{
     node_composite_layer_bounds, sibling_mask_layer_bounds, subtree_intersects_cull,
 };
+
+mod pen_effect_dispatch;
+mod pen_effects;
+pub use pen_effects::{PenEffectCut, PenEffectPlan, PenEffectScale};
 
 #[path = "canvas_viewport_paint_video_badge.rs"]
 mod video_badge;
 use video_badge::paint_video_badge;
 
+#[path = "canvas_viewport_paint/content.rs"]
+mod content;
 #[path = "canvas_viewport_paint/entry.rs"]
 mod entry;
 #[path = "canvas_viewport_paint/hits.rs"]
 mod hits;
+#[path = "canvas_viewport_paint/inner_shadow.rs"]
+mod inner_shadow;
+#[path = "canvas_viewport_paint/legacy_layers.rs"]
+mod legacy_layers;
+#[path = "canvas_viewport_paint/node_layers.rs"]
+mod node_layers;
 #[path = "canvas_viewport_paint/path_points.rs"]
 mod path_points;
+#[path = "canvas_viewport_paint/rect_join.rs"]
+mod rect_join;
 #[path = "canvas_viewport_paint/reveal.rs"]
 mod reveal;
+#[path = "canvas_viewport_paint/segment_cap.rs"]
+mod segment_cap;
+mod shadow_blend;
 #[path = "canvas_viewport_paint/shapes.rs"]
 mod shapes;
+#[path = "canvas_viewport_paint/vector_mask.rs"]
+mod vector_mask;
 
+#[cfg(test)]
+pub(crate) use entry::paint_scene_nodes_with_options_hiding;
 pub use entry::{
-    paint_node, paint_scene_page, paint_scene_page_with_options,
-    paint_scene_page_without_video_badge,
+    paint_node, paint_scene_nodes, paint_scene_nodes_with_stroke_geometry, paint_scene_page,
+    paint_scene_page_with_options, paint_scene_page_without_video_badge,
 };
 #[allow(unused_imports)]
 pub(crate) use entry::{
     paint_node_with_options, paint_node_with_options_hiding,
-    paint_node_with_options_hiding_without_video_badge, paint_scene_nodes_with_options_hiding,
+    paint_node_with_options_hiding_without_video_badge,
     paint_scene_nodes_with_options_hiding_without_video_badge,
+};
+pub(super) use entry::{
+    paint_node_with_options_hiding_mode, paint_scene_nodes_with_options_hiding_mode,
 };
 pub use hits::PaintNodeHits;
 use hits::PaintNodeOptions;
+pub(crate) use hits::{static_hover_hits, static_hover_path};
 use path_points::doc_to_world_point;
 pub(crate) use path_points::world_path_points;
 #[cfg(test)]
@@ -82,8 +108,8 @@ pub(crate) use reveal::REVEAL_POP_MS;
 use reveal::{reveal_paint_state, RevealPaintState};
 pub(crate) use reveal::{reveal_pop_scale, REVEAL_WIREFRAME_MS};
 #[cfg(test)]
-pub(crate) use shapes::arc_polygon;
 pub(crate) use shapes::paint_svg_path_node;
+pub(crate) use shapes::{arc_polygon, is_full_oval};
 use shapes::{paint_drop_shadows, paint_ellipse, push_clip_content};
 
 /// Effects whose zoom-scaled footprint stays under this many device
@@ -104,31 +130,22 @@ pub fn tabs_active_index(widget: &crate::layout_scene::SceneWidget) -> usize {
     widget.active_tab_index()
 }
 
-/// Tabs are the only first-class widget whose children are alternative
-/// panels rather than ordinary descendants. `tabs[i]` maps to `children[i]`.
-///
-/// Single-sourced with the canvas hit-test
-/// ([`LayoutScene::node_path_at_doc_point`](jian_scene::layout_scene::LayoutScene::node_path_at_doc_point)):
-/// both walk [`SceneNode::visible_children`]. A second copy of this rule is
-/// what let a click land on a panel the painter never drew.
-fn widget_children_to_paint(node: &SceneNode) -> &[SceneNode] {
-    node.visible_children()
+fn node_world_rect(node: &SceneNode, viewport_origin: Point2D, zoom: f32) -> Rect {
+    Rect::xywh(
+        viewport_origin.x + node.bounds.origin.x * zoom,
+        viewport_origin.y + node.bounds.origin.y * zoom,
+        node.bounds.size.x * zoom,
+        node.bounds.size.y * zoom,
+    )
 }
 
-fn paint_node_inner<'a>(
-    cx: &mut PaintCx<'_>,
-    node: &'a SceneNode,
+fn visible_reveal(
+    node: &SceneNode,
     options: &PaintNodeOptions<'_, '_>,
-    transforms: &mut Vec<OverlayTransform>,
-    parent_hovered: bool,
-) -> PaintNodeHits<'a> {
+) -> Option<RevealPaintState> {
     if options.hidden == Some(node.id.as_str()) {
-        return PaintNodeHits::default();
+        return None;
     }
-    let viewport_origin = options.viewport_origin;
-    let zoom = options.zoom;
-    let edit_caret = &options.edit_caret;
-    let cull = options.cull;
     // Hidden nodes (and their subtree) skip canvas paint entirely.
     // Layer panel still shows them, dimmed, so the user can unhide.
     let reveal_state = options
@@ -136,7 +153,7 @@ fn paint_node_inner<'a>(
         .map(|schedule| reveal_paint_state(schedule, &node.id))
         .unwrap_or(RevealPaintState::Idle);
     if node.hidden || matches!(reveal_state, RevealPaintState::Pending) {
-        return PaintNodeHits::default();
+        return None;
     }
     // A zero-alpha Normal layer has no pixel contribution. Inactive motion
     // cards should not allocate layers or shape their text on every frame.
@@ -153,49 +170,124 @@ fn paint_node_inner<'a>(
             .flatten()
             .all(|id| node.find(id).is_none())
     {
-        return PaintNodeHits::default();
+        return None;
     }
-    let world_rect = Rect {
-        origin: Point2D::new(
-            viewport_origin.x + node.bounds.origin.x * zoom,
-            viewport_origin.y + node.bounds.origin.y * zoom,
-        ),
-        size: Point2D::new(node.bounds.size.x * zoom, node.bounds.size.y * zoom),
+    Some(reveal_state)
+}
+
+fn wireframe_elapsed(
+    options: &PaintNodeOptions<'_, '_>,
+    reveal: RevealPaintState,
+    world_rect: Rect,
+) -> Option<u64> {
+    match reveal {
+        RevealPaintState::Active { elapsed_ms }
+            if !options.clean_scene
+                && elapsed_ms < REVEAL_WIREFRAME_MS
+                && world_rect.size.x > 0.0
+                && world_rect.size.y > 0.0 =>
+        {
+            Some(elapsed_ms)
+        }
+        _ => None,
+    }
+}
+
+fn node_reaches_painter(
+    node: &SceneNode,
+    world_rect: Rect,
+    options: &PaintNodeOptions<'_, '_>,
+    transforms: &[OverlayTransform],
+    dpi: impl FnOnce() -> f32,
+) -> bool {
+    // The visual union contains the node's own box. For an already
+    // visible, untransformed box, walking all of its descendants again
+    // cannot cull it. Still use the full visual bounds for transformed,
+    // unbounded and off-screen nodes, whose descendants can paint inside.
+    let own_box_visible = transforms.is_empty()
+        && !node.flip_x
+        && !node.flip_y
+        && node.rotation.abs() <= f32::EPSILON
+        && (node.bounds.origin + node.bounds.size)
+            .cmpgt(node.bounds.origin)
+            .all()
+        && world_rect.size.min_element() > 0.0
+        && options.cull.size.min_element() > 0.0
+        && (world_rect.origin + world_rect.size)
+            .cmpgt(options.cull.origin)
+            .all()
+        && (options.cull.origin + options.cull.size)
+            .cmpgt(world_rect.origin)
+            .all();
+    if !own_box_visible
+        && !subtree_intersects_cull(
+            node,
+            options.viewport_origin,
+            options.zoom,
+            options.cull,
+            options.hidden,
+            transforms,
+        )
+    {
+        return false;
+    }
+    // Only the screen uses leaf device-pixel LOD. Full detached paint
+    // is already clipped by its independently allocated visual crop.
+    if !options.detached_effect_source
+        && node.children.is_empty()
+        && world_rect.size.x.abs().max(world_rect.size.y.abs()) * dpi() < 0.75
+    {
+        return false;
+    }
+    true
+}
+
+fn node_pivot(node: &SceneNode, viewport_origin: Point2D, zoom: f32) -> Point2D {
+    let bounds = node.aggregate_bounds();
+    viewport_origin + (bounds.origin + bounds.size * 0.5) * zoom
+}
+
+fn paint_node_inner<'a>(
+    cx: &mut PaintCx<'_>,
+    node: &'a SceneNode,
+    options: &PaintNodeOptions<'_, '_>,
+    transforms: &mut Vec<OverlayTransform>,
+    parent_hovered: bool,
+) -> PaintNodeHits<'a> {
+    let Some(reveal_state) = visible_reveal(node, options) else {
+        return PaintNodeHits::default();
     };
+    let viewport_origin = options.viewport_origin;
+    let zoom = options.zoom;
+    let world_rect = node_world_rect(node, viewport_origin, zoom);
     // Wireframe ghost: the first beat of a reveal paints the node as a blue
     // outline box (content and children withheld) — the Pencil-style
     // materialization: ghost box → real element.
-    if let RevealPaintState::Active { elapsed_ms } = reveal_state {
-        if elapsed_ms < REVEAL_WIREFRAME_MS && world_rect.size.x > 0.0 && world_rect.size.y > 0.0 {
-            let blue = super::canvas_generation_scan::SKELETON_BLUE;
-            let t = elapsed_ms as f32 / REVEAL_WIREFRAME_MS as f32;
-            // Brighten in fast, hold; the pop right after replaces it.
-            let ramp = (t * 3.0).clamp(0.3, 1.0);
-            let radius = node.corner_radius * zoom;
-            cx.backend
-                .fill_rect(world_rect, blue.with_alpha(0.08 * ramp));
-            if radius > 0.5 {
-                if let Some(radii) = scaled_non_uniform_corner_radii(node, zoom) {
-                    cx.backend.stroke_round_rect_per_corner(
-                        world_rect,
-                        radii,
-                        blue.with_alpha(0.8 * ramp),
-                        1.0,
-                    );
-                } else {
-                    cx.backend.stroke_round_rect(
-                        world_rect,
-                        radius,
-                        blue.with_alpha(0.8 * ramp),
-                        1.0,
-                    );
-                }
+    if let Some(elapsed_ms) = wireframe_elapsed(options, reveal_state, world_rect) {
+        let blue = super::canvas_generation_scan::SKELETON_BLUE;
+        let t = elapsed_ms as f32 / REVEAL_WIREFRAME_MS as f32;
+        // Brighten in fast, hold; the pop right after replaces it.
+        let ramp = (t * 3.0).clamp(0.3, 1.0);
+        let radius = node.corner_radius * zoom;
+        cx.backend
+            .fill_rect(world_rect, blue.with_alpha(0.08 * ramp));
+        if radius > 0.5 {
+            if let Some(radii) = scaled_non_uniform_corner_radii(node, zoom) {
+                cx.backend.stroke_round_rect_per_corner(
+                    world_rect,
+                    radii,
+                    blue.with_alpha(0.8 * ramp),
+                    1.0,
+                );
             } else {
                 cx.backend
-                    .stroke_rect(world_rect, blue.with_alpha(0.8 * ramp), 1.0);
+                    .stroke_round_rect(world_rect, radius, blue.with_alpha(0.8 * ramp), 1.0);
             }
-            return PaintNodeHits::default();
+        } else {
+            cx.backend
+                .stroke_rect(world_rect, blue.with_alpha(0.8 * ramp), 1.0);
         }
+        return PaintNodeHits::default();
     }
     let pop_scale = match reveal_state {
         RevealPaintState::Active { elapsed_ms } => {
@@ -203,29 +295,9 @@ fn paint_node_inner<'a>(
         }
         _ => None,
     };
-    // Viewport culling — skip a complete off-screen subtree, not only leaves.
-    // Open containers include overflowing descendants; transforms, strokes,
-    // shadows, and blur use the same conservative bounds as save layers.
-    if !subtree_intersects_cull(
-        node,
-        viewport_origin,
-        zoom,
-        cull,
-        options.hidden,
-        transforms,
-    ) {
-        return PaintNodeHits::default();
-    }
-    let dpi_scale = cx.backend.dpi_scale();
-    // Sub-pixel LOD: a leaf under ~3/4 of a device pixel contributes
-    // nothing visible, but its fill/stroke/clip ops still reach the
-    // GPU — a zoomed-out 38k-node page carries ~8k such leaves per
-    // frame. Always skipped (not only mid-gesture): it makes the
-    // gesture-end full-quality repaint and every zoomed-out resting
-    // frame proportionally cheaper at no visible cost.
-    if node.children.is_empty()
-        && world_rect.size.x.abs().max(world_rect.size.y.abs()) * dpi_scale < 0.75
-    {
+    if !node_reaches_painter(node, world_rect, options, transforms, || {
+        cx.backend.dpi_scale()
+    }) {
         return PaintNodeHits::default();
     }
     // Wrap the paint in save/transform/restore when the node carries
@@ -239,11 +311,7 @@ fn paint_node_inner<'a>(
     // overlay transform chain so the hover outline replays it.
     let overlay_transformed = flipped || rotated;
     if transformed {
-        let pivot_doc = node.aggregate_bounds();
-        let pivot = Point2D::new(
-            viewport_origin.x + (pivot_doc.origin.x + pivot_doc.size.x / 2.0) * zoom,
-            viewport_origin.y + (pivot_doc.origin.y + pivot_doc.size.y / 2.0) * zoom,
-        );
+        let pivot = node_pivot(node, viewport_origin, zoom);
         cx.backend.save();
         if let Some(pop) = pop_scale {
             cx.backend.scale(Point2D::new(pop, pop), pivot);
@@ -272,451 +340,18 @@ fn paint_node_inner<'a>(
     let is_hovered = options.hovered == Some(node.id.as_str());
     let mut hits = PaintNodeHits::for_node(node, options, transforms, parent_hovered);
 
-    // Background blur filters content already painted behind this
-    // node, clipped to the node silhouette. Keep the backdrop layer
-    // open while the node paints so translucent fills and children
-    // composite over the filtered copy.
-    let background_blur_sigma = node
-        .effects
-        .iter()
-        .find_map(|effect| match effect {
-            Effect::BackgroundBlur { radius } if *radius > 0.0 => Some(*radius * 0.5 * zoom),
-            _ => None,
-        })
-        // Sub-pixel backdrop blur is invisible; skip its save-layer.
-        // Gestures skip all backdrop layers (interactive degrade).
-        .filter(|sigma| {
-            !options.fast_interaction && sigma * dpi_scale >= MIN_VISIBLE_EFFECT_DEVICE_PX
-        });
-    let background_blur_pushed = if let Some(sigma) =
-        background_blur_sigma.filter(|_| world_rect.size.x > 0.0 && world_rect.size.y > 0.0)
+    node_layers::paint_node_layers(cx, node, options, transforms, is_hovered, &mut hits);
+    if let Some((writes, now_ms)) = options
+        .reveals
+        .and_then(|schedule| schedule.external.map(|writes| (writes, schedule.now_ms)))
     {
-        cx.backend.save();
-        let radius = if node.kind == NodeKind::Ellipse {
-            world_rect.size.x.min(world_rect.size.y) / 2.0
-        } else {
-            node.corner_radius * zoom
-        };
-        if let Some(radii) = scaled_non_uniform_corner_radii(node, zoom) {
-            cx.backend.clip_round_rect_per_corner(world_rect, radii);
-        } else if radius > 0.5 {
-            cx.backend.clip_round_rect(world_rect, radius);
-        } else {
-            cx.backend.clip_rect(world_rect);
-        }
-        cx.backend.push_backdrop_blur_layer(sigma);
-        true
-    } else {
-        false
-    };
-
-    // Apply local group opacity and node-level blend together after the node's
-    // own paint and descendants have assembled. Mask roots suppress authored
-    // blend against the mask-source layer, but still need a Normal layer when
-    // local group opacity must be applied once.
-    let suppress_node_blend = options.suppress_node_composite_id == Some(node.id.as_str());
-    let node_composite_mode = if suppress_node_blend {
-        crate::ImageBlendMode::Normal
-    } else {
-        node.blend_mode
-    };
-    let node_composite_opacity = if node.composite_opacity.is_finite() {
-        node.composite_opacity.clamp(0.0, 1.0)
-    } else {
-        1.0
-    };
-    let node_composite_pushed =
-        node_composite_mode != crate::ImageBlendMode::Normal || node_composite_opacity < 1.0;
-    if node_composite_pushed {
-        let bounds = node_composite_layer_bounds(
-            node,
-            options.viewport_origin,
-            options.zoom,
-            options.cull,
-            options.hidden,
-            transforms,
-        );
-        cx.backend
-            .push_composite_layer(bounds, node_composite_opacity, node_composite_mode);
-    }
-
-    // Gaussian layer blur (Figma "Layer blur"): capture the node's
-    // whole rendered output — shadows, fill, stroke, children — into
-    // an offscreen layer and blur it on the matching `restore`. The
-    // CSS radius → Skia sigma conversion is `radius / 2`, scaled by
-    // the viewport zoom. Popped at every return path below alongside
-    // the transform save.
-    let blur_sigma = node
-        .effects
-        .iter()
-        .find_map(|e| match e {
-            Effect::Blur(b) if b.radius > 0.0 => Some(b.radius * 0.5 * zoom),
-            _ => None,
-        })
-        // Sub-pixel layer blur is invisible; skip its save-layer.
-        // Gestures skip all blur layers (interactive degrade).
-        .filter(|sigma| {
-            !options.fast_interaction && sigma * dpi_scale >= MIN_VISIBLE_EFFECT_DEVICE_PX
-        });
-    if let Some(sigma) = blur_sigma {
-        cx.backend.push_blur_layer(sigma);
-    }
-
-    // Drop shadows paint behind the node's own fill. Only kinds
-    // whose silhouette a rounded rect / ellipse can represent
-    // faithfully (Frame / Rect / Ellipse) cast one; Polygon / Line
-    // / Path shadows are deferred until a shape-mask path exists.
-    if !node.effects.is_empty()
-        && !options.fast_interaction
-        && world_rect.size.x > 0.0
-        && world_rect.size.y > 0.0
-        && matches!(
-            node.kind,
-            NodeKind::Frame | NodeKind::Rect | NodeKind::Ellipse
-        )
-    {
-        paint_drop_shadows(cx, node, world_rect, zoom, dpi_scale);
-    }
-
-    match &node.kind {
-        NodeKind::Frame => {
-            let has_children = !node.children.is_empty();
-            // Image-fill Frames paint the bitmap behind their
-            // children; gradient + solid fall back to the shared
-            // fill/stroke painter. Without this branch a Frame whose
-            // primary fill is `PenFill::Image { url }` only shows the
-            // grey placeholder + its children, never the image.
-            if has_children {
-                if paint_fill_layers(cx, node, world_rect, zoom) {
-                    // Container stroke is deferred until after its children.
-                } else if let Some(src) = node.image_src.as_deref() {
-                    paint_image_node_without_stroke(
-                        cx,
-                        node,
-                        world_rect,
-                        zoom,
-                        src,
-                        !options.mask_source,
-                    );
-                } else {
-                    paint_node_fill(cx, node, world_rect, zoom, node.fill);
-                }
-            } else if paint_fill_layers_then_stroke(cx, node, world_rect, zoom) {
-                // painted
-            } else if let Some(src) = node.image_src.as_deref() {
-                paint_image_node(cx, node, world_rect, zoom, src, !options.mask_source);
-            } else {
-                paint_fill_then_stroke(cx, node, world_rect, zoom, node.fill);
-            }
-            // `tabs` degrades to a `frame`; retain its tab bar while only
-            // the authored/live active panel participates in paint + hits.
-            paint_widget_visual(cx, node, world_rect, zoom);
-            if let Some(accent) = options.generation_accent {
-                let visually_empty = super::canvas_generation_scan::is_placeholder_section(node)
-                    || options.reveals.is_some_and(|schedule| {
-                        super::canvas_generation_scan::is_pending_filled_section(
-                            node,
-                            schedule.starts,
-                            schedule.now_ms,
-                        )
-                    });
-                if visually_empty {
-                    let on_deck = options
-                        .generating_descendant_ids
-                        .is_some_and(|ids| ids.contains(&node.id));
-                    let queued = options
-                        .queued_shell_ids
-                        .is_some_and(|ids| ids.contains(&node.id));
-                    if on_deck {
-                        super::canvas_generation_scan::paint_generation_scan(
-                            cx,
-                            node,
-                            world_rect,
-                            zoom,
-                            options.now_ms,
-                            accent,
-                        );
-                    } else if queued {
-                        super::canvas_generation_scan::paint_queued_skeleton(
-                            cx, node, world_rect, zoom, accent,
-                        );
-                    }
-                }
-            }
-            let clipped = push_clip_content(cx, node, world_rect, zoom);
-            paint_child_siblings(
-                cx,
-                widget_children_to_paint(node),
-                options,
-                transforms,
-                is_hovered,
-                &mut hits,
-            );
-            if clipped {
-                cx.backend.restore();
-            }
-            if has_children {
-                paint_node_stroke(cx, node, world_rect, zoom);
-            }
-        }
-        NodeKind::Other(tag) if tag == "icon_font" => crate::widgets::icons::paint_icon_font_node(
-            cx.backend,
-            node.font_family.as_str(),
-            node.text.as_deref().unwrap_or(""),
+        super::canvas_write_feedback::paint_highlight(
+            cx,
             world_rect,
-            node.fill,
-        ),
-        NodeKind::Group | NodeKind::Other(_) => {
-            // `clipContent` is container-level in the canonical schema
-            // (Frame / Group / Rectangle all carry it) — honour it on
-            // every recursing container branch, not just Frame.
-            let clipped = push_clip_content(cx, node, world_rect, zoom);
-            paint_child_siblings(
-                cx,
-                &node.children,
-                options,
-                transforms,
-                is_hovered,
-                &mut hits,
-            );
-            if clipped {
-                cx.backend.restore();
-            }
-        }
-        NodeKind::Rect => {
-            let has_children = !node.children.is_empty();
-            // Composite widgets that degrade to `rect` (switch /
-            // checkbox / slider / progress / radio_group / number_input
-            // / text_area) paint their recognizable static visual on the
-            // design surface instead of the bare rect.
-            let widget_painted = paint_widget_visual(cx, node, world_rect, zoom);
-            if !widget_painted {
-                if has_children {
-                    if paint_fill_layers(cx, node, world_rect, zoom) {
-                        // Container stroke is deferred until after its children.
-                    } else if let Some(src) = node.image_src.as_deref() {
-                        paint_image_node_without_stroke(
-                            cx,
-                            node,
-                            world_rect,
-                            zoom,
-                            src,
-                            !options.mask_source,
-                        );
-                    } else {
-                        paint_node_fill(cx, node, world_rect, zoom, node.fill);
-                    }
-                } else if paint_fill_layers_then_stroke(cx, node, world_rect, zoom) {
-                    // painted
-                } else if let Some(src) = node.image_src.as_deref() {
-                    // Image nodes land as `kind="rect"` (the loader rewrites
-                    // their variant so non-image paths keep working). When a
-                    // `src` is carried, paint the bitmap; the grey `fill`
-                    // remains as the placeholder visible while the decoder
-                    // is missing the bytes (corrupt URL / unsupported codec).
-                    paint_image_node(cx, node, world_rect, zoom, src, !options.mask_source);
-                } else {
-                    paint_fill_then_stroke(cx, node, world_rect, zoom, node.fill);
-                }
-            }
-            if options.show_video_badge && node.video.is_some() {
-                paint_video_badge(cx, node.bounds, world_rect, zoom);
-            }
-            // A `rectangle` is a CONTAINER in the canonical schema (it
-            // carries `clipContent` like Frame / Group), so models nest
-            // content inside one — e.g. an image-area rectangle wrapping
-            // the destination photo. Recurse into its children after its
-            // own fill, honouring clip; without this every child of a
-            // rectangle (nested images, labels, badges) vanished behind
-            // the rectangle's fill (measured: a travel page's 7 photos
-            // all rendered as blank cards).
-            let clipped = push_clip_content(cx, node, world_rect, zoom);
-            paint_child_siblings(
-                cx,
-                &node.children,
-                options,
-                transforms,
-                is_hovered,
-                &mut hits,
-            );
-            if clipped {
-                cx.backend.restore();
-            }
-            if has_children && !widget_painted {
-                paint_node_stroke(cx, node, world_rect, zoom);
-            }
-        }
-        NodeKind::Ellipse => {
-            if !node.fill_layers.is_empty() {
-                paint_ellipse(cx, node, world_rect, zoom);
-            } else if let Some(src) = node.image_src.as_deref() {
-                // Image-fill ellipse: paint the bitmap clipped to the
-                // ellipse silhouette via skia's `clip_oval`-style
-                // approximation (no native clip_oval on the trait, so
-                // fall back to the rect-clip path the painter has).
-                paint_image_node(cx, node, world_rect, zoom, src, !options.mask_source);
-                if let Some(stroke) = node.stroke {
-                    cx.backend
-                        .stroke_oval(world_rect, stroke.color, stroke.width * zoom);
-                }
-            } else {
-                paint_ellipse(cx, node, world_rect, zoom);
-            }
-        }
-        NodeKind::Polygon => {
-            let pts = regular_polygon_points(world_rect, node.polygon_sides);
-            let layered = paint_clipped_fill_layers_with(
-                cx,
-                node,
-                world_rect,
-                |backend| backend.clip_polygon(&pts),
-                |cx, layer| {
-                    if !paint_clipped_shape_rich_fill_layer(cx, node, layer, world_rect, zoom) {
-                        if let Some(fill) = fill_layer_fallback_color(layer) {
-                            // Let the polygon clip provide the only AA edge.
-                            cx.backend.fill_rect(world_rect, fill);
-                        }
-                    }
-                },
-            );
-            if !layered {
-                // Image fills paint the bitmap in the AABB underneath the
-                // polygon outline; the polygon silhouette is then drawn
-                // by the stroke. A perfect clip-to-polygon path lands when
-                // `RenderBackend` grows a polygon-clip primitive.
-                if let Some(src) = node.image_src.as_deref() {
-                    paint_image_node(cx, node, world_rect, zoom, src, !options.mask_source);
-                } else if let Some(fill) = node.fill {
-                    cx.backend.fill_polygon(&pts, fill);
-                }
-            }
-            if let Some(stroke) = node.stroke {
-                cx.backend
-                    .stroke_polygon(&pts, stroke.color, stroke.width * zoom);
-            }
-        }
-        NodeKind::Line => {
-            // Top-left → bottom-right diagonal across the bounds,
-            // stroked at the stroke width (or 1.5 if no stroke).
-            let from = Point2D::new(world_rect.origin.x, world_rect.origin.y);
-            let to = Point2D::new(
-                world_rect.origin.x + world_rect.size.x,
-                world_rect.origin.y + world_rect.size.y,
-            );
-            let (color, width) = match node.stroke {
-                Some(s) => (s.color, s.width * zoom),
-                None => (
-                    node.fill.unwrap_or(crate::Color::BLACK),
-                    (1.5_f32).max(zoom),
-                ),
-            };
-            cx.backend.stroke_line(from, to, color, width);
-        }
-        NodeKind::Path => {
-            if let Some(d) = node.svg_path.as_deref() {
-                paint_svg_path_node(cx, node, world_rect, zoom, d);
-                if blur_sigma.is_some() {
-                    cx.backend.restore();
-                }
-                if node_composite_pushed {
-                    cx.backend.restore();
-                }
-                if background_blur_pushed {
-                    cx.backend.restore();
-                    cx.backend.restore();
-                }
-                if transformed {
-                    cx.backend.restore();
-                }
-                if overlay_transformed {
-                    transforms.pop();
-                }
-                return hits;
-            }
-            // Bezier-aware: when the path carries anchors with control
-            // handles, flatten each cubic segment; otherwise fall back
-            // to the straight `points` polyline.
-            let polyline = flatten_path_points(node);
-            let points = polyline.as_slice();
-            // A closed path with a fill paints its enclosed area. Canonical
-            // fill stacks share the same ordering/blend compositor as other
-            // shapes while retaining the polyline's exact silhouette.
-            let world = node
-                .path_closed
-                .then(|| world_path_points(points, viewport_origin, zoom));
-            let layered = world.as_ref().is_some_and(|world| {
-                paint_clipped_fill_layers_with(
-                    cx,
-                    node,
-                    world_rect,
-                    |backend| backend.clip_polygon(world.as_slice()),
-                    |cx, layer| {
-                        if !paint_clipped_shape_rich_fill_layer(cx, node, layer, world_rect, zoom) {
-                            if let Some(fill) = fill_layer_fallback_color(layer) {
-                                // Let the path clip provide the only AA edge.
-                                cx.backend.fill_rect(world_rect, fill);
-                            }
-                        }
-                    },
-                )
-            });
-            let filled = node.path_closed && (layered || node.fill.is_some());
-            if filled && !layered {
-                cx.backend
-                    .fill_polygon(world.as_ref().unwrap().as_slice(), node.fill.unwrap());
-            }
-            // Stroke: an explicit stroke always paints; with no
-            // stroke, only an UNfilled path strokes (so it stays
-            // visible) — a filled path must not draw an implicit
-            // outline.
-            let stroke = match node.stroke {
-                Some(s) => Some((s.color, s.width * zoom)),
-                None if !filled => Some((
-                    node.fill.unwrap_or(crate::Color::BLACK),
-                    (1.5_f32).max(zoom),
-                )),
-                None => None,
-            };
-            if let Some((color, width)) = stroke {
-                for pair in points.windows(2) {
-                    cx.backend.stroke_line(
-                        doc_to_world_point(pair[0], viewport_origin, zoom),
-                        doc_to_world_point(pair[1], viewport_origin, zoom),
-                        color,
-                        width,
-                    );
-                }
-            }
-        }
-        NodeKind::Text => {
-            // text_input / select degrade to a `text` node but carry a
-            // widget descriptor — paint the box + value/placeholder +
-            // chevron static visual (in world coords) instead of bare
-            // text. Painted before the doc-space text transform so its
-            // own text runs land at the right spot.
-            if paint_widget_visual(cx, node, world_rect, zoom) {
-                // painted
-            } else {
-                let zoom = zoom.max(0.0001);
-                cx.backend.save();
-                cx.backend.translate(viewport_origin);
-                cx.backend.scale(Point2D::new(zoom, zoom), Point2D::ZERO);
-                paint_text_node(cx, node, node.bounds, zoom, edit_caret);
-                cx.backend.restore();
-            }
-        }
+            writes.highlight_progress(&node.id, now_ms),
+        );
     }
 
-    if blur_sigma.is_some() {
-        cx.backend.restore();
-    }
-    if node_composite_pushed {
-        cx.backend.restore();
-    }
-    if background_blur_pushed {
-        cx.backend.restore();
-        cx.backend.restore();
-    }
     if transformed {
         cx.backend.restore();
     }

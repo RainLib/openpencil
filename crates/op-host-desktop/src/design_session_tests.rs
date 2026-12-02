@@ -1,8 +1,10 @@
 use super::*;
 use op_editor_core::{EditorCommand, EditorState, Locale};
-use op_editor_host_core::design::{DesignCmdReq, DesignDelta, RemoteDocSink};
+use op_editor_host_core::design::{
+    DesignCmdAck, DesignCmdOp, DesignCmdReq, DesignDelta, RemoteDocSink,
+};
 use op_host_services::design_session::{
-    active_content_bounds, design_canvas_size, fit_design_viewport_to_content,
+    active_content_bounds, design_content_fits_viewport, fit_design_viewport_to_content,
 };
 use op_orchestrator::{DocSink, RunSummary, SubtaskOutcome};
 use std::sync::mpsc;
@@ -396,35 +398,24 @@ fn fit_design_viewport_centers_and_fits_mobile_root() {
     assert!(fit_design_viewport_to_content(&mut state, 1440.0, 900.0));
 
     let bounds = active_content_bounds(&state).expect("root bounds");
-    let (canvas_w, canvas_h) = design_canvas_size(&state, 1440.0, 900.0);
-    let left = state.viewport.pan_x + bounds.x as f32 * state.viewport.zoom;
-    let top = state.viewport.pan_y + bounds.y as f32 * state.viewport.zoom;
-    let right = left + bounds.w as f32 * state.viewport.zoom;
-    let bottom = top + bounds.h as f32 * state.viewport.zoom;
-    let center_x = (left + right) / 2.0;
-    let center_y = (top + bottom) / 2.0;
-
-    assert!(left >= 0.0, "left edge should be visible, got {left}");
-    assert!(top >= 0.0, "top edge should be visible, got {top}");
-    assert!(
-        right <= canvas_w,
-        "right edge should be visible: {right} > {canvas_w}"
-    );
-    assert!(
-        bottom <= canvas_h,
-        "bottom edge should be visible: {bottom} > {canvas_h}"
-    );
-    assert!((center_x - canvas_w / 2.0).abs() < 0.5);
-    assert!((center_y - canvas_h / 2.0).abs() < 0.5);
+    let aperture =
+        op_editor_ui::widgets::missing_fonts_notice::fit_canvas_rect(&state, 1440.0, 900.0);
+    let center = state
+        .viewport
+        .to_document(aperture.origin + aperture.size * 0.5);
+    assert!(design_content_fits_viewport(&state, 1440.0, 900.0));
+    assert!((center.x - (bounds.x + bounds.w / 2.0) as f32).abs() < 0.5);
+    assert!((center.y - (bounds.y + bounds.h / 2.0) as f32).abs() < 0.5);
 }
 
 #[test]
-fn pump_commands_refits_viewport_after_design_insert() {
+fn pump_commands_refits_workspace_viewport_after_design_insert() {
     let (_delta_tx, delta_rx) = mpsc::channel::<DesignDelta>();
     let (cmd_tx, cmd_rx) = mpsc::channel::<DesignCmdReq>();
     let mut current = Some(DesignSession::from_channels(delta_rx, cmd_rx));
     let mut host = WidgetHostNative::new();
     host.editor_state_mut().doc.children.clear();
+    host.editor_state_mut().editor_ui.workspace.visible = true;
     let before = host.editor_state().viewport;
 
     let (ack_tx, ack_rx) = mpsc::sync_channel::<DesignCmdAck>(1);
@@ -436,6 +427,7 @@ fn pump_commands_refits_viewport_after_design_insert() {
                 page_id: None,
             }),
             target_page_id: None,
+            member_abort: None,
             ack: ack_tx,
         })
         .expect("request should queue");
@@ -457,11 +449,17 @@ fn pump_commands_refits_viewport_after_design_insert() {
 
     let after = host.editor_state().viewport;
     assert_ne!(before, after, "design insert should refit viewport");
-    assert!(
-        (after.zoom - 0.905).abs() < 0.01,
-        "mobile root should fit viewport height, got zoom {}",
-        after.zoom
+    assert!(design_content_fits_viewport(
+        host.editor_state(),
+        1440.0,
+        900.0
+    ));
+    let aperture = op_editor_ui::widgets::missing_fonts_notice::fit_canvas_rect(
+        host.editor_state(),
+        1440.0,
+        900.0,
     );
+    assert!((after.zoom - (aperture.size.y - 96.0) / 844.0).abs() < 0.01);
 }
 
 #[test]
@@ -502,6 +500,7 @@ fn pump_commands_keeps_a_design_turn_bound_to_its_start_page() {
                 page_id: None,
             }),
             target_page_id: Some("page-design".into()),
+            member_abort: None,
             ack: ack_tx,
         })
         .expect("request should queue");
@@ -531,11 +530,10 @@ fn fit_design_viewport_uses_resolved_layout_for_fit_content_root() {
         "fit_content root should resolve to full mobile height, got {}",
         bounds.h
     );
-    assert!(
-        (state.viewport.zoom - 0.905).abs() < 0.01,
-        "full mobile root should remain fully visible, got zoom {}",
-        state.viewport.zoom
-    );
+    let aperture =
+        op_editor_ui::widgets::missing_fonts_notice::fit_canvas_rect(&state, 1440.0, 900.0);
+    assert!((state.viewport.zoom - (aperture.size.y - 96.0) / 844.0).abs() < 0.01);
+    assert!(design_content_fits_viewport(&state, 1440.0, 900.0));
 }
 
 fn mobile_root() -> jian_ops_schema::node::PenNode {

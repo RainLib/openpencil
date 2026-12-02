@@ -2,6 +2,13 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "editorRail.note" => "Заметка",
+        "canvasChat.new" => "Новый",
+        "canvasChat.inspectFrame" => "Проверить фрейм «{{frame}}».",
+        "canvasChat.inspectFrameVariables" => "Проверить фрейм «{{frame}}» и переменные.",
+        "canvasChat.activity" => "Показать или скрыть действия агента",
+        "canvasChat.history" => "История чатов",
+        "canvasNote.sendToAgent" => "Отправить агенту",
         "common.rename" => "Переименовать",
         "common.duplicate" => "Дублировать",
         "common.delete" => "Удалить",
@@ -308,6 +315,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "ai.loadingModels" => "Загрузка моделей...",
         "ai.noModelsConnected" => "Нет подключённых моделей",
         "ai.searchModels" => "Поиск моделей...",
+        "ai.chooseModel" => "Выбрать модель",
+        "ai.models" => "Модели",
         "ai.noModelsFound" => "Модели не найдены",
         "ai.quickAction.loginScreen" => "Создать экран входа для мобильного",
         "ai.quickAction.loginScreenPrompt" => "Разработайте современный экран входа для мобильного приложения с полем email, полем пароля, кнопкой входа и вариантами входа через соцсети",

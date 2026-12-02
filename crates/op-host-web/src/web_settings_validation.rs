@@ -200,6 +200,11 @@ fn settings_payload_with_legacy_model_card_migration(
             "images_advanced_open",
             "openverse_oauth",
             "auto_update_enabled",
+            "show_pixel_grid",
+            "snap_to_pixel_grid",
+            "snap_to_objects",
+            "scroll_wheel_zoom",
+            "fit_browser_on_activate",
             "experimental_features_enabled",
             "builtin_agents",
             "image_gen_profiles",
@@ -467,10 +472,11 @@ fn validate_general_semantics(payload: &SettingsPayload) -> Result<(), SettingsV
     if payload.mcp_port.is_some_and(|port| port < 1024) {
         return Err(SettingsValidationError::McpPortNormalized);
     }
+    const CURRENT_MCP_CLI_SLOTS: usize = op_editor_core::McpCli::ALL.len();
     if payload
         .mcp_cli_enabled
         .as_ref()
-        .is_some_and(|enabled| !matches!(enabled.len(), 6..=8 | 11..=13))
+        .is_some_and(|enabled| !matches!(enabled.len(), 6..=8 | 11..=CURRENT_MCP_CLI_SLOTS))
     {
         return Err(SettingsValidationError::McpCliLayout);
     }

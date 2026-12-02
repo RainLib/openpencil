@@ -25,6 +25,7 @@ pub(super) async fn repair_initial_bindings(
     request: &DesignRequest,
     llm: &dyn LlmClient,
     abort: &AbortFlag,
+    skip_subtask: impl Fn(usize) -> bool,
     outcomes: &mut [SubtaskOutcome],
     on_progress: &mut dyn FnMut(Progress),
 ) -> bool {
@@ -45,7 +46,10 @@ pub(super) async fn repair_initial_bindings(
         .map(|outcome| outcome.error.clone())
         .collect::<Vec<_>>();
     let mut pending = Vec::new();
-    for subtask in &plan.subtasks {
+    for (plan_index, subtask) in plan.subtasks.iter().enumerate() {
+        if skip_subtask(plan_index) {
+            continue;
+        }
         let Some(index) = outcomes.iter().position(|o| o.id == subtask.id) else {
             continue;
         };

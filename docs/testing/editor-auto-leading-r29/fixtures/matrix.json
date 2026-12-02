@@ -1,0 +1,506 @@
+[
+  {
+    "id": "size-12",
+    "board": [
+      546,
+      744
+    ],
+    "cases": [
+      {
+        "id": "12-hard-1-auto",
+        "size": 12,
+        "count": 1,
+        "wrap": "hard",
+        "explicit": false,
+        "content": "Studio",
+        "width": 210,
+        "keep": false,
+        "x": 36,
+        "y": 24
+      },
+      {
+        "id": "12-hard-1-150",
+        "size": 12,
+        "count": 1,
+        "wrap": "hard",
+        "explicit": true,
+        "content": "Studio",
+        "width": 210,
+        "keep": false,
+        "x": 36,
+        "y": 144
+      },
+      {
+        "id": "12-soft-1-auto",
+        "size": 12,
+        "count": 1,
+        "wrap": "soft",
+        "explicit": false,
+        "content": "Studio",
+        "width": 54,
+        "keep": false,
+        "x": 300,
+        "y": 24
+      },
+      {
+        "id": "12-soft-1-150",
+        "size": 12,
+        "count": 1,
+        "wrap": "soft",
+        "explicit": true,
+        "content": "Studio",
+        "width": 54,
+        "keep": false,
+        "x": 300,
+        "y": 144
+      },
+      {
+        "id": "12-hard-2-auto",
+        "size": 12,
+        "count": 2,
+        "wrap": "hard",
+        "explicit": false,
+        "content": "Studio\nStudio",
+        "width": 210,
+        "keep": false,
+        "x": 36,
+        "y": 264
+      },
+      {
+        "id": "12-hard-2-150",
+        "size": 12,
+        "count": 2,
+        "wrap": "hard",
+        "explicit": true,
+        "content": "Studio\nStudio",
+        "width": 210,
+        "keep": false,
+        "x": 36,
+        "y": 384
+      },
+      {
+        "id": "12-soft-2-auto",
+        "size": 12,
+        "count": 2,
+        "wrap": "soft",
+        "explicit": false,
+        "content": "Studio Studio",
+        "width": 54,
+        "keep": false,
+        "x": 300,
+        "y": 264
+      },
+      {
+        "id": "12-soft-2-150",
+        "size": 12,
+        "count": 2,
+        "wrap": "soft",
+        "explicit": true,
+        "content": "Studio Studio",
+        "width": 54,
+        "keep": false,
+        "x": 300,
+        "y": 384
+      },
+      {
+        "id": "12-hard-3-auto",
+        "size": 12,
+        "count": 3,
+        "wrap": "hard",
+        "explicit": false,
+        "content": "Studio\nStudio\nStudio",
+        "width": 210,
+        "keep": true,
+        "x": 36,
+        "y": 504
+      },
+      {
+        "id": "12-hard-3-150",
+        "size": 12,
+        "count": 3,
+        "wrap": "hard",
+        "explicit": true,
+        "content": "Studio\nStudio\nStudio",
+        "width": 210,
+        "keep": false,
+        "x": 36,
+        "y": 624
+      },
+      {
+        "id": "12-soft-3-auto",
+        "size": 12,
+        "count": 3,
+        "wrap": "soft",
+        "explicit": false,
+        "content": "Studio Studio Studio",
+        "width": 54,
+        "keep": true,
+        "x": 300,
+        "y": 504
+      },
+      {
+        "id": "12-soft-3-150",
+        "size": 12,
+        "count": 3,
+        "wrap": "soft",
+        "explicit": true,
+        "content": "Studio Studio Studio",
+        "width": 54,
+        "keep": false,
+        "x": 300,
+        "y": 624
+      }
+    ]
+  },
+  {
+    "id": "size-16",
+    "board": [
+      546,
+      744
+    ],
+    "cases": [
+      {
+        "id": "16-hard-1-auto",
+        "size": 16,
+        "count": 1,
+        "wrap": "hard",
+        "explicit": false,
+        "content": "Studio",
+        "width": 210,
+        "keep": false,
+        "x": 36,
+        "y": 24
+      },
+      {
+        "id": "16-hard-1-150",
+        "size": 16,
+        "count": 1,
+        "wrap": "hard",
+        "explicit": true,
+        "content": "Studio",
+        "width": 210,
+        "keep": false,
+        "x": 36,
+        "y": 144
+      },
+      {
+        "id": "16-soft-1-auto",
+        "size": 16,
+        "count": 1,
+        "wrap": "soft",
+        "explicit": false,
+        "content": "Studio",
+        "width": 72,
+        "keep": true,
+        "x": 300,
+        "y": 24
+      },
+      {
+        "id": "16-soft-1-150",
+        "size": 16,
+        "count": 1,
+        "wrap": "soft",
+        "explicit": true,
+        "content": "Studio",
+        "width": 72,
+        "keep": true,
+        "x": 300,
+        "y": 144
+      },
+      {
+        "id": "16-hard-2-auto",
+        "size": 16,
+        "count": 2,
+        "wrap": "hard",
+        "explicit": false,
+        "content": "Studio\nStudio",
+        "width": 210,
+        "keep": false,
+        "x": 36,
+        "y": 264
+      },
+      {
+        "id": "16-hard-2-150",
+        "size": 16,
+        "count": 2,
+        "wrap": "hard",
+        "explicit": true,
+        "content": "Studio\nStudio",
+        "width": 210,
+        "keep": false,
+        "x": 36,
+        "y": 384
+      },
+      {
+        "id": "16-soft-2-auto",
+        "size": 16,
+        "count": 2,
+        "wrap": "soft",
+        "explicit": false,
+        "content": "Studio Studio",
+        "width": 72,
+        "keep": true,
+        "x": 300,
+        "y": 264
+      },
+      {
+        "id": "16-soft-2-150",
+        "size": 16,
+        "count": 2,
+        "wrap": "soft",
+        "explicit": true,
+        "content": "Studio Studio",
+        "width": 72,
+        "keep": true,
+        "x": 300,
+        "y": 384
+      },
+      {
+        "id": "16-hard-3-auto",
+        "size": 16,
+        "count": 3,
+        "wrap": "hard",
+        "explicit": false,
+        "content": "Studio\nStudio\nStudio",
+        "width": 210,
+        "keep": true,
+        "x": 36,
+        "y": 504
+      },
+      {
+        "id": "16-hard-3-150",
+        "size": 16,
+        "count": 3,
+        "wrap": "hard",
+        "explicit": true,
+        "content": "Studio\nStudio\nStudio",
+        "width": 210,
+        "keep": false,
+        "x": 36,
+        "y": 624
+      },
+      {
+        "id": "16-soft-3-auto",
+        "size": 16,
+        "count": 3,
+        "wrap": "soft",
+        "explicit": false,
+        "content": "Studio Studio Studio",
+        "width": 72,
+        "keep": true,
+        "x": 300,
+        "y": 504
+      },
+      {
+        "id": "16-soft-3-150",
+        "size": 16,
+        "count": 3,
+        "wrap": "soft",
+        "explicit": true,
+        "content": "Studio Studio Studio",
+        "width": 72,
+        "keep": true,
+        "x": 300,
+        "y": 624
+      }
+    ]
+  },
+  {
+    "id": "size-24",
+    "board": [
+      546,
+      744
+    ],
+    "cases": [
+      {
+        "id": "24-hard-1-auto",
+        "size": 24,
+        "count": 1,
+        "wrap": "hard",
+        "explicit": false,
+        "content": "Studio",
+        "width": 210,
+        "keep": false,
+        "x": 36,
+        "y": 24
+      },
+      {
+        "id": "24-hard-1-150",
+        "size": 24,
+        "count": 1,
+        "wrap": "hard",
+        "explicit": true,
+        "content": "Studio",
+        "width": 210,
+        "keep": false,
+        "x": 36,
+        "y": 144
+      },
+      {
+        "id": "24-soft-1-auto",
+        "size": 24,
+        "count": 1,
+        "wrap": "soft",
+        "explicit": false,
+        "content": "Studio",
+        "width": 108,
+        "keep": false,
+        "x": 300,
+        "y": 24
+      },
+      {
+        "id": "24-soft-1-150",
+        "size": 24,
+        "count": 1,
+        "wrap": "soft",
+        "explicit": true,
+        "content": "Studio",
+        "width": 108,
+        "keep": false,
+        "x": 300,
+        "y": 144
+      },
+      {
+        "id": "24-hard-2-auto",
+        "size": 24,
+        "count": 2,
+        "wrap": "hard",
+        "explicit": false,
+        "content": "Studio\nStudio",
+        "width": 210,
+        "keep": false,
+        "x": 36,
+        "y": 264
+      },
+      {
+        "id": "24-hard-2-150",
+        "size": 24,
+        "count": 2,
+        "wrap": "hard",
+        "explicit": true,
+        "content": "Studio\nStudio",
+        "width": 210,
+        "keep": false,
+        "x": 36,
+        "y": 384
+      },
+      {
+        "id": "24-soft-2-auto",
+        "size": 24,
+        "count": 2,
+        "wrap": "soft",
+        "explicit": false,
+        "content": "Studio Studio",
+        "width": 108,
+        "keep": false,
+        "x": 300,
+        "y": 264
+      },
+      {
+        "id": "24-soft-2-150",
+        "size": 24,
+        "count": 2,
+        "wrap": "soft",
+        "explicit": true,
+        "content": "Studio Studio",
+        "width": 108,
+        "keep": false,
+        "x": 300,
+        "y": 384
+      },
+      {
+        "id": "24-hard-3-auto",
+        "size": 24,
+        "count": 3,
+        "wrap": "hard",
+        "explicit": false,
+        "content": "Studio\nStudio\nStudio",
+        "width": 210,
+        "keep": true,
+        "x": 36,
+        "y": 504
+      },
+      {
+        "id": "24-hard-3-150",
+        "size": 24,
+        "count": 3,
+        "wrap": "hard",
+        "explicit": true,
+        "content": "Studio\nStudio\nStudio",
+        "width": 210,
+        "keep": false,
+        "x": 36,
+        "y": 624
+      },
+      {
+        "id": "24-soft-3-auto",
+        "size": 24,
+        "count": 3,
+        "wrap": "soft",
+        "explicit": false,
+        "content": "Studio Studio Studio",
+        "width": 108,
+        "keep": true,
+        "x": 300,
+        "y": 504
+      },
+      {
+        "id": "24-soft-3-150",
+        "size": 24,
+        "count": 3,
+        "wrap": "soft",
+        "explicit": true,
+        "content": "Studio Studio Studio",
+        "width": 108,
+        "keep": false,
+        "x": 300,
+        "y": 624
+      }
+    ]
+  },
+  {
+    "id": "r25-boundary",
+    "board": [
+      546,
+      744
+    ],
+    "cases": [
+      {
+        "id": "16-r25-72-auto",
+        "size": 16,
+        "count": 2,
+        "wrap": "soft",
+        "explicit": false,
+        "content": "Studio notes",
+        "width": 72,
+        "keep": true,
+        "x": 300,
+        "y": 24
+      },
+      {
+        "id": "16-r25-72-150",
+        "size": 16,
+        "count": 2,
+        "wrap": "soft",
+        "explicit": true,
+        "content": "Studio notes",
+        "width": 72,
+        "keep": true,
+        "x": 300,
+        "y": 144
+      },
+      {
+        "id": "16-r25-92-roboto",
+        "size": 16,
+        "count": 1,
+        "wrap": "soft",
+        "explicit": false,
+        "content": "Studio notes",
+        "width": 92,
+        "family": "Roboto",
+        "x": 300,
+        "y": 264
+      }
+    ]
+  }
+]

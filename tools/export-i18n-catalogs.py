@@ -14,12 +14,9 @@ from typing import Iterable
 REPO_ROOT = Path(__file__).resolve().parents[1]
 I18N_DIR = REPO_ROOT / "crates" / "op-i18n" / "src" / "i18n"
 LOCALE_FILE = I18N_DIR.parent / "locale.rs"
-# Mirrors the Rust-side assertion in
-# `crates/op-i18n/src/i18n/catalog_integrity_tests.rs` ("update the
-# intentional catalog size"). The two live apart, so adding keys means
-# bumping BOTH — the Studio entry surface bumped the Rust one and left
-# this at 1717, which only the WASM bundle job noticed.
-EXPECTED_KEY_COUNT = 2200
+# Mirrors CANONICAL_KEY_COUNT in `crates/op-i18n/src/i18n/runtime.rs`.
+# The Rust integrity test and the startup zh-CN validator use that count.
+EXPECTED_KEY_COUNT = 2398;
 TABLE_SUFFIXES = ("", "_git", "_panel", "_collab")
 
 # Module stem, Locale variant, and the exact value returned by Locale::code().
@@ -41,9 +38,10 @@ LOCALE_SPECS = (
     ("vi", "Vi", "vi"),
     ("id", "Id", "id"),
 )
-EMBEDDED_CODES = frozenset(("en-US", "zh-CN"))
+# English is synchronous via the staged editor text module, not a lazy JSON.
+SYNCHRONOUS_CODES = frozenset(("en-US",))
 LAZY_LOCALES = tuple(
-    (stem, code) for stem, _variant, code in LOCALE_SPECS if code not in EMBEDDED_CODES
+    (stem, code) for stem, _variant, code in LOCALE_SPECS if code not in SYNCHRONOUS_CODES
 )
 
 CONST_DECLARATION = re.compile(
@@ -51,6 +49,7 @@ CONST_DECLARATION = re.compile(
 )
 IDENTIFIER = re.compile(r"[A-Z][A-Z0-9_]*")
 LOCALE_CODE_ARM = re.compile(r'Locale::([A-Za-z][A-Za-z0-9]*)\s*=>\s*"([^"]+)"')
+CONDITIONAL_ATTRIBUTE = re.compile(r"(?m)^[ \t]*#\s*!?\s*\[\s*cfg(?:_attr)?\s*\(")
 
 
 class CatalogError(ValueError):
@@ -250,6 +249,13 @@ def load_catalogs(i18n_dir: Path = I18N_DIR) -> dict[str, dict[str, str]]:
         for suffix in TABLE_SUFFIXES:
             source_path = i18n_dir / f"{stem}{suffix}.rs"
             source = source_path.read_text(encoding="utf-8")
+            if stem == "en" and (attribute := CONDITIONAL_ATTRIBUTE.search(source)):
+                # The browser validates every exported key via en::lookup.
+                # A native-only English arm would reject a valid full asset.
+                raise CatalogError(
+                    f"{_location(str(source_path), source, attribute.start())}: "
+                    "English catalog must be unconditional for Web validation"
+                )
             shard = parse_locale_source(source, str(source_path))
             duplicates = catalog.keys() & shard.keys()
             if duplicates:
@@ -319,7 +325,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--output-dir",
         type=Path,
         metavar="DIR",
-        help="write the 13 non-embedded runtime catalogs into DIR",
+        help="write the 14 lazy runtime catalogs into DIR",
     )
     return parser.parse_args(argv)
 

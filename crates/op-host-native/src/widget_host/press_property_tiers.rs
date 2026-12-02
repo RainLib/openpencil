@@ -13,6 +13,8 @@ use op_editor_ui::widgets::press_flow;
 use op_editor_ui::widgets::PropertyPanel;
 use op_editor_ui::Point2D;
 
+op_editor_ui::impl_primary_gradient_host!(WidgetHostNative);
+
 impl WidgetHostNative {
     /// `None` — no property popover claimed the press.
     pub(in crate::widget_host) fn press_property_overlay_tiers(
@@ -24,6 +26,27 @@ impl WidgetHostNative {
         let viewport_width = ctx.viewport_width;
         let viewport_height = ctx.viewport_height;
         let in_git_panel = ctx.in_git_panel;
+        if !in_git_panel {
+            if let Some(press) = op_editor_ui::widgets::property_panel_inner_shadow::press(
+                self,
+                (viewport_width, viewport_height),
+                Point2D::new(x, y),
+            ) {
+                return Some(self.finish_property_overlay_press(press));
+            }
+        }
+        if !in_git_panel {
+            if let Some(handled) =
+                self.press_primary_gradient(x, y, viewport_width, viewport_height)
+            {
+                return Some(handled);
+            }
+        }
+        if !in_git_panel
+            && self.press_numeric_scale_popup(Point2D::new(x, y), viewport_width, viewport_height)
+        {
+            return Some(true);
+        }
         // 0c0. Fill-type picker — outside-click dismiss.
         if self.editor_state.editor_ui.fill_type_picker.open && !in_git_panel {
             self.refresh_layout_scene();
@@ -315,20 +338,12 @@ impl WidgetHostNative {
                     .as_ref()
                     .map(|panel| super::press_helpers::property_focus_initial(focus, panel))
                     .unwrap_or_default();
-                // shell-core `PropertyFocus` → op-editor-core.
-                self.editor_state.ui.property_focus = Some(focus);
-                self.editor_state
-                    .ui
-                    .property_input
-                    .set_text(initial.clone());
-                self.editor_state.ui.property_input.touch(self.now_ms);
-                self.editor_state.ui.property_input_draft = initial;
-                // Caret starts at the end of the seeded draft.
-                self.editor_state.ui.property_caret_pos =
-                    self.editor_state.ui.property_input_draft.len();
-                self.editor_state.ui.property_caret_anchor_ms = self.now_ms;
-                self.editor_state.ui.property_draft_select_all = false;
-                self.editor_state.chat.focused = false;
+                op_editor_ui::widgets::property_panel_commit::seed_workspace_input(
+                    &mut self.editor_state,
+                    focus,
+                    initial,
+                    self.now_ms,
+                );
                 self.reveal_property_keyboard_owner();
                 self.mark_dirty();
                 return Some(true);

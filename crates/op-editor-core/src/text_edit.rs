@@ -43,6 +43,9 @@ impl EditorState {
     /// isn't a `Text` node or doesn't exist. The caret seeds at the
     /// end of the content; history opens lazily on the first edit.
     pub fn start_text_edit(&mut self, id: NodeId) -> bool {
+        if self.is_bundled_library() {
+            return false;
+        }
         let Some(node) = crate::walkers::find_node(self.active_children(), &id) else {
             return false;
         };
@@ -359,6 +362,9 @@ impl EditorState {
     }
 
     fn text_edit_plain_node_id(&self) -> Option<NodeId> {
+        if self.is_bundled_library() {
+            return None;
+        }
         let id = self.ui.text_editing.as_ref()?;
         let node = crate::walkers::find_node(self.active_children(), id)?;
         text_content(node)?;

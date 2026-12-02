@@ -5,6 +5,26 @@
 use super::*;
 
 impl ChatState {
+    fn record_user_turn(&mut self) {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static LAST_TURN: AtomicU64 = AtomicU64::new(0);
+        #[cfg(not(target_arch = "wasm32"))]
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_micros()
+            .min(u64::MAX as u128) as u64;
+        #[cfg(target_arch = "wasm32")]
+        let now = 0;
+        let updated = |previous: u64| now.max(previous.saturating_add(1));
+        let previous = LAST_TURN
+            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |last| {
+                Some(updated(last))
+            })
+            .expect("always updates");
+        self.last_user_turn_order = updated(previous);
+    }
+
     /// The currently selected model, or `None` when the catalog is
     /// empty.
     pub fn selected_model_entry(&self) -> Option<&ModelEntry> {
@@ -58,10 +78,11 @@ impl ChatState {
             return;
         }
         let echo = format!("(stub) Got it — \"{}\"", trimmed);
+        self.record_user_turn();
         self.auto_title_from_prompt(&trimmed);
         self.messages.push(ChatMessage::user(trimmed));
         self.messages.push(ChatMessage::assistant(echo));
-        self.input.set_text("");
+        self.set_input_text("");
     }
 
     /// Real-send entry point. Pushes the user message + an empty
@@ -89,8 +110,10 @@ impl ChatState {
                 .clone()
                 .unwrap_or_else(|| entry.provider.name().to_string())
         });
+        self.record_user_turn();
         self.auto_title_from_prompt(&trimmed);
         self.expand();
+        self.select_team_conversation(None);
         // A turn still in flight is interrupted by this new send — its
         // assistant bubble will never reach `Done`. Clear every
         // `streaming` flag so a stale bubble doesn't animate forever;
@@ -98,12 +121,18 @@ impl ChatState {
         for msg in &mut self.messages {
             msg.streaming = false;
         }
+        self.finish_active_team(crate::agent_team::TeamOutcome::Stopped, None);
         // Copy the staged *image* attachments into the user message so
         // the transcript keeps showing them after the input strip is
         // cleared. Each gets a fresh decode-cache id. Non-image
         // attachments are dropped here (the backend can't draw them);
         // the host still drains `pending_attachments` for the request.
         let mut user_msg = ChatMessage::user(trimmed.clone());
+        self.pending_context = std::mem::take(&mut self.draft_context);
+        if let Some(note) = &self.note_instruction {
+            self.pending_context.canvas_note_id = Some(note.source.as_str().to_owned());
+        }
+        user_msg.context = self.pending_context.clone();
         for att in &self.pending_attachments {
             if att.is_image() {
                 let id = alloc_image_id();
@@ -120,13 +149,36 @@ impl ChatState {
         let mut assistant_msg = ChatMessage::assistant_streaming();
         assistant_msg.agent_name = agent_name;
         self.messages.push(assistant_msg);
-        self.input.set_text("");
+        self.pending_layer_targets = if let Some(note) = self.note_instruction.take() {
+            if note.prompt == trimmed {
+                Some(note.targets)
+            } else {
+                self.staged_layer_ids().map(|mut ids| {
+                    ids.retain(|id| *id != note.source);
+                    ids
+                })
+            }
+        } else {
+            self.staged_layer_ids()
+        };
+        self.set_input_text("");
         // Jump to the bottom so the new turn's reply is visible as it
         // streams, even if the user had scrolled up in the prior turn.
         self.transcript_pinned = true;
         self.transcript_scroll.offset = 0.0;
         self.pending_send = Some(trimmed);
         true
+    }
+
+    pub fn take_pending_turn(&mut self) -> Option<PendingChatTurn> {
+        let layer_targets = self.pending_layer_targets.take();
+        let context = std::mem::take(&mut self.pending_context);
+        let prompt = self.pending_send.take()?;
+        Some(PendingChatTurn {
+            prompt,
+            layer_targets,
+            context,
+        })
     }
 
     /// [`Self::begin_send`], but the transcript shows `shown` instead of
@@ -205,7 +257,7 @@ impl ChatState {
     /// transcript. Returns true when either a queued send or streaming
     /// bubble was actually cancelled.
     pub fn stop_streaming(&mut self) -> bool {
-        let had_pending = self.pending_send.take().is_some();
+        let had_pending = self.take_pending_turn().is_some();
         let mut had_streaming = false;
         for msg in &mut self.messages {
             if msg.streaming {
@@ -225,11 +277,15 @@ impl ChatState {
     /// in-flight worker tied to the previous conversation.
     pub fn new_chat(&mut self) {
         self.runtime_instance = ChatInstanceId::default();
+        self.last_user_turn_order = 0;
+        self.select_team_conversation(None);
         self.messages.clear();
         self.title = DEFAULT_CHAT_TITLE.to_string();
-        self.input.set_text("");
-        self.pending_send = None;
+        self.set_input_text("");
+        let _ = self.take_pending_turn();
         self.pending_stop_chat = false;
+        self.pending_team_stops.clear();
+        self.team_keyboard_focus = None;
         self.pending_copy_text = None;
         self.launch_route = LaunchRoute::Auto;
         self.transcript_selection = None;
@@ -237,6 +293,11 @@ impl ChatState {
         self.transcript_scroll.offset = 0.0;
         self.pending_attachments.clear();
         self.pending_attachment_pick = false;
+        self.pending_any_attachment_pick = false;
+        self.pending_chat_document_file = None;
+        self.pending_chat_project_file = None;
+        self.pending_chat_project_folder_pick = false;
+        self.draft_context = Default::default();
         self.pending_new_chat = true;
     }
 
@@ -264,7 +325,10 @@ impl ChatState {
         if selection.is_collapsed() {
             return None;
         }
-        let text = &self.messages.get(selection.message_index)?.content;
+        let text = &self
+            .transcript_messages()
+            .get(selection.message_index)?
+            .content;
         if text.is_empty() {
             return None;
         }
@@ -275,26 +339,29 @@ impl ChatState {
     }
 
     pub fn set_input_text(&mut self, text: impl Into<String>) {
+        self.close_mention_menu();
+        self.reset_layers();
         self.input.set_text(text);
     }
 
     pub fn focus_input_at_end(&mut self, now_ms: u64) {
+        self.team_keyboard_focus = None;
         self.focused = true;
-        self.input.set_caret(self.input.text().len(), now_ms);
+        self.move_draft_caret_to(self.draft_end(), false, now_ms);
     }
 
     pub fn blur_input(&mut self, now_ms: u64) {
+        self.close_mention_menu();
         self.focused = false;
         // A marked candidate belongs to the focused platform session. Once
         // focus leaves, discard only that transient preedit; the durable
         // prompt remains untouched and the next focus starts cleanly.
         self.input.clear_composition();
-        self.input.set_caret(self.input.caret(), now_ms);
+        self.move_draft_caret_to(self.draft_selection().focus, false, now_ms);
     }
 
     pub fn set_input_caret(&mut self, offset: usize, now_ms: u64) {
-        self.input
-            .set_caret(offset.min(self.input.text().len()), now_ms);
+        self.set_plain_input_caret(offset.min(self.input.text().len()), now_ms);
     }
 
     pub fn input_caret(&self) -> usize {
@@ -306,15 +373,21 @@ impl ChatState {
     }
 
     pub fn select_all_input(&mut self, now_ms: u64) {
-        self.input.select_all();
-        self.input.touch(now_ms);
+        self.close_mention_menu();
+        if self.has_inline_layer_context() {
+            self.move_draft_caret_to(0, false, now_ms);
+            self.move_draft_caret_to(self.draft_end(), true, now_ms);
+        } else {
+            self.input.select_all();
+            self.input.touch(now_ms);
+        }
     }
 
     pub fn drag_input_selection(&mut self, anchor: usize, focus: usize, now_ms: u64) -> bool {
-        let before = self.input.selection();
-        self.input.set_caret(anchor, now_ms);
-        self.input.drag_to(focus, now_ms);
-        before != self.input.selection()
+        let before = self.draft_selection();
+        self.move_draft_caret_to(anchor, false, now_ms);
+        self.move_draft_caret_to(focus, true, now_ms);
+        before != self.draft_selection()
     }
 
     pub fn selected_input_range(&self) -> Option<(usize, usize)> {
@@ -337,11 +410,23 @@ impl ChatState {
         if text.is_empty() {
             return false;
         }
-        self.input.insert_str(text, now_ms);
-        true
+        let changed = if self.has_inline_layer_context() {
+            self.splice_draft_selection(text, now_ms)
+        } else {
+            self.input.insert_str(text, now_ms);
+            true
+        };
+        if changed {
+            self.update_mention_after_insert(text);
+        }
+        changed
     }
 
     pub fn delete_input_selection(&mut self, now_ms: u64) -> bool {
+        self.close_mention_menu();
+        if self.has_inline_layer_context() {
+            return self.splice_draft_selection("", now_ms);
+        }
         let Some((start, end)) = self.selected_input_range() else {
             return false;
         };
@@ -351,9 +436,17 @@ impl ChatState {
     }
 
     pub fn backspace_input(&mut self, now_ms: u64) -> bool {
-        let before = (self.input.text().to_owned(), self.input.selection());
-        self.input.backspace(now_ms);
-        before != (self.input.text().to_owned(), self.input.selection())
+        let changed = if self.has_inline_layer_context() {
+            self.backspace_draft(now_ms)
+        } else {
+            let before = (self.input.text().to_owned(), self.input.selection());
+            self.input.backspace(now_ms);
+            before != (self.input.text().to_owned(), self.input.selection())
+        };
+        if changed {
+            self.reset_mention_highlight();
+        }
+        changed
     }
 
     /// Whether the input viewport should ignore [`ChatState::input_scroll`]
@@ -363,13 +456,13 @@ impl ChatState {
     ///
     /// [`ChatState::input_scroll`]: crate::chat::ChatState::input_scroll
     pub fn input_scroll_follows_caret(&self) -> bool {
-        self.input_scroll_caret != self.input.caret()
+        self.input_scroll_caret != self.draft_selection().focus
     }
 
     /// Record a wheel-driven input scroll offset, pinning it to the caret
     /// position it was taken at. Returns whether anything moved.
     pub fn set_input_scroll(&mut self, offset: f32) -> bool {
-        let caret = self.input.caret();
+        let caret = self.draft_selection().focus;
         let changed = self.input_scroll != offset || self.input_scroll_caret != caret;
         self.input_scroll = offset;
         self.input_scroll_caret = caret;

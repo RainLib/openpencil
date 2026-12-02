@@ -231,6 +231,7 @@ pub(super) fn serve_snapshot_ingest<S: std::io::Read + std::io::Write>(
             req_tx,
             wake_ui,
             tool_name.to_string(),
+            None,
             cmd.clone(),
         ) {
             Ok(ack) => {

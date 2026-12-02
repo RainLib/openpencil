@@ -1,6 +1,8 @@
 use super::WidgetHostNative;
 use op_editor_core::walkers::find_node;
 use op_editor_core::{ChatMessage, NodeId, PenNodeExt};
+use op_editor_ui::widgets::{AIChatHit, AIChatPlaceholder};
+use op_editor_ui::{Point2D, Rect};
 
 fn expanded_design_message() -> ChatMessage {
     let mut message = ChatMessage::assistant(
@@ -12,13 +14,19 @@ fn expanded_design_message() -> ChatMessage {
     message
 }
 
-fn apply_button_point(chat_rect: op_editor_ui::Rect) -> (f32, f32) {
-    let body_x = chat_rect.origin.x + 16.0;
-    let body_top = chat_rect.origin.y + 36.0;
-    let body_w = chat_rect.size.x - 32.0;
-    let one_line_code_preview_h = 8.0 * 2.0 + 13.0;
-    let apply_y = body_top + 32.0 + 4.0 + one_line_code_preview_h + 16.0;
-    (body_x + body_w / 2.0, apply_y)
+fn apply_button_point(panel: &AIChatPlaceholder<'_>, rect: Rect) -> Point2D {
+    // Resolve the transcript control instead of duplicating header and row
+    // heights from the old floating Chat card.
+    let x = rect.origin.x + rect.size.x * 0.5;
+    (0..(rect.size.y / 2.0) as u32)
+        .map(|y| Point2D::new(x, rect.origin.y + y as f32 + 0.5))
+        .find(|point| {
+            matches!(
+                panel.hit_test(rect, *point),
+                Some(AIChatHit::ApplyDesignBlock(0, _))
+            )
+        })
+        .expect("first transcript block must expose its Apply button")
 }
 
 #[test]
@@ -38,7 +46,8 @@ fn clicking_apply_design_block_inserts_nodes_once_like_ts() {
     let target = NodeId::new("apply-root");
     assert!(find_node(host.editor_state().active_children(), &target).is_none());
 
-    let (x, y) = apply_button_point(chat_rect);
+    let panel = AIChatPlaceholder::from_editor(host.editor_state()).owned_by(host.chat_panel_owner);
+    let Point2D { x, y } = apply_button_point(&panel, chat_rect);
     assert!(host.apply_click(x, y, viewport_w, viewport_h));
 
     assert!(host
@@ -71,4 +80,22 @@ fn clicking_apply_design_block_inserts_nodes_once_like_ts() {
             .count(),
         1
     );
+}
+
+#[test]
+fn bundled_library_denies_the_same_chat_apply_control() {
+    let mut host = WidgetHostNative::new();
+    let mut library = host.editor_state().clone().into_bundled_library();
+    library.editor_ui.enter_chat_tab();
+    library.chat.messages.push(expanded_design_message());
+    assert!(host.exchange_document_tab_state(Box::new(library)).is_ok());
+    let before = host.editor_state().doc.clone();
+    let rect = host.ai_chat_rect(1200.0, 800.0).unwrap();
+    let panel = AIChatPlaceholder::from_editor(host.editor_state()).owned_by(host.chat_panel_owner);
+    let Point2D { x, y } = apply_button_point(&panel, rect);
+    assert!(host.apply_click(x, y, 1200.0, 800.0));
+    assert_eq!(host.editor_state().doc, before);
+    assert!(!host.editor_state().chat.messages[0]
+        .content
+        .contains("<!-- APPLIED -->"));
 }

@@ -555,7 +555,7 @@ mod editor_viewport_tests {
     }
 
     #[test]
-    fn touch_canvas_grid_continues_into_right_safe_band() {
+    fn professional_touch_canvas_stays_flat_through_the_right_safe_band() {
         let mut session = Session::new(CreateOptions {
             document: r#"{"version":"1.0.0","children":[]}"#.into(),
             width: 480.0,
@@ -585,26 +585,109 @@ mod editor_viewport_tests {
             [pixels[i], pixels[i + 1], pixels[i + 2]]
         };
 
-        // One grid period straddles the canvas edge; the color and the
-        // placement of the individual dots must stay continuous.
-        let mut colors = std::collections::HashSet::new();
+        // Sample one old grid period on both sides of the canvas edge.
+        // The background must be continuous without any decorative dots.
         for y in 130..162 {
-            for x in 368..400 {
-                let inside = sample(x, y);
-                colors.insert(inside);
+            for x in 368..432 {
                 assert_eq!(
-                    inside,
-                    sample(x + 32, y),
-                    "side-band mismatch at ({x}, {y})"
+                    sample(x, y),
+                    [0x18, 0x18, 0x1b],
+                    "non-background pixel at ({x}, {y})"
                 );
             }
         }
-        assert!(
-            colors.len() > 1,
-            "the tested area must contain visible grid dots"
-        );
         assert_eq!(sample(390, 5), sample(405, 5));
         assert_eq!(sample(390, 450), sample(405, 450));
+    }
+
+    #[test]
+    fn professional_pixel_grid_raster_follows_panned_document_pixels_and_can_be_disabled() {
+        let mut session = Session::new(CreateOptions {
+            document: r##"{"version":"1.0.0","children":[],"pages":[{
+                "id":"page","name":"Grid","backgroundColor":"#234567","children":[{
+                    "id":"tile","type":"rectangle","width":12,"height":12,
+                    "fill":[{"type":"solid","color":"#FFFFFF"}]
+                }]
+            }]}"##
+                .into(),
+            width: 480.0,
+            height: 480.0,
+            dpr: 1.0,
+            callbacks: Callbacks::default(),
+            asset_base: None,
+            editor_mode: true,
+            documents_root: None,
+        })
+        .expect("pixel grid fixture");
+        let mut surface = SkiaSurface::new_raster(480, 480);
+        let mut capture = |zoom: f32, dx: f32, dy: f32, enabled: bool| {
+            let host = session.editor.as_mut().unwrap();
+            let state = host.editor_state_mut();
+            state.editor_ui.home.visible = false;
+            state.editor_ui.size_class = op_editor_core::size_class::EditorSizeClass::Compact;
+            state.editor_ui.agent_settings.show_pixel_grid = enabled;
+            state.viewport = op_editor_core::Viewport {
+                zoom,
+                pan_x: 120.0 + dx,
+                pan_y: 100.0 + dy,
+            };
+            let origin =
+                op_editor_ui::widgets::host_canvas_geometry::canvas_rect(state, 480.0, 480.0)
+                    .origin;
+            let doc = (
+                (origin.x + state.viewport.pan_x) as usize,
+                (origin.y + state.viewport.pan_y) as usize,
+            );
+            host.mark_editor_state_dirty();
+            paint_into_canvas(&mut session, surface.canvas());
+            let mut pixels = vec![0_u8; 480 * 480 * 4];
+            assert!(surface.read_rgba8(&mut pixels));
+            let sample = |x: usize, y: usize| -> [u8; 3] {
+                let i = 4 * ((doc.1 + y) * 480 + doc.0 + x);
+                [pixels[i], pixels[i + 1], pixels[i + 2]]
+            };
+            [
+                sample(24, 20),
+                sample(28, 20),
+                sample(24, 24),
+                sample(104, 20),
+                sample(108, 20),
+            ]
+        };
+
+        let base = [0x23, 0x45, 0x67];
+        let white = [255; 3];
+        assert_eq!(
+            capture(4.0, 0.0, 0.0, true),
+            [white, white, white, base, base]
+        );
+        let visible = capture(8.0, 0.0, 0.0, true);
+        assert!(
+            (232..=240).contains(&visible[0][0]),
+            "expected grid on shape: {visible:?}"
+        );
+        assert_eq!(visible[1], white, "interior is unchanged");
+        assert_eq!(
+            visible[2], visible[0],
+            "intersection must not double the tint"
+        );
+        assert_ne!(
+            visible[3], base,
+            "authored background still carries the overlay"
+        );
+        assert_eq!(
+            visible[4], base,
+            "uncovered authored background is unchanged"
+        );
+        assert_eq!(
+            capture(8.0, 19.0, 11.0, true),
+            visible,
+            "grid follows a real camera pan"
+        );
+        assert_eq!(
+            capture(8.0, 19.0, 11.0, false),
+            [white, white, white, base, base]
+        );
     }
 
     #[test]

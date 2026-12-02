@@ -4,7 +4,7 @@
 //! asserted on by importer tests. They must stay byte-identical; localize
 //! through [`ImportWarning::i18n_key`] instead of editing them here.
 
-use super::import_warning::ImportWarning;
+use super::import_warning::{ImportDiagnosticParts, ImportWarning};
 use std::fmt;
 
 impl fmt::Display for ImportWarning {
@@ -238,6 +238,8 @@ impl ImportWarning {
             Self::TableIndefiniteWidthApproximated => "a CSS table without a definite width was measured against its containing block, so its column widths are approximate",
             Self::SnapshotTruncated => "browser snapshot was truncated during extraction",
             Self::SnapshotNodeLimit => "node limit reached (40000), remaining snapshot content dropped",
+            Self::SnapshotSvgRasterized => "some SVG artwork was imported as a raster capture",
+            Self::SnapshotSvgUnavailable => "some SVG artwork could not be captured",
             Self::SnapshotInvalidRect => "snapshot node with missing or invalid rect was skipped",
             Self::SnapshotUnknownKind => "snapshot node with unknown kind was skipped",
             Self::SnapshotUnsupportedTransform => "unsupported snapshot transform ignored (only matrix rotation imported)",
@@ -245,4 +247,27 @@ impl ImportWarning {
         };
         Some(text)
     }
+}
+
+/// Convert typed warnings into [`ImportDiagnosticParts`], owning every field.
+///
+/// Callers pair this with `op_editor_core::html_import_diagnostics::rows_from_parts`
+/// to get the overlay's rows in one line; see [`ImportDiagnosticParts`] for why
+/// the conversion is split across the two crates.
+pub fn diagnostic_parts(warnings: &[ImportWarning]) -> Vec<ImportDiagnosticParts> {
+    warnings
+        .iter()
+        .map(|warning| {
+            (
+                warning.code().to_string(),
+                warning.i18n_key().to_string(),
+                warning
+                    .args()
+                    .into_iter()
+                    .map(|(name, value)| (name.to_string(), value))
+                    .collect(),
+                warning.to_string(),
+            )
+        })
+        .collect()
 }

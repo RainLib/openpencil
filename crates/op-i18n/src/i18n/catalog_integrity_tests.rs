@@ -251,7 +251,11 @@ fn placeholders(value: &str) -> BTreeSet<String> {
 fn every_locale_has_exactly_the_english_key_set() {
     let all_tables = tables();
     let expected = table_keys(all_tables[0].0, all_tables[0].1, all_tables[0].2);
-    assert_eq!(expected.len(), 2200, "update the intentional catalog size");
+    assert_eq!(
+        expected.len(),
+        super::runtime::CANONICAL_KEY_COUNT,
+        "update the intentional catalog size"
+    );
 
     for (name, main, git, lookup) in all_tables {
         let actual = table_keys(name, main, git);
@@ -268,6 +272,38 @@ fn every_locale_has_exactly_the_english_key_set() {
                 "locale `{name}` has no direct value for `{key}`"
             );
         }
+    }
+}
+
+#[test]
+fn runtime_chinese_installs_the_full_canonical_table_without_fallback() {
+    use super::{install_catalog, runtime, Locale};
+    use std::collections::HashMap;
+
+    let _guard = runtime::test_lock();
+    runtime::reset_for_test();
+    let (name, main, shards, lookup) = tables()
+        .into_iter()
+        .find(|(name, ..)| *name == "zh_cn")
+        .unwrap();
+    let keys = table_keys(name, main, shards);
+    let mut entries: HashMap<_, _> = keys
+        .iter()
+        .map(|key| (key.clone(), lookup(key).unwrap().to_owned()))
+        .collect();
+
+    let missing_key = "effects.addInnerShadow";
+    let missing_value = entries.remove(missing_key).unwrap();
+    assert!(!install_catalog(Locale::ZhCn, entries.clone()));
+    entries.insert("not.a.canonical.key".into(), missing_value.clone());
+    assert!(!install_catalog(Locale::ZhCn, entries.clone()));
+    assert!(!runtime::catalog_installed(Locale::ZhCn));
+
+    entries.remove("not.a.canonical.key");
+    entries.insert(missing_key.into(), missing_value);
+    assert!(install_catalog(Locale::ZhCn, entries));
+    for key in keys {
+        assert_eq!(runtime::lookup(Locale::ZhCn, &key), lookup(&key), "{key}");
     }
 }
 

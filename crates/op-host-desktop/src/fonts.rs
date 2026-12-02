@@ -1,6 +1,6 @@
 //! Native persistence for user-imported fonts.
 //!
-//! User-imported `.ttf` / `.otf` faces live under `<config>/fonts/` next to a
+//! User-imported faces live under `<config>/fonts/` next to a
 //! small `index.json`. On startup [`FontStore::rescan_and_register`]
 //! re-registers every stored face with `jian-skia` so an imported family
 //! survives a restart; [`FontStore::import`] validates + copies a new file in
@@ -126,16 +126,24 @@ impl FontStore {
         // family/style/weight/hash the on-disk entry is keyed on.
         let meta =
             jian_skia::parse_imported_font_meta(&bytes).ok_or(FontStoreError::NotAFontFile)?;
+        self.persist_import(bytes, &meta, "ttf", self.load_index())
+    }
 
+    fn persist_import(
+        &self,
+        bytes: Vec<u8>,
+        meta: &jian_skia::ImportedFontMeta,
+        extension: &str,
+        mut index: FontIndex,
+    ) -> Result<jian_skia::FontBlob, FontStoreError> {
         // `std::io::Error` and `jian-skia`'s error belong to code this pass
         // does not own, so their messages ride along as text.
-        let file = format!("{:016x}.ttf", meta.hash);
+        let file = format!("{:016x}.{extension}", meta.hash);
         std::fs::create_dir_all(&self.dir).map_err(|e| FontStoreError::CreateDir(e.to_string()))?;
         std::fs::write(self.dir.join(&file), &bytes)
             .map_err(|e| FontStoreError::WriteFile(e.to_string()))?;
 
         let italic = matches!(meta.style, FontStyleKind::Italic);
-        let mut index = self.load_index();
         // Replace any prior entry for the same face (last-import-wins, matching
         // the in-memory registry). COLLECT the superseded files but do NOT
         // delete them yet: deleting before the new index is durably saved
@@ -168,8 +176,7 @@ impl FontStore {
         // Persistence is durable — now commit the live registration. This
         // re-parses the same bytes, so it cannot fail after `parse_*` above
         // succeeded, but propagate any error rather than unwrap.
-        jian_skia::register_imported_font(bytes)
-            .map_err(|e| FontStoreError::Register(e.to_string()))
+        register(bytes)
     }
 
     /// Remove every imported face of `family` from the live registry and disk.
@@ -192,6 +199,10 @@ impl FontStore {
         }
         removed_live || removed_disk
     }
+}
+
+fn register(bytes: Vec<u8>) -> Result<jian_skia::FontBlob, FontStoreError> {
+    jian_skia::register_imported_font(bytes).map_err(|e| FontStoreError::Register(e.to_string()))
 }
 
 // Gated off Windows: these register fonts through skia's `FontMgr`

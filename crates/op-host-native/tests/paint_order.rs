@@ -7,10 +7,10 @@ fn canvas_paints_before_property_panel_overlays() {
     .expect("paint source is readable");
 
     let canvas = source
-        .find("CanvasViewport — middle band")
+        .find("CanvasViewport::from_editor(")
         .expect("canvas paint block marker exists");
     let property = source
-        .find("PropertyPanel — only when selection")
+        .find("PropertyPanel::for_selection_at_with_scene(")
         .expect("property panel paint block marker exists");
 
     assert!(
@@ -28,10 +28,10 @@ fn image_fill_popover_paints_above_status_bar() {
     .expect("paint source is readable");
 
     let status = source
-        .find("StatusBar — floating bottom-right")
+        .find("status.paint(&mut cx, status_rect)")
         .expect("status paint block marker exists");
     let overlays = source
-        .find("PropertyPanel overlays")
+        .find("panel.paint_overlays(&mut cx, property_rect)")
         .expect("property overlay paint block marker exists");
 
     assert!(

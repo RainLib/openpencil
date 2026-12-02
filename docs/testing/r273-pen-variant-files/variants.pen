@@ -1,0 +1,30 @@
+{
+  "version": "2.26",
+  "children": [
+    {
+      "type": "page",
+      "id": "variant-canvas",
+      "name": "Variant interoperability",
+      "children": [
+        {
+          "type": "variants",
+          "id": "buttons",
+          "name": "Checkout states",
+          "x": 40,
+          "y": 40,
+          "layout": "horizontal",
+          "gap": 24,
+          "padding": 16,
+          "reusable": {"Tone": ["Neutral", "Accent"], "Size": ["Small", "Large"]},
+          "children": [
+            {"type":"frame","id":"default-button","name":"Neutral small","reusable":{"Tone":"Neutral","Size":"Small"},"width":148,"height":52,"layout":"none","fill":"#164eb4","cornerRadius":10,"children":[{"type":"text","id":"default-caption","name":"Caption","x":14,"y":15,"content":"Start","fontSize":18,"fill":"#ffffff"}]},
+            {"type":"frame","id":"large-fallback","name":"Any large","reusable":{"Size":"Large"},"width":202,"height":64,"layout":"none","fill":"#178051","cornerRadius":10,"children":[{"type":"text","id":"large-caption","name":"Caption","x":14,"y":19,"content":"Continue","fontSize":18,"fill":"#ffffff"}]},
+            {"type":"frame","id":"large-accent","name":"Exact large (later)","reusable":{"Tone":"Accent","Size":"Large"},"width":214,"height":64,"layout":"none","fill":"#bc3c28","cornerRadius":10,"children":[{"type":"text","id":"accent-caption","name":"Caption","x":14,"y":19,"content":"Accent","fontSize":18,"fill":"#ffffff"}]}
+          ]
+        },
+        {"type":"ref","id":"default-instance","name":"Unqualified default","ref":"buttons","x":56,"y":178},
+        {"type":"ref","id":"large-instance","name":"Accent large instance","ref":"buttons","variant":{"Tone":"Accent","Size":"Large"},"x":248,"y":178,"descendants":{"large-caption":{"content":"Keep this override"}}}
+      ]
+    }
+  ]
+}

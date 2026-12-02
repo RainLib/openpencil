@@ -367,6 +367,22 @@ fn opening_a_recent_local_file_is_forbidden() {
 }
 
 #[test]
+fn reading_a_document_shader_from_the_service_filesystem_is_forbidden() {
+    let response = serve(
+        &registry(),
+        &verifier(),
+        Request::json(
+            "POST",
+            "/api/file/shader-source",
+            r#"{"source":"./adjacent.glsl"}"#,
+        )
+        .with_bearer("tokA"),
+    );
+    assert_eq!(status_line(&response), "HTTP/1.1 403 Forbidden");
+    assert_eq!(body(&response)["error"], "online-local-file-disabled");
+}
+
+#[test]
 fn the_root_json_rpc_alias_is_gone_and_only_slash_mcp_dispatches() {
     let registry = registry();
     let verifier = verifier();

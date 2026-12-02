@@ -92,6 +92,52 @@ fn linear_gradient_payload_threads_into_scene_node() {
 }
 
 #[test]
+fn box_linear_uses_the_same_geometry_in_primary_and_layered_paint() {
+    use jian_scene::layout_scene::{SceneFillLayer, SceneGradient};
+
+    let src = r##"{
+      "version":"1.0.0","pages":[{"id":"p","name":"P","children":[{
+        "type":"rectangle","id":"r","width":68,"height":22,"opacity":0.5,
+        "fill":[{"type":"linear_gradient","angle":118.61045966596521,
+                 "boxGeometry":{"center":[0.375,-0.3409090909090909],"length":1.4238595552433715},
+                 "opacity":0.4,
+                 "stops":[{"color":"#FF000080","offset":0},
+                          {"color":"#0000FF","offset":1}]}]
+      }]}],"children":[]
+    }"##;
+    let scene = editor_state_to_layout_scene(&state_from(src));
+    let node = &scene.pages[0].children[0];
+    let Some(SceneGradient::BoxLinear {
+        ramp,
+        opacity,
+        stops,
+    }) = &node.gradient
+    else {
+        panic!("missing placed gradient");
+    };
+    let [SceneFillLayer::Gradient {
+        gradient:
+            SceneGradient::BoxLinear {
+                ramp: stack_ramp,
+                opacity: stack_alpha,
+                stops: stack_stops,
+            },
+        ..
+    }] = node.fill_layers.as_slice()
+    else {
+        panic!("missing placed gradient in the fill stack");
+    };
+    assert_eq!(ramp, stack_ramp);
+    assert_eq!(ramp.geometry.center[0], 0.375);
+    assert!(ramp.geometry.center[1] < 0.0);
+    assert!((*opacity - 0.2).abs() < 1e-6);
+    assert!((*stack_alpha - 0.4).abs() < 1e-6);
+    assert_eq!(node.opacity, 0.5);
+    assert!((stops[0].color.a - 128.0 / 255.0).abs() < 1e-6);
+    assert_eq!(stops[0].color, stack_stops[0].color);
+}
+
+#[test]
 fn mesh_gradient_payload_threads_into_scene_node_with_first_vertex_fallback() {
     // A mesh_gradient first-fill must come out of the scene builder as
     // `SceneNode.gradient = Some(Mesh { .. })` (so the native

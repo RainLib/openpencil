@@ -1,0 +1,21 @@
+uniform float jump;
+uniform shader seeds;
+
+half4 main(float2 p) {
+    float bestSquared = 1.0e10;
+    float4 best = emptySeed();
+    for (int x = -1; x <= 1; ++x) {
+        for (int y = -1; y <= 1; ++y) {
+            float4 candidate = float4(seeds.eval(p + float2(float(x), float(y)) * jump));
+            if (candidate.r >= 0.0) {
+                float2 delta = unpackSeed(candidate) - p;
+                float d = dot(delta, delta);
+                if (d < bestSquared) {
+                    bestSquared = d;
+                    best = candidate;
+                }
+            }
+        }
+    }
+    return half4(best);
+}

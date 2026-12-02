@@ -26,7 +26,10 @@ enum ParentRef {
 
 type InsertForest = (NodeId, Vec<PenNode>, usize, Vec<String>);
 
-pub(crate) fn parse_insert_operations(input: &str) -> Result<InsertForest, InsertDslError> {
+pub(crate) fn parse_insert_operations(
+    input: &str,
+    stack_freeform: bool,
+) -> Result<InsertForest, InsertDslError> {
     let lines = split_operations(input);
     if lines.is_empty() {
         return Err(InsertDslError::NoOperations);
@@ -63,14 +66,36 @@ pub(crate) fn parse_insert_operations(input: &str) -> Result<InsertForest, Inser
             node,
         });
     }
+    // Explicit children do not represent DSL lines. Their IDs are remapped
+    // on insert too, and may legally have the same spelling as a line binding.
+    for insert in &mut inserts {
+        if let Some(children) = insert.node.children_mut() {
+            disambiguate_inline_ids(children, &binding_to_idx);
+        }
+    }
     let bindings: Vec<String> = inserts.iter().map(|i| i.binding.clone()).collect();
-    let (parent_id, nodes, count) = assemble_insert_forest(inserts, &binding_to_idx)?;
+    let (parent_id, nodes, count) =
+        assemble_insert_forest(inserts, &binding_to_idx, stack_freeform)?;
     Ok((parent_id, nodes, count, bindings))
+}
+
+fn disambiguate_inline_ids(children: &mut [PenNode], bindings: &BTreeMap<String, usize>) {
+    for child in children {
+        if child.id_str().starts_with('@') || bindings.contains_key(child.id_str()) {
+            // '@' cannot appear in a binding. This temporary ID is discarded
+            // when the real IDs are allocated; every inline node still lands.
+            child.base_mut().id.insert(0, '@');
+        }
+        if let Some(grandchildren) = child.children_mut() {
+            disambiguate_inline_ids(grandchildren, bindings);
+        }
+    }
 }
 
 fn assemble_insert_forest(
     inserts: Vec<ParsedInsert>,
     binding_to_idx: &BTreeMap<String, usize>,
+    stack_freeform: bool,
 ) -> Result<(NodeId, Vec<PenNode>, usize), InsertDslError> {
     let mut children_by_parent = vec![Vec::<usize>::new(); inserts.len()];
     let mut roots = Vec::<usize>::new();
@@ -106,7 +131,13 @@ fn assemble_insert_forest(
     let mut visit = vec![0u8; inserts.len()];
     let mut nodes = Vec::with_capacity(roots.len());
     for root in roots {
-        nodes.push(build_tree(root, &inserts, &children_by_parent, &mut visit)?);
+        nodes.push(build_tree(
+            root,
+            &inserts,
+            &children_by_parent,
+            &mut visit,
+            stack_freeform,
+        )?);
     }
     Ok((real_parent.unwrap_or(NodeId::NONE), nodes, inserts.len()))
 }
@@ -116,6 +147,7 @@ fn build_tree(
     inserts: &[ParsedInsert],
     children_by_parent: &[Vec<usize>],
     visit: &mut [u8],
+    stack_freeform: bool,
 ) -> Result<PenNode, InsertDslError> {
     match visit[idx] {
         1 => return Err(InsertDslError::ParentCycle),
@@ -124,12 +156,22 @@ fn build_tree(
     }
     visit[idx] = 1;
     let mut node = inserts[idx].node.clone();
-    for child_idx in &children_by_parent[idx] {
-        let child = build_tree(*child_idx, inserts, children_by_parent, visit)?;
+    if !children_by_parent[idx].is_empty() {
+        let stack_children = stack_freeform && !node.is_auto_layout_container();
         let Some(children) = node.children_mut() else {
             return Err(InsertDslError::NotAContainer(inserts[idx].binding.clone()));
         };
-        children.push(child);
+        let mut added = children_by_parent[idx]
+            .iter()
+            .map(|idx| build_tree(*idx, inserts, children_by_parent, visit, stack_freeform))
+            .collect::<Result<Vec<_>, _>>()?;
+        if stack_children {
+            // Only sequential I() calls change stack order. A node's explicit
+            // children array already uses canonical paint or flow order.
+            children.splice(..0, added.into_iter().rev());
+        } else {
+            children.append(&mut added);
+        }
     }
     visit[idx] = 2;
     Ok(node)

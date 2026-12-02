@@ -11,19 +11,25 @@
 //!   the only ones that overlap siblings.
 //! - `layoutPosition: "absolute"` → the child keeps `x`/`y` and gains
 //!   `constraints`, which is how `.op` marks an out-of-flow child.
-//! - `stroke` + `strokeWidth` + `strokeAlignment` + caps / joins → one
+//! - `stroke` + `strokeWidth` + `strokeAlignment` + caps, joins and dashes → one
 //!   `stroke` object; `effect` → `effects`; `clip` → `clipContent`;
 //!   `enabled: false` → `visible: false`; `fit_content(N)` → `fit_content`;
 //!   text without `content` → empty content.
 //! - Image fill modes `contain` / `cover` / `fill` → `fit` / `fill` /
-//!   `stretch`, and a linear gradient's `rotation` → `.op` angle
-//!   `(360 - rotation) % 360`.
+//!   `stretch`. Numeric Linear gradients keep the normalized center and
+//!   length in `boxGeometry`, with the angle negated modulo 360.
+//! - **Pages.** pen.dev 2.26 stores ordered canvases in root `children` as
+//!   `type: "page"` nodes. Lift them to canonical `pages` before converting
+//!   each page's layer order, without reordering the pages themselves.
 //!
 //! Everything else pen.dev and `.op` share (icon nodes, string fills,
 //! `type: "gradient"`, `$ref` radii) is handled by the general legacy pass
 //! that runs right after this one. The mapping follows the converter the
 //! issue reporter verified against pen.dev's own PNG exports.
 
+use super::PenDevImportDiagnostic;
+use jian_ops_schema::style::StrokeDashPlacement;
+use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
 /// A native pen.dev document: the legacy `2.x` product version as its only
@@ -44,11 +50,14 @@ pub(super) fn is_pen_dev_document(root: &Value) -> bool {
 
 /// Rewrite a native pen.dev document into `.op` shape in place. Returns
 /// whether anything changed.
-pub(super) fn convert_pen_dev_document(root: &mut Value) -> bool {
-    let mut changed = false;
+pub(super) fn convert_pen_dev_document(
+    root: &mut Value,
+    diagnostics: &mut Vec<PenDevImportDiagnostic>,
+) -> bool {
     let Value::Object(root) = root else {
         return false;
     };
+    let mut changed = super::pen_dev_structure::prepare_document(root, diagnostics);
     let mut stack: Vec<&mut Value> = Vec::new();
     let mut pages = None;
     for (key, value) in root.iter_mut() {
@@ -78,8 +87,24 @@ pub(super) fn convert_pen_dev_document(root: &mut Value) -> bool {
             continue;
         };
         changed |= convert_node(map);
-        if let Some(children) = map.get_mut("children").and_then(Value::as_array_mut) {
-            stack.extend(children.iter_mut());
+        let is_ref = match map.get("type").and_then(Value::as_str) {
+            Some("ref") => true,
+            Some(_) => false,
+            None => {
+                // A partial descendant override is not a PenNode, but its
+                // paint fields are merged into one by the ref resolver.
+                super::legacy_normalize::normalize_fill(map, &mut changed);
+                false
+            }
+        };
+        for (key, value) in map.iter_mut() {
+            match (key.as_str(), value) {
+                ("children", Value::Array(children)) => stack.extend(children.iter_mut()),
+                ("descendants", Value::Object(overrides)) if is_ref => {
+                    stack.extend(overrides.values_mut());
+                }
+                _ => {}
+            }
         }
     }
     changed
@@ -160,7 +185,11 @@ fn convert_node(map: &mut Map<String, Value>) -> bool {
             }
         }
     }
-    if map.get("type").and_then(Value::as_str) == Some("text") && !map.contains_key("content") {
+    if matches!(
+        map.get("type").and_then(Value::as_str),
+        Some("text" | "note" | "prompt")
+    ) && !map.contains_key("content")
+    {
         map.insert("content".to_string(), json!(""));
         changed = true;
     }
@@ -175,7 +204,6 @@ fn convert_node(map: &mut Map<String, Value>) -> bool {
         map.remove("enabled");
         changed = true;
     }
-    changed |= convert_stroke(map);
     changed |= convert_effects(map);
     if let Some(fill) = map.get_mut("fill") {
         changed |= convert_paints(fill);
@@ -183,13 +211,17 @@ fn convert_node(map: &mut Map<String, Value>) -> bool {
     changed
 }
 
-/// Fold pen.dev's flat stroke fields into the `.op` stroke object.
-fn convert_stroke(map: &mut Map<String, Value>) -> bool {
+/// Fold pen.dev's flat stroke fields into the `.op` stroke object. Use the
+/// original layer kind to distinguish the native side-fitting contract from
+/// a canonical stroke or generated frame.
+pub(super) fn convert_stroke(map: &mut Map<String, Value>, fit_box: bool) -> bool {
     let width = map.remove("strokeWidth");
     let align = map.remove("strokeAlignment");
     let cap = map.remove("strokeLinecap");
     let join = map.remove("strokeLinejoin");
-    let touched = width.is_some() || align.is_some() || cap.is_some() || join.is_some();
+    let dash = map.remove("strokeDash");
+    let touched =
+        width.is_some() || align.is_some() || cap.is_some() || join.is_some() || dash.is_some();
     let Some(paint) = map.get("stroke").cloned() else {
         return touched;
     };
@@ -214,11 +246,39 @@ fn convert_stroke(map: &mut Map<String, Value>) -> bool {
         };
         stroke.insert("align".to_string(), json!(align));
     }
-    if let Some(cap) = cap {
-        stroke.insert("cap".to_string(), cap);
+    if let Some(cap) = cap.as_ref().and_then(Value::as_str) {
+        let cap = match cap {
+            "butt" => "none",
+            known => known,
+        };
+        stroke.insert("cap".to_string(), json!(cap));
     }
     if let Some(join) = join {
         stroke.insert("join".to_string(), join);
+    }
+    if let Some(Value::Array(intervals)) = dash {
+        let mut positive = false;
+        let mut cycle = 0.0_f32;
+        let valid = intervals.iter().all(|value| {
+            let Some(n) = value
+                .as_f64()
+                .filter(|n| *n >= 0.0 && (*n as f32).is_finite())
+            else {
+                return false;
+            };
+            positive |= n > 0.0;
+            cycle += n as f32;
+            true
+        });
+        if valid && positive {
+            stroke.insert("dashPattern".to_string(), Value::Array(intervals));
+            if fit_box && cycle.is_finite() && cycle > 0.0 {
+                stroke.insert(
+                    "dashPlacement".into(),
+                    json!(StrokeDashPlacement::BoxSideFit),
+                );
+            }
+        }
     }
     map.insert("stroke".to_string(), Value::Object(stroke));
     true
@@ -262,8 +322,38 @@ fn convert_effects(map: &mut Map<String, Value>) -> bool {
                     "type": kind,
                     "radius": entry.get("radius").and_then(Value::as_f64).unwrap_or(0.0),
                 }),
+                "shader" => {
+                    let mut shader = json!({
+                        "type": kind,
+                        "penShader": { "url": entry.get("url").and_then(Value::as_str).unwrap_or("") },
+                    });
+                    if let Some(uniforms) = entry.get("uniforms").and_then(Value::as_object) {
+                        // Do not turn a documented but unbound variable or
+                        // sampler URL into a color or discard boolean inputs.
+                        let values: Map<_, _> = uniforms.iter().filter(|(_, value)| {
+                            match value {
+                                Value::Number(_) | Value::Bool(_) | Value::String(_) => true,
+                                Value::Array(elements) => (2..=4).contains(&elements.len())
+                                    && elements.iter().all(Value::is_number),
+                                _ => false,
+                            }
+                        }).map(|(name, value)| (name.clone(), value.clone())).collect();
+                        if !values.is_empty() {
+                            shader["uniforms"] = Value::Object(values);
+                        }
+                    }
+                    shader
+                }
                 _ => return None,
             };
+            if kind == "shadow" {
+                if let Some(mode) = entry
+                    .get("blendMode")
+                    .and_then(|value| jian_ops_schema::style::BlendMode::deserialize(value).ok())
+                {
+                    out["blendMode"] = json!(mode);
+                }
+            }
             if visible == Some(false) {
                 out["visible"] = json!(false);
             }
@@ -277,7 +367,7 @@ fn convert_effects(map: &mut Map<String, Value>) -> bool {
 }
 
 /// pen.dev-only paint semantics inside a fill value (string, object or
-/// array): image fit modes and the linear-gradient angle convention.
+/// array): image fit modes and normalized Linear gradient geometry.
 fn convert_paints(fill: &mut Value) -> bool {
     match fill {
         Value::Array(items) => items
@@ -303,18 +393,68 @@ fn convert_paint(paint: &mut Value) -> bool {
             obj.insert("mode".to_string(), json!(mode));
             true
         }
-        Some("gradient") if obj.get("gradientType").and_then(Value::as_str) != Some("radial") => {
-            let rotation = obj.get("rotation").and_then(Value::as_f64).unwrap_or(0.0);
-            obj.insert(
-                "rotation".to_string(),
-                json!((360.0 - rotation).rem_euclid(360.0)),
-            );
-            true
-        }
+        Some("gradient") => convert_gradient(obj),
         _ => false,
     }
+}
+
+fn convert_gradient(obj: &mut Map<String, Value>) -> bool {
+    let kind = obj.get("gradientType");
+    let name = kind.and_then(Value::as_str);
+    if name == Some("radial") {
+        return false;
+    }
+
+    let linear = kind.is_none() || name == Some("linear");
+    let rotation = obj.get("rotation");
+    let degrees = rotation.and_then(Value::as_f64);
+    // Compatibility runs on the raw DOM before typed loading. The later
+    // canvas variable resolver only handles Linear stop colors, not numeric
+    // geometry. Do not freeze a variable or replace a malformed component
+    // with a default in the new projection.
+    if linear && (rotation.is_none() || degrees.is_some()) {
+        if let Some(geometry) = linear_box_geometry(obj) {
+            obj.insert("boxGeometry".to_string(), geometry);
+        }
+    }
+
+    let degrees = degrees.unwrap_or(0.0);
+    let angle = if linear {
+        let angle = (-degrees).rem_euclid(360.0);
+        // Canonicalize signed zero and a rounded wrap to the up direction.
+        if angle == 360.0 || angle == 0.0 {
+            0.0
+        } else {
+            angle
+        }
+    } else {
+        // Angular and unknown kinds keep the existing angle-only fallback.
+        (360.0 - degrees).rem_euclid(360.0)
+    };
+    // The generic gradient normalizer renames rotation to angle (without
+    // changing it), and handles the tag and stop conversion.
+    obj.insert("rotation".to_string(), json!(angle));
+    true
+}
+
+fn linear_box_geometry(obj: &Map<String, Value>) -> Option<Value> {
+    let number = |container: &str, field: &str, default: f64| -> Option<f64> {
+        let component = match obj.get(container) {
+            Some(value) => value.as_object()?.get(field),
+            None => None,
+        };
+        component.map_or(Some(default), Value::as_f64)
+    };
+    Some(json!({
+        "center": [number("center", "x", 0.5)?, number("center", "y", 0.5)?],
+        "length": number("size", "height", 1.0)?,
+    }))
 }
 
 #[cfg(test)]
 #[path = "pen_dev_compat_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "pen_dev_pages_tests.rs"]
+mod pages_tests;

@@ -1,0 +1,18 @@
+{
+  "version": "1.1",
+  "name": "R21 Text sizing",
+  "children": [],
+  "pages": [
+    {"id":"sizing","name":"Studio","backgroundColor":"#18181B","children":[
+      {"type":"frame","id":"board","name":"Frame 1","x":0,"y":0,"width":546,"height":346,
+        "layout":"none","clipContent":true,"fill":[{"type":"solid","color":"#FFFFFF"}],"children":[
+          {"type":"text","id":"measure-text","name":"Text","x":68,"y":97,"width":95,"height":22,
+            "content":"Studio notes","fontSize":16,"textGrowth":"auto","fill":[{"type":"solid","color":"#000000"}]},
+          {"type":"rectangle","id":"untouched-rect","name":"Rectangle","x":287,"y":130,"width":126,"height":105,
+            "fill":[{"type":"solid","color":"#B6BDC8"}]}
+        ]}
+    ]},
+    {"id":"untouched-r21","name":"Untouched page","backgroundColor":"#20202A","children":[]}
+  ],
+  "editorMeta":{"activePageIndex":0}
+}

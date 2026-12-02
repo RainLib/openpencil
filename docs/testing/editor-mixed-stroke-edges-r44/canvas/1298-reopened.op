@@ -1,0 +1,156 @@
+{
+  "version": "1.1",
+  "name": "R38 Mixed Stroke",
+  "pages": [
+    {
+      "id": "inspector",
+      "name": "Text & shapes",
+      "children": [
+        {
+          "type": "frame",
+          "id": "panel-board",
+          "name": "Frame 1",
+          "x": 0.0,
+          "y": 0.0,
+          "width": 546.0,
+          "height": 346.0,
+          "layout": "none",
+          "clipContent": true,
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#FFFFFF"
+            }
+          ],
+          "children": [
+            {
+              "type": "text",
+              "id": "studio-text",
+              "name": "Text",
+              "x": 68.0,
+              "y": 97.0,
+              "content": "Studio notes",
+              "fontSize": 24.0,
+              "letterSpacing": 0.0,
+              "lineHeight": 1.5,
+              "textGrowth": "auto",
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#000000"
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "id": "studio-rect",
+              "name": "Outline A",
+              "x": 287.0,
+              "y": 130.0,
+              "opacity": 0.65,
+              "width": 126.0,
+              "height": 105.0,
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#B6BDC8"
+                }
+              ],
+              "stroke": {
+                "thickness": 0.0,
+                "align": "inside",
+                "join": "round",
+                "cap": "square",
+                "fill": [
+                  {
+                    "type": "solid",
+                    "color": "#000000"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "rectangle",
+              "id": "studio-outline-b",
+              "name": "Outline B",
+              "x": 168.0,
+              "y": 227.0,
+              "width": 97.0,
+              "height": 69.0,
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#CCD1D8"
+                }
+              ],
+              "stroke": {
+                "thickness": 3.0,
+                "align": "inside",
+                "join": "miter",
+                "cap": "none",
+                "fill": [
+                  {
+                    "type": "solid",
+                    "color": "#000000"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "rectangle",
+              "id": "studio-plain",
+              "name": "Plain",
+              "x": 361.0,
+              "y": 47.0,
+              "width": 109.0,
+              "height": 39.0,
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#CCD1D8"
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "id": "studio-spare",
+              "name": "Untouched",
+              "x": 427.0,
+              "y": 250.0,
+              "width": 85.0,
+              "height": 49.0,
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#F9B75F"
+                }
+              ],
+              "stroke": {
+                "thickness": 4.0,
+                "align": "inside",
+                "fill": [
+                  {
+                    "type": "solid",
+                    "color": "#000000"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "backgroundColor": "#18181B"
+    },
+    {
+      "id": "untouched-r38",
+      "name": "Untouched page",
+      "children": [],
+      "backgroundColor": "#20202A"
+    }
+  ],
+  "children": [],
+  "editorMeta": {
+    "activePageIndex": 0,
+    "preserveAuthoredGeometry": false
+  }
+}

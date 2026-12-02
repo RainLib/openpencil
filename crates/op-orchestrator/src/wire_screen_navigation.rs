@@ -47,6 +47,9 @@
 use std::collections::{BTreeSet, HashMap};
 
 use jian_ops_schema::node::{PenNode, TextContent};
+use op_editor_core::prototype_screens::{
+    allocate_screen_path as unique_path, screen_slug as normalize_slug,
+};
 use op_editor_core::{EditorCommand, EditorState, NodeId, PenNodeExt};
 
 use crate::types::DocSink;
@@ -226,42 +229,6 @@ fn assign_screen_paths(candidates: &[ScreenCandidate]) -> Vec<(String, String)> 
 fn is_entry_name(name: &str) -> bool {
     let slug = normalize_slug(name);
     ENTRY_NAME_HINTS.iter().any(|hint| slug.contains(hint))
-}
-
-/// Lowercase ASCII-alnum slug with single hyphens between runs — non-ASCII
-/// (CJK, emoji) and punctuation are stripped, not transliterated. An empty
-/// result (all-non-ASCII name) falls back to `screen-N` in [`unique_path`].
-fn normalize_slug(name: &str) -> String {
-    let mut out = String::new();
-    let mut pending_sep = false;
-    for ch in name.chars() {
-        if ch.is_ascii_alphanumeric() {
-            if pending_sep && !out.is_empty() {
-                out.push('-');
-            }
-            out.push(ch.to_ascii_lowercase());
-            pending_sep = false;
-        } else {
-            pending_sep = true;
-        }
-    }
-    out
-}
-
-fn unique_path(slug: &str, fallback_index: usize, used: &mut BTreeSet<String>) -> String {
-    let base = if slug.is_empty() {
-        format!("screen-{fallback_index}")
-    } else {
-        slug.to_string()
-    };
-    let mut path = format!("/{base}");
-    let mut suffix = 2;
-    while used.contains(&path) {
-        path = format!("/{base}-{suffix}");
-        suffix += 1;
-    }
-    used.insert(path.clone());
-    path
 }
 
 // ── Navbar wiring ───────────────────────────────────────────────────────

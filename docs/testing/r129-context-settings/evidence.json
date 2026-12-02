@@ -1,0 +1,728 @@
+{
+  "1298": {
+    "viewport": [
+      1298,
+      1029,
+      2
+    ],
+    "layerSettingsOpener": [
+      205,
+      580,
+      168.453,
+      28
+    ],
+    "layerSettingsSubmenu": [
+      381.5,
+      580,
+      160.406,
+      129
+    ],
+    "canvasSettingsOpener": [
+      875,
+      787,
+      152,
+      28
+    ],
+    "canvasSettingsSubmenu": [
+      1035,
+      787,
+      160.406,
+      129
+    ],
+    "checkboxesOnOpen": [
+      {
+        "label": "Show pixel grid",
+        "role": "menuitemcheckbox",
+        "box": [
+          385.5,
+          584,
+          152.406,
+          28
+        ],
+        "checked": "true"
+      },
+      {
+        "label": "Snap to pixel grid",
+        "role": "menuitemcheckbox",
+        "box": [
+          385.5,
+          612,
+          152.406,
+          28
+        ],
+        "checked": "true"
+      },
+      {
+        "label": "Snap to objects",
+        "role": "menuitemcheckbox",
+        "box": [
+          385.5,
+          640,
+          152.406,
+          28
+        ],
+        "checked": "true"
+      },
+      {
+        "label": "Open settings…",
+        "role": "menuitem",
+        "box": [
+          385.5,
+          677,
+          152.406,
+          28
+        ],
+        "checked": null
+      }
+    ],
+    "toggles": [
+      {
+        "label": "Show pixel grid",
+        "menuCountAfterClick": 2,
+        "after": [
+          "false",
+          "true",
+          "true",
+          null
+        ],
+        "focus": "Show pixel grid"
+      },
+      {
+        "label": "Snap to pixel grid",
+        "menuCountAfterClick": 2,
+        "after": [
+          "false",
+          "false",
+          "true",
+          null
+        ],
+        "focus": "Snap to pixel grid"
+      },
+      {
+        "label": "Snap to objects",
+        "menuCountAfterClick": 2,
+        "after": [
+          "false",
+          "false",
+          "false",
+          null
+        ],
+        "focus": "Snap to objects"
+      }
+    ],
+    "keySequence": [
+      [
+        "End",
+        "Settings",
+        1
+      ],
+      [
+        "ArrowRight",
+        "Show pixel grid",
+        2
+      ],
+      [
+        "ArrowDown",
+        "Snap to pixel grid",
+        2
+      ],
+      [
+        "Escape",
+        "Settings",
+        1
+      ],
+      [
+        "Escape",
+        "Rectangle",
+        0
+      ]
+    ],
+    "hoverEscape": [
+      "Settings",
+      1
+    ],
+    "settingsPanel": [
+      {
+        "label": "Layers",
+        "box": [
+          24,
+          106.75,
+          41.844,
+          19.5
+        ],
+        "role": null,
+        "checked": null,
+        "expanded": null,
+        "selected": null,
+        "tag": "H2"
+      },
+      {
+        "label": "Settings",
+        "box": [
+          99.107,
+          166.068,
+          1,
+          1
+        ],
+        "role": null,
+        "checked": null,
+        "expanded": null,
+        "selected": null,
+        "tag": "H2"
+      },
+      {
+        "label": "Settings",
+        "box": [
+          120.103,
+          199.061,
+          190.963,
+          23.995
+        ],
+        "role": null,
+        "checked": null,
+        "expanded": null,
+        "selected": null,
+        "tag": "H2"
+      },
+      {
+        "label": "General",
+        "box": [
+          364.055,
+          199.49,
+          791.846,
+          64.987
+        ],
+        "role": null,
+        "checked": null,
+        "expanded": null,
+        "selected": null,
+        "tag": "H3"
+      }
+    ],
+    "gestureTrials": {
+      "zoom": "100%",
+      "first": {
+        "X": 65,
+        "Y": -82,
+        "W": 74,
+        "H": 47
+      },
+      "second": {
+        "X": 147.86,
+        "Y": 27.68,
+        "W": 30,
+        "H": 47
+      },
+      "objectOff": {
+        "intendedDeltaFromTarget": 2,
+        "actualDeltaFromTarget": 2
+      },
+      "objectOn": [
+        {
+          "intendedDeltaFromTarget": -7,
+          "actualDeltaFromTarget": -7
+        },
+        {
+          "intendedDeltaFromTarget": -6,
+          "actualDeltaFromTarget": -6
+        },
+        {
+          "intendedDeltaFromTarget": -5,
+          "actualDeltaFromTarget": -5
+        },
+        {
+          "intendedDeltaFromTarget": -4.75,
+          "actualDeltaFromTarget": 0
+        },
+        {
+          "intendedDeltaFromTarget": -4.5,
+          "actualDeltaFromTarget": 0
+        },
+        {
+          "intendedDeltaFromTarget": -4.25,
+          "actualDeltaFromTarget": 0
+        },
+        {
+          "intendedDeltaFromTarget": -4,
+          "actualDeltaFromTarget": 0
+        },
+        {
+          "intendedDeltaFromTarget": -3,
+          "actualDeltaFromTarget": 0
+        },
+        {
+          "intendedDeltaFromTarget": -2,
+          "actualDeltaFromTarget": 0
+        },
+        {
+          "intendedDeltaFromTarget": -1,
+          "actualDeltaFromTarget": 0
+        },
+        {
+          "intendedDeltaFromTarget": 1,
+          "actualDeltaFromTarget": 0
+        },
+        {
+          "intendedDeltaFromTarget": 2,
+          "actualDeltaFromTarget": 0
+        },
+        {
+          "intendedDeltaFromTarget": 3,
+          "actualDeltaFromTarget": 0
+        },
+        {
+          "intendedDeltaFromTarget": 4,
+          "actualDeltaFromTarget": 0
+        },
+        {
+          "intendedDeltaFromTarget": 4.25,
+          "actualDeltaFromTarget": 0
+        },
+        {
+          "intendedDeltaFromTarget": 4.5,
+          "actualDeltaFromTarget": 0
+        },
+        {
+          "intendedDeltaFromTarget": 4.75,
+          "actualDeltaFromTarget": 0
+        },
+        {
+          "intendedDeltaFromTarget": 5,
+          "actualDeltaFromTarget": 5
+        },
+        {
+          "intendedDeltaFromTarget": 6,
+          "actualDeltaFromTarget": 6
+        },
+        {
+          "intendedDeltaFromTarget": 7,
+          "actualDeltaFromTarget": 7
+        },
+        {
+          "intendedDeltaFromTarget": 8,
+          "actualDeltaFromTarget": 8
+        }
+      ],
+      "pixel": {
+        "source": {
+          "X": 148.11,
+          "Y": 27.68,
+          "W": 30,
+          "H": 47
+        },
+        "pointer": [
+          13,
+          7
+        ],
+        "off": {
+          "X": 161.11,
+          "Y": 34.68,
+          "W": 30,
+          "H": 47
+        },
+        "on": {
+          "X": 161,
+          "Y": 35,
+          "W": 30,
+          "H": 47
+        }
+      },
+      "resize": {
+        "source": {
+          "X": 148.11,
+          "Y": 27.68,
+          "W": 30.25,
+          "H": 47.25
+        },
+        "pointer": [
+          11,
+          8
+        ],
+        "off": {
+          "X": 148.11,
+          "Y": 27.68,
+          "W": 41.25,
+          "H": 55.25
+        },
+        "on": {
+          "X": 148.11,
+          "Y": 27.68,
+          "W": 41,
+          "H": 55
+        }
+      }
+    },
+    "network": {
+      "publicReadCount": 49,
+      "blockedCount": 15
+    },
+    "trustedContextMenus": 15,
+    "screenshot": {
+      "file": "wide-settings.png",
+      "sha256": "b4df6ca152704bb18fe803afc4a02d527bfd190186d8de71a56b700b35a7888d"
+    }
+  },
+  "820": {
+    "viewport": [
+      820,
+      760,
+      2
+    ],
+    "layerSettingsOpener": [
+      205,
+      580,
+      168.453,
+      28
+    ],
+    "layerSettingsSubmenu": [
+      381.5,
+      580,
+      160.406,
+      129
+    ],
+    "canvasSettingsOpener": [
+      555,
+      590,
+      152,
+      28
+    ],
+    "canvasSettingsSubmenu": [
+      386.5,
+      590,
+      160.406,
+      129
+    ],
+    "checkboxesOnOpen": [
+      {
+        "label": "Show pixel grid",
+        "role": "menuitemcheckbox",
+        "box": [
+          385.5,
+          584,
+          152.406,
+          28
+        ],
+        "checked": "true"
+      },
+      {
+        "label": "Snap to pixel grid",
+        "role": "menuitemcheckbox",
+        "box": [
+          385.5,
+          612,
+          152.406,
+          28
+        ],
+        "checked": "true"
+      },
+      {
+        "label": "Snap to objects",
+        "role": "menuitemcheckbox",
+        "box": [
+          385.5,
+          640,
+          152.406,
+          28
+        ],
+        "checked": "true"
+      },
+      {
+        "label": "Open settings…",
+        "role": "menuitem",
+        "box": [
+          385.5,
+          677,
+          152.406,
+          28
+        ],
+        "checked": null
+      }
+    ],
+    "toggles": [
+      {
+        "label": "Show pixel grid",
+        "menuCountAfterClick": 2,
+        "after": [
+          "false",
+          "true",
+          "true",
+          null
+        ],
+        "focus": "Show pixel grid"
+      },
+      {
+        "label": "Snap to pixel grid",
+        "menuCountAfterClick": 2,
+        "after": [
+          "false",
+          "false",
+          "true",
+          null
+        ],
+        "focus": "Snap to pixel grid"
+      },
+      {
+        "label": "Snap to objects",
+        "menuCountAfterClick": 2,
+        "after": [
+          "false",
+          "false",
+          "false",
+          null
+        ],
+        "focus": "Snap to objects"
+      }
+    ],
+    "keySequence": [
+      [
+        "End",
+        "Settings",
+        1
+      ],
+      [
+        "ArrowRight",
+        "Show pixel grid",
+        2
+      ],
+      [
+        "ArrowDown",
+        "Snap to pixel grid",
+        2
+      ],
+      [
+        "Escape",
+        "Settings",
+        1
+      ],
+      [
+        "Escape",
+        "Rectangle",
+        0
+      ]
+    ],
+    "hoverEscape": [
+      "Settings",
+      1
+    ],
+    "settingsPanel": [
+      {
+        "label": "Layers",
+        "box": [
+          24,
+          106.75,
+          41.844,
+          19.5
+        ],
+        "role": null,
+        "checked": null,
+        "expanded": null,
+        "selected": null,
+        "tag": "H2"
+      },
+      {
+        "label": "Settings",
+        "box": [
+          16,
+          59,
+          1,
+          1
+        ],
+        "role": null,
+        "checked": null,
+        "expanded": null,
+        "selected": null,
+        "tag": "H2"
+      },
+      {
+        "label": "Settings",
+        "box": [
+          37,
+          92,
+          191,
+          24
+        ],
+        "role": null,
+        "checked": null,
+        "expanded": null,
+        "selected": null,
+        "tag": "H2"
+      },
+      {
+        "label": "General",
+        "box": [
+          281,
+          92.301,
+          480,
+          65
+        ],
+        "role": null,
+        "checked": null,
+        "expanded": null,
+        "selected": null,
+        "tag": "H3"
+      }
+    ],
+    "gestureTrials": {
+      "zoom": "100%",
+      "first": {
+        "X": 31,
+        "Y": -61,
+        "W": 74,
+        "H": 47
+      },
+      "second": {
+        "X": 114.4,
+        "Y": 49.2,
+        "W": 30,
+        "H": 47
+      },
+      "objectOff": {
+        "intendedDeltaFromTarget": 2,
+        "actualDeltaFromTarget": 2
+      },
+      "objectOn": [
+        {
+          "intendedDeltaFromTarget": -7,
+          "actualDeltaFromTarget": -7
+        },
+        {
+          "intendedDeltaFromTarget": -6,
+          "actualDeltaFromTarget": -6
+        },
+        {
+          "intendedDeltaFromTarget": -5,
+          "actualDeltaFromTarget": -5
+        },
+        {
+          "intendedDeltaFromTarget": -4.75,
+          "actualDeltaFromTarget": 0
+        },
+        {
+          "intendedDeltaFromTarget": -4.5,
+          "actualDeltaFromTarget": 0
+        },
+        {
+          "intendedDeltaFromTarget": -4.25,
+          "actualDeltaFromTarget": 0
+        },
+        {
+          "intendedDeltaFromTarget": -4,
+          "actualDeltaFromTarget": 0
+        },
+        {
+          "intendedDeltaFromTarget": -3,
+          "actualDeltaFromTarget": 0
+        },
+        {
+          "intendedDeltaFromTarget": -2,
+          "actualDeltaFromTarget": 0
+        },
+        {
+          "intendedDeltaFromTarget": -1,
+          "actualDeltaFromTarget": 0
+        },
+        {
+          "intendedDeltaFromTarget": 1,
+          "actualDeltaFromTarget": 0
+        },
+        {
+          "intendedDeltaFromTarget": 2,
+          "actualDeltaFromTarget": 0
+        },
+        {
+          "intendedDeltaFromTarget": 3,
+          "actualDeltaFromTarget": 0
+        },
+        {
+          "intendedDeltaFromTarget": 4,
+          "actualDeltaFromTarget": 0
+        },
+        {
+          "intendedDeltaFromTarget": 4.25,
+          "actualDeltaFromTarget": 0
+        },
+        {
+          "intendedDeltaFromTarget": 4.5,
+          "actualDeltaFromTarget": 0
+        },
+        {
+          "intendedDeltaFromTarget": 4.75,
+          "actualDeltaFromTarget": 0
+        },
+        {
+          "intendedDeltaFromTarget": 5,
+          "actualDeltaFromTarget": 5
+        },
+        {
+          "intendedDeltaFromTarget": 6,
+          "actualDeltaFromTarget": 6
+        },
+        {
+          "intendedDeltaFromTarget": 7,
+          "actualDeltaFromTarget": 7
+        },
+        {
+          "intendedDeltaFromTarget": 8,
+          "actualDeltaFromTarget": 8
+        }
+      ],
+      "pixel": {
+        "source": {
+          "X": 114.65,
+          "Y": 49.2,
+          "W": 30,
+          "H": 47
+        },
+        "pointer": [
+          13,
+          7
+        ],
+        "off": {
+          "X": 127.65,
+          "Y": 56.2,
+          "W": 30,
+          "H": 47
+        },
+        "on": {
+          "X": 128,
+          "Y": 56,
+          "W": 30,
+          "H": 47
+        }
+      },
+      "resize": {
+        "source": {
+          "X": 91.65,
+          "Y": 49.2,
+          "W": 30.25,
+          "H": 47.25
+        },
+        "pointer": [
+          11,
+          8
+        ],
+        "off": {
+          "X": 91.65,
+          "Y": 49.2,
+          "W": 41.25,
+          "H": 55.25
+        },
+        "on": {
+          "X": 91.65,
+          "Y": 49.2,
+          "W": 41,
+          "H": 55
+        }
+      }
+    },
+    "network": {
+      "publicReadCount": 48,
+      "blockedCount": 15
+    },
+    "trustedContextMenus": 15,
+    "screenshot": {
+      "file": "narrow-settings.png",
+      "sha256": "19ef304a7b5086334088285f70b1cd06508928c74eaf04dfdd17fb1ee1e56682"
+    }
+  }
+}

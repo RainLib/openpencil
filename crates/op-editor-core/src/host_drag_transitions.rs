@@ -12,7 +12,7 @@ use crate::state::EditorState;
 use crate::NodeId;
 
 /// Canvas double-click window, in milliseconds.
-const CANVAS_DOUBLE_CLICK_MS: u64 = 400;
+pub(crate) const CANVAS_DOUBLE_CLICK_MS: u64 = 400;
 
 /// Everything a canvas press needs to route itself, resolved once from
 /// the rendered root-to-deepest hit path.
@@ -20,7 +20,7 @@ pub struct CanvasPressResolve {
     /// Depth-resolved targets for the current entered-container scope.
     pub targets: CanvasDepthTargets,
     /// Node the press actually selects — normally `targets.primary`,
-    /// but the deepest node when it is already the crop selection.
+    /// but the deepest node when it is already the crop or SVG Path selection.
     pub primary: NodeId,
     /// Second press inside the double-click window over the same
     /// deepest geometry.
@@ -29,6 +29,9 @@ pub struct CanvasPressResolve {
     /// this press must preserve it (a second press then activates crop
     /// editing) instead of drilling one level.
     pub selected_crop_is_deepest: bool,
+    /// A directly selected SVG Path stays selected on the first press even
+    /// when its enclosing frame would otherwise own the current depth.
+    pub selected_svg_path_is_deepest: bool,
 }
 
 /// Resolve a canvas press over `hit_path` and refresh the double-click
@@ -44,15 +47,37 @@ pub fn resolve_canvas_press(
     shift_held: bool,
 ) -> Option<CanvasPressResolve> {
     let deepest = hit_path.last()?.clone();
-    let targets =
+    let direct = state.editor_ui.canvas_direct_select_held;
+    let mut targets =
         resolve_canvas_depth_targets(hit_path, state.editor_ui.entered_container.as_ref())?;
-    let is_double = matches!(
-        &state.editor_ui.last_canvas_click,
-        Some((prev, t)) if *prev == deepest
-            && now_ms.saturating_sub(*t) < CANVAS_DOUBLE_CLICK_MS
-    ) && !shift_held
+    let selected = &state.selection.anchor;
+    // A selected wrapper owns its body until the user drills into it. A
+    // browser import often has several nested frames of exactly the same
+    // size, so retargeting its first press would leave its border behind.
+    if !direct
+        && !shift_held
+        && state.selection_count() == 1
+        && selected != &targets.primary
+        && state.editor_ui.entered_container.as_ref() != Some(selected)
+    {
+        if let Some(child) = hit_path.windows(2).find(|pair| &pair[0] == selected) {
+            if !state.can_edit_selected_image_crop() {
+                targets = CanvasDepthTargets {
+                    primary: selected.clone(),
+                    secondary_under_pointer: Some(child[1].clone()),
+                };
+            }
+        }
+    }
+    let is_double = !direct
+        && matches!(
+            &state.editor_ui.last_canvas_click,
+            Some((prev, t)) if *prev == deepest
+                && now_ms.saturating_sub(*t) < CANVAS_DOUBLE_CLICK_MS
+        )
+        && !shift_held
         && state.selection_count() <= 1;
-    state.editor_ui.last_canvas_click = if shift_held || is_double {
+    state.editor_ui.last_canvas_click = if direct || shift_held || is_double {
         None
     } else {
         Some((deepest.clone(), now_ms))
@@ -65,7 +90,9 @@ pub fn resolve_canvas_press(
     let selected_crop_is_deepest = deepest == state.selection.anchor
         && state.selection_count() == 1
         && state.can_edit_selected_image_crop();
-    let primary = if selected_crop_is_deepest {
+    let selected_svg_path_is_deepest =
+        deepest == state.selection.anchor && state.has_selected_d_path();
+    let primary = if direct || selected_crop_is_deepest || selected_svg_path_is_deepest {
         deepest
     } else {
         targets.primary.clone()
@@ -75,6 +102,7 @@ pub fn resolve_canvas_press(
         primary,
         is_double,
         selected_crop_is_deepest,
+        selected_svg_path_is_deepest,
     })
 }
 
@@ -94,6 +122,12 @@ pub fn enter_child_scope(state: &mut EditorState, primary: NodeId, secondary: No
 /// edit; container targets keep the level-by-level drill. Returns
 /// `true` when a session opened.
 pub fn jump_to_deepest_text_edit(state: &mut EditorState, hit_path: &[NodeId]) -> bool {
+    for id in hit_path.iter().rev() {
+        if state.start_canvas_note_edit(id) {
+            state.editor_ui.canvas_hover_node = Some(id.clone());
+            return true;
+        }
+    }
     let Some(deepest) = hit_path.last().cloned() else {
         return false;
     };
@@ -147,6 +181,7 @@ pub fn apply_canvas_press_selection(
 }
 
 /// Outcome of the first cursor move that promotes a press into a drag.
+#[derive(Default)]
 pub struct NodeDragActivation {
     /// Selection ids the Option/Alt gesture cloned away from — the drop
     /// policy must not treat them as containers.
@@ -166,12 +201,15 @@ pub fn activate_node_drag(
     total_dx: f64,
     total_dy: f64,
 ) -> NodeDragActivation {
+    // A plain move never allocates an id. Discovering the document's
+    // next free id here makes the first drag sample visit every layer.
+    if !alt_held || state.selection.set.is_empty() {
+        state.editor_ui.last_canvas_click = None;
+        return NodeDragActivation::default();
+    }
     let Ok(mut allocator) = SequentialIdAllocator::for_document(&state.doc, *next_node_id) else {
         state.editor_ui.last_canvas_click = None;
-        return NodeDragActivation {
-            option_drag_source_ids: Vec::new(),
-            duplicated: false,
-        };
+        return NodeDragActivation::default();
     };
     match activate_node_drag_with_allocator(state, &mut allocator, alt_held, total_dx, total_dy) {
         Ok(activation) => {
@@ -183,10 +221,7 @@ pub fn activate_node_drag(
         Err(_) => {
             // Preserve the legacy infallible gesture behavior.
             state.editor_ui.last_canvas_click = None;
-            NodeDragActivation {
-                option_drag_source_ids: Vec::new(),
-                duplicated: false,
-            }
+            NodeDragActivation::default()
         }
     }
 }
@@ -205,17 +240,16 @@ pub fn activate_node_drag_with_allocator(
     // Once the gesture becomes a drag it cannot be the first half of a
     // later double-click drill.
     let previous_canvas_click = state.editor_ui.last_canvas_click.take();
+    if !alt_held || state.selection.set.is_empty() {
+        return Ok(NodeDragActivation::default());
+    }
     let option_source_ids: Vec<NodeId> = state.selection.set.to_vec();
-    let duplicated = if alt_held && !option_source_ids.is_empty() {
-        match state.duplicate_selected_with_allocator(allocator, 0.0) {
-            Ok(result) => result.is_some(),
-            Err(error) => {
-                state.editor_ui.last_canvas_click = previous_canvas_click;
-                return Err(error);
-            }
+    let duplicated = match state.duplicate_selected_with_allocator(allocator, 0.0) {
+        Ok(result) => result.is_some(),
+        Err(error) => {
+            state.editor_ui.last_canvas_click = previous_canvas_click;
+            return Err(error);
         }
-    } else {
-        false
     };
     if duplicated {
         let _ = state.move_selected_in_layout_direction(total_dx, total_dy);
@@ -224,10 +258,7 @@ pub fn activate_node_drag_with_allocator(
             duplicated: true,
         })
     } else {
-        Ok(NodeDragActivation {
-            option_drag_source_ids: Vec::new(),
-            duplicated: false,
-        })
+        Ok(NodeDragActivation::default())
     }
 }
 
@@ -236,6 +267,23 @@ mod tests {
     use super::*;
     use crate::id_allocator::{NamespacedIdAllocator, PeerNamespace};
     use crate::test_support::{rect, state_with};
+
+    #[test]
+    fn ordinary_drag_does_not_allocate_or_change_the_selection() {
+        let mut state = state_with(vec![rect("n1", "Rectangle", 1.0, 2.0, 10.0, 10.0)]);
+        let id = NodeId::new("n1");
+        state.set_single_selection(id.clone());
+        state.editor_ui.last_canvas_click = Some((id.clone(), 10));
+        let before = state.doc.clone();
+        let mut next = 42;
+        let activation = activate_node_drag(&mut state, &mut next, false, 3.0, 4.0);
+        assert!(!activation.duplicated);
+        assert!(activation.option_drag_source_ids.is_empty());
+        assert_eq!(next, 42);
+        assert_eq!(state.doc, before);
+        assert_eq!(state.selection.anchor, id);
+        assert!(state.editor_ui.last_canvas_click.is_none());
+    }
 
     #[test]
     fn allocator_aware_alt_drag_uses_session_namespace() {

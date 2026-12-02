@@ -1,0 +1,161 @@
+{
+  "mode": "candidate",
+  "wasm": "bfd55f67c1ab8ee9e43718785fedf6051f52752b8f60172ea02658101f446f13",
+  "daemon": "d79f17d2ed16fb86303e8579e5dd13175c4da993958b1eecbe7d99d58de3c7bd",
+  "lanes": {
+    "760": {
+      "view": [
+        760,
+        760,
+        2
+      ],
+      "origin": [
+        386,
+        52
+      ],
+      "point": [
+        662,
+        585
+      ],
+      "cases": {
+        "note": {
+          "poses": [
+            [
+              "text",
+              276,
+              533
+            ]
+          ],
+          "undo": true
+        },
+        "board": {
+          "poses": [
+            [
+              "frame",
+              276,
+              533
+            ]
+          ],
+          "undo": true
+        },
+        "turn": {
+          "poses": [
+            [
+              "rectangle",
+              282.3647346496582,
+              544.7535095214844
+            ]
+          ],
+          "undo": true
+        },
+        "note,board,turn": {
+          "poses": [
+            [
+              "rectangle",
+              282.3647346496582,
+              767
+            ],
+            [
+              "frame",
+              366.3647346496582,
+              645
+            ],
+            [
+              "text",
+              288.3647346496582,
+              533
+            ]
+          ],
+          "undo": true
+        },
+        "rectangle-control": {
+          "poses": [
+            [
+              "rectangle",
+              276,
+              533
+            ]
+          ],
+          "undo": true
+        }
+      }
+    },
+    "1298": {
+      "view": [
+        1298,
+        1029,
+        2
+      ],
+      "origin": [
+        386,
+        52
+      ],
+      "point": [
+        945,
+        625
+      ],
+      "cases": {
+        "note": {
+          "poses": [
+            [
+              "text",
+              559,
+              573
+            ]
+          ],
+          "undo": true
+        },
+        "board": {
+          "poses": [
+            [
+              "frame",
+              559,
+              573
+            ]
+          ],
+          "undo": true
+        },
+        "turn": {
+          "poses": [
+            [
+              "rectangle",
+              565.3647346496582,
+              584.7535095214844
+            ]
+          ],
+          "undo": true
+        },
+        "note,board,turn": {
+          "poses": [
+            [
+              "rectangle",
+              565.3647346496582,
+              807
+            ],
+            [
+              "frame",
+              649.3647346496582,
+              685
+            ],
+            [
+              "text",
+              571.3647346496582,
+              573
+            ]
+          ],
+          "undo": true
+        },
+        "rectangle-control": {
+          "poses": [
+            [
+              "rectangle",
+              559,
+              573
+            ]
+          ],
+          "undo": true
+        }
+      }
+    }
+  }
+}

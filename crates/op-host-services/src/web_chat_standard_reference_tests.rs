@@ -86,8 +86,12 @@ fn new_design_request(user: &str, attachments: Vec<ChatAttachment>) -> WebStanda
         agent_team_size: None,
         history: Vec::new(),
         attachments,
+        font_families: Vec::new(),
+        canvas_note_id: None,
         transient_builtin: None,
         launch_route: op_editor_core::LaunchRoute::Auto,
+        iteration_mode: Default::default(),
+        variant_models: Vec::new(),
         locale: None,
     }
 }
@@ -115,6 +119,7 @@ fn rejected_reference_is_reported_and_new_design_still_runs() {
             hub: &hub,
             write_barrier: None,
         },
+        &Default::default(),
     )
     .expect("new-design route");
 
@@ -170,6 +175,7 @@ Calm and focused.
             hub: &hub,
             write_barrier: None,
         },
+        &Default::default(),
     )
     .expect("new-design route");
 
@@ -224,6 +230,7 @@ fn url_reference_is_attempted_before_screenshot_fallback() {
             hub: &hub,
             write_barrier: None,
         },
+        &Default::default(),
     )
     .expect("new-design route");
 

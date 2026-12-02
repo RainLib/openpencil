@@ -10,6 +10,48 @@
   var requestedRoot =
     options && options.root && options.root.nodeType === 1 ? options.root : null;
 
+  // App shells often lock the document and put the whole page in one
+  // viewport-sized scrolling element. A carousel, dialog or sidebar remains
+  // a local clip. Hit paths avoid a layout read for every node on a busy page.
+  function capturePageScrollport(scope) {
+    var documentPort = document.scrollingElement || document.documentElement;
+    var width = window.innerWidth, height = window.innerHeight;
+    if (!width || !height || documentPort.scrollHeight - height > height * 0.35) return documentPort;
+    var best = documentPort, bestArea = 0, seen = new Set();
+    [0.3, 0.7].forEach(function (x) {
+      [0.4, 0.72].forEach(function (y) {
+        document.elementsFromPoint(width * x, height * y).forEach(function (hit) {
+          for (var e = hit; e && !seen.has(e); e = e.parentElement) {
+            seen.add(e);
+            if (e === documentPort || e.scrollHeight - e.clientHeight < height * 0.2 ||
+                (scope && !scope.contains(e) && !e.contains(scope)) ||
+                e.closest('dialog,[role="dialog"],[popover]')) continue;
+            var b = e.getBoundingClientRect();
+            var w = Math.min(width, b.right) - Math.max(0, b.left);
+            var h = Math.min(height, b.bottom) - Math.max(0, b.top);
+            if (w < width * 0.65 || h < height * 0.65 || w * h <= bestArea ||
+                !/^(auto|scroll|overlay)$/.test(getComputedStyle(e).overflowY)) continue;
+            best = e;
+            bestArea = w * h;
+          }
+        });
+      });
+    });
+    return best;
+  }
+
+  var documentPort = document.scrollingElement || document.documentElement;
+  var scrollport = capturePageScrollport(requestedRoot);
+  if (options && typeof options.inspectScrollport === "function") {
+    options.inspectScrollport(scrollport, requestedRoot);
+    return;
+  }
+  var expandedPort = scrollport !== documentPort &&
+    (!requestedRoot || requestedRoot.contains(scrollport)) ? scrollport : null;
+  var portContentDepth = !expandedPort && requestedRoot && scrollport !== documentPort &&
+    scrollport.contains(requestedRoot) ? 0 : -1;
+  var portScales;
+
   var MAX_NODES = 40000;
   var MAX_IMAGE_EDGE = 2048;
   var MAX_IMAGE_DATA_BYTES = 24 * 1024 * 1024;
@@ -46,6 +88,8 @@
     "border-bottom-right-radius",
     "border-bottom-left-radius",
     "box-shadow",
+    "filter",
+    "backdrop-filter",
     "border",
     "opacity",
     "overflow",
@@ -108,6 +152,8 @@
     "border-bottom-right-radius": "0px",
     "border-bottom-left-radius": "0px",
     "box-shadow": "none",
+    filter: "none",
+    "backdrop-filter": "none",
     opacity: "1",
     overflow: "visible",
     transform: "none",
@@ -141,6 +187,10 @@
   function pageRect(rect) {
     var scrollLeft = fixedDepth > 0 ? 0 : window.scrollX;
     var scrollTop = fixedDepth > 0 ? 0 : window.scrollY;
+    if (fixedDepth === portContentDepth) {
+      scrollLeft += scrollport.scrollLeft * portScale("width");
+      scrollTop += scrollport.scrollTop * portScale("height");
+    }
     return {
       x: round(rect.left + scrollLeft),
       y: round(rect.top + scrollTop),
@@ -192,12 +242,30 @@
 
   var BORDER_SIDES = ["top", "right", "bottom", "left"];
 
+  function backdropFilter(computed) {
+    var value = computed.getPropertyValue("backdrop-filter");
+    if (value && value !== "none") return value;
+    value = computed.getPropertyValue("-webkit-backdrop-filter");
+    return value && value !== "none" ? value : "";
+  }
+
   // Element styles plus the per-side border longhands for the sides that
   // actually draw. The `border` shorthand serializes to "" whenever the four
   // sides differ, so a lone `border-bottom` divider (every table row on a
   // real page) reached the importer as "no border at all".
   function elementStyles(computed) {
     var result = copyStyles(computed, ELEMENT_STYLE_KEYS);
+    if (computed.display === "flex" || computed.display === "inline-flex") {
+      result["flex-direction"] = computed.flexDirection;
+    }
+    if (computed.overflowX !== computed.overflowY) {
+      result["overflow-x"] = computed.overflowX;
+      result["overflow-y"] = computed.overflowY;
+    }
+    var backgroundEffect = backdropFilter(computed);
+    if (backgroundEffect) {
+      result["backdrop-filter"] = backgroundEffect;
+    }
     BORDER_SIDES.forEach(function (side) {
       var width = computed.getPropertyValue("border-" + side + "-width");
       if (!width || parseFloat(width) <= 0) return;
@@ -211,19 +279,6 @@
     return result;
   }
 
-  function childHasVisibleBox(element) {
-    return Array.prototype.some.call(element.children, function (child) {
-      var style = window.getComputedStyle(child);
-      var rect = child.getBoundingClientRect();
-      return (
-        style.display !== "none" &&
-        style.visibility !== "hidden" &&
-        Number(style.opacity) !== 0 &&
-        (rect.width >= 0.5 || rect.height >= 0.5)
-      );
-    });
-  }
-
   function visibleElement(element, computed, rect) {
     if (
       computed.display === "none" ||
@@ -233,7 +288,11 @@
       return false;
     }
     if (rect.width < 0.5 || rect.height < 0.5) {
-      return childHasVisibleBox(element);
+      // Layout-less wrappers can nest several levels before a painted child.
+      // Descend once and discard the empty result after measuring its contents.
+      return !!element.firstChild && (computed.display === "contents" ||
+        ((rect.width >= 0.5 || computed.overflowX === "visible") &&
+         (rect.height >= 0.5 || computed.overflowY === "visible")));
     }
     return true;
   }
@@ -285,7 +344,7 @@
         rect: pageRect(rect),
         text: text,
         lines: bands || 1,
-        styles: textPaintStyles(parentComputed, TEXT_STYLE_KEYS),
+        styles: textPaintStyles(parentComputed, TEXT_STYLE_KEYS, textNode.parentElement),
       },
     ];
   }
@@ -358,7 +417,7 @@
   // from the block's left edge.
   function buildTextLines(textNode, parentComputed, lineCount) {
     var content = textNode.textContent || "";
-    var styles = textPaintStyles(parentComputed, TEXT_STYLE_KEYS);
+    var styles = textPaintStyles(parentComputed, TEXT_STYLE_KEYS, textNode.parentElement);
     var range = document.createRange();
     var out = [];
     var start = 0;
@@ -369,7 +428,11 @@
       if (end <= start) break;
       range.setStart(textNode, start);
       range.setEnd(textNode, end);
-      var rect = range.getBoundingClientRect();
+      // WebKit can return a zero-width caret on the previous line at a soft wrap.
+      // Use the same painted fragments as lineBands, not the range's raw union.
+      var bounds = Array.prototype.reduce.call(range.getClientRects(), function (box, fragment) {
+        return fragment.width < 0.5 || fragment.height < 0.5 ? box : unionBox(box, fragment);
+      }, null);
       var text = content.slice(start, end).replace(/\s+/g, " ");
       // Interior line edges are collapsed wrap points and always trim; the
       // run's outer boundaries follow the same sibling rule as the
@@ -377,11 +440,11 @@
       if (start > 0 || !textNode.previousSibling) text = text.replace(/^ /, "");
       if (end < content.length || !textNode.nextSibling) text = text.replace(/ $/, "");
       start = end;
-      if (!text.trim() || rect.width < 0.5 || rect.height < 0.5) continue;
+      if (!text.trim() || !bounds) continue;
       if (!takeNode()) return [];
       out.push({
         kind: "text",
-        rect: pageRect(rect),
+        rect: pageRect({left: bounds.x, top: bounds.y, width: bounds.width, height: bounds.height}),
         text: text,
         lines: 1,
         styles: styles,
@@ -892,7 +955,9 @@
     if (computed.display !== "inline-block") return false;
     if (
       computed.backgroundColor !== "rgba(0, 0, 0, 0)" ||
-      computed.backgroundImage !== "none"
+      computed.backgroundImage !== "none" ||
+      backdropFilter(computed) ||
+      (computed.filter && computed.filter !== "none")
     ) {
       return false;
     }
@@ -976,7 +1041,7 @@
       if (!text) return;
       spaceOpen = text.charAt(text.length - 1) === " ";
       var href = nearestHref(owner, parent);
-      var styles = textPaintStyles(window.getComputedStyle(owner), SEGMENT_STYLE_KEYS);
+      var styles = textPaintStyles(window.getComputedStyle(owner), SEGMENT_STYLE_KEYS, owner);
       var key = JSON.stringify(styles) + " " + (href || "");
       var previous = segments[segments.length - 1];
       if (previous && previous.key === key) {
@@ -1041,7 +1106,7 @@
       rect: pageRect(rect),
       text: text,
       lines: lines || 1,
-      styles: textPaintStyles(blockComputed, TEXT_STYLE_KEYS),
+      styles: textPaintStyles(blockComputed, TEXT_STYLE_KEYS, parent),
       segments: emitted,
     };
   }
@@ -1104,6 +1169,15 @@
     return buildElementBody(element, tag, computed, rect);
   }
 
+  function portScale(axis) {
+    if (!portScales) {
+      var view = scrollport.getBoundingClientRect();
+      portScales = {width: scrollport.offsetWidth ? view.width / scrollport.offsetWidth : 1,
+                    height: scrollport.offsetHeight ? view.height / scrollport.offsetHeight : 1};
+    }
+    return portScales[axis];
+  }
+
   function buildElementBody(element, tag, computed, rect) {
     if (MEDIA_TAGS[tag]) {
       return buildImage(element, computed, rect);
@@ -1143,17 +1217,39 @@
     // GitHub's `<relative-time>` timestamps, and every design system built on
     // custom elements, vanished that way. Shadow and light children are
     // separate subtrees, so a run never spans the boundary.
+    var previousPortDepth = portContentDepth;
+    if (element === expandedPort) portContentDepth = fixedDepth;
     if (element.shadowRoot) {
       Array.prototype.forEach.call(element.shadowRoot.childNodes, collect);
       flushRun();
     }
     Array.prototype.forEach.call(element.childNodes, collect);
     flushRun();
+    portContentDepth = previousPortDepth;
+    if (!children.length && (rect.width < 0.5 || rect.height < 0.5)) return null;
+    var box = pageRect(rect);
+    var styles = elementStyles(computed);
+    if (expandedPort && element.contains(expandedPort)) {
+      // Expand only the primary page scroller and the ancestors that would
+      // clip it. Independent overflow boxes keep their original paint and size.
+      var portBox = expandedPort.getBoundingClientRect();
+      var bottom = pageRect(portBox).y + portBox.height +
+        (expandedPort.scrollHeight - expandedPort.clientHeight) * portScale("height");
+      box.h = round(Math.max(box.h, bottom - box.y));
+      // The opened scrollport still crops paint at its borders. Its full
+      // vertical content is now present on the board, so mark that axis as
+      // a paint clip rather than an unreachable scroll panel.
+      if (element === expandedPort && expandedPort.scrollWidth <= expandedPort.clientWidth + 1) {
+        styles.overflow = "hidden";
+        delete styles["overflow-x"];
+        delete styles["overflow-y"];
+      }
+    }
     return {
       kind: "element",
       tag: tag,
-      rect: pageRect(rect),
-      styles: elementStyles(computed),
+      rect: box,
+      styles: styles,
       children: children,
     };
   }
@@ -1188,6 +1284,13 @@
     );
     return;
   }
+  // A styled body can be exactly 100vh while its scrollable document and
+  // the already measured descendants extend for many screens.
+  if (!requestedRoot) {
+    var page = document.scrollingElement || document.documentElement;
+    root.rect.w = Math.max(root.rect.w, page.scrollWidth - root.rect.x);
+    root.rect.h = Math.max(root.rect.h, page.scrollHeight - root.rect.y);
+  }
   // The page's own backdrop. A subtree capture (element pick) usually starts
   // below the element that carries it, and a dark-theme page rendered onto
   // the importer's white default reads as washed-out text on the wrong
@@ -1204,6 +1307,7 @@
 
   var snapshot = {
     version: 1,
+    scope: requestedRoot ? "element" : "page",
     source: window.location.href,
     title: document.title,
     background: pageBackground(),

@@ -6,6 +6,7 @@ use crate::interaction_edit::{
     InteractionParamKind, InteractionTrigger,
 };
 use crate::pen_node_ext::PenNodeExt;
+use crate::prototype_screens::screen_path;
 use crate::{EditorCommand, EditorState};
 use jian_core::motion::screen_transition::ScreenTransitionKind;
 use jian_core::motion::MotionControlMode;
@@ -109,6 +110,7 @@ pub struct InteractionTargetNode {
 /// Picker sources used to seed new actions with a useful parameter.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct InteractionContext {
+    /// Explicit Play routes across the document, with the active page first.
     pub screens: Vec<String>,
     /// The `screen` of the top-level frame holding the selection.
     pub own_screen: Option<String>,
@@ -195,6 +197,17 @@ fn one_key(action: &Value) -> Option<(&str, &Value)> {
         .map(|(k, v)| (k.as_str(), v))
 }
 
+/// Rewrite the path without losing a `replace` verb or object-form options.
+pub(crate) fn retarget_navigation(verb: &str, body: &Value, path: &str) -> Value {
+    if body.is_object() {
+        let mut body = body.clone();
+        body["path"] = json!(crate::interaction_edit::quote_literal(path));
+        json!({ verb: body })
+    } else {
+        build_action(InteractionActionKind::Navigate, path, Some(verb))
+    }
+}
+
 /// Apply `edit` to an `events` map. Returns `false` when it addressed
 /// nothing (bad index, unchanged). Empty triggers are dropped.
 pub fn apply_interaction_edit(
@@ -256,11 +269,7 @@ pub fn apply_interaction_edit(
             let verb = key.to_string();
             let body = body.clone();
             *slot = match kind {
-                InteractionActionKind::Navigate if body.is_object() => {
-                    let mut body = body;
-                    body["path"] = json!(crate::interaction_edit::quote_literal(value));
-                    json!({ verb: body })
-                }
+                InteractionActionKind::Navigate => retarget_navigation(&verb, &body, value),
                 InteractionActionKind::PlayMotion => {
                     let Some(ids) = ctx.manual_clips.get(value) else {
                         return false;
@@ -496,19 +505,29 @@ fn contains_id(node: &PenNode, id: &str) -> bool {
 }
 
 impl EditorState {
-    /// Picker sources for the current selection: the page's screens, the
+    /// Picker sources for the current selection: the document's routes, the
     /// selection's own screen, and the layers of its top-level frame.
     pub fn interaction_context(&self) -> InteractionContext {
-        let screens = self
-            .active_children()
+        let active = self.active_children();
+        let active_index = self.ui.active_page_index.min(self.page_count() - 1);
+        let elsewhere = self
+            .doc
+            .pages
             .iter()
-            .filter_map(|n| n.screen().map(str::to_string))
+            .flatten()
+            .enumerate()
+            .filter(|(index, _)| *index != active_index)
+            .flat_map(|(_, page)| page.children.iter());
+        let mut seen = BTreeSet::new();
+        let screens = active
+            .iter()
+            .chain(elsewhere)
+            .filter_map(screen_path)
+            .filter(|path| seen.insert(*path))
+            .map(str::to_owned)
             .collect();
         let anchor = self.selection.anchor.as_str().to_string();
-        let root = self
-            .active_children()
-            .iter()
-            .find(|n| contains_id(n, &anchor));
+        let root = active.iter().find(|n| contains_id(n, &anchor));
         let mut nodes = Vec::new();
         let mut motion_targets = Vec::new();
         let mut manual_clips = BTreeMap::new();
@@ -519,7 +538,7 @@ impl EditorState {
         }
         InteractionContext {
             screens,
-            own_screen: root.and_then(|r| r.screen().map(str::to_string)),
+            own_screen: root.and_then(screen_path).map(str::to_owned),
             nodes,
             motion_targets,
             manual_clips,

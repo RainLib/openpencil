@@ -1,0 +1,46 @@
+{
+  "editorSha256": "763c35df88ad8903a8d16b3083cb03d82639579f9077e8521d1062ba310e79f7",
+  "viewports": [
+    {
+      "w": 1298,
+      "h": 1029,
+      "dark": true,
+      "scale": 1,
+      "dpr": 2
+    },
+    {
+      "w": 820,
+      "h": 760,
+      "dark": true,
+      "scale": 1,
+      "dpr": 2
+    }
+  ],
+  "firstCardBounds": [
+    20,
+    270.5,
+    173,
+    193
+  ],
+  "variantCardBounds": [
+    20,
+    471.5,
+    173,
+    193
+  ],
+  "offPageBeforeVisitingSha256": "b12ff4ceb6fdfe055f75ee69ff9df3446408d1c08a0e8f9e97728da08dcbaca0",
+  "sourcePageSha256": "b12ff4ceb6fdfe055f75ee69ff9df3446408d1c08a0e8f9e97728da08dcbaca0",
+  "autoLayoutPreviewSha256": "5fe03ab1517a87da203257ad47c358f7a7d52e12ef703a1744fcdeee65d8e97c",
+  "sourceEditSha256": "b82caecbec8e974bdb3c54a3896abd998852fb41e005908035f8f86fbbab52d8",
+  "coldNarrowCardBounds": [
+    20,
+    471.5,
+    173,
+    175.5
+  ],
+  "coldNarrowSha256": "b82caecbec8e974bdb3c54a3896abd998852fb41e005908035f8f86fbbab52d8",
+  "nestedRefImageAndTextPainted": true,
+  "inserted": "n1",
+  "target": "default-body",
+  "savedStatus": 200
+}

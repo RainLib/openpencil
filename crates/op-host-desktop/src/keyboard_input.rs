@@ -4,6 +4,7 @@
 
 use crate::{html_import_session, persistence, DesktopApp};
 use base64::Engine as _;
+use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 use winit::keyboard::{Key, NamedKey};
 
 pub(crate) use crate::keyboard_clipboard_payload::ClipboardPayload;
@@ -14,12 +15,114 @@ impl DesktopApp {
     /// `KeyboardInput` event in `app_handler.rs`.
     pub(crate) fn handle_key_pressed(&mut self, logical_key: &Key, text: Option<&str>) {
         use op_editor_core::ReorderDirection;
+        let navigation_key = match logical_key {
+            Key::Character(value) => value.as_str(),
+            Key::Named(NamedKey::ArrowUp) => "ArrowUp",
+            Key::Named(NamedKey::ArrowDown) => "ArrowDown",
+            Key::Named(NamedKey::ArrowLeft) => "ArrowLeft",
+            Key::Named(NamedKey::ArrowRight) => "ArrowRight",
+            Key::Named(NamedKey::Enter) => "Enter",
+            Key::Named(NamedKey::Tab) => "Tab",
+            Key::Named(NamedKey::Escape) => "Escape",
+            Key::Named(NamedKey::Home) => "Home",
+            Key::Named(NamedKey::End) => "End",
+            Key::Named(NamedKey::Backspace) => "Backspace",
+            Key::Named(NamedKey::Delete) => "Delete",
+            Key::Named(NamedKey::Space) => " ",
+            _ => "",
+        };
+        if self
+            .host
+            .welcome_key(navigation_key, self.shift_modifier, self.zoom_modifier)
+        {
+            self.launch_chat_if_pending();
+            self.request_redraw(true);
+            return;
+        }
+        if self.host.linked_library_locate_owns_input() {
+            self.host.apply_editor_navigation_key(
+                navigation_key,
+                "",
+                text,
+                (self.zoom_modifier, self.shift_modifier, self.alt_modifier),
+                false,
+            );
+            self.request_redraw(true);
+            return;
+        }
         // A presentation claims its keys before the editor table below —
         // several of them (Backspace, Enter, Home, End, Space) have an
         // earlier arm there that would otherwise win. See
         // `keyboard_presenting`.
-        if self.handle_presenting_key(logical_key) {
+        let preview_shortcut = self.zoom_modifier
+            && !self.shift_modifier
+            && !self.alt_modifier
+            && matches!(logical_key, Key::Named(NamedKey::Enter));
+        if preview_shortcut && self.host.preview_active() {
+            let toggled = self.host.toggle_preview_with_cached_viewport();
+            self.request_redraw(toggled);
+            return;
+        }
+        if self.handle_presenting_key(logical_key, text) {
             self.request_redraw(true);
+            return;
+        }
+        let pinned_footer_activation = matches!(navigation_key, "Enter" | " ")
+            && self
+                .host
+                .editor_state()
+                .editor_ui
+                .pinned_composer_action_focused;
+        if self.host.apply_editor_navigation_key(
+            navigation_key,
+            "",
+            text,
+            (self.zoom_modifier, self.shift_modifier, self.alt_modifier),
+            false,
+        ) == Some(true)
+        {
+            if pinned_footer_activation && self.host.editor_state().chat.pending_send.is_some() {
+                self.launch_chat_if_pending();
+            }
+            self.request_redraw(true);
+            return;
+        }
+        if navigation_key == "Tab"
+            && self.shift_modifier
+            && !self.zoom_modifier
+            && !self.alt_modifier
+            && self.host.chat_input_owns_keyboard_pub()
+            && self.host.apply_a11y_action(
+                op_editor_ui::accessibility_regions::composer_context_a11y::TRIGGER,
+                true,
+            )
+        {
+            self.request_redraw(true);
+            return;
+        }
+        if self.host.apply_desktop_command_key(
+            navigation_key,
+            (self.zoom_modifier, self.shift_modifier, self.alt_modifier),
+        ) {
+            self.request_redraw(true);
+            return;
+        }
+        if !self.zoom_modifier
+            && !self.alt_modifier
+            && !self.host.input_active_pub()
+            && self
+                .host
+                .apply_slides_key(navigation_key, self.shift_modifier)
+        {
+            self.request_redraw(true);
+            return;
+        }
+        if preview_shortcut
+            && !self.host.input_active_pub()
+            && op_editor_ui::widgets::editor_navigation::available(self.host.editor_state())
+        {
+            let toggled = self.host.toggle_preview_with_cached_viewport();
+            self.request_redraw(toggled);
             return;
         }
         let mut consumed = false;
@@ -38,13 +141,18 @@ impl DesktopApp {
             panel.search_open || panel.generate_open
         };
         let prompt_center_open = self.host.editor_state().editor_ui.prompt_center.open;
-        let home_visible = self.host.home_visible();
         let home_composer_owns_keyboard = self
             .host
             .editor_state()
             .editor_ui
             .home_composer_owns_keyboard();
         match logical_key {
+            Key::Named(NamedKey::Tab)
+                if !self.zoom_modifier
+                    && self.host.apply_workspace_property_tab(self.shift_modifier) =>
+            {
+                consumed = true;
+            }
             // Studio (Home / workspace) keyboard navigation: Tab moves the
             // focus ring, Enter / Space activate the focused control. Ahead
             // of every other arm so Enter does not also send.
@@ -79,8 +187,10 @@ impl DesktopApp {
                 consumed = self.host.apply_delete();
             }
             Key::Named(NamedKey::Enter) if !self.zoom_modifier => {
-                consumed = self.host.apply_send();
-                // apply_send may raise pending_send (chat send).
+                consumed = self
+                    .host
+                    .apply_enter(self.shift_modifier && !self.alt_modifier);
+                // Enter may raise pending_send (chat send).
                 if self.launch_chat_if_pending() {
                     self.request_redraw(true);
                 }
@@ -140,29 +250,6 @@ impl DesktopApp {
             // without clicking), and arrows move the caret / selection
             // in the focused field. These must precede the editor arrow
             // arms below so preview wins while active.
-            Key::Named(NamedKey::Tab) if self.host.preview_active() => {
-                consumed = self.host.preview_focus(self.shift_modifier);
-            }
-            Key::Named(NamedKey::ArrowLeft) if self.host.preview_active() => {
-                consumed = self
-                    .host
-                    .preview_dispatch_key("ArrowLeft", self.shift_modifier);
-            }
-            Key::Named(NamedKey::ArrowRight) if self.host.preview_active() => {
-                consumed = self
-                    .host
-                    .preview_dispatch_key("ArrowRight", self.shift_modifier);
-            }
-            Key::Named(NamedKey::ArrowUp) if self.host.preview_active() => {
-                consumed = self
-                    .host
-                    .preview_dispatch_key("ArrowUp", self.shift_modifier);
-            }
-            Key::Named(NamedKey::ArrowDown) if self.host.preview_active() => {
-                consumed = self
-                    .host
-                    .preview_dispatch_key("ArrowDown", self.shift_modifier);
-            }
             Key::Named(NamedKey::ArrowLeft) if !self.zoom_modifier && image_popover_open => {
                 consumed = self
                     .host
@@ -256,18 +343,8 @@ impl DesktopApp {
                     consumed = true;
                 } else {
                     match lower.as_str() {
-                        "n" if home_visible => {
-                            let outcome = persistence::run_action(
-                                op_editor_core::editor_ui_state::FileAction::New,
-                                &mut self.host,
-                                &mut self.current_path,
-                                self.window.as_ref(),
-                            );
-                            consumed = outcome == op_host_services::doc_io::ActionOutcome::Saved;
-                            if consumed {
-                                self.mark_document_saved();
-                            }
-                        }
+                        "n" => consumed = self.new_document_tab(),
+                        "w" => consumed = self.close_current_document_tab(),
                         // Cmd+, toggles the settings modal.
                         "," => consumed = self.host.apply_toggle_agent_settings(),
                         "s" => {
@@ -275,17 +352,7 @@ impl DesktopApp {
                             self.host.commit_variable_row_focus_if_any_pub();
                             consumed = self.request_background_save();
                         }
-                        "o" => {
-                            self.host.commit_variable_row_focus_if_any_pub();
-                            consumed = persistence::handle_open(
-                                &mut self.host,
-                                &mut self.current_path,
-                                self.window.as_ref(),
-                            );
-                            if consumed {
-                                self.mark_document_saved();
-                            }
-                        }
+                        "o" => consumed = self.pick_document_tab(),
                         // Clipboard chords target the focused input before canvas.
                         "c" => consumed = self.handle_cmd_copy(),
                         "x" => consumed = self.handle_cmd_cut(),
@@ -293,17 +360,15 @@ impl DesktopApp {
                         "a" => consumed = self.host.apply_select_all(),
                         _ if image_popover_open => consumed = true,
                         _ if settings_focused => {}
-                        // Cmd+P mirrors the TopBar Preview button.
-                        "p" => {
-                            consumed = self.host.toggle_preview_with_cached_viewport();
-                        }
                         "d" => consumed = self.host.apply_duplicate(),
                         "z" => {
-                            consumed = self.collab_runtime.request_undo(&mut self.host)
+                            consumed = self.host.apply_chat_draft_history(false)
+                                || self.collab_runtime.request_undo(&mut self.host)
                                 || self.host.apply_undo()
                         }
                         "y" => {
-                            consumed = self.collab_runtime.reject_redo(&mut self.host)
+                            consumed = self.host.apply_chat_draft_history(true)
+                                || self.collab_runtime.reject_redo(&mut self.host)
                                 || self.host.apply_redo()
                         }
                         "g" => consumed = self.host.apply_group(),
@@ -348,7 +413,8 @@ impl DesktopApp {
                         _ if image_popover_open => consumed = true,
                         _ if settings_focused => {}
                         "z" => {
-                            consumed = self.collab_runtime.reject_redo(&mut self.host)
+                            consumed = self.host.apply_chat_draft_history(true)
+                                || self.collab_runtime.reject_redo(&mut self.host)
                                 || self.host.apply_redo()
                         }
                         "g" => consumed = self.host.apply_ungroup(),
@@ -369,12 +435,14 @@ impl DesktopApp {
                 let lower = ch.to_lowercase();
                 let mut handled = true;
                 match lower.as_str() {
-                    "v" => self.host.apply_set_tool(op_editor_core::Tool::Select),
+                    "v" | "k" if !self.alt_modifier => self.host.apply_selection_tool_shortcut(
+                        op_editor_core::Tool::selection_shortcut(&lower).unwrap(),
+                    ),
                     "r" => self.host.apply_set_tool(op_editor_core::Tool::Rect),
                     "o" => self.host.apply_set_tool(op_editor_core::Tool::Ellipse),
                     "l" => self.host.apply_set_tool(op_editor_core::Tool::Line),
                     "t" => self.host.apply_set_tool(op_editor_core::Tool::Text),
-                    "f" => self.host.apply_set_tool(op_editor_core::Tool::Frame),
+                    "a" | "f" => self.host.apply_set_tool(op_editor_core::Tool::Frame),
                     "p" => self.host.apply_set_tool(op_editor_core::Tool::Pen),
                     "y" => self.host.apply_set_tool(op_editor_core::Tool::Polygon),
                     "h" => self.host.apply_set_tool(op_editor_core::Tool::Hand),
@@ -446,8 +514,13 @@ impl DesktopApp {
     /// winit keydown never reaches `handle_key_pressed`.
     pub(crate) fn handle_cmd_copy(&mut self) -> bool {
         if self.host.chat_input_owns_keyboard_pub() {
-            let text = self.host.editor_state().chat.input.text();
-            if !text.is_empty() {
+            let chat = &self.host.editor_state().chat;
+            let text = if chat.has_inline_layer_context() {
+                chat.selected_input_text()
+            } else {
+                Some(chat.input.text())
+            };
+            if let Some(text) = text.filter(|text| !text.is_empty()) {
                 crate::clipboard::set_text(text);
             }
             return true;
@@ -521,6 +594,14 @@ impl DesktopApp {
             return true;
         }
         if let Some(html) = payload.html.take() {
+            let now = self.host.now_ms();
+            if op_editor_core::pen_shader_catalog_actions::paste_property(
+                self.host.editor_state_mut(),
+                &html,
+                now,
+            ) {
+                return true;
+            }
             if let Some(result) = self.try_figma_clipboard_paste(html.clone()) {
                 return result;
             }

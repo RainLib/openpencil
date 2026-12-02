@@ -1,0 +1,289 @@
+{
+  "sourceBase": "b8bf3523808a4a23632a2c80ee9916d7d98caac9",
+  "baselineArtifactSha256": {
+    "op_host_web_bg.wasm": "55cc8bc09cb4973a4289b028de028df66a3519241b904f8a885c94703089b4ae",
+    "op-host-web-server": "d06018c55a355992e70211d702ba6b07d05d907c246d3670a6fc826fab2e9efe"
+  },
+  "measurement": "Logical CSS units at initial scroll; Pen boxes are x/y/w/h, product pane edges are left/top/right/bottom. Negative controls are same-width pairs.",
+  "activeFrameCurve": {
+    "layoutStart": {
+      "Pen": 345,
+      "productBaseline": 345,
+      "sourceTarget": 345
+    },
+    "gapFieldTop": {
+      "Pen": 428,
+      "productBaseline": 613,
+      "sourceTarget": 428
+    },
+    "firstPaddingFieldTop": {
+      "Pen": 522,
+      "productBaseline": 727,
+      "sourceTarget": 522
+    },
+    "widthFieldTop": {
+      "Pen": 568,
+      "productBaseline": 433,
+      "sourceTarget": 568
+    },
+    "appearanceStart": {
+      "Pen": 651,
+      "productBaseline": 777,
+      "sourceTarget": 651
+    },
+    "fillStart": {
+      "Pen": 749,
+      "productBaseline": 875,
+      "sourceTarget": 749
+    },
+    "sourceTargetNote": "Expected absolute Rust layout at either viewport; no post-change build in this worker."
+  },
+  "widths": [
+    {
+      "viewport": [1298, 1029, 2],
+      "pen": {
+        "rectangle": {
+          "sections": {
+            "Context": [1069, 124, 221, 39],
+            "Alignment": [1069, 163, 221, 76],
+            "Position": [1069, 239, 221, 106],
+            "Layout": [1069, 345, 221, 114],
+            "Dimensions": [1069, 345, 221, 114],
+            "Appearance": [1069, 459, 221, 76],
+            "Fill": [1069, 535, 221, 76],
+            "Stroke": [1069, 611, 221, 39],
+            "Effects": [1069, 650, 221, 39],
+            "Code": [1069, 689, 221, 136],
+            "Export": [1069, 825, 221, 106]
+          },
+          "selectedLayer": "Rectangle"
+        },
+        "frame": {
+          "sections": {
+            "Context": [1069, 124, 221, 39],
+            "Alignment": [1069, 163, 221, 76],
+            "Position": [1069, 239, 221, 106],
+            "Layout": [1069, 345, 221, 150],
+            "Dimensions": [1069, 345, 221, 150],
+            "Appearance": [1069, 495, 221, 98],
+            "Fill": [1069, 593, 221, 76],
+            "Stroke": [1069, 669, 221, 39],
+            "Effects": [1069, 708, 221, 39],
+            "Code": [1069, 747, 221, 136],
+            "Export": [1069, 883, 221, 106]
+          },
+          "selectedLayer": "Frame 1"
+        },
+        "frame-vertical": {
+          "sections": {
+            "Context": [1069, 124, 221, 39],
+            "Alignment": [1069, 163, 221, 76],
+            "Position": [1069, 239, 221, 106],
+            "Dimensions": [1069, 345, 221, 306],
+            "Appearance": [1069, 651, 221, 98],
+            "Fill": [1069, 749, 221, 76],
+            "Stroke": [1069, 825, 221, 39],
+            "Effects": [1069, 864, 221, 39],
+            "Code": [1069, 903, 221, 136],
+            "Export": [1069, 1039, 221, 106]
+          },
+          "selectedLayer": "Frame 1"
+        }
+      },
+      "penActiveFrameControls": {
+        "directionVertical": [1149.328125, 383, 62.34375, 22],
+        "firstGridCell": [1085, 430, 26, 20],
+        "lastGridCell": [1149.328125, 478, 26, 20],
+        "gap": [1201.5, 428, 74.5, 24],
+        "firstPadding": [1085, 522, 78.5, 24],
+        "width": [1085, 568, 92.5, 24]
+      },
+      "productBaseline": {
+        "rectangle": {
+          "paneEdges": [1069, 52, 1290, 895],
+          "paintedDividerY": [124, 163, 239, 345, 459, 535, 611, 650, 689, 789]
+        },
+        "frame": {
+          "paneEdges": [1069, 52, 1290, 953],
+          "paintedDividerY": [124, 163, 239, 345, 495, 593, 669, 708, 747, 847]
+        },
+        "mixed": {
+          "paneEdges": [1069, 52, 1290, 1021],
+          "paintedDividerY": [87, 220, 348, 422, 462]
+        },
+        "frame-vertical": {
+          "paneEdges": [1069, 52, 1290, 1021],
+          "paintedDividerY": [124, 163, 239, 345, 769, 777, 875, 951, 990]
+        }
+      },
+      "productBaselineExportPngPx": [1092, 818]
+    },
+    {
+      "viewport": [820, 900, 2],
+      "pen": {
+        "rectangle": {
+          "sections": {
+            "Context": [591, 124, 221, 39],
+            "Alignment": [591, 163, 221, 76],
+            "Position": [591, 239, 221, 106],
+            "Layout": [591, 345, 221, 114],
+            "Dimensions": [591, 345, 221, 114],
+            "Appearance": [591, 459, 221, 76],
+            "Fill": [591, 535, 221, 76],
+            "Stroke": [591, 611, 221, 39],
+            "Effects": [591, 650, 221, 39],
+            "Code": [591, 689, 221, 136],
+            "Export": [591, 825, 221, 106]
+          },
+          "selectedLayer": "Rectangle"
+        },
+        "frame": {
+          "sections": {
+            "Context": [591, 124, 221, 39],
+            "Alignment": [591, 163, 221, 76],
+            "Position": [591, 239, 221, 106],
+            "Layout": [591, 345, 221, 150],
+            "Dimensions": [591, 345, 221, 150],
+            "Appearance": [591, 495, 221, 98],
+            "Fill": [591, 593, 221, 76],
+            "Stroke": [591, 669, 221, 39],
+            "Effects": [591, 708, 221, 39],
+            "Code": [591, 747, 221, 136],
+            "Export": [591, 883, 221, 106]
+          },
+          "selectedLayer": "Frame 1"
+        },
+        "frame-vertical": {
+          "sections": {
+            "Context": [591, 124, 221, 39],
+            "Alignment": [591, 163, 221, 76],
+            "Position": [591, 239, 221, 106],
+            "Dimensions": [591, 345, 221, 306],
+            "Appearance": [591, 651, 221, 98],
+            "Fill": [591, 749, 221, 76],
+            "Stroke": [591, 825, 221, 39],
+            "Effects": [591, 864, 221, 39],
+            "Code": [591, 903, 221, 136],
+            "Export": [591, 1039, 221, 106]
+          },
+          "selectedLayer": "Frame 1"
+        }
+      },
+      "penActiveFrameControls": {
+        "directionVertical": [671.328125, 383, 62.34375, 22],
+        "firstGridCell": [607, 430, 26, 20],
+        "lastGridCell": [671.328125, 478, 26, 20],
+        "gap": [723.5, 428, 74.5, 24],
+        "firstPadding": [607, 522, 78.5, 24],
+        "width": [607, 568, 92.5, 24]
+      },
+      "productBaseline": {
+        "rectangle": {
+          "paneEdges": [591, 52, 812, 892],
+          "paintedDividerY": [124, 163, 239, 345, 459, 535, 611, 650, 689, 789]
+        },
+        "frame": {
+          "paneEdges": [591, 52, 812, 892],
+          "paintedDividerY": [124, 163, 239, 345, 495, 593, 669, 708, 747, 847]
+        },
+        "mixed": {
+          "paneEdges": [591, 52, 812, 892],
+          "paintedDividerY": [87, 220, 348, 422, 462]
+        },
+        "frame-vertical": {
+          "paneEdges": [591, 52, 812, 892],
+          "paintedDividerY": [124, 163, 239, 345, 769, 777, 875]
+        }
+      },
+      "productBaselineExportPngPx": [1092, 818]
+    }
+  ],
+  "r75": [
+    {
+      "width": 1298,
+      "height": 1029,
+      "dpr": 2,
+      "appearanceLayout": {
+        "root": {
+          "closed": {
+            "alignment": 193,
+            "appearance": 471,
+            "width": null,
+            "cap": null,
+            "opacity": [1085, 508, 1177.5, 532],
+            "details": [1183.5, 508, 1276, 532]
+          },
+          "expanded": {
+            "alignment": 262,
+            "appearance": 540,
+            "width": null,
+            "cap": null,
+            "opacity": [1085, 577, 1177.5, 601],
+            "details": [1183.5, 577, 1276, 601]
+          }
+        },
+        "frame": {
+          "closed": {
+            "alignment": 193,
+            "appearance": 471,
+            "width": 661,
+            "cap": 707,
+            "opacity": [1085, 508, 1177.5, 532],
+            "details": [1183.5, 508, 1276, 532]
+          },
+          "expanded": {
+            "alignment": 262,
+            "appearance": 540,
+            "width": 730,
+            "cap": 776,
+            "opacity": [1085, 577, 1177.5, 601],
+            "details": [1183.5, 577, 1276, 601]
+          }
+        }
+      }
+    },
+    {
+      "width": 820,
+      "height": 700,
+      "dpr": 2,
+      "appearanceLayout": {
+        "root": {
+          "closed": {
+            "alignment": 193,
+            "appearance": 471,
+            "width": null,
+            "cap": null,
+            "opacity": [607, 508, 699.5, 532],
+            "details": [705.5, 508, 798, 532]
+          },
+          "expanded": {
+            "alignment": 262,
+            "appearance": 540,
+            "width": null,
+            "cap": null,
+            "opacity": [607, 577, 699.5, 601],
+            "details": [705.5, 577, 798, 601]
+          }
+        },
+        "frame": {
+          "closed": {
+            "alignment": 193,
+            "appearance": 471,
+            "width": 661,
+            "cap": 707,
+            "opacity": [607, 508, 699.5, 532],
+            "details": [705.5, 508, 798, 532]
+          },
+          "expanded": {
+            "alignment": 262,
+            "appearance": 540,
+            "width": 730,
+            "cap": 776,
+            "opacity": [607, 577, 699.5, 601],
+            "details": [705.5, 577, 798, 601]
+          }
+        }
+      }
+    }
+  ]
+}

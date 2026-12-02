@@ -1,0 +1,31 @@
+{
+  "version": "1.0",
+  "children": [
+    {
+      "type": "frame",
+      "id": "n1",
+      "name": "Iridescent Glass — Shader Example",
+      "x": 226.0,
+      "y": 318.5,
+      "width": 512.0,
+      "height": 288.0,
+      "layout": "none",
+      "clipContent": true,
+      "fill": [
+        {
+          "type": "shader",
+          "preset": "iridescent_glass"
+        },
+        {
+          "type": "solid",
+          "color": "#121317"
+        }
+      ],
+      "children": []
+    }
+  ],
+  "editorMeta": {
+    "activePageIndex": 0,
+    "preserveAuthoredGeometry": false
+  }
+}

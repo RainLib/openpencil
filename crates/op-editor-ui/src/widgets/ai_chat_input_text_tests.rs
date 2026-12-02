@@ -199,7 +199,15 @@ fn focused_input_text_preserves_original_first_baseline() {
     let mut cx = PaintCx {
         backend: &mut backend,
     };
-    paint_input_text_area(&mut cx, &Theme::light(), &chat, rect, rect.size.y, 0, "");
+    paint_input_text_area(
+        &mut cx,
+        &Theme::light(),
+        &chat,
+        rect,
+        rect.size.y,
+        Some(0),
+        "",
+    );
 
     let expected_baseline_y =
         rect.origin.y + (rect.size.y - INPUT_LINE_H) / 2.0 + INPUT_BASELINE_ASCENT;
@@ -221,7 +229,15 @@ fn input_hit_testing_matches_painted_wrapping_for_chinese_text() {
     let mut cx = PaintCx {
         backend: &mut backend,
     };
-    paint_input_text_area(&mut cx, &Theme::light(), &chat, rect, rect.size.y, 0, "");
+    paint_input_text_area(
+        &mut cx,
+        &Theme::light(),
+        &chat,
+        rect,
+        rect.size.y,
+        Some(0),
+        "",
+    );
 
     assert!(
         backend.texts.len() >= 2,
@@ -235,7 +251,7 @@ fn input_hit_testing_matches_painted_wrapping_for_chinese_text() {
     );
     let view = measured_input_text_view(&chat, rect, rect.size.y);
     assert_eq!(
-        input_text_offset_at(&chat, rect, click_near_start_of_second_line),
+        input_text_offset_at(&chat, rect, click_near_start_of_second_line, rect.size.y),
         Some(view.lines[1].start)
     );
 }
@@ -254,7 +270,15 @@ fn scrolled_paint_puts_the_caret_row_inside_the_band() {
     let mut cx = PaintCx {
         backend: &mut backend,
     };
-    paint_input_text_area(&mut cx, &Theme::light(), &chat, rect, rect.size.y, 0, "");
+    paint_input_text_area(
+        &mut cx,
+        &Theme::light(),
+        &chat,
+        rect,
+        rect.size.y,
+        Some(0),
+        "",
+    );
 
     let row_top = |needle: &str| {
         backend

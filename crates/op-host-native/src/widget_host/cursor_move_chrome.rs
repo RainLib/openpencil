@@ -35,7 +35,6 @@ impl WidgetHostNative {
                 && (TopBar::traffic_cluster_rect(tb_rect)).contains(Point2D::new(x, y));
             if over != self.editor_state.editor_ui.topbar_traffic_hover {
                 self.editor_state.editor_ui.topbar_traffic_hover = over;
-                self.mark_dirty();
                 if chat_surface_owns_point {
                     ctx.upper_hover_changed = true;
                 } else {
@@ -47,20 +46,14 @@ impl WidgetHostNative {
         // theme / locale / fullscreen / git / agent chip). Reuses the
         // click hit-test so paint + hover can never drift.
         {
-            use op_editor_ui::widgets::{TopBar, TOP_BAR_HEIGHT};
+            use op_editor_ui::widgets::TOP_BAR_HEIGHT;
             let tb_rect = Rect {
                 origin: Point2D::new(0.0, 0.0),
                 size: Point2D::new(self.last_viewport_w, TOP_BAR_HEIGHT),
             };
-            let mut top_bar = TopBar::for_editor_ui(&self.editor_state.editor_ui);
-            top_bar.chip_text_w = Some(self.topbar_chip_text_w(&top_bar));
-            let new_hover = (!chat_surface_owns_point)
-                .then(|| self.topbar_hit_test(&top_bar, tb_rect, Point2D::new(x, y)))
-                .flatten()
-                .map(op_editor_ui::widgets::editor_state_ext::topbar_button_hover);
-            let ui = &mut self.editor_state.editor_ui;
-            if ui.set_topbar_button_hover(new_hover, self.now_ms) {
-                self.mark_dirty();
+            let pointer = (!chat_surface_owns_point).then(|| Point2D::new(x, y));
+            if self.refresh_top_bar_button_hover(tb_rect, pointer) {
+                // The top bar paints separately from the cached canvas.
                 if chat_surface_owns_point {
                     ctx.upper_hover_changed = true;
                 } else {
@@ -69,6 +62,20 @@ impl WidgetHostNative {
             }
         }
         None
+    }
+
+    /// Re-probe a moving header under a stationary pointer without running
+    /// the canvas or panel cursor tiers. The window host owns the redraw.
+    pub fn refresh_top_bar_button_hover(&mut self, rect: Rect, pointer: Option<Point2D>) -> bool {
+        let new_hover = pointer
+            .and_then(|point| {
+                let top_bar = op_editor_ui::widgets::TopBar::for_editor(&self.editor_state);
+                self.topbar_hit_test(&top_bar, rect, point)
+            })
+            .map(op_editor_ui::widgets::editor_state_ext::topbar_button_hover);
+        self.editor_state
+            .editor_ui
+            .set_topbar_button_hover(new_hover, self.now_ms)
     }
 
     /// Resolve the chat panel once and apply every chat-owned hover write.
@@ -84,28 +91,21 @@ impl WidgetHostNative {
         // of its hover results in one immutable scope. Besides keeping the
         // transcript fingerprint to one pass, this avoids cloning translated
         // labels and tab titles again for every chat sub-control.
-        let (
-            chat_probe,
-            chat_tab_hover,
-            chat_footer_hover,
-            parallel_hover,
-            example_hover,
-            style_chip_hover,
-        ) = if let Some(chat_rect) = self.ai_chat_rect(self.last_viewport_w, self.last_viewport_h) {
-            let point = Point2D::new(x, y);
-            let panel = AIChatPlaceholder::from_editor_at(&self.editor_state, self.now_ms)
-                .owned_by(self.chat_panel_owner);
-            (
-                Some(panel.cursor_probe(chat_rect, point)),
-                panel.tab_hover_at(chat_rect, point),
-                panel.footer_hover_at(chat_rect, point),
-                panel.parallel_agents_picker_hover_at(chat_rect, point),
-                panel.example_hover_at(chat_rect, point),
-                panel.style_chip_hover_at(chat_rect, point),
-            )
-        } else {
-            (None, None, None, None, None, false)
-        };
+        let (chat_probe, chat_tab_hover, chat_footer_hover, example_hover, style_chip_hover) =
+            if let Some(chat_rect) = self.ai_chat_rect(self.last_viewport_w, self.last_viewport_h) {
+                let point = Point2D::new(x, y);
+                let panel = AIChatPlaceholder::from_editor_at(&self.editor_state, self.now_ms)
+                    .owned_by(self.chat_panel_owner);
+                (
+                    Some(panel.cursor_probe(chat_rect, point)),
+                    panel.tab_hover_at(chat_rect, point),
+                    panel.footer_hover_at(chat_rect, point),
+                    panel.example_hover_at(chat_rect, point),
+                    panel.style_chip_hover_at(chat_rect, point),
+                )
+            } else {
+                (None, None, None, None, false)
+            };
         // `cursor_probe.hit` is the authoritative Chat ownership result: it is
         // Some for every painted body point and for the invisible resize
         // gutter. Aggregate all Chat-owned hover writes before returning so a
@@ -135,11 +135,6 @@ impl WidgetHostNative {
             .editor_state
             .editor_ui
             .set_chat_style_chip_hover(style_chip_hover, self.now_ms);
-        // Parallel-agents picker row hover — drives the highlight wash inside the overlay.
-        if parallel_hover != self.editor_state.editor_ui.parallel_agents_picker_hover {
-            self.editor_state.editor_ui.parallel_agents_picker_hover = parallel_hover;
-            chat_hover_changed = true;
-        }
         if example_hover != self.editor_state.editor_ui.chat_example_hover {
             self.editor_state.editor_ui.chat_example_hover = example_hover;
             chat_hover_changed = true;
@@ -154,6 +149,15 @@ impl WidgetHostNative {
                 .and_then(|probe| probe.design_block_hover)
         };
         chat_hover_changed |= self.apply_chat_design_hover(design_hover);
+        let result_link = if over_topmost {
+            None
+        } else {
+            chat_probe.as_ref().and_then(|probe| probe.hit.as_ref())
+        };
+        chat_hover_changed |= op_editor_ui::widgets::chat_click_flow::set_team_result_hover(
+            &mut self.editor_state,
+            result_link,
+        );
         if chat_hover_changed {
             self.mark_dirty();
             ctx.upper_hover_changed = true;
@@ -173,6 +177,13 @@ impl WidgetHostNative {
         let point = ctx.point;
         let property_rect = ctx.property_rect;
         let over_topmost = ctx.over_topmost;
+        if !over_topmost {
+            if let Some(changed) =
+                self.hover_numeric_scale_popup(point, self.last_viewport_w, self.last_viewport_h)
+            {
+                return ctx.upper_hover_changed || changed;
+            }
+        }
         if chat_owns_point {
             let lower_changed = self.clear_hover_below_chat_panel();
             return ctx.upper_hover_changed || lower_changed;
@@ -210,6 +221,16 @@ impl WidgetHostNative {
             self.mark_dirty();
             return true;
         }
+        let hover_eligible = !over_topmost
+            && self.editor_state.tool.is_selection()
+            && self.over_canvas(x, y, self.last_viewport_w, self.last_viewport_h);
+        // Preserve the entering canvas sample while clearing an old panel
+        // hover. Never compute it underneath the inspector itself.
+        if hover_eligible
+            && !(self.editor_state.property_panel_visible() && property_rect.contains(point))
+        {
+            self.hover_canvas_gradient(x, y);
+        }
         if property_hover_changed {
             self.mark_dirty();
             return true;
@@ -219,9 +240,13 @@ impl WidgetHostNative {
         // the focus solid and all direct children dashed. Reads the
         // CURRENT layout scene without refreshing (same discipline as
         // layer-row hover — hover must not rebuild a stale scene).
-        let hover_eligible = !over_topmost
-            && matches!(self.editor_state.tool, op_editor_core::Tool::Select)
-            && self.over_canvas(x, y, self.last_viewport_w, self.last_viewport_h);
+        if self.fast_interaction_active() && hover_eligible {
+            // Trackpad motion can emit cursor samples between pan ticks.
+            // Re-probe once deliberate pointer motion resumes after the
+            // gesture, instead of chasing every layer passing underneath.
+            self.last_hover_probe = None;
+            return ctx.cleared || ctx.upper_hover_changed;
+        }
         let new_canvas_hover = if hover_eligible {
             // Skip the (full-tree) hover hit-test for sub-3px jitter —
             // the outline can't visibly change inside that radius and
@@ -251,7 +276,8 @@ impl WidgetHostNative {
         };
         if new_canvas_hover != self.editor_state.editor_ui.canvas_hover_node {
             self.editor_state.editor_ui.canvas_hover_node = new_canvas_hover;
-            self.mark_dirty();
+            // A clean artwork raster does not contain the transient outline.
+            self.drop_baked_hover_pan_cache();
             return true;
         }
         // Fold stale-hover clearing into the repaint signal.

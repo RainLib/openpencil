@@ -1,0 +1,109 @@
+{
+  "result": "passed",
+  "wasm": "d938cb623d9e74d0c895068a42c8537e2078c9423199c91591fdbde8450dbf0f",
+  "daemon": "d79f17d2ed16fb86303e8579e5dd13175c4da993958b1eecbe7d99d58de3c7bd",
+  "initial": {
+    "x": 466,
+    "y": 162,
+    "w": 540,
+    "h": 540,
+    "doc": 540,
+    "same": true,
+    "opaque": true,
+    "sandbox": "allow-scripts allow-forms",
+    "isolated": true,
+    "visible": true
+  },
+  "camera": {
+    "pan": {
+      "x": 503,
+      "y": 188,
+      "w": 540,
+      "h": 540,
+      "doc": 540,
+      "same": true,
+      "opaque": true,
+      "sandbox": "allow-scripts allow-forms",
+      "isolated": true,
+      "visible": true
+    },
+    "zoom": {
+      "x": 582.125,
+      "y": 347.765625,
+      "w": 403.9200439453125,
+      "h": 403.9200439453125,
+      "doc": 540,
+      "same": true,
+      "opaque": true,
+      "sandbox": "allow-scripts allow-forms",
+      "isolated": true,
+      "visible": true
+    }
+  },
+  "modalHandoff": [
+    {
+      "name": "run-settings",
+      "overlayHidden": true,
+      "frameRetained": true
+    },
+    {
+      "name": "primitives",
+      "overlayHidden": true,
+      "frameRetained": true
+    }
+  ],
+  "isolation": {
+    "seededNormalCookie": true,
+    "iframeCookieHeader": false,
+    "iframeRefererHeader": false
+  },
+  "refusal": "frame-ancestors",
+  "traffic": [
+    {
+      "path": "/index.html",
+      "query": "",
+      "status": 200
+    },
+    {
+      "path": "/style.css",
+      "query": "",
+      "status": 200
+    },
+    {
+      "path": "/receipt.html",
+      "query": "?label=WEB01-42&taps=1",
+      "status": 200
+    },
+    {
+      "path": "/style.css",
+      "query": "",
+      "status": 200
+    },
+    {
+      "path": "/index.html",
+      "query": "",
+      "status": 200
+    },
+    {
+      "path": "/style.css",
+      "query": "",
+      "status": 200
+    },
+    {
+      "path": "/index.html",
+      "query": "",
+      "status": 200
+    },
+    {
+      "path": "/style.css",
+      "query": "",
+      "status": 200
+    },
+    {
+      "path": "/blocked.html",
+      "query": "",
+      "status": 200
+    }
+  ],
+  "siteBackAndSaveReload": true
+}

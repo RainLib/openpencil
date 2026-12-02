@@ -90,18 +90,24 @@ impl PropertyPanel {
         scene: &crate::layout_scene::LayoutScene,
         now_ms: u64,
     ) -> Option<Self> {
-        let mut panel = Self::for_selection_at(state, now_ms)?;
+        let mut panel = Self::for_selection_in(state, Some(scene), now_ms)?;
         if !panel.page_only && state.selection_count() == 1 {
-            if let Some(node) = scene
-                .active_page()
-                .and_then(|page| page.find(state.selection.anchor.as_str()))
-            {
-                let bounds = node.aggregate_bounds();
-                if bounds.size.x.is_finite() && bounds.size.x >= 0.0 {
-                    panel.snapshot.width = bounds.size.x.round() as i32;
-                }
-                if bounds.size.y.is_finite() && bounds.size.y >= 0.0 {
-                    panel.snapshot.height = bounds.size.y.round() as i32;
+            if let Some(page) = scene.active_page() {
+                if let Some(node) = page.find(state.selection.anchor.as_str()) {
+                    let bounds = node.aggregate_bounds();
+                    for ((value, resolved), authored) in [
+                        (&mut panel.snapshot.width, bounds.size.x),
+                        (&mut panel.snapshot.height, bounds.size.y),
+                    ]
+                    .into_iter()
+                    .zip(panel.snapshot.authored_size)
+                    {
+                        // Automatic dimensions show the measured box. A fixed
+                        // axis instead keeps the exact authored value.
+                        if !authored && resolved.is_finite() && resolved >= 0.0 {
+                            *value = f64::from(resolved.round());
+                        }
+                    }
                 }
             }
         }
@@ -112,7 +118,28 @@ impl PropertyPanel {
     /// millisecond clock through so the focused-input caret can
     /// blink off the same animation timer as the chat input.
     pub fn for_selection_at(state: &EditorState, now_ms: u64) -> Option<Self> {
-        if let Some(panel) = Self::for_selection_nodes(state, now_ms) {
+        Self::for_selection_in(state, None, now_ms)
+    }
+
+    /// Keep the one scene-dependent Inspector row in sync for geometry
+    /// callers that only receive EditorState, without a second scene build.
+    pub fn sync_open_stroke_cap_layout(
+        state: &mut EditorState,
+        scene: &crate::layout_scene::LayoutScene,
+        scene_rebuilt: bool,
+    ) {
+        super::open_stroke_cap::sync_layout(state, scene, scene_rebuilt);
+    }
+
+    fn for_selection_in(
+        state: &EditorState,
+        scene: Option<&crate::layout_scene::LayoutScene>,
+        now_ms: u64,
+    ) -> Option<Self> {
+        if state.editor_ui.inspector_suppressed_by_chrome() {
+            return None;
+        }
+        if let Some(panel) = Self::for_selection_nodes(state, scene, now_ms) {
             return Some(panel);
         }
         // The Code tab is selection-independent: the TS code-panel falls
@@ -136,7 +163,11 @@ impl PropertyPanel {
 
     /// Selection-driven panel builder — `None` when no selected id
     /// resolves to a live node (the pre-Code-tab `for_selection_at`).
-    fn for_selection_nodes(state: &EditorState, now_ms: u64) -> Option<Self> {
+    fn for_selection_nodes(
+        state: &EditorState,
+        scene: Option<&crate::layout_scene::LayoutScene>,
+        now_ms: u64,
+    ) -> Option<Self> {
         if state.selection_count() == 1 {
             let authored_node = state.selected_node();
             let authored_ref_target = match authored_node {
@@ -158,8 +189,10 @@ impl PropertyPanel {
                 ),
             };
             let is_instance = matches!(authored_node, Some(jian_ops_schema::node::PenNode::Ref(_)));
-            let display_node = display.or_else(|| authored_node.cloned())?;
-            let node = &display_node;
+            // Snapshots only borrow the source. Cloning an ordinary Frame
+            // here copied its entire subtree (including imported assets) on
+            // every paint, even when only the camera had moved.
+            let node = display.as_ref().or(authored_node)?;
             let fill_type = op_editor_core::first_fill_type(node);
             let variable_name = |raw: Option<&str>| {
                 raw.and_then(|value| value.strip_prefix('$'))
@@ -177,6 +210,41 @@ impl PropertyPanel {
                 .iter()
                 .any(|n| n.id_str() == state.selection.anchor.as_str());
             let mut snapshot = NodeSnapshot::from_node(node, is_top_level);
+            if let Some(effect) = state
+                .editor_ui
+                .focused_ascii_effect(&state.selection.anchor)
+                .and_then(|index| snapshot.effects.get_mut(index))
+                .filter(|effect| effect.visible && effect.kind == super::EffectKind::ShaderAscii)
+            {
+                effect.focused_from_canvas = true;
+            }
+            if let Some(effect) = op_editor_core::inner_shadow::index(state)
+                .and_then(|index| snapshot.effects.get_mut(index))
+            {
+                effect.focused_from_canvas = true;
+            }
+            if let Some(notice) = &state.editor_ui.shader_fill_notice {
+                if notice.node == state.selection.anchor
+                    && notice.revision == state.document_revision()
+                {
+                    if let Some(shader) = snapshot
+                        .fills
+                        .get_mut(notice.index)
+                        .and_then(|f| f.shader.as_mut())
+                    {
+                        shader.notice = Some(notice.clone());
+                    }
+                }
+            }
+            if let Some(notice) = &state.editor_ui.shader_effect_notice {
+                if notice.node == state.selection.anchor
+                    && notice.revision == state.document_revision()
+                {
+                    if let Some(effect) = snapshot.effects.get_mut(notice.index) {
+                        effect.shader_notice = Some(notice.clone());
+                    }
+                }
+            }
             state.fill_motion_summary(&mut snapshot.interactions.motion);
             if !state.editor_ui.agent_settings.experimental_features_enabled {
                 // The Widget section is an experimental surface. Hide it
@@ -208,6 +276,24 @@ impl PropertyPanel {
             let mut panel = Self::build_from_snapshot(
                 state, snapshot, fill_type, now_ms, false, fill_ref, stroke_ref,
             );
+            if let Some(node) = authored_node {
+                super::path_stroke::attach(&mut panel, state, node);
+                if panel.path_stroke.is_none() {
+                    super::open_stroke_cap::attach(&mut panel, state, node, scene);
+                }
+            }
+            panel.shape = authored_node
+                .and_then(|node| super::shape::ShapeProfile::for_node(state, node, &panel));
+            if panel.shape.is_some() || panel.path_context.is_some() {
+                panel.shape_context = node.base().explain.clone().unwrap_or_default();
+            }
+            if panel.shape.is_some() {
+                panel.scale = super::scale::ScaleView::for_state(state, now_ms);
+                super::shape_paint::style_theme(&mut panel.theme);
+                if panel.scale.is_some() {
+                    panel.theme.primary = super::super::canvas_viewport_overlay::SCALE_ACCENT;
+                }
+            }
             if let Some(target) = authored_ref_target {
                 let options = state.components.sorted_options();
                 let has_alternative =
@@ -227,7 +313,7 @@ impl PropertyPanel {
         }
         if state.selection_count() >= 2 {
             let snapshot = NodeSnapshot::from_multi_selection(state)?;
-            return Some(Self::build_from_snapshot(
+            let mut panel = Self::build_from_snapshot(
                 state,
                 snapshot,
                 op_editor_core::FillType::Solid,
@@ -235,7 +321,36 @@ impl PropertyPanel {
                 true,
                 None,
                 None,
-            ));
+            );
+            if panel.scale.is_some() {
+                super::shape_paint::style_theme(&mut panel.theme);
+                panel.theme.primary = super::super::canvas_viewport_overlay::SCALE_ACCENT;
+                return Some(panel);
+            }
+            if let Some(fields) = super::mixed::MixedFields::from_state(state) {
+                panel.shape = Some(super::shape::ShapeProfile::for_mixed(
+                    &fields,
+                    panel.code_tab_available,
+                ));
+                panel.focus = state
+                    .ui
+                    .property_focus
+                    .filter(|focus| fields.editable(*focus));
+                if panel.focus.is_some() {
+                    panel.input = state.ui.property_input.clone();
+                    panel.draft = panel.input.text().to_owned();
+                    panel.caret_pos = panel.input.caret();
+                    panel.select_all = panel.input.is_select_all();
+                }
+                panel.stroke_edges_enabled =
+                    fields.stroke.edge_editable() && super::mixed_stroke_edges::allowed(state);
+                if panel.stroke_edges_enabled {
+                    panel.stroke_edge_focus = super::mixed_stroke_edges::current_focus(state);
+                }
+                panel.mixed = Some(fields);
+                super::shape_paint::style_theme(&mut panel.theme);
+            }
+            return Some(panel);
         }
         None
     }
@@ -312,9 +427,41 @@ impl PropertyPanel {
         // overlap the next section's action row.
         let action_hover_blocked =
             ui.effect_add_picker_open || ui.interaction_menu_open || ui.compositing_picker.open;
+        let path_alignment = super::path_alignment::for_selection(state);
+        let move_alignment = is_multi && super::move_alignment::supported(state);
+        let scale = if is_multi {
+            super::scale::ScaleView::for_state(state, now_ms)
+        } else {
+            None
+        };
+        let inert = is_multi && scale.is_none();
         Self {
             id: WidgetId::new(2000),
+            browser: super::super::browser_layer_ui::Inspector::for_state(state),
             density_scale,
+            shape: None,
+            scale,
+            ascii_motion: (ui.effective_property_tab() == op_editor_core::PropertyTab::Design)
+                .then(|| super::ascii_motion::Values::for_editor(state))
+                .flatten(),
+            can_add_inner_shadow: state.can_add_inner_shadow_to_selected(),
+            can_add_effect_shader:
+                crate::widgets::property_panel_inner_shadow::shader_card::can_add(state),
+            move_alignment,
+            move_alignment_focus: if move_alignment {
+                super::alignment_input::focused(state)
+            } else {
+                None
+            },
+            path_alignment,
+            path_appearance: path_alignment.and_then(|_| super::path_appearance::for_state(state)),
+            path_context: path_alignment.map(|_| super::path_context::for_state(state)),
+            mixed: None,
+            open_stroke_cap: None,
+            path_stroke: None,
+            stroke_edge_focus: None,
+            stroke_edges_enabled: false,
+            shape_context: String::new(),
             color_variable_picker_scroll: ui.property_color_variable_picker_scroll.offset.max(0.0),
             color_variable_picker_hover: ui.property_color_variable_picker_hover,
             snapshot,
@@ -323,46 +470,44 @@ impl PropertyPanel {
             page_name: String::new(),
             page_background: None,
             labels: sections::PropertyLabels::for_editor_ui(ui),
-            // Multi-select inputs are inert in v1 — broadcast edits
-            // to all selected nodes lands later. Force focus to None
-            // so the panel paints all values muted and hit_test
-            // returns None (see `hit_test` is_multi short-circuit).
-            focus: if is_multi {
-                None
-            } else {
-                state.ui.property_focus
-            },
-            draft: if is_multi {
+            // The aggregate fallback is inert. The mixed and Scale
+            // inspectors each install their own active input rows.
+            focus: if inert { None } else { state.ui.property_focus },
+            draft: if inert {
                 String::new()
             } else {
                 state.ui.property_input.text().to_owned()
             },
-            input: if is_multi {
+            input: if inert {
                 jian_core::text_input::TextInputState::default()
             } else {
                 state.ui.property_input.clone()
             },
-            caret_pos: if is_multi {
+            caret_pos: if inert {
                 0
             } else {
                 state.ui.property_input.caret()
             },
-            select_all: !is_multi && state.ui.property_input.is_select_all(),
+            select_all: !inert && state.ui.property_input.is_select_all(),
             now_ms,
             flex_layout,
             size_flags,
             fill_type,
             fill_type_picker: ui.fill_type_picker.clone(),
+            primary_linear_editor: op_editor_core::primary_gradient::available(state),
+            fill_type_picker_shader_sources: ui.fill_type_picker_shader_sources,
             fill_type_picker_index: ui.fill_type_picker_index,
             compositing_picker: ui.compositing_picker.clone(),
             compositing_picker_target: ui.compositing_picker_target,
             instance_component_options: std::sync::Arc::from([]),
             instance_component_target: None,
             instance_component_picker_open: false,
+            component_variants: crate::widgets::property_panel_variants::summary(state),
             corner_expand_open,
             effect_add_picker_open: ui.effect_add_picker_open,
             interaction_menu_open: ui.interaction_menu_open,
             interaction_menu_hover: ui.interaction_menu_hover,
+            interaction_menu_scroll: ui.interaction_menu_scroll.offset,
             interaction_menu_target: ui.interaction_menu_target.clone(),
             interaction_ctx: if caps_interactions_needed(state) {
                 state.interaction_context()

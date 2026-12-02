@@ -21,6 +21,15 @@ impl WidgetHost {
         // Comment popover — above every panel, below the notices and modals
         // that follow; its press tier sits right after theirs.
         self.paint_comment_popover_layer(&mut *backend, viewport_width, viewport_height);
+        op_editor_ui::widgets::dashboard::paint(
+            &mut PaintCx {
+                backend: &mut *backend,
+            },
+            &mut self.editor_state,
+            viewport_width,
+            viewport_height,
+            self.now_ms,
+        );
 
         // Post-import HTML diagnostics notice — painted above every panel
         // but under the missing-font modal, mirroring its press tier.
@@ -64,6 +73,13 @@ impl WidgetHost {
                 self.now_ms,
             )
         };
+        op_editor_ui::widgets::layer_copy_feedback::paint(
+            backend,
+            &self.editor_state,
+            viewport_width,
+            viewport_height,
+            self.now_ms,
+        );
 
         // Missing-font prompt — absolute top-most modal after every other
         // overlay, matching its first-tier press routing.
@@ -97,5 +113,13 @@ impl WidgetHost {
                 self.now_ms,
             );
         }
+        op_editor_ui::widgets::left_assets_panel::locate_dialog::paint(
+            backend,
+            &self.editor_state,
+            self.document_epoch,
+            self.now_ms,
+            viewport_width,
+            viewport_height,
+        );
     }
 }

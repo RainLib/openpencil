@@ -1,0 +1,13 @@
+// Skia passes premultiplied source and backdrop. Apply the burn only to
+// their overlap, then composite the two non-overlapping regions.
+half4 main(half4 source, half4 backdrop) {
+    if (source.a == 0.0 || backdrop.a == 0.0) {
+        return source + backdrop;
+    }
+    float sa = float(source.a);
+    float da = float(backdrop.a);
+    float3 overlap = max(float3(source.rgb) / sa + float3(backdrop.rgb) / da - 1.0, 0.0);
+    float3 rgb = float3(source.rgb) * (1.0 - da)
+        + float3(backdrop.rgb) * (1.0 - sa) + overlap * (sa * da);
+    return half4(rgb, sa + da * (1.0 - sa));
+}

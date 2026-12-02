@@ -102,6 +102,124 @@ fn summary(nodes: usize) -> RunSummary {
 }
 
 #[test]
+fn sequential_continues_from_the_last_commit_after_a_failed_edit() {
+    let mut sink = blank_sink();
+    let source = Cell::new(None);
+    let mut terminal = Vec::new();
+    let result = block_on(run_variants_inner(
+        jobs(3),
+        &mut sink,
+        &mut |event| {
+            if let Progress::Team(event) = event {
+                if let TeamUpdate::Finished { outcome, .. } = event.update {
+                    terminal.push((event.member.index, outcome));
+                }
+            }
+        },
+        &AbortFlag::new(),
+        None,
+        VariantSchedule::Sequential(IterationMode::Layout),
+        |mut job, _| {
+            let call = match job.plan.index {
+                0 => {
+                    assert!(job.iteration.is_none());
+                    Ok((finished_state(job.state, 0, 1), summary(2)))
+                }
+                1 => {
+                    assert_eq!(job.iteration.unwrap().predecessor, 0);
+                    assert_eq!(job.state.active_children().len(), 1);
+                    job.state.active_children_mut().clear();
+                    Err(OrchestratorError::NoContent)
+                }
+                2 => {
+                    source.set(job.iteration.map(|step| step.predecessor));
+                    assert_eq!(job.state.active_children().len(), 1);
+                    Ok((job.state, summary(2)))
+                }
+                _ => unreachable!(),
+            };
+            std::future::ready(call)
+        },
+        |_| std::future::ready(()),
+    ));
+    assert_eq!(source.get(), Some(0));
+    assert!(result.is_ok());
+    assert_eq!(sink.state.active_children().len(), 2);
+    assert_eq!(
+        terminal,
+        [
+            (0, TeamOutcome::Completed),
+            (1, TeamOutcome::Failed),
+            (2, TeamOutcome::Completed)
+        ]
+    );
+}
+
+#[test]
+fn stop_wakes_a_silent_direction_without_erasing_a_landed_sibling() {
+    let mut sink = blank_sink();
+    let abort = AbortFlag::new();
+    let mut running_id = None;
+    let mut stopped = false;
+    let summary = block_on(run_variants_inner(
+        jobs(3),
+        &mut sink,
+        &mut |event| {
+            let Progress::Team(event) = event else {
+                return;
+            };
+            eprintln!(
+                "variant cancellation {}",
+                serde_json::to_string(&event).unwrap()
+            );
+            match (&event.update, event.member.index) {
+                (TeamUpdate::Started, 0) => running_id = Some(event.member),
+                (TeamUpdate::Committed { .. }, 1) => {
+                    assert!(
+                        abort.stop_member(running_id.as_ref().expect("silent direction started"))
+                    );
+                }
+                (
+                    TeamUpdate::Finished {
+                        outcome: TeamOutcome::Stopped,
+                        ..
+                    },
+                    0,
+                ) => stopped = true,
+                _ => {}
+            }
+        },
+        &abort,
+        None,
+        VariantSchedule::Parallel,
+        |job, _| async move {
+            if job.plan.index == 0 {
+                return std::future::pending().await;
+            }
+            Latency {
+                polls: job.plan.index * 2,
+            }
+            .await;
+            Ok((finished_state(job.state, job.plan.index, 1), summary(2)))
+        },
+        |_| futures::future::ready(()),
+    ))
+    .expect("both siblings land");
+    assert!(stopped);
+    assert!(!abort.is_set());
+    assert_eq!(summary.total_nodes, 4);
+    let boards: Vec<_> = sink
+        .state
+        .active_children()
+        .iter()
+        .map(|node| node.base().name.as_deref().unwrap())
+        .collect();
+    assert_eq!(boards.len(), 2);
+    assert!(boards[0].starts_with("Direction B"));
+    assert!(boards[1].starts_with("Direction C"));
+}
+
+#[test]
 fn directions_run_concurrently_and_land_in_slot_order() {
     let in_flight = Cell::new(0usize);
     let peak = Cell::new(0usize);
@@ -150,6 +268,27 @@ fn directions_run_concurrently_and_land_in_slot_order() {
     );
     assert_eq!(finished, vec![2, 1, 0], "they land as they finish");
     assert_eq!(summary.total_nodes, 9);
+    for index in 0..3 {
+        let receipt: Vec<_> = events
+            .iter()
+            .filter_map(|event| match event {
+                Progress::Team(event) if event.member.index == index => {
+                    eprintln!("variant team {}", serde_json::to_string(event).unwrap());
+                    assert_eq!(event.kind, TeamKind::WholeDesignVariants);
+                    Some(&event.update)
+                }
+                _ => None,
+            })
+            .collect();
+        assert!(matches!(receipt.as_slice(), [
+            TeamUpdate::Queued { .. },
+            TeamUpdate::Started,
+            TeamUpdate::Staged { node_count, .. },
+            TeamUpdate::Committed { node_ids, .. },
+            TeamUpdate::Finished { outcome: TeamOutcome::Completed, .. },
+        ] if *node_count > 0 && !node_ids.is_empty() && node_ids.iter().all(|id| sink.state.active_children()
+             .iter().any(|root| root.id_str() == id))));
+    }
 
     // Four boards (A has two screens), re-flowed A, B, C left to right.
     let roots = sink.state.active_children();

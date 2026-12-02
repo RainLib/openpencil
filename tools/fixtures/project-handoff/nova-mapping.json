@@ -1,0 +1,16 @@
+{
+  "frameId": "nova-card",
+  "component": "NOVA .product / .price button",
+  "tokens": {
+    "product-ink": "--ink",
+    "product-muted": "--muted",
+    "product-action": "--blue"
+  },
+  "slots": [
+    {"prop": "title", "layer": "nova-title", "read": "text", "token": "product-ink"},
+    {"prop": "description", "layer": "nova-description", "read": "text", "token": "product-muted"},
+    {"prop": "price", "layer": "nova-price", "read": "text", "token": "product-ink"},
+    {"prop": "actionText", "layer": "nova-plus", "read": "text", "token": "product-action"},
+    {"prop": "actionLabel", "layer": "nova-add", "read": "buttonLabel"}
+  ]
+}

@@ -111,12 +111,7 @@ impl AgentProvider {
     }
 }
 
-/// Terminal-side MCP integrations the user can flip on/off. Order
-/// matches the product's MCP settings grid (Claude / Codex / OpenCode /
-/// Kiro / Copilot / Antigravity / Grok Build / Gemini / Qwen / Cursor /
-/// Kimi / ZCode / DeepSeek Harness) so the index is reusable for both
-/// layout and `mcp_cli_enabled[i]`. Kept in sync with
-/// `op_editor_core::agent_settings::McpCli`; append only.
+/// Terminal integrations available in the MCP settings grid.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum McpCli {
     ClaudeCode,
@@ -132,10 +127,15 @@ pub enum McpCli {
     Kimi,
     ZCode,
     Dsh,
+    ClaudeDesktop,
 }
 
 impl McpCli {
-    pub const ALL: [McpCli; 13] = [
+    /// Append-only: `mcp_cli_enabled` is indexed positionally by this
+    /// array, and `migrate_mcp_cli_flags` reads persisted settings by the
+    /// same index. Inserting in the middle silently reassigns a user's
+    /// saved toggles to the wrong CLIs. Add new entries at the end.
+    pub const ALL: [McpCli; 14] = [
         McpCli::ClaudeCode,
         McpCli::Codex,
         McpCli::OpenCode,
@@ -149,7 +149,40 @@ impl McpCli {
         McpCli::Kimi,
         McpCli::ZCode,
         McpCli::Dsh,
+        McpCli::ClaudeDesktop,
     ];
+
+    /// Row order on the MCP tab's terminal-integrations list. Deliberately
+    /// NOT the persistence order — paint and hit-test both walk this array
+    /// (row `i` shows `DISPLAY[i]`) while the toggle state is read through
+    /// [`McpCli::index`] into the append-only `mcp_cli_enabled` layout.
+    /// Kept a permutation of `ALL`; `tests_agent_settings.rs` asserts that.
+    pub const DISPLAY: [McpCli; 14] = [
+        McpCli::ClaudeCode,
+        McpCli::Codex,
+        McpCli::Dsh,
+        McpCli::OpenCode,
+        McpCli::Kiro,
+        McpCli::GithubCopilot,
+        McpCli::Antigravity,
+        McpCli::GrokBuild,
+        McpCli::GeminiCli,
+        McpCli::QwenCode,
+        McpCli::Cursor,
+        McpCli::Kimi,
+        McpCli::ZCode,
+        McpCli::ClaudeDesktop,
+    ];
+
+    /// Position in [`McpCli::ALL`] — the index of this CLI's toggle in
+    /// `mcp_cli_enabled` (and in the persisted positional flag arrays).
+    pub fn index(self) -> usize {
+        McpCli::ALL
+            .iter()
+            .position(|candidate| *candidate == self)
+            .expect("every McpCli variant is registered in McpCli::ALL")
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             McpCli::ClaudeCode => "Claude Code CLI",
@@ -165,6 +198,7 @@ impl McpCli {
             McpCli::Kimi => "Kimi CLI",
             McpCli::ZCode => "ZCode",
             McpCli::Dsh => "DeepSeek Harness",
+            McpCli::ClaudeDesktop => "Claude Desktop",
         }
     }
 }
@@ -204,7 +238,7 @@ pub struct AgentSettings {
     /// host on wheel input.
     pub scroll_y: f32,
     pub mcp_server: McpServer,
-    pub mcp_cli_enabled: [bool; 13],
+    pub mcp_cli_enabled: [bool; 14],
     pub images_advanced_open: bool,
     pub images_search_ready: bool,
     /// Currently-focused editable input on the modal. `None` while
@@ -231,7 +265,7 @@ impl Default for AgentSettings {
             connected: [false; 7],
             scroll_y: 0.0,
             mcp_server: McpServer::default(),
-            mcp_cli_enabled: [false; 13],
+            mcp_cli_enabled: [false; 14],
             images_advanced_open: true,
             images_search_ready: true,
             focus: None,

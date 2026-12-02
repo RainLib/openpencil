@@ -13,8 +13,30 @@
 //! container rect and skips the subtree (mirrors the painter's surface
 //! sizing).
 
-use crate::layout_scene::{NodeKind, SceneNode};
+use crate::layout_scene::{NodeKind, SceneNode, SceneStrokeAlign};
+use crate::render_backend::PathStrokeJoin;
 use crate::{Point2D, Rect};
+
+/// The canvas applies mirror then clockwise rotation around the node's
+/// aggregate centre. Crop calculations and SVG use this same matrix.
+pub fn node_transform(node: &SceneNode) -> glam::Affine2 {
+    let rotated = node.rotation.abs() > f32::EPSILON;
+    if !rotated && !node.flip_x && !node.flip_y {
+        return glam::Affine2::IDENTITY;
+    }
+    let bounds = node.aggregate_bounds();
+    let pivot = bounds.origin + bounds.size * 0.5;
+    let flip = glam::Affine2::from_scale(glam::Vec2::new(
+        if node.flip_x { -1.0 } else { 1.0 },
+        if node.flip_y { -1.0 } else { 1.0 },
+    ));
+    let rotate = if rotated {
+        glam::Affine2::from_angle(node.rotation)
+    } else {
+        glam::Affine2::IDENTITY
+    };
+    glam::Affine2::from_translation(pivot) * flip * rotate * glam::Affine2::from_translation(-pivot)
+}
 
 /// Min/max accumulator for world-space bounds.
 pub struct BoundsAcc {
@@ -158,6 +180,22 @@ pub fn own_paint_corners(n: &SceneNode, rules: PaintCornerRules) -> Option<Vec<g
             )
         }
         NodeKind::Path => {
+            let stroke_pad = n
+                .stroke
+                .filter(|s| {
+                    s.align == SceneStrokeAlign::Outside
+                        && crate::closed_path_stroke::is_sided(n, *s)
+                        && n.svg_path.as_deref().map_or(n.path_closed, |d| {
+                            op_editor_core::svg_path_has_closed_contours(d)
+                        })
+                })
+                .map_or(stroke_pad, |s| {
+                    let join = n
+                        .stroke_pattern
+                        .as_ref()
+                        .map_or(PathStrokeJoin::Round, |p| p.join);
+                    crate::closed_path_stroke::paint_padding(s.width, join)
+                });
             if n.svg_path.is_some() && has_own_paint(n, rules) {
                 let nr = normalize_rect(n.bounds);
                 return Some(vec![
@@ -181,8 +219,15 @@ pub fn own_paint_corners(n: &SceneNode, rules: PaintCornerRules) -> Option<Vec<g
             }
             // Each polyline anchor + stroke-pad cardinal offsets so the
             // cumulative parent transform doesn't clip them.
-            let mut out = Vec::with_capacity(n.points.len() * 4);
-            for p in &n.points {
+            let outline = (n.path_closed
+                && n.stroke
+                    .is_some_and(|stroke| crate::closed_path_stroke::is_sided(n, stroke)))
+            .then(|| jian_scene::path_geometry::flatten_path_points(n));
+            let points = outline
+                .as_ref()
+                .map_or(n.points.as_slice(), |p| p.as_slice());
+            let mut out = Vec::with_capacity(points.len() * 4);
+            for p in points {
                 out.push(glam::Vec2::new(p.x - stroke_pad, p.y - stroke_pad));
                 out.push(glam::Vec2::new(p.x + stroke_pad, p.y - stroke_pad));
                 out.push(glam::Vec2::new(p.x - stroke_pad, p.y + stroke_pad));

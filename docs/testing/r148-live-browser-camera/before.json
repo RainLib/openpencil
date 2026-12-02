@@ -1,0 +1,136 @@
+{
+  "mode": "before",
+  "wasm": "ecbbe6d68a9df01b4d51606eb61bbcb6fa320f0e5c8c8839074dd2bb1812823e",
+  "daemon": "d4840283d5e3d2b497e781b24eec70283fe17a5fcb0653d8d3388bab9ea17525",
+  "fileSha": "a8653153439693740be61aa8b1609fdf17b29a1298de679f4ba10360406177de",
+  "lanes": {
+    "wide": {
+      "view": [
+        1298,
+        900,
+        2
+      ],
+      "beforeZoom": "25%",
+      "lastActivation": {
+        "rect": [
+          767.5,
+          378,
+          250,
+          105
+        ],
+        "clip": [
+          767.5,
+          378,
+          250,
+          105
+        ],
+        "doc": [
+          1000,
+          420
+        ],
+        "same": false,
+        "opaque": true,
+        "isolated": true
+      },
+      "active": {
+        "rect": [
+          767.5,
+          378,
+          250,
+          105
+        ],
+        "clip": [
+          767.5,
+          378,
+          250,
+          105
+        ],
+        "doc": [
+          1000,
+          420
+        ],
+        "same": false,
+        "opaque": true,
+        "isolated": true,
+        "zoom": "25%",
+        "png": "e76afc995d55b8cf5ae184dbb11c848bf04623b4fc2f5daa8e3428ccd57a9947"
+      },
+      "receipt": {
+        "path": "/receipt.html",
+        "query": "?label=R148-live&taps=1",
+        "credential": false,
+        "referrer": false
+      },
+      "receiptPng": "675ef7082743ab1c7a6150dbdb6fcb19abdb90335da05f7e3f637f25a8c8115e",
+      "input": [
+        "Browse",
+        "Exit to design"
+      ],
+      "fileUnchanged": true
+    },
+    "narrow": {
+      "view": [
+        760,
+        760,
+        2
+      ],
+      "beforeZoom": "25%",
+      "lastActivation": {
+        "rect": [
+          565.75,
+          325.5,
+          250,
+          105
+        ],
+        "clip": [
+          565.75,
+          325.5,
+          194.25,
+          105
+        ],
+        "doc": [
+          1000,
+          420
+        ],
+        "same": false,
+        "opaque": true,
+        "isolated": true
+      },
+      "active": {
+        "rect": [
+          565.75,
+          325.5,
+          250,
+          105
+        ],
+        "clip": [
+          565.75,
+          325.5,
+          194.25,
+          105
+        ],
+        "doc": [
+          1000,
+          420
+        ],
+        "same": false,
+        "opaque": true,
+        "isolated": true,
+        "zoom": "25%",
+        "png": "61bd05308cfeeb84ea3e8d5f0201e2b900b4fd2527e2434616a1a36f80f5ca47"
+      },
+      "receipt": {
+        "path": "/receipt.html",
+        "query": "?label=R148-live&taps=1",
+        "credential": false,
+        "referrer": false
+      },
+      "receiptPng": "940681dc0419498bbb1a6838f63adfc9907c0d4f7164c34c21d677c78975a7d5",
+      "input": [
+        "Browse",
+        "Exit to design"
+      ],
+      "fileUnchanged": true
+    }
+  }
+}

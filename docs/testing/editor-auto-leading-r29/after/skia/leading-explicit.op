@@ -1,0 +1,98 @@
+{
+  "version": "1.1",
+  "name": "R29 r25-boundary",
+  "pages": [
+    {
+      "id": "matrix",
+      "name": "Studio",
+      "children": [
+        {
+          "type": "frame",
+          "id": "board",
+          "name": "Frame 1",
+          "x": 0.0,
+          "y": 0.0,
+          "width": 546.0,
+          "height": 744.0,
+          "layout": "none",
+          "clipContent": true,
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#FFFFFF"
+            }
+          ],
+          "children": [
+            {
+              "type": "text",
+              "id": "16-r25-72-auto",
+              "name": "16-r25-72-auto",
+              "x": 300.0,
+              "y": 24.0,
+              "width": 72.0,
+              "content": "Studio notes",
+              "fontFamily": "Inter",
+              "fontSize": 16.0,
+              "fontWeight": "400",
+              "lineHeight": 1.5,
+              "textGrowth": "fixed-width",
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#000000"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "16-r25-72-150",
+              "name": "16-r25-72-150",
+              "x": 300.0,
+              "y": 144.0,
+              "width": 72.0,
+              "content": "Studio notes",
+              "fontFamily": "Inter",
+              "fontSize": 16.0,
+              "fontWeight": "400",
+              "lineHeight": 1.5,
+              "textGrowth": "fixed-width",
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#000000"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "16-r25-92-roboto",
+              "name": "16-r25-92-roboto",
+              "x": 300.0,
+              "y": 264.0,
+              "width": 92.0,
+              "content": "Studio notes",
+              "fontFamily": "Roboto",
+              "fontSize": 16.0,
+              "fontWeight": "400",
+              "textGrowth": "fixed-width",
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#000000"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "backgroundColor": "#18181B"
+    },
+    {
+      "id": "untouched-r29",
+      "name": "Untouched page",
+      "children": [],
+      "backgroundColor": "#20202A"
+    }
+  ],
+  "children": []
+,"formatVersion":"1.2","editorMeta":{"activePageIndex":0,"preserveAuthoredGeometry":false}}

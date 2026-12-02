@@ -36,7 +36,7 @@ impl WidgetHostNative {
 
     /// Native sign-in arm: dev fake login → real browser pairing →
     /// honest stub, in that order.
-    fn begin_login_from_modal(&mut self) {
+    pub(super) fn begin_login_from_modal(&mut self) {
         if dev_fake_login_enabled() {
             // Dev/demo fast path — exercises the signed-in UI without a
             // backend.
@@ -63,14 +63,13 @@ impl WidgetHostNative {
         viewport_w: f32,
         _viewport_h: f32,
     ) {
-        match account_flow::press_account_menu(
-            &mut self.editor_state,
-            x,
-            y,
-            viewport_w,
-            self.now_ms,
-        ) {
-            AccountMenuPress::Vanished => return,
+        let action =
+            account_flow::press_account_menu(&mut self.editor_state, x, y, viewport_w, self.now_ms);
+        self.finish_account_menu_press(action);
+    }
+
+    pub(super) fn finish_account_menu_press(&mut self, action: AccountMenuPress) {
+        match action {
             AccountMenuPress::OpenMcpTokens => {
                 // Desktop never emits this: the "MCP Tokens" row is gated
                 // behind `account_mcp_tokens_entry`, which only the online
@@ -87,14 +86,11 @@ impl WidgetHostNative {
                 // Outside click — blank press: dismiss + blur inputs.
                 self.blur_text_inputs_on_blank_press();
             }
-            AccountMenuPress::Handled => {
-                // The only handled account-menu row opens Settings. The shared
-                // flow has already made that modal visible, so release every
-                // Property-owned input now before the next keyboard event can
-                // reach a field hidden underneath it.
+            AccountMenuPress::Handled if self.editor_state.editor_ui.agent_settings_open => {
+                // Settings now owns input above the inspector.
                 self.release_property_keyboard_owner();
             }
-            AccountMenuPress::Ignored => {}
+            AccountMenuPress::Handled | AccountMenuPress::Ignored | AccountMenuPress::Vanished => {}
         }
         self.mark_dirty();
     }

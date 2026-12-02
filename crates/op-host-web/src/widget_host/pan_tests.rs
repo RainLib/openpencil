@@ -4,14 +4,18 @@ use op_editor_core::{
     BuiltinAgentField, BuiltinAgentKind, BuiltinModelCatalogRefreshOutcome,
     BuiltinModelCatalogTarget, BuiltinModelOption, SettingsFocus, Tool,
 };
-use op_editor_ui::Point2D;
+use op_editor_ui::{Modifiers, Point2D};
 
 const VIEWPORT_W: f32 = 1200.0;
 const VIEWPORT_H: f32 = 800.0;
 
 fn canvas_point(host: &WidgetHost, x: f32, y: f32) -> Point2D {
-    let (cx0, cy0, _, _) = host.canvas_region(VIEWPORT_W, VIEWPORT_H);
-    Point2D::new(cx0 + x, cy0 + y)
+    let canvas = op_editor_ui::widgets::host_canvas_geometry::usable_canvas_rect(
+        &host.editor_state,
+        VIEWPORT_W,
+        VIEWPORT_H,
+    );
+    canvas.origin + Point2D::new(x, y)
 }
 
 #[test]
@@ -59,6 +63,108 @@ fn horizontal_trackpad_pan_moves_canvas_viewport() {
     assert_eq!(host.editor_state.viewport.pan_y, 0.0);
 }
 
+#[test]
+fn browser_pixel_pan_accelerates_small_packets_and_caps_long_diagonals() {
+    let mut host = WidgetHost::new();
+    let point = canvas_point(&host, 420.0, 260.0);
+    let point = (point.x, point.y);
+    let view = (VIEWPORT_W, VIEWPORT_H);
+    let before = host.editor_state.doc.clone();
+    assert!(host.wheel_pan(point, (-12.0, 16.0), view, 0));
+    assert_eq!(host.editor_state.viewport.pan_x, -18.0);
+    assert_eq!(host.editor_state.viewport.pan_y, 24.0);
+
+    assert!(host.wheel_pan(point, (-160.0, 120.0), view, 0));
+    assert!((host.editor_state.viewport.pan_x + 114.0).abs() < 0.001);
+    assert!((host.editor_state.viewport.pan_y - 96.0).abs() < 0.001);
+    assert!(host.wheel_pan(point, (-160.0, 0.0), view, 1));
+    assert!((host.editor_state.viewport.pan_x + 274.0).abs() < 0.001);
+    assert_eq!(host.editor_state.viewport.zoom, 1.0);
+    assert!(host.editor_state.history.past.is_empty());
+    assert_eq!(host.editor_state.doc, before);
+}
+
+#[test]
+fn professional_browser_wheel_pans_delivered_xy_without_alt_zoom_or_shift_remap() {
+    let viewport = (VIEWPORT_W, VIEWPORT_H);
+    for flags in [Modifiers::empty(), Modifiers::SHIFT, Modifiers::ALT] {
+        let mut host = WidgetHost::new();
+        let before_doc = host.editor_state.doc.clone();
+        let p = canvas_point(&host, 420.0, 260.0);
+        assert!(host.apply_browser_wheel(p, Point2D::new(0.0, 24.0), viewport, 0, flags));
+        assert_eq!(host.editor_state.viewport.pan_x, 0.0);
+        assert_eq!(host.editor_state.viewport.pan_y, -36.0);
+        assert!(host.apply_browser_wheel(p, Point2D::new(90.0, -120.0), viewport, 0, flags));
+        assert_eq!(host.editor_state.viewport.pan_x, -72.0);
+        assert_eq!(host.editor_state.viewport.pan_y, 60.0);
+        assert!(host.apply_browser_wheel(p, Point2D::new(0.0, -3000.0), viewport, 0, flags));
+        assert_eq!(host.editor_state.viewport.pan_y, 180.0);
+        assert_eq!(host.editor_state.viewport.zoom, 1.0);
+        assert_eq!(host.editor_state.doc, before_doc);
+    }
+}
+
+#[test]
+fn professional_browser_wheel_zooms_at_either_cursor_with_per_modifier_caps() {
+    let view = (VIEWPORT_W, VIEWPORT_H);
+    for (initial, cursor) in [(1.0, (330.0, 210.0)), (4.0, (590.0, 260.0))] {
+        for (preference, modifiers, dy, factor) in [
+            (true, Modifiers::empty(), 24.0, 0.712),
+            (true, Modifiers::ALT | Modifiers::SHIFT, -24.0, 1.288),
+            (false, Modifiers::CTRL, -3000.0, 1.36),
+            (false, Modifiers::CMD, -3000.0, 1.18),
+            (false, Modifiers::CMD | Modifiers::CTRL, 3000.0, 0.82),
+        ] {
+            let mut host = WidgetHost::new();
+            host.editor_state.editor_ui.agent_settings.scroll_wheel_zoom = preference;
+            host.editor_state.viewport.zoom = initial;
+            let p = canvas_point(&host, cursor.0, cursor.1);
+            let (x, y, _, _) = host.canvas_region(view.0, view.1);
+            let local = p - Point2D::new(x, y);
+            let old = host.editor_state.viewport;
+            // Zoom discards horizontal delta regardless of its magnitude.
+            assert!(host.apply_browser_wheel(p, Point2D::new(3000.0, dy), view, 0, modifiers));
+            let new = host.editor_state.viewport;
+            assert!((new.zoom - initial * factor).abs() < 0.00001);
+            let anchored = old.to_document(local) - new.to_document(local);
+            assert!(anchored.x.abs() < 0.0001 && anchored.y.abs() < 0.0001);
+            assert!(!host.apply_browser_wheel(p, Point2D::new(24.0, 0.0), view, 0, modifiers));
+            assert_eq!(host.editor_state.viewport, new);
+            assert!(host.editor_state.history.past.is_empty());
+        }
+    }
+}
+
+#[test]
+fn professional_browser_wheel_keeps_the_camera_range_and_legacy_nonpixel_and_embed_routes() {
+    let view = (VIEWPORT_W, VIEWPORT_H);
+    let mut host = WidgetHost::new();
+    let p = canvas_point(&host, 420.0, 260.0);
+    host.editor_state.viewport.zoom = 240.0;
+    let delta = Point2D::new(0.0, -3000.0);
+    assert!(host.apply_browser_wheel(p, delta, view, 0, Modifiers::CTRL));
+    assert_eq!(host.editor_state.viewport.zoom, 256.0);
+    let capped = host.editor_state.viewport;
+    assert!(!host.apply_browser_wheel(p, delta, view, 0, Modifiers::CTRL));
+    assert_eq!(host.editor_state.viewport, capped);
+    host.editor_state.viewport.zoom = 0.025;
+    assert!(host.apply_browser_wheel(p, delta * -1.0, view, 0, Modifiers::CTRL));
+    assert_eq!(host.editor_state.viewport.zoom, 0.02);
+
+    for (embed, mode, dy, normalized_dy) in [
+        (op_editor_core::EmbedHost::None, 1, 1.0, 40.0),
+        (op_editor_core::EmbedHost::VsCode, 0, 24.0, 24.0),
+    ] {
+        host.editor_state.editor_ui.embed = embed;
+        host.editor_state.editor_ui.agent_settings.scroll_wheel_zoom = true;
+        host.editor_state.viewport = op_editor_core::Viewport::IDENTITY;
+        let p = canvas_point(&host, 420.0, 260.0);
+        assert!(host.apply_browser_wheel(p, Point2D::new(0.0, dy), view, mode, Modifiers::empty()));
+        let legacy_zoom = (-0.0015_f32 * 1.35 * normalized_dy).exp();
+        assert!((host.editor_state.viewport.zoom - legacy_zoom).abs() < 0.00001);
+    }
+}
+
 fn seed_scrollable_agent_settings(host: &mut WidgetHost) {
     host.editor_state.editor_ui.agent_settings_open = true;
     for index in 0..12 {
@@ -85,6 +191,62 @@ fn settings_content_point(host: &WidgetHost) -> Point2D {
         content.origin.x + content.size.x / 2.0,
         content.origin.y + 12.0,
     )
+}
+
+#[test]
+fn professional_browser_wheel_leaves_settings_panel_ownership_in_both_modes() {
+    use op_editor_core::Viewport;
+    for preference in [false, true] {
+        for (dx, flags) in [
+            (0.0, Modifiers::empty()),
+            (2.0, Modifiers::empty()),
+            (0.0, Modifiers::CTRL),
+        ] {
+            let mut host = WidgetHost::new();
+            seed_scrollable_agent_settings(&mut host);
+            host.editor_state.editor_ui.agent_settings.scroll_wheel_zoom = preference;
+            let p = settings_content_point(&host);
+            assert!(host.apply_browser_wheel(
+                p,
+                Point2D::new(dx, 45.0),
+                (VIEWPORT_W, VIEWPORT_H),
+                0,
+                flags,
+            ));
+            assert_eq!(
+                host.editor_state.editor_ui.agent_settings.scroll_y.offset,
+                45.0
+            );
+            assert_eq!(host.editor_state.viewport, Viewport::IDENTITY);
+        }
+    }
+}
+
+#[test]
+fn browser_pixel_pan_preserves_the_panel_scroll_delta() {
+    let mut browser = WidgetHost::new();
+    let mut direct = WidgetHost::new();
+    seed_scrollable_agent_settings(&mut browser);
+    seed_scrollable_agent_settings(&mut direct);
+    let point = settings_content_point(&browser);
+    let view = (VIEWPORT_W, VIEWPORT_H);
+    assert!(browser.wheel_pan((point.x, point.y), (-0.5, -45.0), view, 0));
+    assert!(direct.apply_pan_gesture(point.x, point.y, -0.5, -45.0, view.0, view.1));
+    let offset = browser
+        .editor_state
+        .editor_ui
+        .agent_settings
+        .scroll_y
+        .offset;
+    assert!(offset > 0.0);
+    assert_eq!(
+        offset,
+        direct.editor_state.editor_ui.agent_settings.scroll_y.offset
+    );
+    assert_eq!(
+        browser.editor_state.viewport,
+        op_editor_core::Viewport::IDENTITY
+    );
 }
 
 #[test]
@@ -252,7 +414,7 @@ fn layer_panel_trackpad_pan_scrolls_horizontally() {
         // Through the host's own rect, not a hand-built one: a document
         // with top-level frames shows the rail's tab row, and the tree
         // starts below it.
-        let regions = panel.regions(host.layers_content_rect(VIEWPORT_H));
+        let regions = panel.regions(host.layers_content_rect(VIEWPORT_W, VIEWPORT_H));
         assert!(regions.layers.max_horizontal_offset > 0.0);
 
         assert!(host.apply_pan_gesture(

@@ -46,6 +46,11 @@ pub fn find_node_mut<'a>(children: &'a mut [PenNode], id: &NodeId) -> Option<&'a
         if child.id_str() == id.as_str() {
             return Some(child);
         }
+        // A search grants access to an existing node. It must not create a
+        // children field on unrelated containers that the search passes.
+        if child.children().is_none() {
+            continue;
+        }
         if let Some(grand) = child.children_mut() {
             if let Some(hit) = find_node_mut(grand, id) {
                 return Some(hit);
@@ -338,15 +343,39 @@ pub fn deep_clone_with_allocator(
     allocator: &mut dyn IdAllocator,
     taken: &mut HashSet<NodeId>,
 ) -> Result<PenNode, IdAllocError> {
+    clone_with_children_policy(node, allocator, taken, true)
+}
+
+/// Preserve authored child-list presence for a canvas-positioned paste.
+pub(crate) fn deep_clone_preserving_children(
+    node: &PenNode,
+    allocator: &mut dyn IdAllocator,
+    taken: &mut HashSet<NodeId>,
+) -> Result<PenNode, IdAllocError> {
+    clone_with_children_policy(node, allocator, taken, false)
+}
+
+fn clone_with_children_policy(
+    node: &PenNode,
+    allocator: &mut dyn IdAllocator,
+    taken: &mut HashSet<NodeId>,
+    normalize_empty_children: bool,
+) -> Result<PenNode, IdAllocError> {
     let mut clone = node.clone();
     let new_id = allocator.allocate(taken)?;
     clone.base_mut().id = new_id.into();
+    // `children_mut` creates an empty list on demand. Canvas paste only
+    // changes identity and position, unlike the older normalization path.
+    if !normalize_empty_children && node.children().is_none() {
+        return Ok(clone);
+    }
     if let Some(children) = clone.children_mut() {
-        let fresh: Result<Vec<PenNode>, IdAllocError> = children
+        *children = children
             .iter()
-            .map(|child| deep_clone_with_allocator(child, allocator, taken))
-            .collect();
-        *children = fresh?;
+            .map(|child| {
+                clone_with_children_policy(child, allocator, taken, normalize_empty_children)
+            })
+            .collect::<Result<_, _>>()?;
     }
     Ok(clone)
 }
@@ -370,6 +399,33 @@ pub fn translate_subtree(node: &mut PenNode, dx: f64, dy: f64) {
     base.y = Some(base.y.unwrap_or(0.0) + dy);
 }
 
+/// Move a single unlocked/visible node and stop at its first match.
+/// A flex-managed match returns `Some(false)` so callers still stop.
+pub(crate) fn translate_first_match(
+    nodes: &mut [PenNode],
+    id: &NodeId,
+    dx: f64,
+    dy: f64,
+    parent_is_flex: bool,
+) -> Option<bool> {
+    if let Some(index) = nodes.iter().position(|node| node.id_str() == id.as_str()) {
+        if !parent_is_flex {
+            translate_subtree(&mut nodes[index], dx, dy);
+        }
+        return Some(!parent_is_flex);
+    }
+    for node in nodes.iter_mut().filter(|node| node.children().is_some()) {
+        let is_flex = node.is_auto_layout_container();
+        if let Some(result) = node
+            .children_mut()
+            .and_then(|children| translate_first_match(children, id, dx, dy, is_flex))
+        {
+            return Some(result);
+        }
+    }
+    None
+}
+
 /// Locate `target`'s parent container anywhere in the forest.
 /// `Some((None, idx))` when `target` sits at the top level,
 /// `Some((Some(parent_id), idx))` for a nested target, `None` when
@@ -389,6 +445,28 @@ pub fn find_parent_and_index(
         }
     }
     None
+}
+
+/// Append the parent chain, nearest first, with the same sibling-first
+/// search order as `find_parent_and_index`. Missing targets append nothing.
+pub(super) fn collect_ancestor_ids(
+    siblings: &[PenNode],
+    target: &NodeId,
+    out: &mut Vec<NodeId>,
+) -> bool {
+    if siblings.iter().any(|node| node.id_str() == target.as_str()) {
+        return true;
+    }
+    for sibling in siblings {
+        if sibling
+            .children()
+            .is_some_and(|children| collect_ancestor_ids(children, target, out))
+        {
+            out.extend(NodeId::new_opt(sibling.id_str()));
+            return true;
+        }
+    }
+    false
 }
 
 /// Insert `node` into the container `parent` (`None` = top level) at
@@ -545,4 +623,26 @@ pub fn find_duplicate(children: &[PenNode], seen: &mut HashSet<String>) -> Optio
         }
     }
     None
+}
+
+#[cfg(test)]
+mod lookup_tests {
+    use super::*;
+
+    #[test]
+    fn mutable_lookup_does_not_author_missing_child_lists() {
+        let mut doc = jian_ops_schema::load_str(
+            r#"{"version":"1.0","children":[{"type":"rectangle","id":"leaf","width":16,"height":16},
+              {"type":"ref","id":"instance","ref":"library:card"},
+              {"type":"frame","id":"box","children":[{"type":"text","id":"note","content":"Draft"}]}]}"#,
+        )
+        .unwrap()
+        .value;
+        let before = doc.clone();
+        assert!(find_node_mut(&mut doc.children, &NodeId::new("note")).is_some());
+        assert!(find_node_mut(&mut doc.children, &NodeId::new("missing")).is_none());
+        assert_eq!(doc, before);
+        assert!(doc.children[0].children().is_none());
+        assert!(doc.children[1].children().is_none());
+    }
 }

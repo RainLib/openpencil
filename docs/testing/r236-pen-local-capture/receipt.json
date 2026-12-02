@@ -1,0 +1,150 @@
+[
+  {
+    "dpr": 1,
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+    "gl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "activeGpu": true,
+    "offsetCapture": {
+      "size": [
+        80,
+        60
+      ],
+      "samples": [
+        {
+          "xy": [
+            12,
+            22
+          ],
+          "rgba": [
+            255,
+            255,
+            255,
+            255
+          ]
+        },
+        {
+          "xy": [
+            49,
+            12
+          ],
+          "rgba": [
+            255,
+            191,
+            255,
+            255
+          ]
+        },
+        {
+          "xy": [
+            49,
+            36
+          ],
+          "rgba": [
+            0,
+            64,
+            255,
+            255
+          ]
+        },
+        {
+          "xy": [
+            -5,
+            27
+          ],
+          "rgba": [
+            255,
+            217,
+            255,
+            255
+          ]
+        },
+        {
+          "xy": [
+            37,
+            27
+          ],
+          "rgba": [
+            0,
+            0,
+            255,
+            255
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "dpr": 2,
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+    "gl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "activeGpu": true,
+    "offsetCapture": {
+      "size": [
+        160,
+        120
+      ],
+      "samples": [
+        {
+          "xy": [
+            12,
+            22
+          ],
+          "rgba": [
+            255,
+            255,
+            255,
+            255
+          ]
+        },
+        {
+          "xy": [
+            49,
+            12
+          ],
+          "rgba": [
+            255,
+            191,
+            255,
+            255
+          ]
+        },
+        {
+          "xy": [
+            49,
+            36
+          ],
+          "rgba": [
+            0,
+            64,
+            255,
+            255
+          ]
+        },
+        {
+          "xy": [
+            -5,
+            27
+          ],
+          "rgba": [
+            255,
+            217,
+            255,
+            255
+          ]
+        },
+        {
+          "xy": [
+            37,
+            27
+          ],
+          "rgba": [
+            0,
+            0,
+            255,
+            255
+          ]
+        }
+      ]
+    }
+  }
+]

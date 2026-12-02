@@ -9,6 +9,10 @@ use rusty_h264_encoder::{Encoder, EncoderConfig};
 
 use crate::{check_raster_size, FrameClock, MotionError};
 
+#[cfg(test)]
+#[path = "mp4_input_receipt_tests.rs"]
+mod input_receipt_tests;
+
 enum Mux<W> {
     Unopened(W),
     Writing(Mp4Writer<W>),

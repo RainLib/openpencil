@@ -14,6 +14,7 @@ fn seed(host: &mut WidgetHost) {
            "fill":[{"type":"solid","color":"#2563EB"}]}
         ]}"##,
     );
+    host.editor_state.viewport.pan_x = 400.0;
 }
 
 fn seed_json(host: &mut WidgetHost, json: &str) {
@@ -27,7 +28,7 @@ fn seed_json(host: &mut WidgetHost, json: &str) {
 
 fn screen(host: &WidgetHost, doc_x: f32, doc_y: f32) -> Point2D {
     let (cx0, cy0, _, _) = host.canvas_region(VW, VH);
-    Point2D::new(cx0 + doc_x, cy0 + doc_y)
+    Point2D::new(cx0 + host.editor_state.viewport.pan_x + doc_x, cy0 + doc_y)
 }
 
 fn child_order(host: &WidgetHost, parent: &str) -> Vec<String> {
@@ -383,6 +384,8 @@ fn select_tool_dragging_child_into_sibling_frame_reparents_like_native() {
     assert_eq!(host.editor_state.selection.anchor, NodeId::new("box"));
     let move_to = screen(&host, 760.0, 100.0);
     assert!(host.apply_cursor_move(move_to.x, move_to.y));
+    assert_eq!(child_order(&host, "target"), vec!["box"]);
+    assert!(host.editor_state.editor_ui.canvas_drop_indicator.is_none());
     assert!(host.apply_release_with_viewport(VW, VH));
 
     let src = find_node(host.editor_state.active_children(), &NodeId::new("src")).unwrap();
@@ -484,6 +487,7 @@ fn dragging_a_selection_with_a_locked_node_does_not_drift_it_in_the_scene() {
     .value;
     host.editor_state = op_editor_core::EditorState::from_document(doc);
     host.editor_state.tool = Tool::Select;
+    host.editor_state.viewport.pan_x = 400.0;
 
     // Press the free node to start a drag, then widen the selection to include
     // the locked node — the incremental fast path reads the live selection at

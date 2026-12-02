@@ -10,6 +10,17 @@ use jian_core::text_input::TextInputState;
 
 impl EditorState {
     pub fn active_text_input(&self) -> Option<&TextInputState> {
+        if self
+            .editor_ui
+            .run_settings
+            .visible(self.editor_ui.parallel_agents_picker_open)
+        {
+            return self
+                .editor_ui
+                .run_settings
+                .search_active()
+                .then_some(&self.editor_ui.run_settings.search);
+        }
         if self.editor_ui.home.visible && self.editor_ui.agent_settings_open {
             return self
                 .editor_ui
@@ -32,7 +43,7 @@ impl EditorState {
         // visible field first so stale focus underneath cannot split keyboard,
         // clipboard, and IME ownership across different inputs.
         // The comment popover paints above them in the top-most band.
-        if self.editor_ui.comments.owns_keyboard() {
+        if self.comment_input_owns_keyboard() {
             return Some(&self.editor_ui.comments.input);
         }
         let generate_configured = self.editor_ui.agent_settings.image_generation_configured();
@@ -121,6 +132,14 @@ impl EditorState {
     }
 
     pub fn active_text_input_mut(&mut self) -> Option<&mut TextInputState> {
+        if self
+            .editor_ui
+            .run_settings
+            .visible(self.editor_ui.parallel_agents_picker_open)
+        {
+            let run = &mut self.editor_ui.run_settings;
+            return run.search_active().then_some(&mut run.search);
+        }
         if self.editor_ui.home.visible && self.editor_ui.agent_settings_open {
             return self
                 .editor_ui
@@ -140,7 +159,7 @@ impl EditorState {
                 .then_some(&mut self.editor_ui.chat_model_picker_input);
         }
         let generate_configured = self.editor_ui.agent_settings.image_generation_configured();
-        if self.editor_ui.comments.owns_keyboard() {
+        if self.comment_input_owns_keyboard() {
             return Some(&mut self.editor_ui.comments.input);
         }
         if self.editor_ui.image_panel.search_open || self.editor_ui.image_panel.generate_open {

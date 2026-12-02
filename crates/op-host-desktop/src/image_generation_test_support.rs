@@ -7,7 +7,10 @@ use std::time::{Duration, Instant};
 
 use op_editor_core::agent_settings::{ImageGenProfile, ImageGenProvider, ImageTestStatus};
 
-pub(crate) fn capture_provider() -> (ImageGenProfile, Receiver<serde_json::Value>) {
+pub(crate) fn capture_http_request(
+    content_type: &'static str,
+    response: &'static str,
+) -> (String, Receiver<serde_json::Value>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     listener.set_nonblocking(true).unwrap();
     let address = listener.local_addr().unwrap();
@@ -48,14 +51,19 @@ pub(crate) fn capture_provider() -> (ImageGenProfile, Receiver<serde_json::Value
                 }
             }
             assert!(
-                request.len() < 64 * 1024,
-                "unexpectedly large image request"
+                request.len() < 2 * 1024 * 1024,
+                "unexpectedly large provider request"
             );
         };
-        let response = r#"{"data":[{"b64_json":"AA=="}]}"#;
-        write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{response}", response.len()).unwrap();
+        write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{response}", response.len()).unwrap();
         tx.send(body).unwrap();
     });
+    (format!("http://{address}"), rx)
+}
+
+pub(crate) fn capture_provider() -> (ImageGenProfile, Receiver<serde_json::Value>) {
+    let (address, rx) =
+        capture_http_request("application/json", r#"{"data":[{"b64_json":"AA=="}]}"#);
     (
         ImageGenProfile {
             id: "capture".into(),
@@ -63,7 +71,7 @@ pub(crate) fn capture_provider() -> (ImageGenProfile, Receiver<serde_json::Value
             provider: ImageGenProvider::Custom,
             api_key: "test-key".into(),
             model: "test-model".into(),
-            base_url: Some(format!("http://{address}")),
+            base_url: Some(address),
             test_status: ImageTestStatus::Idle,
         },
         rx,

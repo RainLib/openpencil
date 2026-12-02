@@ -1,0 +1,47 @@
+{
+  "editorSha256": "0ec75411b4aa7b544660b6c43974f33b71104aed7392646bcee76240038fbb02",
+  "viewports": [
+    {
+      "w": 1298,
+      "h": 1029,
+      "dark": true,
+      "scale": 1,
+      "dpr": 2
+    },
+    {
+      "w": 820,
+      "h": 760,
+      "dark": true,
+      "scale": 1,
+      "dpr": 2
+    }
+  ],
+  "nativeVersion": "2.26",
+  "firstMatch": "large-fallback",
+  "selectedTarget": "default-button",
+  "unqualifiedNativeRefRetained": "buttons",
+  "addedAxis": {
+    "name": "property",
+    "values": [
+      "value"
+    ]
+  },
+  "originalOverrideRetained": "Keep this override",
+  "instancePixelProbe": {
+    "bounds": [
+      745,
+      268,
+      755,
+      274
+    ],
+    "any": "178051",
+    "small": "164eb4"
+  },
+  "saveStatus": [
+    200,
+    200,
+    200
+  ],
+  "onlySpecifiedNativeFieldsChanged": true,
+  "independentColdDocument": true
+}

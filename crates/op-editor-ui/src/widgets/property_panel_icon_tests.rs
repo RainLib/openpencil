@@ -16,8 +16,14 @@ fn state_from(src: &str) -> EditorState {
 fn visible_for(panel: &PropertyPanel) -> sections::VisibleSections {
     let caps = SectionCapabilities::for_kind(&panel.snapshot.kind_variant);
     sections::VisibleSections {
+        path_alignment: None,
+        path_appearance: None,
+        path_context: None,
+        shape: None,
+        move_alignment: false,
         create_component: caps.create_component && panel.snapshot.can_create_component,
         component_button: crate::widgets::property_panel_visibility::ComponentButtonState::Create,
+        variant_rows: crate::widgets::property_panel_variants::VariantRows::Hidden,
         flex_layout: caps.flex_layout,
         flex_layout_mode: panel.snapshot.flex_layout,
         padding_edit_mode: op_editor_core::PaddingEditMode::from_values(
@@ -52,7 +58,10 @@ fn visible_for(panel: &PropertyPanel) -> sections::VisibleSections {
         polygon_sides: panel.snapshot.polygon_sides.is_some(),
         ellipse_arc: panel.snapshot.ellipse_arc.is_some(),
         fill: caps.fill,
+        primary_linear_editor: false,
         stroke: caps.stroke,
+        open_stroke_cap: false,
+        path_stroke: None,
         stroke_edit_mode: panel.stroke_edit_mode,
         stroke_mode_popover_open: panel.stroke_mode_popover_open,
         color_variable_count: panel.color_variable_count,

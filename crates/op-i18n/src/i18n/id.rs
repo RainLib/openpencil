@@ -2,6 +2,13 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "editorRail.note" => "Catatan",
+        "canvasChat.new" => "Baru",
+        "canvasChat.inspectFrame" => "Periksa bingkai {{frame}}.",
+        "canvasChat.inspectFrameVariables" => "Periksa bingkai {{frame}} dan variabel.",
+        "canvasChat.activity" => "Tampilkan atau sembunyikan aktivitas agen",
+        "canvasChat.history" => "Riwayat obrolan",
+        "canvasNote.sendToAgent" => "Kirim ke agen",
         "common.rename" => "Ubah Nama",
         "common.duplicate" => "Duplikat",
         "common.delete" => "Hapus",
@@ -308,6 +315,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "ai.loadingModels" => "Memuat model...",
         "ai.noModelsConnected" => "Tidak ada model terhubung",
         "ai.searchModels" => "Cari model...",
+        "ai.chooseModel" => "Pilih model",
+        "ai.models" => "Model",
         "ai.noModelsFound" => "Model tidak ditemukan",
         "ai.quickAction.loginScreen" => "Desain layar login mobile",
         "ai.quickAction.loginScreenPrompt" => "Desain layar login mobile modern dengan input email, input kata sandi, tombol login, dan opsi login sosial",

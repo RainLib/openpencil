@@ -6,6 +6,25 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "editorRail.browser" => "Browser",
+        "editorRail.browserSidebar" => "Browser-Seitenleiste",
+        "editorRail.openBrowserSidebar" => "In der Seitenleiste öffnen",
+        "effects.addInnerShadow" => "Innerer Schatten",
+        "effects.offset" => "Versatz",
+        "settings.system.snapToPixelGrid" => "Am Pixelraster ausrichten",
+        "settings.system.snapToObjects" => "An Objekten ausrichten",
+        "settings.system.fitBrowserOnActivate" => "Beim Aktivieren den Canvas zum Browser verschieben und zoomen",
+        "layerMenu.openSettings" => "Einstellungen öffnen…",
+        "componentVariants.create" => "Varianten erstellen",
+        "componentVariants.title" => "Varianteneigenschaften",
+        "componentVariants.insert" => "Verknüpfte Instanz einfügen",
+        "componentVariants.text" => "Instanztext",
+        "componentVariants.previewTheme" => "Design-Theme in der Vorschau",
+        "componentVariants.any" => "Beliebig",
+        "effects.addAscii" => "ASCII",
+        "effects.addDispersion" => "Farbdispersion",
+        "effects.addGlass" => "Hintergrundglas",
+        "effects.shader" => "Shader-Effekt",
         "imagePanel.searchPlaceholder" => "Bilder suchen…",
         "imagePanel.searching" => "Suche läuft…",
         "imagePanel.noResults" => "Keine Ergebnisse",
@@ -615,6 +634,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "htmlImport.warn.snapshot.tainted_images" => {
             "{{count}} durch CORS belastete Bilder wurden als entfernte URLs beibehalten und sind nicht verfügbar."
         }
+        "htmlImport.warn.snapshot.svg_rasterized" => "Einige SVGs wurden als Bilder importiert.",
+        "htmlImport.warn.snapshot.svg_unavailable" => "Einige SVGs konnten nicht erfasst werden.",
         "htmlImport.warn.snapshot.invalid_rect" => {
             "Ein Knoten der Momentaufnahme mit fehlendem oder ungültigem Rechteck wurde verworfen."
         }
@@ -683,7 +704,28 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "assetCenter.style.importEmpty" => "Diese Datei ist leer oder zu kurz für einen Styleguide.",
         "assetCenter.style.importNotText" => "Diese Datei lässt sich nicht als Markdown-Text lesen.",
         "assetCenter.style.importTooLarge" => "Diese Datei ist größer als 512 KB.",
-        "leftPanel.tab.chat" => "Agent",
+        "topbar.home" => "Start",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.documentTabs" => "Dokumentregister",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.moreDocumentTabs" => "Weitere Dokumentregister anzeigen",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.nextDocumentTab" => "Zum nächsten Dokument wechseln",
+        "leftPanel.tab.chat" => "Chat",
+        "leftPanel.tab.components" => "Komponenten",
+        "leftPanel.tab.libraries" => "Bibliotheken",
+        "leftAssets.search" => "Komponenten suchen",
+        "leftAssets.document" => "In diesem Dokument",
+        "leftAssets.noOrigins" => "Wähle ein Element aus, um eine Komponente zu erstellen.",
+        "leftAssets.noMatches" => "Keine passenden Komponenten",
+        "leftAssets.builtIn" => "Integrierte UI-Kits",
+        "leftAssets.imported" => "Importierte UI-Kits",
+        "leftAssets.noImported" => "Keine importierten UI-Kits",
+        "leftAssets.browse" => "Alle UI-Kits durchsuchen",
+        "leftAssets.import" => "UI-Kit importieren",
+        "leftAssets.kitsAreCopies" => "Elemente aus UI-Kits werden als Kopien eingefügt.",
+        "leftAssets.insertInstance" => "Instanz einfügen: {{name}}",
+        "leftAssets.browseKit" => "Kit öffnen: {{name}}",
         "slidesPanel.tabSlides" => "Folien",
         "slidesPanel.tabCards" => "Karten",
         "slidesPanel.present" => "Präsentieren",
@@ -705,6 +747,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "settings.system.heroTitle" => "Systemeinstellungen",
         "settings.system.heroSubtitle" => "Erscheinungsbild, Updates und Leinwandverhalten dieser Installation.",
         "settings.system.appearance" => "Erscheinungsbild",
+        "settings.system.showPixelGrid" => "Pixelraster anzeigen",
+        "settings.system.scrollWheelZoom" => "Mausrad zum Zoomen verwenden",
         "settings.system.appearanceLight" => "Hell",
         "settings.system.appearanceDark" => "Dunkel",
         "settings.system.pencilCursor" => "Stiftzeiger",
@@ -718,7 +762,9 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "tooltip.topbar.import" => "Importieren",
         "tooltip.topbar.language" => "Sprache",
         "tooltip.topbar.collaboration" => "Zusammenarbeit",
+        "tooltip.topbar.shareLive" => "Live-Sitzung teilen",
         "tooltip.topbar.preview" => "Vorschau",
+        "tooltip.topbar.startPresentation" => "Präsentation starten",
         "tooltip.topbar.exitPreview" => "Vorschau beenden",
         "tooltip.topbar.account" => "Konto",
         "settings.agents.providerRollMore" => "und {{count}} weitere",

@@ -10,7 +10,6 @@
 //! (`mark_dirty`, transcript-cache owner rotation, the daemon chat
 //! transport) stays here.
 
-use op_editor_core::host_press_transitions as core_press;
 use op_editor_ui::widgets::chat_click_flow::{self, ChatClickStep, ChatHostAction};
 use op_editor_ui::widgets::press_flow::{self, LayerPanelClick};
 use op_editor_ui::widgets::{AIChatHit, AIChatPlaceholder, Toolbar};
@@ -67,7 +66,11 @@ impl WidgetHost {
         let was_focused = self.blur_text_inputs_on_blank_press();
         self.mark_dirty();
 
-        let toolbar_rect = self.toolbar_rect(viewport_w);
+        let toolbar_rect = op_editor_ui::widgets::host_canvas_geometry::toolbar_rect_for(
+            &self.editor_state,
+            viewport_w,
+            viewport_h,
+        );
         let toolbar = Toolbar::for_editor(&self.editor_state);
         if let Some(hit) = toolbar.hit_test(toolbar_rect, Point2D::new(x, y)) {
             self.editor_state.editor_ui.pressed_button =
@@ -82,21 +85,26 @@ impl WidgetHost {
                 op_editor_ui::widgets::ToolbarHit::Action(action) => {
                     return self.dispatch_toolbar_action(action);
                 }
-                op_editor_ui::widgets::ToolbarHit::ToggleShapePicker => {
-                    core_press::toggle_shape_picker(&mut self.editor_state.editor_ui);
+                disclosure => {
+                    op_editor_ui::widgets::editor_menus::toggle_disclosure(
+                        &mut self.editor_state,
+                        disclosure,
+                        self.now_ms,
+                    );
                     self.mark_dirty();
                     return true;
                 }
             }
         }
-        if !self.editor_state.editor_ui.sidebar_open {
+        if !self.layer_tree_active() {
             return was_focused;
         }
-        let layer_rect = self.layer_panel_rect(viewport_h);
+        let layer_rect = self.layer_panel_rect(viewport_w, viewport_h);
         let panel = self.layer_panel();
         if let Some(hit) = panel.hit_test(layer_rect, Point2D::new(x, y)) {
             return match press_flow::apply_layer_panel_click(
                 &mut self.editor_state,
+                &panel,
                 hit,
                 self.now_ms,
                 self.shift_held,
@@ -124,7 +132,7 @@ impl WidgetHost {
     }
 
     /// Platform tail for the shared chat-panel click dispatch.
-    fn dispatch_chat_click(&mut self, hit: AIChatHit) -> bool {
+    pub(super) fn dispatch_chat_click(&mut self, hit: AIChatHit) -> bool {
         match chat_click_flow::apply_chat_hit(&mut self.editor_state, hit, self.now_ms) {
             // Drag handle / resize handles are press-drag only.
             ChatClickStep::Unhandled => false,
@@ -163,9 +171,7 @@ impl WidgetHost {
                 // conversation, and a conversation lives in the rail's
                 // Agent tab — hand the user there so the reply is not
                 // streaming somewhere they cannot see.
-                if self.editor_state.editor_ui.chat_composer_only() {
-                    self.editor_state.editor_ui.enter_chat_tab();
-                }
+                self.editor_state.prepare_chat_composer_send(self.now_ms);
                 let sent = self.begin_chat_send();
                 if sent {
                     self.mark_dirty();
@@ -176,6 +182,9 @@ impl WidgetHost {
                 message_index,
                 text,
             }) => self.apply_chat_design_block(message_index, &text),
+            ChatClickStep::Host(ChatHostAction::RevealTeamResult(id)) => {
+                chat_click_flow::reveal_team_result(self, id)
+            }
             // Inert on web: the failed-subtask retry pipeline (spec
             // retention + single-shot rerun) is desktop host machinery;
             // the web design route streams straight to the browser with no
@@ -199,6 +208,9 @@ impl WidgetHost {
     /// the TS web app never shipped an offline echo — chat errored when
     /// `/api/ai/stream` was unreachable.
     pub(in crate::widget_host) fn begin_chat_send(&mut self) -> bool {
+        if self.editor_state.is_bundled_library() {
+            return false; // The browser library has no isolated provider.
+        }
         // Both the codegen (skia) and canvaskit builds compile a real daemon
         // transport (`web_chat`), so queue the send for the DOM drain. Only a
         // transport-less stub build falls back to the honest per-send error.
@@ -234,7 +246,7 @@ pub(crate) fn apply_offline_chat_error(chat: &mut op_editor_core::ChatState) -> 
     if !chat.begin_send() {
         return false;
     }
-    chat.pending_send = None;
+    let _ = chat.take_pending_turn();
     if let Some(msg) = chat.messages.iter_mut().rev().find(|m| m.streaming) {
         msg.content = CHAT_OFFLINE_ERROR.to_string();
         msg.streaming = false;

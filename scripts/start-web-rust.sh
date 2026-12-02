@@ -29,6 +29,13 @@ fi
 export OPENPENCIL_WEB_BUNDLE_DIR="${OPENPENCIL_WEB_BUNDLE_DIR:-$PWD/crates/op-host-web/pkg}"
 export OPENPENCIL_CANVASKIT_DIR="${OPENPENCIL_CANVASKIT_DIR:-$PWD/crates/op-host-web/assets/canvaskit}"
 
+# A deliberately supplied older monolith remains usable. If a prepared
+# editor was supplied, refuse to serve an incomplete or mixed package.
+if [ "${OPENPENCIL_SKIP_WASM_BUILD:-0}" = "1" ] &&
+  grep -q opPrepareFigmaCodec "$OPENPENCIL_WEB_BUNDLE_DIR/op_host_web.js" 2>/dev/null; then
+  node tools/figma-codec-package.mjs verify "$OPENPENCIL_WEB_BUNDLE_DIR"
+fi
+
 echo "OpenPencil Rust web editor: http://${HOST}:${PORT}/"
 echo "bundle: ${OPENPENCIL_WEB_BUNDLE_DIR}"
 echo "canvaskit: ${OPENPENCIL_CANVASKIT_DIR}"

@@ -241,3 +241,29 @@ fn every_shipped_template_has_a_document_route_under_the_shared_prefix() {
          a shipped template whose document has not been fetched yet"
     );
 }
+
+#[test]
+fn web_catalogue_is_staged_in_the_desktop_order() {
+    let stage = include_str!("../../../tools/stage-web-assets.sh");
+    let recipe = stage
+        .split("# Keep exactly the desktop's catalogue order and bytes")
+        .nth(1)
+        .unwrap()
+        .split("# Core (lucide + feather)")
+        .next()
+        .unwrap();
+    let mut cursor = 0;
+    for file in [
+        "scene_templates_prefix.toml",
+        "scene_templates.toml",
+        "scene_templates_app.toml",
+        "scene_templates_examples.toml",
+    ] {
+        cursor += recipe[cursor..].find(file).unwrap() + file.len();
+    }
+    assert!(recipe[cursor..].contains(
+        SCENE_CATALOGUE_ROUTE
+            .strip_prefix(crate::web_assets::WEB_ASSET_ROUTE_PREFIX)
+            .unwrap()
+    ));
+}

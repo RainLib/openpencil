@@ -77,21 +77,6 @@ pub fn doc_export_format(
 // so no conversion is needed. The remaining widget-local enums below
 // still need a one-arm-per-variant bridge into canonical state fields.
 
-/// Map the widget-layer `widgets::toolbar::ToolbarAction` onto the
-/// canonical `op_editor_core::ToolbarAction`. Variant-identical;
-/// bridges the toolbar hover state.
-pub fn toolbar_action(a: crate::widgets::toolbar::ToolbarAction) -> op_editor_core::ToolbarAction {
-    use crate::widgets::toolbar::ToolbarAction as W;
-    use op_editor_core::ToolbarAction as O;
-    match a {
-        W::Undo => O::Undo,
-        W::Redo => O::Redo,
-        W::ToggleVariablesPanel => O::ToggleVariablesPanel,
-        W::ToggleDesignPanel => O::ToggleDesignPanel,
-        W::ToggleComments => O::ToggleComments,
-    }
-}
-
 /// Map a widget-layer `ToolbarHit` onto the canonical
 /// `op_editor_core::ToolbarHover` so the host can store the
 /// hovered item on `EditorUiState.toolbar_hover`.
@@ -100,8 +85,9 @@ pub fn toolbar_hover(hit: crate::widgets::toolbar::ToolbarHit) -> op_editor_core
     use op_editor_core::ToolbarHover as O;
     match hit {
         W::Tool(t) => O::Tool(t),
-        W::Action(a) => O::Action(toolbar_action(a)),
+        W::Action(a) => O::Action(a),
         W::ToggleShapePicker => O::ShapeSlot,
+        W::ToggleMoveTools => O::MoveTools,
     }
 }
 
@@ -212,6 +198,7 @@ pub fn export_dialog_button(
         W::ReducedMotion => O::ReducedMotion,
         W::Cancel => O::Cancel,
         W::Export => O::Export,
+        W::LocalMp4 => O::LocalMp4,
     }
 }
 
@@ -283,8 +270,8 @@ pub fn git_button_hover(
 }
 
 /// Map a widget-layer `AIChatHit` onto the canonical
-/// `op_editor_core::ChatHeaderButton` — `Some` only for the three bare
-/// header buttons that need a hover wash, `None` for every other chat
+/// `op_editor_core::ChatHeaderButton` — `Some` for the header controls
+/// that need a hover wash, `None` for every other chat
 /// hit (input, send, chips, rows, drag handle, resize). Stored on
 /// `EditorUiState.chat_header_hover`.
 pub fn chat_header_hover(
@@ -295,6 +282,7 @@ pub fn chat_header_hover(
     match hit {
         W::ToggleCollapse => Some(O::ToggleCollapse),
         W::ToggleMaximize => Some(O::ToggleMaximize),
+        W::PinnedHeader(control) => Some(O::Pinned(*control)),
         W::NewChat => Some(O::NewChat),
         _ => None,
     }
@@ -313,6 +301,12 @@ pub fn topbar_button_hover(
         W::ToggleFileMenu => O::ToggleFileMenu,
         W::OpenImportMenu => O::OpenImportMenu,
         W::Home => O::Home,
+        W::FileTitle => O::FileTitle,
+        #[cfg(not(target_arch = "wasm32"))]
+        W::ActivateDocumentTab(id) => O::ActivateDocumentTab(id),
+        #[cfg(not(target_arch = "wasm32"))]
+        W::CloseDocumentTab(id) => O::CloseDocumentTab(id),
+        W::NewFile => O::NewFile,
         W::ToggleTheme => O::ToggleTheme,
         W::ToggleLocale => O::ToggleLocale,
         W::OpenExportMenu => O::OpenExportMenu,
@@ -322,6 +316,7 @@ pub fn topbar_button_hover(
         W::ToggleGitPanel => O::ToggleGitPanel,
         W::ToggleFullscreen => O::ToggleFullscreen,
         W::TogglePreview => O::TogglePreview,
+        W::BrowserSidebar => O::BrowserSidebar,
         W::ReplayMotion => O::ReplayMotion,
         W::Account => O::OpenAccount,
     }

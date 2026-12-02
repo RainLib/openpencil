@@ -48,9 +48,12 @@ mod blur_inputs;
 #[cfg(test)]
 mod blur_inputs_tests;
 mod boolean_op;
+mod canvas_damage_tiles;
 #[cfg(test)]
 mod canvas_drag_transition_tests;
+mod canvas_overview_pan;
 mod canvas_pan_cache;
+mod canvas_rigid_drag;
 mod canvas_scene_patch;
 mod canvas_select_drag;
 #[cfg(test)]
@@ -104,6 +107,9 @@ mod design_md_press;
 mod design_md_press_tests;
 #[cfg(test)]
 mod document_epoch_tests;
+mod editor_navigation;
+op_editor_ui::impl_selection_scale_gesture!(WidgetHostNative);
+op_editor_ui::impl_selection_move_gesture!(WidgetHostNative);
 #[cfg(test)]
 mod export_quick_menu_tests;
 mod figma_import_scroll;
@@ -127,6 +133,7 @@ mod home;
 mod home_brand;
 mod home_document_swap;
 mod home_site_import;
+mod welcome;
 pub use home_document_swap::ReplacedHomeDocument;
 mod home_overlays;
 mod home_quick_start;
@@ -165,6 +172,7 @@ mod keyboard_clipboard;
 mod keyboard_delete;
 mod keyboard_escape;
 mod keyboard_send;
+mod linked_library_locate;
 mod missing_fonts_dispatch;
 #[cfg(test)]
 mod mobile_touch_tests;
@@ -206,6 +214,7 @@ mod preview_edge_swipe;
 mod preview_edge_swipe_tests;
 mod preview_effects;
 mod preview_frame;
+mod preview_frame_raster;
 #[cfg(test)]
 #[cfg(all(test, not(target_os = "windows")))]
 mod preview_frame_tests;
@@ -248,7 +257,6 @@ mod scene_template_install;
 mod scene_template_press;
 #[cfg(test)]
 mod scene_template_touch_tests;
-mod screen_switcher;
 #[cfg(all(test, not(target_os = "windows")))]
 mod screen_switcher_tests;
 mod scroll;
@@ -305,9 +313,7 @@ mod works_reader;
 mod workspace;
 mod workspace_paint;
 mod workspace_share;
-
-/// Cursor affordance the host suggests for a given screen point — re-exported
-/// from `jian-core` so widgets (via `cursor_at`) and hosts share one vocabulary.
+/// Cursor affordance from `jian-core` shared by widgets and hosts.
 /// The runner maps each variant to its native cursor (`CursorIcon` on desktop,
 /// CSS `cursor:` string on web). Domain/canvas cursor decisions (active tool,
 /// selection handles, resize gutters) stay host-side — see `cursor_for_handle`
@@ -333,11 +339,11 @@ pub struct WidgetHostNative {
     /// mutate this; paint + the input hit-test read the derived
     /// `layout_scene` rebuilt from it (see `refresh_layout_scene`).
     pub(in crate::widget_host) editor_state: op_editor_core::EditorState,
-    /// Derived paint-only `LayoutScene` of `editor_state` — the
-    /// layout-resolved render tree the `CanvasViewport` paints AND
-    /// the host's canvas hit-test queries. Rebuilt lazily by
-    /// `refresh_layout_scene()` whenever `editor_state_dirty` is set.
+    /// Paint and hit-test scene, rebuilt lazily by `refresh_layout_scene()` when
+    /// its document inputs change.
     pub(in crate::widget_host) layout_scene: op_editor_ui::layout_scene::LayoutScene,
+    /// Optional paint-only input owned by the mounted desktop document tab.
+    linked_pen_projection: Option<scene_state::LinkedPenProjectionSource>,
     /// Paint-only interpolation from the previous layout scene to the
     /// current one. Used by canvas node drag/reorder previews.
     pub(in crate::widget_host) layout_transition:
@@ -442,26 +448,24 @@ pub struct WidgetHostNative {
     pub(in crate::widget_host) variables_resize:
         Option<op_editor_ui::widgets::variables_panel::VariablesResizeEdge>,
     /// Active node-drag — set when the user presses on a node in
-    /// the canvas with the Select tool. Tracks the document-space
-    /// cursor anchor so each `apply_cursor_move` translates the
-    /// selected node by the delta.
+    /// the canvas with the Select tool. Keeps unsnapped pointer travel
+    /// separate from the last authored position.
     pub(in crate::widget_host) node_drag: Option<NodeDragState>,
+    canvas_snap: Option<op_editor_ui::widgets::canvas_snapping::CanvasSnap>,
     /// Gesture-scoped drop-target index reused across pointer frames.
     pub(in crate::widget_host) canvas_drop_index: Option<CanvasDropIndex>,
     /// Original selected ids for an active Option-drag clone move.
     /// Drop hit-testing skips these so a fresh clone does not
     /// immediately reparent back into the source it overlaps.
     pub(in crate::widget_host) option_drag_source_ids: Vec<op_editor_core::NodeId>,
-    /// Active handle-drag — set when the user pressed on one of
-    /// the 8 selection handles. Carries the start screen anchor +
-    /// the original bounds so each move computes a fresh
-    /// `new_bounds = start_bounds + delta`.
     pub(in crate::widget_host) handle_drag: Option<HandleDragState>,
-    /// Active rotation drag — set when the user pressed in the
-    /// rotation ring just outside one of the four corners.
+    scale_gesture: Option<op_editor_ui::widgets::selection_scale::ScaleGesture>,
+    move_selection: Option<op_editor_ui::widgets::selection_move::MoveGesture>,
+    gradient_endpoint_pointer:
+        Option<op_editor_ui::widgets::primary_gradient::canvas::EndpointPointer>,
+    /// Active rotation drag from a ring outside a selection corner.
     pub(in crate::widget_host) rotate_drag: Option<RotateDragState>,
-    /// Active shape-create drag — set when the user presses
-    /// empty canvas with a shape tool selected.
+    /// Active shape creation from a canvas press.
     pub(in crate::widget_host) create_drag: Option<CreateDragState>,
     /// Active marquee rect-select drag — set when the user
     /// presses empty canvas with the Select tool. On release,
@@ -512,6 +516,9 @@ pub struct WidgetHostNative {
     /// Offscreen canvas layer serving pure-pan frames during a live
     /// gesture. See `widget_host/canvas_pan_cache.rs`.
     pub(in crate::widget_host) pan_cache: Option<canvas_pan_cache::CanvasPanCache>,
+    overview_pan: canvas_overview_pan::OverviewPan,
+    rigid_drag_raster: canvas_rigid_drag::DragRasterCache,
+    moving_raster_warmup: canvas_rigid_drag::MovingRasterWarmup,
     /// Progressive gesture-end quality restore over `pan_cache`.
     pub(in crate::widget_host) pan_cache_restore: Option<canvas_pan_cache::PanCacheRestore>,
     /// Frames served by a pan-cache blit (test observability).
@@ -566,6 +573,7 @@ pub struct WidgetHostNative {
     /// document JSON, dropped on exit so the document stays untouched.
     pub(in crate::widget_host) preview: Option<crate::preview::PreviewSession>,
     pub(in crate::widget_host) preview_device_frame: Option<preview_frame::DeviceFrame>,
+    preview_frame_raster: preview_frame_raster::PreviewFrameRaster,
     pub(in crate::widget_host) preview_scroll_y: f32,
     pub(in crate::widget_host) preview_manual_pick: Option<PreviewDeviceKind>,
     pub(in crate::widget_host) preview_surface_capture: Option<preview_frame::PreviewSurface>,
@@ -739,19 +747,8 @@ pub(in crate::widget_host) struct HandleDragState {
     pub(in crate::widget_host) start_authored_y: Option<f64>,
 }
 
-/// Active rotation drag — `center_screen` is the screen-space
-/// centre of the selected node's bounds at press time; the
-/// rotation angle is `atan2(y - cy, x - cx)`. We snapshot the
-/// initial cursor angle and the node's starting rotation so each
-/// move computes `rotation = start_rotation + (cursor_angle -
-/// start_cursor_angle)`.
-#[derive(Debug, Clone, Copy)]
-pub(in crate::widget_host) struct RotateDragState {
-    pub(in crate::widget_host) center_screen_x: f32,
-    pub(in crate::widget_host) center_screen_y: f32,
-    pub(in crate::widget_host) start_cursor_angle: f32,
-    pub(in crate::widget_host) start_rotation: f32,
-}
+pub(in crate::widget_host) type RotateDragState =
+    op_editor_ui::widgets::selection_rotation::RotationDrag;
 
 /// Active shape-create drag — set when the user presses an empty
 /// canvas point with a shape tool (Rect / Ellipse / Polygon /

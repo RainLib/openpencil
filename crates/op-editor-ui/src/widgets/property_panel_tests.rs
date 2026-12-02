@@ -13,6 +13,7 @@
 
 use crate::{Color, Point2D, Rect, TextLayout};
 
+mod frame_flex;
 mod menus;
 mod pickers;
 mod selection;

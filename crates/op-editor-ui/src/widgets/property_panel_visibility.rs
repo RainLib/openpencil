@@ -216,10 +216,16 @@ pub enum ComponentButtonState {
 /// Whether each section currently paints.
 #[derive(Debug, Clone, Copy)]
 pub struct VisibleSections {
+    pub(crate) shape: Option<super::property_panel::shape::ShapeProfile>,
+    pub(crate) move_alignment: bool,
+    pub(crate) path_alignment: Option<super::property_panel::path_alignment::PathAlignment>,
+    pub(crate) path_appearance: Option<super::property_panel::path_appearance::PathAppearance>,
+    pub(crate) path_context: Option<super::property_panel::path_context::PathContext>,
     pub create_component: bool,
     /// Which Create-component variant paints (see
     /// [`ComponentButtonState`]). Only read when `create_component`.
     pub component_button: ComponentButtonState,
+    pub variant_rows: super::property_panel_variants::VariantRows,
     pub flex_layout: bool,
     pub flex_layout_mode: op_editor_core::FlexLayout,
     /// Resolved padding edit mode (UI pin or derived from values) —
@@ -268,6 +274,8 @@ pub struct VisibleSections {
     pub ellipse_arc: bool,
     pub fill: bool,
     pub stroke: bool,
+    pub(crate) open_stroke_cap: bool,
+    pub(crate) path_stroke: Option<crate::widgets::property_panel::path_stroke::Visibility>,
     /// Resolved stroke-width edit mode (UI pin or derived from values).
     pub stroke_edit_mode: op_editor_core::PaddingEditMode,
     /// Whether the stroke-mode gear popover is open.
@@ -279,6 +287,7 @@ pub struct VisibleSections {
     pub export: bool,
     pub fill_type: FillType,
     pub gradient_stop_count: usize,
+    pub(crate) primary_linear_editor: bool,
     /// Whether the Interactions section paints — see
     /// [`SectionCapabilities::interactions`].
     pub interactions: bool,
@@ -286,8 +295,14 @@ pub struct VisibleSections {
 
 impl VisibleSections {
     pub const ALL: Self = Self {
+        shape: None,
+        move_alignment: false,
+        path_alignment: None,
+        path_appearance: None,
+        path_context: None,
         create_component: true,
         component_button: ComponentButtonState::Create,
+        variant_rows: super::property_panel_variants::VariantRows::Hidden,
         flex_layout: true,
         flex_layout_mode: op_editor_core::FlexLayout::Free,
         padding_edit_mode: op_editor_core::PaddingEditMode::Individual,
@@ -318,6 +333,8 @@ impl VisibleSections {
         ellipse_arc: false,
         fill: true,
         stroke: true,
+        open_stroke_cap: false,
+        path_stroke: None,
         stroke_edit_mode: op_editor_core::PaddingEditMode::Individual,
         stroke_mode_popover_open: false,
         color_variable_count: 0,
@@ -327,6 +344,7 @@ impl VisibleSections {
         export: true,
         fill_type: FillType::Solid,
         gradient_stop_count: 0,
+        primary_linear_editor: false,
         interactions: true,
     };
 }

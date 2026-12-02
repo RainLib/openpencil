@@ -309,6 +309,13 @@ HOME_PHONE_SCREENS = [
     ("coffee-order-app-order-preview", "coffee-order-app-03.png"),
 ]
 
+# Featured's portrait strip shows the full Web design at its original aspect.
+# The first screen of the coffee app is already a Home portrait above.
+FEATURED_WEB_PAGES = [
+    (f"featured-{name}", f"{name}.png")
+    for name in ("saas-landing-orange", "product-landing-light", "daybreak-coffee-site")
+]
+
 
 def main() -> int:
     parser = argparse.ArgumentParser()
@@ -316,7 +323,7 @@ def main() -> int:
     parser.add_argument("card_ids", nargs="*")
     args = parser.parse_args()
 
-    all_cards = CARDS + HOME_PHONE_SCREENS
+    all_cards = CARDS + HOME_PHONE_SCREENS + FEATURED_WEB_PAGES
     known_ids = {card_id for card_id, _ in all_cards}
     unknown_ids = sorted(set(args.card_ids) - known_ids)
     if unknown_ids:
@@ -354,8 +361,13 @@ def main() -> int:
             print(f"{status}: {target.relative_to(REPO)}")
             failed = failed or status == "MISSING"
             continue
-        image = (Image.open(source).convert("RGB")
-                 if (card_id, source_name) in HOME_PHONE_SCREENS else bake(source))
+        if (card_id, source_name) in FEATURED_WEB_PAGES:
+            image = Image.open(source).convert("RGB")
+            image.thumbnail((1080, 1080), Image.LANCZOS)
+        elif (card_id, source_name) in HOME_PHONE_SCREENS:
+            image = Image.open(source).convert("RGB")
+        else:
+            image = bake(source)
         image.save(target, "JPEG", quality=JPEG_QUALITY, optimize=True)
         print(f"{target.relative_to(REPO)}  {target.stat().st_size // 1024} KB")
     return 1 if failed else 0

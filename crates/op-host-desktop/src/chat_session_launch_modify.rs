@@ -6,6 +6,8 @@ pub(super) fn launch_direct_modify_turn(
     host: &mut WidgetHostNative,
     user_text: &str,
     route: op_editor_core::LaunchRoute,
+    planning: Option<&EditorState>,
+    context: &ResolvedChatContext,
     current_chat: &mut Option<ChatSession>,
     current_design: &mut Option<DesignSession>,
 ) -> bool {
@@ -13,8 +15,9 @@ pub(super) fn launch_direct_modify_turn(
         return false;
     };
     let hosted_session_epoch = provider.hosted_session_epoch();
+    let provider = context.wrap(provider);
     let Some(plan) = op_host_services::chat_intent::build_modify_plan_for_route(
-        host.editor_state(),
+        planning.unwrap_or(host.editor_state()),
         user_text,
         route,
     ) else {
@@ -25,6 +28,7 @@ pub(super) fn launch_direct_modify_turn(
         system_prompt: plan.system_prompt,
         user_message: plan.user_message,
         max_output_tokens: 8192,
+        attachments: host.editor_state().chat.pending_attachments.clone(),
         model: selected_cli_model_id(host),
         // Structured-JSON turn: reasoning models (MiniMax-M3, GLM-5.x)
         // burn the whole output budget inside <think> and emit zero
@@ -35,12 +39,14 @@ pub(super) fn launch_direct_modify_turn(
     };
     let (chat_tx, chat_rx) = mpsc::channel::<ChatDelta>();
     let (executor, tool_rx) = chat_tool_channel();
+    let executor = executor.with_canvas_inspection();
     let cancel = Arc::new(std::sync::atomic::AtomicBool::new(false));
     *current_design = None;
     super::super::finalize_design_session_if_needed(host, current_chat, "teardown-backstop");
     *current_chat = Some(
         ChatSession::from_channels_with_cancel(chat_rx, Some(tool_rx), Arc::clone(&cancel))
-            .with_hosted_session_epoch(hosted_session_epoch),
+            .with_hosted_session_epoch(hosted_session_epoch)
+            .with_modify_document(host.document_epoch()),
     );
     let spawned = thread::Builder::new()
         .name("op-chat-modify".into())
@@ -61,5 +67,6 @@ pub(super) fn launch_direct_modify_turn(
         *current_chat = None;
         return false;
     }
+    host.editor_state_mut().chat.pending_attachments.clear();
     true
 }

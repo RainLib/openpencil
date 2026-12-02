@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import * as bridge from '../src/op_ck_bridge.js';
 
 const require = createRequire(import.meta.url);
 const assets = new URL('../assets/canvaskit/', import.meta.url);
-const init = require(new URL('canvaskit.js', assets).pathname);
+const init = require(fileURLToPath(new URL('canvaskit.js', assets)));
 const CK = await init({ wasmBinary: await readFile(new URL('canvaskit.wasm', assets)) });
-const source = await readFile(new URL('../src/op_ck_bridge.js', import.meta.url), 'utf8');
-const bridge = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
 
 test('real CanvasKit binds flattened arrays and adjacent uniforms at reflected slots', () => {
   const cache = bridge.opCkCreateRuntimeEffectCache(CK);

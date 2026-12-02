@@ -1,6 +1,6 @@
 //! Device-frame preview host glue for the web shell.
 //!
-//! Mirrors the native host's `preview_frame.rs` / `screen_switcher.rs`,
+//! Mirrors the native host's `preview_frame.rs`,
 //! but solves NO geometry of its own: the frame fit/centring, pinned
 //! bottom-nav and top-status-bar detection, scroll extent, and the
 //! screen <-> scene transforms all come from
@@ -13,8 +13,9 @@
 //! (`ModeTransition`), slideshow presentation, and edge-swipe back.
 
 use op_editor_core::PreviewDeviceKind;
-use op_editor_ui::widgets::{PaintCx, PreviewDeviceSwitcher, ScreenSwitcherPills};
+use op_editor_ui::widgets::{PaintCx, PreviewDeviceSwitcher};
 use op_editor_ui::{Point2D, Rect};
+use op_preview_core::presentation_host::PresentationHost;
 
 use op_preview_core::device_frame::{
     compute_frame_geometry, device_scene_point, device_surface_at, frame_radius,
@@ -23,26 +24,9 @@ use op_preview_core::device_frame::{
 use op_preview_core::PinnedPaint;
 
 impl super::WidgetHost {
-    /// Canvas region preview presents into. While presenting a deck slideshow,
-    /// returns the full viewport. Otherwise returns the device-frame canvas rect.
-    pub(in crate::widget_host) fn preview_canvas_rect(
-        &self,
-        viewport_w: f32,
-        viewport_h: f32,
-    ) -> Rect {
-        // A slideshow presentation takes the full stage (both on native and web)
-        // rather than being constrained to the canvas region.
-        if self.preview_slideshow_active() {
-            return Rect {
-                origin: Point2D::new(0.0, 0.0),
-                size: Point2D::new(viewport_w, viewport_h),
-            };
-        }
-        let (canvas_x, canvas_y, canvas_w, canvas_h) = self.canvas_region(viewport_w, viewport_h);
-        Rect {
-            origin: Point2D::new(canvas_x, canvas_y),
-            size: Point2D::new(canvas_w, canvas_h),
-        }
+    /// Full Play stage, also used for the device switchers and input.
+    pub(in crate::widget_host) fn preview_canvas_rect(&self, w: f32, h: f32) -> Rect {
+        Rect::xywh(0.0, 0.0, w, h)
     }
 
     /// Whether preview is currently presented through a device frame
@@ -92,8 +76,6 @@ impl super::WidgetHost {
         self.slideshow_cursor = None;
         self.slideshow_press_screen = None;
         self.editor_state.editor_ui.preview.device = None;
-        self.editor_state.editor_ui.preview.screen_switcher_hover = None;
-        self.editor_state.editor_ui.preview.screen_switcher_pressed = None;
     }
 
     /// Rebuild the cached frame from the current session and viewport.
@@ -143,11 +125,7 @@ impl super::WidgetHost {
         };
         // Fit the frame BELOW the floating switcher rows and clear of the
         // floating chat, instead of under them (shared with native).
-        let canvas = op_editor_ui::widgets::preview_frame_area(
-            canvas,
-            session.is_app_mode(),
-            self.ai_chat_rect(viewport_w, viewport_h),
-        );
+        let canvas = op_editor_ui::widgets::preview_frame_area(canvas, None);
         let Some((_root_id, root_rect)) = session.framed_root() else {
             // No framed root yet: keep an empty silhouette so the bezel
             // still paints rather than flashing raw canvas.
@@ -287,20 +265,13 @@ impl super::WidgetHost {
         let Some((_id, rect)) = self.preview.as_ref().and_then(|p| p.framed_root()) else {
             return;
         };
-        let (cx0, cy0, cw, ch) = self.canvas_region(viewport_w, viewport_h);
-        let canvas = Rect::xywh(cx0, cy0, cw, ch);
+        let canvas = self.preview_canvas_rect(viewport_w, viewport_h);
         // Frame the screen below the Preview switchers (shared with native).
-        let app_mode = self.preview.as_ref().is_some_and(|p| p.is_app_mode());
-        let area = op_editor_ui::widgets::preview_frame_area(
-            canvas,
-            app_mode,
-            self.ai_chat_rect(viewport_w, viewport_h),
-        );
-        let zoom = self.editor_state.viewport.zoom;
+        let area = op_editor_ui::widgets::preview_frame_area(canvas, None);
+        let zoom = self.preview_canvas_camera().zoom;
         let (pan_x, pan_y) = op_editor_ui::widgets::canvas_preview_pan(canvas, area, rect, zoom);
-        let vp = &mut self.editor_state.viewport;
-        vp.pan_x = pan_x;
-        vp.pan_y = pan_y;
+        self.editor_state.editor_ui.preview.canvas_camera =
+            Some(op_editor_core::Viewport { pan_x, pan_y, zoom });
         self.mark_dirty();
     }
 
@@ -487,32 +458,6 @@ impl super::WidgetHost {
         switcher.paint(&mut cx, canvas_rect, &self.theme);
     }
 
-    /// App-mode screen pills (one per routed screen).
-    pub(in crate::widget_host) fn paint_screen_switcher(
-        &self,
-        backend: &mut dyn op_editor_ui::RenderBackend,
-        canvas_rect: Rect,
-    ) {
-        let Some(session) = self.preview.as_ref() else {
-            return;
-        };
-        if !session.is_app_mode() {
-            return;
-        }
-        let labels: Vec<String> = session
-            .screen_switcher_entries()
-            .into_iter()
-            .map(|(_, label)| label)
-            .collect();
-        let switcher = ScreenSwitcherPills {
-            labels: &labels,
-            active: session.current_screen_index(),
-            hover: self.editor_state.editor_ui.preview.screen_switcher_hover,
-        };
-        let mut cx = PaintCx { backend };
-        switcher.paint(&mut cx, canvas_rect, &self.theme);
-    }
-
     /// Press on the device switcher — arms a segment for release.
     pub(in crate::widget_host) fn preview_switcher_press(
         &mut self,
@@ -566,76 +511,6 @@ impl super::WidgetHost {
         }
     }
 
-    pub(in crate::widget_host) fn screen_switcher_press(
-        &mut self,
-        x: f32,
-        y: f32,
-        viewport_w: f32,
-        viewport_h: f32,
-    ) -> bool {
-        let Some(session) = self.preview.as_ref() else {
-            return false;
-        };
-        if !session.is_app_mode() {
-            return false;
-        }
-        let count = session.screen_switcher_entries().len();
-        let canvas = self.preview_canvas_rect(viewport_w, viewport_h);
-        let hit = ScreenSwitcherPills::hit_test(canvas, count, Point2D::new(x, y));
-        self.editor_state.editor_ui.preview.screen_switcher_pressed = hit;
-        hit.is_some()
-    }
-
-    pub(in crate::widget_host) fn screen_switcher_release(
-        &mut self,
-        viewport_w: f32,
-        viewport_h: f32,
-    ) -> bool {
-        let pressed = self
-            .editor_state
-            .editor_ui
-            .preview
-            .screen_switcher_pressed
-            .take();
-        let Some(pressed) = pressed else {
-            return false;
-        };
-        if self.editor_state.editor_ui.preview.screen_switcher_hover == Some(pressed) {
-            if let Some(session) = self.preview.as_ref() {
-                if let Some((path, _)) = session.screen_switcher_entries().get(pressed) {
-                    // Queues the route; the paint-time `reconcile` pump is
-                    // what swaps the mounted screen and rebuilds the frame.
-                    session.navigate_to_screen(path);
-                }
-            }
-        }
-        let _ = (viewport_w, viewport_h);
-        self.mark_dirty();
-        true
-    }
-
-    pub(in crate::widget_host) fn screen_switcher_hover(
-        &mut self,
-        x: f32,
-        y: f32,
-        viewport_w: f32,
-        viewport_h: f32,
-    ) {
-        let Some(session) = self.preview.as_ref() else {
-            return;
-        };
-        if !session.is_app_mode() {
-            return;
-        }
-        let count = session.screen_switcher_entries().len();
-        let canvas = self.preview_canvas_rect(viewport_w, viewport_h);
-        let hover = ScreenSwitcherPills::hit_test(canvas, count, Point2D::new(x, y));
-        if self.editor_state.editor_ui.preview.screen_switcher_hover != hover {
-            self.editor_state.editor_ui.preview.screen_switcher_hover = hover;
-            self.mark_dirty();
-        }
-    }
-
     /// Route a printable character into the live preview runtime.
     /// Returns `true` when consumed by a focused widget. No-op (false)
     /// when not in preview.
@@ -661,55 +536,5 @@ impl super::WidgetHost {
         }
         self.mark_dirty();
         true
-    }
-
-    /// Route a named key into the live preview runtime. `shift` drives
-    /// Shift+Tab focus traversal. Returns `true` when the runtime emitted
-    /// any semantic event.
-    pub(in crate::widget_host) fn preview_dispatch_key(&mut self, key: &str, shift: bool) -> bool {
-        // Presenting a deck: the arrow keys move through the slides. They
-        // are checked before the runtime sees them because during a
-        // presentation that IS what they mean — a slide's widgets are being
-        // shown, not filled in.
-        if self.preview_slideshow_active() {
-            match key {
-                // Keynote's conventions: either axis steps the deck, so a
-                // presenter's muscle memory works whichever key they reach
-                // for.
-                "ArrowRight" | "ArrowDown" => {
-                    self.preview_slideshow_step(1);
-                    return true;
-                }
-                "ArrowLeft" | "ArrowUp" => {
-                    self.preview_slideshow_step(-1);
-                    return true;
-                }
-                "Home" => {
-                    self.preview_slideshow_to_end(false);
-                    return true;
-                }
-                "End" => {
-                    self.preview_slideshow_to_end(true);
-                    return true;
-                }
-                _ => {}
-            }
-        }
-        use jian_core::gesture::pointer::Modifiers;
-        let mods = if shift {
-            Modifiers::SHIFT
-        } else {
-            Modifiers::empty()
-        };
-        let handled = self
-            .preview
-            .as_mut()
-            .is_some_and(|p| p.dispatch_key(key, mods));
-        // Tab traversal / text edits change focus or content even when
-        // no semantic event fires, so always repaint while in preview.
-        if self.preview.is_some() {
-            self.mark_dirty();
-        }
-        handled
     }
 }

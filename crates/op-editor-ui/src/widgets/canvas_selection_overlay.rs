@@ -1,5 +1,6 @@
-use crate::layout_scene::{NodeKind, SceneNode};
-use crate::theme::Theme;
+use super::canvas_viewport::selection_grips_visible;
+use super::canvas_viewport_overlay::{paint_selection_overlay, SELECTION_ACCENT};
+use crate::layout_scene::SceneNode;
 use crate::widgets::canvas_overlay_transform::OverlayTransform;
 use crate::widgets::text_metrics;
 use crate::widgets::PaintCx;
@@ -12,18 +13,20 @@ const LABEL_FONT_SIZE: f32 = 12.0;
 /// Weight the pill's label run paints at — measurement names it too, so the
 /// pill is sized against the medium face it actually shows.
 const LABEL_FONT_WEIGHT: u16 = 500;
-const LABEL_HEIGHT: f32 = 22.0;
-const LABEL_PAD_X: f32 = 8.0;
+const LABEL_HEIGHT: f32 = 20.0;
+const LABEL_PAD_X: f32 = 4.0;
 const LABEL_GAP: f32 = 6.0;
 const LABEL_MARGIN: f32 = 4.0;
 
 pub(super) struct SelectionPaintInput<'a> {
-    pub(super) theme: &'a Theme,
     pub(super) indicators: Option<&'a AgentIndicators>,
     pub(super) now_ms: u64,
     pub(super) canvas_rect: Rect,
     pub(super) viewport: &'a Viewport,
     pub(super) selection_label: Option<&'a str>,
+    pub(super) scale_geometry: Option<(Rect, f32)>,
+    pub(super) variant: Option<bool>,
+    pub(super) note_outline: bool,
 }
 
 pub(super) fn paint_selected_node(
@@ -33,47 +36,64 @@ pub(super) fn paint_selected_node(
     show_handles: bool,
     transforms: &[OverlayTransform],
 ) {
-    let Some(world_rect) = selection_world_rect(node, input) else {
+    let Some(scene_rect) = selection_world_rect(node, input) else {
         return;
     };
-    let is_container = matches!(
-        node.kind,
-        NodeKind::Frame | NodeKind::Group | NodeKind::Other(_)
-    );
-    let transformed = super::canvas_overlay_transform::replay_on_backend(cx, transforms)
-        || replay_legacy_node_rotation(cx, node, world_rect, transforms);
-    super::canvas_viewport_overlay::paint_selection_overlay(
-        cx,
-        world_rect,
-        input.theme,
-        is_container,
-        show_handles,
-    );
+    let (world_rect, transformed) =
+        if let Some((bounds, angle)) = input.scale_geometry.filter(|_| show_handles) {
+            // A Scale box and its hit zones use authored geometry. Ignore
+            // the artwork's flip here so the size chip stays readable.
+            let rect = project_bounds(bounds, input);
+            (rect, rotate_box(cx, rect, angle))
+        } else {
+            let transformed = super::canvas_overlay_transform::replay_on_backend(cx, transforms)
+                || (transforms.is_empty() && rotate_box(cx, scene_rect, node.rotation));
+            (scene_rect, transformed)
+        };
+    let accent = input
+        .variant
+        .map_or(SELECTION_ACCENT, |_| super::canvas_variant_controls::ACCENT);
+    if input.note_outline {
+        let zoom = input.viewport.zoom;
+        if let Some(radii) =
+            super::canvas_viewport_overlay::scaled_non_uniform_corner_radii(node, zoom)
+        {
+            cx.backend
+                .stroke_round_rect_per_corner(world_rect, radii, accent, 1.);
+        } else if node.corner_radius > 0. {
+            cx.backend
+                .stroke_round_rect(world_rect, node.corner_radius * zoom, accent, 1.);
+        }
+    }
+    paint_selection_overlay(cx, world_rect, accent, show_handles);
+    let show_label = show_handles && selection_grips_visible(world_rect);
+    if let (true, Some(label)) = (
+        show_label && input.scale_geometry.is_some(),
+        input.selection_label,
+    ) {
+        paint_selection_label(cx, input.canvas_rect, world_rect, label, accent);
+    }
     if transformed {
         cx.backend.restore();
     }
-    if let (true, Some(label)) = (show_handles, input.selection_label) {
-        paint_selection_label(cx, input, world_rect, label);
+    if let (true, Some(label)) = (
+        show_label && input.scale_geometry.is_none(),
+        input.selection_label,
+    ) {
+        if let Some(add) = input.variant {
+            super::canvas_variant_controls::paint(cx, world_rect, label, add && !transformed);
+        } else {
+            paint_selection_label(cx, input.canvas_rect, world_rect, label, accent);
+        }
     }
 }
 
-fn replay_legacy_node_rotation(
-    cx: &mut PaintCx<'_>,
-    node: &SceneNode,
-    world_rect: Rect,
-    transforms: &[OverlayTransform],
-) -> bool {
-    if !transforms.is_empty() || node.rotation.abs() <= f32::EPSILON {
+fn rotate_box(cx: &mut PaintCx<'_>, rect: Rect, radians: f32) -> bool {
+    if radians.abs() <= f32::EPSILON {
         return false;
     }
-    {
-        let pivot = Point2D::new(
-            world_rect.origin.x + world_rect.size.x / 2.0,
-            world_rect.origin.y + world_rect.size.y / 2.0,
-        );
-        cx.backend.save();
-        cx.backend.rotate(node.rotation, pivot);
-    }
+    cx.backend.save();
+    cx.backend.rotate(radians, rect.origin + rect.size * 0.5);
     true
 }
 
@@ -95,8 +115,15 @@ pub(super) fn paint_multi_selection_overlays(
             paint_selected_subtree(cx, root, &selected, input, &mut transforms),
         );
     }
+    if let Some((bounds, _)) = input.scale_geometry {
+        let r = project_bounds(bounds, input);
+        paint_selection_overlay(cx, r, SELECTION_ACCENT, true);
+        union_rect = Some(r);
+    }
     if let (Some(world_rect), Some(label)) = (union_rect, input.selection_label) {
-        paint_selection_label(cx, input, world_rect, label);
+        if selection_grips_visible(world_rect) {
+            paint_selection_label(cx, input.canvas_rect, world_rect, label, SELECTION_ACCENT);
+        }
     }
 }
 
@@ -166,7 +193,11 @@ fn selection_world_rect(node: &SceneNode, input: &SelectionPaintInput<'_>) -> Op
     if bounds.size.x <= 0.0 || bounds.size.y <= 0.0 {
         return None;
     }
-    Some(Rect {
+    Some(project_bounds(bounds, input))
+}
+
+fn project_bounds(bounds: Rect, input: &SelectionPaintInput<'_>) -> Rect {
+    Rect {
         origin: Point2D::new(
             input.canvas_rect.origin.x
                 + input.viewport.pan_x
@@ -179,7 +210,7 @@ fn selection_world_rect(node: &SceneNode, input: &SelectionPaintInput<'_>) -> Op
             bounds.size.x * input.viewport.zoom,
             bounds.size.y * input.viewport.zoom,
         ),
-    })
+    }
 }
 
 fn union_optional_rects(a: Option<Rect>, b: Option<Rect>) -> Option<Rect> {
@@ -199,21 +230,22 @@ fn union_rects(a: Rect, b: Rect) -> Rect {
     Rect::xywh(min_x, min_y, max_x - min_x, max_y - min_y)
 }
 
-fn paint_selection_label(
+pub(super) fn paint_selection_label(
     cx: &mut PaintCx<'_>,
-    input: &SelectionPaintInput<'_>,
+    canvas: Rect,
     world_rect: Rect,
     label: &str,
+    accent: Color,
 ) {
-    let max_label_width = (input.canvas_rect.size.x - LABEL_MARGIN * 2.0).max(32.0);
+    let max_label_width = (canvas.size.x - LABEL_MARGIN * 2.0).max(32.0);
     let max_text_width = (max_label_width - LABEL_PAD_X * 2.0).max(0.0);
     let text = truncate_label_to_width(cx, label, max_text_width);
     let text_width = measure_label(cx, &text);
     let label_width = (text_width + LABEL_PAD_X * 2.0).min(max_label_width);
-    let canvas_left = input.canvas_rect.origin.x + LABEL_MARGIN;
-    let canvas_top = input.canvas_rect.origin.y + LABEL_MARGIN;
-    let canvas_right = input.canvas_rect.origin.x + input.canvas_rect.size.x - LABEL_MARGIN;
-    let canvas_bottom = input.canvas_rect.origin.y + input.canvas_rect.size.y - LABEL_MARGIN;
+    let canvas_left = canvas.origin.x + LABEL_MARGIN;
+    let canvas_top = canvas.origin.y + LABEL_MARGIN;
+    let canvas_right = canvas.origin.x + canvas.size.x - LABEL_MARGIN;
+    let canvas_bottom = canvas.origin.y + canvas.size.y - LABEL_MARGIN;
     let x = clamp_to_range(
         world_rect.origin.x + world_rect.size.x / 2.0 - label_width / 2.0,
         canvas_left,
@@ -225,21 +257,12 @@ fn paint_selection_label(
         canvas_bottom - LABEL_HEIGHT,
     );
     let pill = Rect::xywh(x, y, label_width, LABEL_HEIGHT);
-    let bg = Color {
-        a: 0.95,
-        ..input.theme.card
-    };
-    let stroke = Color {
-        a: 0.85,
-        ..input.theme.primary
-    };
-    cx.backend.fill_round_rect(pill, 7.0, bg);
-    cx.backend.stroke_round_rect(pill, 7.0, stroke, 1.0);
+    cx.backend.fill_round_rect(pill, 4.0, accent);
     let layout = TextLayout::single_run(
         &text,
         "system-ui",
         LABEL_FONT_SIZE,
-        input.theme.primary.to_jian(),
+        Color::WHITE.to_jian(),
         Point2D::ZERO,
     )
     .with_font_weight(LABEL_FONT_WEIGHT);

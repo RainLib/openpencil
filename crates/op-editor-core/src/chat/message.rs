@@ -4,7 +4,7 @@
 use super::*;
 
 /// Author of a chat message.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ChatRole {
     User,
     Assistant,
@@ -14,7 +14,7 @@ pub enum ChatRole {
 /// panel renders these in a collapsible "tool calls" panel — the
 /// transcript view, not the agent runtime (dispatch stays the
 /// runtime's job). `args` is the raw JSON the model passed.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ChatToolCall {
     pub name: String,
     pub args: String,
@@ -61,11 +61,17 @@ pub struct ChatMessage {
     /// Provider-neutral design activity. CLI orchestrator progress and
     /// built-in tool events can both target this presentation model.
     pub activities: Vec<ChatActivity>,
+    /// Runtime execution records, not model history or document data.
+    pub team_members: Vec<crate::agent_team::MemberRecord>,
+    pub open_team_member: Option<crate::agent_team::TeamMemberId>,
     /// Structured terminal metadata for provider history and diagnostics. The
     /// transcript must not recover these values by parsing visible prose.
     pub completion: Option<ChatCompletion>,
     /// Images the user attached to this message.
     pub images: Vec<ChatImage>,
+    /// Skill, font, and Browser references selected for this user turn. The
+    /// authored transcript text stays separate from runtime context.
+    pub context: super::composer_mentions::ChatTurnContext,
     /// Collapsed state of the thinking block (default collapsed).
     pub thinking_collapsed: bool,
     /// Collapsed state of the tool-calls panel (default collapsed).
@@ -115,8 +121,11 @@ impl ChatMessage {
             thinking: String::new(),
             tool_calls: Vec::new(),
             activities: Vec::new(),
+            team_members: Vec::new(),
+            open_team_member: None,
             completion: None,
             images: Vec::new(),
+            context: Default::default(),
             thinking_collapsed: true,
             tools_collapsed: true,
             tool_call_expanded_overrides: Vec::new(),
@@ -141,8 +150,11 @@ impl ChatMessage {
             thinking: String::new(),
             tool_calls: Vec::new(),
             activities: Vec::new(),
+            team_members: Vec::new(),
+            open_team_member: None,
             completion: None,
             images: Vec::new(),
+            context: Default::default(),
             thinking_collapsed: true,
             tools_collapsed: true,
             tool_call_expanded_overrides: Vec::new(),

@@ -54,7 +54,40 @@ pub fn parse_style_guide_file(raw: &str) -> Option<ParsedStyleGuide> {
 
 static REGISTRY: OnceLock<Vec<ParsedStyleGuide>> = OnceLock::new();
 
+#[cfg(any(test, all(feature = "runtime-style-guides", target_arch = "wasm32")))]
+#[path = "runtime_source.rs"]
+mod runtime_source;
+
+/// Embedded consumers can always resolve built-ins. The opt-in browser source
+/// is ready only after its entire archive has been validated and installed.
+pub fn builtin_style_guides_ready() -> bool {
+    #[cfg(all(feature = "runtime-style-guides", target_arch = "wasm32"))]
+    {
+        REGISTRY.get().is_some()
+    }
+    #[cfg(not(all(feature = "runtime-style-guides", target_arch = "wasm32")))]
+    {
+        true
+    }
+}
+
+pub(super) fn can_memoize_lookup(id: &str) -> bool {
+    builtin_style_guides_ready() || id.starts_with(super::user_registry::USER_STYLE_ID_PREFIX)
+}
+
+#[cfg(all(feature = "runtime-style-guides", target_arch = "wasm32"))]
+pub fn install_runtime_style_guides(bytes: &[u8]) -> bool {
+    runtime_source::install(&REGISTRY, bytes)
+}
+
+/// Read-only before install: never place an empty sentinel in `REGISTRY`.
+#[cfg(all(feature = "runtime-style-guides", target_arch = "wasm32"))]
+pub fn style_guide_registry() -> &'static [ParsedStyleGuide] {
+    REGISTRY.get().map(Vec::as_slice).unwrap_or_default()
+}
+
 /// The embedded style-guide registry, parsed + cached on first call.
+#[cfg(not(all(feature = "runtime-style-guides", target_arch = "wasm32")))]
 pub fn style_guide_registry() -> &'static [ParsedStyleGuide] {
     REGISTRY.get_or_init(|| {
         let mut out = Vec::new();

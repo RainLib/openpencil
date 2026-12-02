@@ -1,12 +1,29 @@
 //! Screen-group worker transcript routing for classic orchestrator sessions.
 
-use op_editor_core::{ChatActivityStatus, ChatCompletion, ChatMessage, ChatRole, Locale};
+use op_editor_core::agent_team::{TeamOutcome, TeamUpdate};
+use op_editor_core::{
+    ChatActivityStatus, ChatCompletion, ChatMessage, ChatRole, ChatState, Locale,
+};
 use op_orchestrator::{Progress, RunSummary, WorkerEvent};
 
 use super::{
     append_completion_narration, append_narration, apply_progress, count_u32, friendly_quota_error,
     subtask_failure_detail, update_activity, upsert_activity,
 };
+
+pub(super) fn record_team_progress(chat: &mut ChatState, progress: &[Progress]) -> bool {
+    let mut changed = false;
+    for event in progress {
+        if let Progress::Team(receipt) = event {
+            changed |= chat.record_team_event(receipt.clone());
+        } else if let Some((id, narration)) =
+            op_host_services::web_chat_standard::variant_member_narration(event)
+        {
+            changed |= chat.record_team_narration(id, &narration);
+        }
+    }
+    changed
+}
 
 /// Route global progress to the primary message and worker-scoped progress to
 /// one stable assistant bubble per screen group. Group zero adopts the primary
@@ -21,6 +38,27 @@ pub(super) fn apply_progress_to_transcript(
         match event {
             Progress::WorkerScoped(worker) => {
                 changed |= apply_worker_progress(messages, worker, locale);
+            }
+            Progress::Team(event) => {
+                if event.parent.is_none()
+                    && matches!(
+                        event.update,
+                        TeamUpdate::Finished {
+                            outcome: TeamOutcome::Stopped,
+                            ..
+                        }
+                    )
+                {
+                    let start = current_design_turn_start(messages);
+                    if let Some(message) = messages[start..].iter_mut().find(|message| {
+                        message.design_worker_group == Some(count_u32(event.member.index))
+                    }) {
+                        changed |= mark_active_activities_error(
+                            message,
+                            op_i18n::translate(locale, "ai.team.stopped"),
+                        );
+                    }
+                }
             }
             event => {
                 if let Some(index) = unscoped_design_message_index(messages, event) {

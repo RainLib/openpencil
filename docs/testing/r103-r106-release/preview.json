@@ -1,0 +1,17 @@
+{
+  "url": "http://127.0.0.1:4310/pkg/op_host_web_bg.wasm",
+  "priorWasmSha256": "9964b1bba8a29bd2823d9a4cbb615b15fb100cd71f035b6f16275a2e337109d7",
+  "servedWasmSha256": "037ad3f2f61a3247572dcb0370249302cf4e4794a2d7b0cf5ffd4b30757fcfd0",
+  "projectSha256BeforeAndAfter": "952c362a879e107a085bbb5672f7e86212381577984b5e3830a11ca245c7a9b9",
+  "servedBridgeModules": {
+    "snippets/op-host-web-56f928f93d02d841/src/op_ck_bridge.js": "b7c7edfe14c91e79ae2b3ecac749f1b5354ebfbbb9edb5f1e80bde3afdca5c97",
+    "snippets/op-host-web-56f928f93d02d841/src/op_ck_adaptive_contrast.js": "95f961ad04837f291680dd56e810b1107f122f2f99790be480f33f0020b12381"
+  },
+  "browser": {
+    "width": 2596,
+    "height": 2058,
+    "tool": "Move",
+    "served": "http://127.0.0.1:4310/pkg/op_host_web_bg.wasm",
+    "actualFetch": true
+  }
+}

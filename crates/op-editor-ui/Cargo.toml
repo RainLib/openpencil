@@ -28,6 +28,10 @@ jian-scene = { path = "../../vendor/jian/crates/jian-scene", version = "0.0.1" }
 # i18n string tables + the canonical editor state model.
 op-i18n = { path = "../op-i18n" }
 op-editor-core = { path = "../op-editor-core" }
+# The Layers clipboard uses the pure, offline HTML codegen target.
+op-codegen = { path = "../op-codegen" }
+# Goodies previews resolve the same built-in fills as document rendering.
+op-pen-loader = { path = "../op-pen-loader", default-features = false }
 # The Asset Center's Styles tab reads the canonical style-guide registry —
 # the same corpus generation ranks against, so the panel can never offer a
 # guide the pipeline does not have. Pure Rust, no IO, wasm32-clean.
@@ -78,3 +82,5 @@ runtime-locale-catalog = ["op-i18n/runtime-locale-catalog"]
 # reason — the daemon owns prompt composition, so the phase corpus is
 # dead weight in the browser bundle.
 slim-corpus = ["op-ai-skills/slim-corpus"]
+# The editor shell can install the same shipped corpus after mount.
+runtime-style-guides = ["op-ai-skills/runtime-style-guides"]

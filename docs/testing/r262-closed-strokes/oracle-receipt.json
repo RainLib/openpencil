@@ -1,0 +1,126 @@
+{
+  "dpr": 2,
+  "geometry": [
+    574,
+    378,
+    45,
+    29
+  ],
+  "crop": [
+    564,
+    368,
+    65,
+    49
+  ],
+  "checks": {
+    "none-center": {
+      "pen": 1480,
+      "offset": {
+        "paint": 1480,
+        "added": 0,
+        "missing": 0,
+        "straight": 0,
+        "corner": 0
+      }
+    },
+    "none-inside": {
+      "pen": 1376,
+      "offset": {
+        "paint": 1328,
+        "added": 0,
+        "missing": 48,
+        "straight": 0,
+        "corner": 48
+      },
+      "clip": {
+        "paint": 1376,
+        "added": 0,
+        "missing": 0,
+        "straight": 0,
+        "corner": 0
+      }
+    },
+    "none-outside": {
+      "pen": 1664,
+      "offset": {
+        "paint": 1664,
+        "added": 0,
+        "missing": 0,
+        "straight": 0,
+        "corner": 0
+      },
+      "clip": {
+        "paint": 1664,
+        "added": 0,
+        "missing": 0,
+        "straight": 0,
+        "corner": 0
+      }
+    },
+    "round-center": {
+      "pen": 1781,
+      "offset": {
+        "paint": 1712,
+        "added": 0,
+        "missing": 69,
+        "straight": 49,
+        "corner": 20
+      },
+      "stem-caps": {
+        "paint": 1781,
+        "added": 0,
+        "missing": 0,
+        "straight": 0,
+        "corner": 0
+      }
+    },
+    "round-inside": {
+      "pen": 1618,
+      "offset": {
+        "paint": 1553,
+        "added": 9,
+        "missing": 74,
+        "straight": 49,
+        "corner": 34
+      },
+      "clip": {
+        "paint": 1871,
+        "added": 260,
+        "missing": 7,
+        "straight": 213,
+        "corner": 54
+      },
+      "stem-caps": {
+        "paint": 1618,
+        "added": 0,
+        "missing": 0,
+        "straight": 0,
+        "corner": 0
+      }
+    },
+    "round-outside": {
+      "pen": 1989,
+      "offset": {
+        "paint": 1902,
+        "added": 0,
+        "missing": 87,
+        "straight": 49,
+        "corner": 38
+      },
+      "clip": {
+        "paint": 2302,
+        "added": 322,
+        "missing": 9,
+        "straight": 213,
+        "corner": 118
+      },
+      "stem-caps": {
+        "paint": 1972,
+        "added": 0,
+        "missing": 17,
+        "straight": 0,
+        "corner": 17
+      }
+    }
+  }
+}

@@ -15,6 +15,7 @@ fn seed(host: &mut WidgetHostNative, json: &str) {
         .expect("fixture JSON parses")
         .value;
     *host.editor_state_mut() = op_editor_core::EditorState::from_document(doc);
+    host.editor_state_mut().editor_ui.sidebar_open = false;
     host.mark_paint_dirty_for_test();
 }
 
@@ -64,6 +65,80 @@ fn find_path<'a>(host: &'a WidgetHostNative, id: &str) -> &'a jian_ops_schema::n
         Some(PenNode::Path(p)) => p,
         _ => panic!("path node {id} missing"),
     }
+}
+
+#[test]
+fn svg_path_point_edit_native_routes_layer_selection_double_click_and_done() {
+    use op_editor_ui::widgets::host_canvas_geometry;
+    let original =
+        include_str!("../../../op-editor-core/tests/fixtures/rainlib_logo_path.d").trim();
+    let mut host = empty_host();
+    let source = serde_json::json!({"version":"1.0.0","children":[
+        {"type":"frame","id":"root","layout":"none","x":180,"y":170,"width":420,"height":470,"children":[
+            {"type":"frame","id":"box","layout":"none","x":38,"y":42,"width":275,"height":335,"children":[
+                {"type":"path","id":"logo","x":35,"y":26,"width":167.2999899,"height":232.1829276,
+                 "d":original,"closed":true,"fill":[{"type":"solid","color":"#373832"}]}
+            ]}
+        ]}
+    ]});
+    seed(&mut host, &source.to_string());
+    host.editor_state_mut()
+        .set_single_selection(NodeId::new("logo"));
+    host.refresh_layout_scene();
+    let bounds = host
+        .layout_scene
+        .active_page()
+        .unwrap()
+        .find("logo")
+        .unwrap()
+        .bounds;
+    let doc = (24..76)
+        .step_by(4)
+        .flat_map(|x| (20..80).step_by(4).map(move |y| (x, y)))
+        .map(|(x, y)| {
+            bounds.origin
+                + bounds.size * op_editor_ui::Point2D::new(x as f32 / 100.0, y as f32 / 100.0)
+        })
+        .find(|&p| {
+            host.layout_scene
+                .node_path_at_doc_point(p, 1.0)
+                .is_some_and(|ids| ids.last().is_some_and(|id| id == "logo"))
+        })
+        .expect("interior of the real logo is hittable");
+    let (x, y) = screen(&host, doc.x, doc.y);
+    host.set_now_ms(1_000);
+    assert!(host.apply_press(x, y, VW, VH));
+    host.apply_release_with_viewport(VW, VH);
+    assert_eq!(host.editor_state().selection.anchor.as_str(), "logo");
+    assert!(host.editor_state().svg_path_point_edit().is_none());
+    host.set_now_ms(1_200);
+    assert!(host.apply_press(x, y, VW, VH));
+    host.apply_release_with_viewport(VW, VH);
+    assert_eq!(
+        host.editor_state()
+            .svg_path_point_edit()
+            .unwrap()
+            .anchors()
+            .len(),
+        73
+    );
+    assert_eq!(find_path(&host, "logo").d.as_deref(), Some(original));
+    assert!(host.editor_state().history.past.is_empty());
+
+    let work = host_canvas_geometry::usable_canvas_rect(host.editor_state(), VW, VH);
+    assert!(host.apply_press(
+        work.origin.x + work.size.x * 0.5,
+        work.origin.y + 27.0,
+        VW,
+        VH
+    ));
+    assert!(host.editor_state().svg_path_point_edit().is_none());
+    assert_eq!(host.editor_state().selection.anchor.as_str(), "logo");
+    assert!(host.apply_enter(false));
+    assert!(host.apply_escape());
+    assert!(host.editor_state().svg_path_point_edit().is_none());
+    assert_eq!(host.editor_state().selection.anchor.as_str(), "logo");
+    assert!(host.editor_state().history.past.is_empty());
 }
 
 // --- Drag-to-curve (TS skia-pen-tool.ts:94-121) -------------------

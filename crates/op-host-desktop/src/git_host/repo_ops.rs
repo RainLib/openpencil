@@ -53,6 +53,9 @@ impl DesktopApp {
             return;
         }
         if let Some(path) = self.current_path.clone() {
+            if self.reload_active_linked_pen(&path).is_some() {
+                return;
+            }
             if persistence::open_path(
                 &mut self.host,
                 path,

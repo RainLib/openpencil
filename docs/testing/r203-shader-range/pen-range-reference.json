@@ -1,0 +1,358 @@
+[
+  {
+    "lane": "wide",
+    "view": [1298,900,2],
+    "browser": "Chrome/158.0.8127.37",
+    "sha256": "5a2e1f9de8ffc58e5aff11dd2266ddc9810077f0ac85b6fc8e7bef15534177a8",
+    "metadata": {
+      "Rows": {
+        "kind": "float",
+        "range": [16,140]
+      },
+      "Gain": {
+        "kind": "float",
+        "range": [0,4]
+      },
+      "Source colour": {
+        "kind": "float",
+        "range": [0,1]
+      }
+    },
+    "initial": {
+      "Rows": {
+        "track": [814,493,238,24],
+        "input": [1023.046875,493,20.953125,24],
+        "displayed": "68",
+        "focused": false,
+        "leftInset": 8
+      },
+      "Gain": {
+        "track": [814,557,238,24],
+        "input": [1016.0625,557,27.9375,24],
+        "displayed": "1.30",
+        "focused": false,
+        "leftInset": 8
+      },
+      "Source colour": {
+        "track": [814,853,238,24],
+        "input": [1016.0625,853,27.9375,24],
+        "displayed": "1.00",
+        "focused": false,
+        "leftInset": 8
+      }
+    },
+    "cases": {
+      "Rows": [
+        [4,"16"],
+        [7,"16"],
+        [8,"16"],
+        [9,"16"],
+        [12,"18"],
+        [16,"21"],
+        [33,"30"],
+        [59.5,"45"],
+        [96,"66"],
+        [119,"78"],
+        [140,"89"],
+        [154.7,"98"],
+        [178.5,"111"],
+        [196,"121"],
+        [205,"126"]
+      ],
+      "Gain": [
+        [4,"0.00"],
+        [7,"0.00"],
+        [8,"0.00"],
+        [9,"0.00"],
+        [10,"0.04"],
+        [11,"0.04"],
+        [12,"0.08"],
+        [13,"0.08"],
+        [14,"0.12"],
+        [15,"0.12"],
+        [16,"0.16"],
+        [33,"0.44"],
+        [59.5,"0.92"],
+        [96,"1.60"],
+        [119,"2.00"],
+        [140,"2.36"],
+        [154.7,"2.64"],
+        [178.5,"3.08"],
+        [196,"3.40"],
+        [200,"3.44"]
+      ],
+      "Source colour": [
+        [8,"0.00"],
+        [59.5,"0.23"],
+        [119,"0.50"],
+        [178.5,"0.77"],
+        [200,"0.86"]
+      ]
+    },
+    "mismatchCounts": {
+      "affineNoInset": 35,
+      "affine8pxInset": 18,
+      "stopped7pxInset": 10,
+      "stopped8pxInset": 0,
+      "stopped9pxInset": 10
+    },
+    "held": {
+      "left-left": {
+        "values": ["45","98","111","140","140"],
+        "events": [
+          ["pointerdown",0,1,0,873.5,505,"DIV",null],
+          ["mousedown",0,1,1,873,505,"DIV",null],
+          ["gotpointercapture",-1,1,0,873.5,505,"DIV",null],
+          ["pointermove",-1,1,0,968.7000122070312,505,"DIV",null],
+          ["pointermove",-1,1,0,992.5,505,"DIV",null],
+          ["pointermove",-1,1,0,1051,505,"DIV",null],
+          ["pointerup",0,0,0,1051,505,"DIV",null],
+          ["lostpointercapture",0,0,0,1051,505,"DIV",null]
+        ]
+      },
+      "none-left": {
+        "values": ["45","45","45","45","45"],
+        "events": [
+          ["pointerdown",0,1,0,873.5,505,"DIV",null],
+          ["mousedown",0,1,1,873,505,"DIV",null],
+          ["gotpointercapture",-1,1,0,873.5,505,"DIV",null],
+          ["lostpointercapture",-1,1,0,968.7000122070312,505,"DIV",null],
+          ["pointermove",-1,1,0,968.7000122070312,505,"DIV",null],
+          ["pointermove",-1,1,0,992.5,505,"DIV",null],
+          ["pointermove",-1,1,0,1051,505,"DIV",null],
+          ["pointerup",0,0,0,1051,505,"DIV",null]
+        ]
+      },
+      "none-none": {
+        "values": ["45","45","45","45","45"],
+        "events": [
+          ["pointerdown",0,1,0,873.5,505,"SPAN",null],
+          ["mousedown",0,1,1,873,505,"SPAN",null],
+          ["pointermove",-1,1,0,968.7000122070312,505,"DIV",null],
+          ["pointermove",-1,1,0,992.5,505,"DIV",null],
+          ["pointermove",-1,1,0,1051,505,"DIV",null],
+          ["pointerup",0,0,0,1051,505,"DIV",null]
+        ]
+      },
+      "left-none": {
+        "values": ["45","98","98","98","98"],
+        "events": [
+          ["pointerdown",0,1,0,873.5,505,"SPAN",null],
+          ["mousedown",0,1,1,873,505,"SPAN",null],
+          ["gotpointercapture",-1,1,0,968.7000122070312,505,"DIV",null],
+          ["pointermove",-1,1,0,968.7000122070312,505,"DIV",null],
+          ["lostpointercapture",-1,1,0,992.5,505,"DIV",null],
+          ["pointermove",-1,1,0,992.5,505,"DIV",null],
+          ["pointermove",-1,1,0,1051,505,"DIV",null],
+          ["pointerup",0,0,0,1051,505,"DIV",null]
+        ]
+      }
+    },
+    "double": {
+      "number": [
+        ["111",false],
+        ["111",true],
+        ["111",true]
+      ],
+      "events": [
+        ["mousedown",0,1,1,1033,505,"DIV",null],
+        ["mousedown",0,1,2,1033,505,"INPUT","Rows"],
+        ["dblclick",0,0,2,1033,505,"INPUT","Rows"]
+      ]
+    },
+    "tab": {
+      "label": "Key",
+      "value": "1.00"
+    },
+    "serializedValue": {
+      "observed": false,
+      "reason": "no single scratch treeitem exposed"
+    },
+    "officialGlSlResponse": {
+      "origin": "https://app.pen.dev",
+      "path": "/goodies/shader-library/assets/ascii-echo.glsl",
+      "status": 200,
+      "mime": "application/octet-stream",
+      "type": "Fetch"
+    },
+    "serviceResponses": 0
+  },
+  {
+    "lane": "compact",
+    "view": [820,760,2],
+    "browser": "Chrome/158.0.8127.37",
+    "sha256": "5a2e1f9de8ffc58e5aff11dd2266ddc9810077f0ac85b6fc8e7bef15534177a8",
+    "metadata": {
+      "Rows": {
+        "kind": "float",
+        "range": [16,140]
+      },
+      "Gain": {
+        "kind": "float",
+        "range": [0,4]
+      },
+      "Source colour": {
+        "kind": "float",
+        "range": [0,1]
+      }
+    },
+    "initial": {
+      "Rows": {
+        "track": [336,355,238,24],
+        "input": [545.046875,355,20.953125,24],
+        "displayed": "68",
+        "focused": false,
+        "leftInset": 8
+      },
+      "Gain": {
+        "track": [336,419,238,24],
+        "input": [538.0625,419,27.9375,24],
+        "displayed": "1.30",
+        "focused": false,
+        "leftInset": 8
+      },
+      "Source colour": {
+        "track": [336,715,238,24],
+        "input": [538.0625,715,27.9375,24],
+        "displayed": "1.00",
+        "focused": false,
+        "leftInset": 8
+      }
+    },
+    "cases": {
+      "Rows": [
+        [4,"16"],
+        [7,"16"],
+        [8,"16"],
+        [9,"16"],
+        [12,"18"],
+        [16,"21"],
+        [33,"30"],
+        [59.5,"45"],
+        [96,"66"],
+        [119,"78"],
+        [140,"89"],
+        [154.7,"98"],
+        [178.5,"111"],
+        [196,"121"],
+        [205,"126"]
+      ],
+      "Gain": [
+        [4,"0.00"],
+        [7,"0.00"],
+        [8,"0.00"],
+        [9,"0.00"],
+        [10,"0.04"],
+        [11,"0.04"],
+        [12,"0.08"],
+        [13,"0.08"],
+        [14,"0.12"],
+        [15,"0.12"],
+        [16,"0.16"],
+        [33,"0.44"],
+        [59.5,"0.92"],
+        [96,"1.60"],
+        [119,"2.00"],
+        [140,"2.36"],
+        [154.7,"2.64"],
+        [178.5,"3.08"],
+        [196,"3.40"],
+        [200,"3.44"]
+      ],
+      "Source colour": [
+        [8,"0.00"],
+        [59.5,"0.23"],
+        [119,"0.50"],
+        [178.5,"0.77"],
+        [200,"0.86"]
+      ]
+    },
+    "mismatchCounts": {
+      "affineNoInset": 35,
+      "affine8pxInset": 18,
+      "stopped7pxInset": 10,
+      "stopped8pxInset": 0,
+      "stopped9pxInset": 10
+    },
+    "held": {
+      "left-left": {
+        "values": ["45","98","111","140","140"],
+        "events": [
+          ["pointerdown",0,1,0,395.5,367,"DIV",null],
+          ["mousedown",0,1,1,395,367,"DIV",null],
+          ["gotpointercapture",-1,1,0,395.5,367,"DIV",null],
+          ["pointermove",-1,1,0,490.70001220703125,367,"DIV",null],
+          ["pointermove",-1,1,0,514.5,367,"DIV",null],
+          ["pointermove",-1,1,0,573,367,"DIV",null],
+          ["pointerup",0,0,0,573,367,"DIV",null],
+          ["lostpointercapture",0,0,0,573,367,"DIV",null]
+        ]
+      },
+      "none-left": {
+        "values": ["45","45","45","45","45"],
+        "events": [
+          ["pointerdown",0,1,0,395.5,367,"DIV",null],
+          ["mousedown",0,1,1,395,367,"DIV",null],
+          ["gotpointercapture",-1,1,0,395.5,367,"DIV",null],
+          ["lostpointercapture",-1,1,0,490.70001220703125,367,"DIV",null],
+          ["pointermove",-1,1,0,490.70001220703125,367,"DIV",null],
+          ["pointermove",-1,1,0,514.5,367,"DIV",null],
+          ["pointermove",-1,1,0,573,367,"DIV",null],
+          ["pointerup",0,0,0,573,367,"DIV",null]
+        ]
+      },
+      "none-none": {
+        "values": ["45","45","45","45","45"],
+        "events": [
+          ["pointerdown",0,1,0,395.5,367,"SPAN",null],
+          ["mousedown",0,1,1,395,367,"SPAN",null],
+          ["pointermove",-1,1,0,490.70001220703125,367,"DIV",null],
+          ["pointermove",-1,1,0,514.5,367,"DIV",null],
+          ["pointermove",-1,1,0,573,367,"DIV",null],
+          ["pointerup",0,0,0,573,367,"DIV",null]
+        ]
+      },
+      "left-none": {
+        "values": ["45","98","98","98","98"],
+        "events": [
+          ["pointerdown",0,1,0,395.5,367,"SPAN",null],
+          ["mousedown",0,1,1,395,367,"SPAN",null],
+          ["gotpointercapture",-1,1,0,490.70001220703125,367,"DIV",null],
+          ["pointermove",-1,1,0,490.70001220703125,367,"DIV",null],
+          ["lostpointercapture",-1,1,0,514.5,367,"DIV",null],
+          ["pointermove",-1,1,0,514.5,367,"DIV",null],
+          ["pointermove",-1,1,0,573,367,"DIV",null],
+          ["pointerup",0,0,0,573,367,"DIV",null]
+        ]
+      }
+    },
+    "double": {
+      "number": [
+        ["111",false],
+        ["111",true],
+        ["111",true]
+      ],
+      "events": [
+        ["mousedown",0,1,1,555,367,"DIV",null],
+        ["mousedown",0,1,2,555,367,"INPUT","Rows"],
+        ["dblclick",0,0,2,555,367,"INPUT","Rows"]
+      ]
+    },
+    "tab": {
+      "label": "Key",
+      "value": "1.00"
+    },
+    "serializedValue": {
+      "observed": false,
+      "reason": "no single scratch treeitem exposed"
+    },
+    "officialGlSlResponse": {
+      "origin": "https://app.pen.dev",
+      "path": "/goodies/shader-library/assets/ascii-echo.glsl",
+      "status": 200,
+      "mime": "application/octet-stream",
+      "type": "Fetch"
+    },
+    "serviceResponses": 0
+  }
+]

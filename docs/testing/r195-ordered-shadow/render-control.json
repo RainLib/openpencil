@@ -1,0 +1,54 @@
+{
+  "kind": "control",
+  "dpr": 2,
+  "wasm": "2adf198d95270ae7a04e7445a2ce4f7e2ee737a02ddb2bb76ca94376777863b4",
+  "fixture": "fcdfb5e3ef6ef4f58153014ac68da638372c354e95ceaba91b2cf741e0d30eb8",
+  "web": {
+    "820": {
+      "viewport": [820, 760],
+      "origin": [772, 104],
+      "imageSize": [1640, 1520],
+      "results": [
+        {
+          "mode": "multiply",
+          "maxDelta": 75,
+          "points": [{"name": "shader color", "ordered": [51, 128, 85], "direct": [51, 128, 85], "delta": 0}, {"name": "gap", "ordered": [239, 241, 245], "direct": [239, 241, 245], "delta": 0}, {"name": "first backdrop", "ordered": [180, 125, 153], "direct": [105, 108, 107], "delta": 75}, {"name": "second backdrop", "ordered": [182, 106, 173], "direct": [109, 77, 151], "delta": 73}, {"name": "beyond shadow", "ordered": [122, 131, 201], "direct": [122, 131, 201], "delta": 0}, {"name": "above shadow", "ordered": [117, 185, 142], "direct": [117, 185, 142], "delta": 0}]
+        },
+        {
+          "mode": "screen",
+          "maxDelta": 76,
+          "points": [{"name": "shader color", "ordered": [51, 128, 85], "direct": [51, 128, 85], "delta": 0}, {"name": "gap", "ordered": [239, 241, 245], "direct": [239, 241, 245], "delta": 0}, {"name": "first backdrop", "ordered": [180, 125, 153], "direct": [192, 201, 188], "delta": 76}, {"name": "second backdrop", "ordered": [182, 106, 173], "direct": [194, 160, 223], "delta": 54}, {"name": "beyond shadow", "ordered": [122, 131, 201], "direct": [122, 131, 201], "delta": 0}, {"name": "above shadow", "ordered": [117, 185, 142], "direct": [117, 185, 142], "delta": 0}]
+        },
+        {
+          "mode": "linear_dodge",
+          "maxDelta": 120,
+          "points": [{"name": "shader color", "ordered": [51, 128, 85], "direct": [51, 128, 85], "delta": 0}, {"name": "gap", "ordered": [239, 241, 245], "direct": [239, 241, 245], "delta": 0}, {"name": "first backdrop", "ordered": [180, 125, 153], "direct": [255, 245, 245], "delta": 120}, {"name": "second backdrop", "ordered": [182, 106, 173], "direct": [255, 191, 255], "delta": 85}, {"name": "beyond shadow", "ordered": [122, 131, 201], "direct": [122, 131, 201], "delta": 0}, {"name": "above shadow", "ordered": [117, 185, 142], "direct": [117, 185, 142], "delta": 0}]
+        }
+      ],
+      "image": "b383e0f82ddeb96173bf081f5e009031b399dfa523a21589202c777ee3eb4bb0"
+    },
+    "1298": {
+      "viewport": [1298, 900],
+      "origin": [772, 104],
+      "imageSize": [2596, 1800],
+      "results": [
+        {
+          "mode": "multiply",
+          "maxDelta": 75,
+          "points": [{"name": "shader color", "ordered": [51, 128, 85], "direct": [51, 128, 85], "delta": 0}, {"name": "gap", "ordered": [239, 241, 245], "direct": [239, 241, 245], "delta": 0}, {"name": "first backdrop", "ordered": [180, 125, 153], "direct": [105, 108, 107], "delta": 75}, {"name": "second backdrop", "ordered": [182, 106, 173], "direct": [109, 77, 151], "delta": 73}, {"name": "beyond shadow", "ordered": [122, 131, 201], "direct": [122, 131, 201], "delta": 0}, {"name": "above shadow", "ordered": [117, 185, 142], "direct": [117, 185, 142], "delta": 0}]
+        },
+        {
+          "mode": "screen",
+          "maxDelta": 76,
+          "points": [{"name": "shader color", "ordered": [51, 128, 85], "direct": [51, 128, 85], "delta": 0}, {"name": "gap", "ordered": [239, 241, 245], "direct": [239, 241, 245], "delta": 0}, {"name": "first backdrop", "ordered": [180, 125, 153], "direct": [192, 201, 188], "delta": 76}, {"name": "second backdrop", "ordered": [182, 106, 173], "direct": [194, 160, 223], "delta": 54}, {"name": "beyond shadow", "ordered": [122, 131, 201], "direct": [122, 131, 201], "delta": 0}, {"name": "above shadow", "ordered": [117, 185, 142], "direct": [117, 185, 142], "delta": 0}]
+        },
+        {
+          "mode": "linear_dodge",
+          "maxDelta": 120,
+          "points": [{"name": "shader color", "ordered": [51, 128, 85], "direct": [51, 128, 85], "delta": 0}, {"name": "gap", "ordered": [239, 241, 245], "direct": [239, 241, 245], "delta": 0}, {"name": "first backdrop", "ordered": [180, 125, 153], "direct": [255, 245, 245], "delta": 120}, {"name": "second backdrop", "ordered": [182, 106, 173], "direct": [255, 191, 255], "delta": 85}, {"name": "beyond shadow", "ordered": [122, 131, 201], "direct": [122, 131, 201], "delta": 0}, {"name": "above shadow", "ordered": [117, 185, 142], "direct": [117, 185, 142], "delta": 0}]
+        }
+      ],
+      "image": "504f629d2f8e430012bc6f96386a6f32a82ec011ee5e0c0af0ceac367e384e8d"
+    }
+  }
+}

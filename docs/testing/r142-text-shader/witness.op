@@ -1,0 +1,71 @@
+{
+  "version": "1.0.0",
+  "children": [],
+  "pages": [
+    {
+      "id": "r142-page",
+      "name": "Shader glyph witness",
+      "children": [
+        {
+          "type": "frame",
+          "id": "r142-art",
+          "name": "R142 Text Shader",
+          "x": 80,
+          "y": 110,
+          "width": 300,
+          "height": 168,
+          "layout": "none",
+          "fill": [{"type": "solid", "color": "#151728"}],
+          "children": [
+            {
+              "type": "text",
+              "id": "r142-ink",
+              "name": "Shader glyphs",
+              "x": 16,
+              "y": 18,
+              "width": 256,
+              "height": 79,
+              "textGrowth": "fixed-width-height",
+              "content": "WOW  O",
+              "fontFamily": "Inter",
+              "fontWeight": "700",
+              "fontSize": 57,
+              "fill": [{"type": "solid", "color": "#E8ECF8"}]
+            },
+            {
+              "type": "rectangle",
+              "id": "r142-solid",
+              "name": "Shader rectangle",
+              "x": 26,
+              "y": 110,
+              "width": 176,
+              "height": 40,
+              "children": [],
+              "fill": [{"type": "solid", "color": "#916BC8"}]
+            },
+            {
+              "type": "rectangle",
+              "id": "r142-mark-a",
+              "x": 0,
+              "y": 0,
+              "width": 8,
+              "height": 8,
+              "children": [],
+              "fill": [{"type": "solid", "color": "#1DCF8D"}]
+            },
+            {
+              "type": "rectangle",
+              "id": "r142-mark-b",
+              "x": 288,
+              "y": 156,
+              "width": 8,
+              "height": 8,
+              "children": [],
+              "fill": [{"type": "solid", "color": "#FDB823"}]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

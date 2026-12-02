@@ -70,6 +70,21 @@ pub(super) fn node_to_payload_with_text_context(
     p.effects = crate::effects::shadows_from_canonical(node);
     p.layer_blur = crate::effects::blur_from_canonical(node);
     p.background_blur = crate::effects::background_blur_from_canonical(node);
+    if let Some(effects) = crate::effects::canonical_node_effects(node) {
+        use jian_ops_schema::style::PenEffect;
+        // A group has no independent box to cast a shadow. Filter the
+        // composed subtree alpha, like an SVG with a CSS drop-shadow.
+        let group = matches!(node, PenNode::Group(_));
+        if effects.iter().any(|effect| match effect {
+            PenEffect::Shader(shader) => shader.visible != Some(false),
+            PenEffect::Shadow(shadow) => {
+                group && shadow.visible != Some(false) && shadow.inner != Some(true)
+            }
+            _ => false,
+        }) {
+            p.effect_stack = effects.to_vec();
+        }
+    }
     p
 }
 

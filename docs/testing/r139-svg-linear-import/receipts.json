@@ -1,0 +1,1300 @@
+{
+  "fixtureSha256": "e2b55d3163b05198ddde1829adf4ced381f2b98e80ab8eb171f6976763bf6c2c",
+  "coordinates": {
+    "outside-path": [
+      [
+        27,
+        27
+      ],
+      [
+        55,
+        41
+      ],
+      [
+        79,
+        24
+      ],
+      [
+        102,
+        43
+      ]
+    ],
+    "diagonal-path": [
+      [
+        132,
+        23
+      ],
+      [
+        153,
+        47
+      ],
+      [
+        193,
+        26
+      ],
+      [
+        204,
+        47
+      ],
+      [
+        172,
+        32
+      ]
+    ],
+    "transformed-path": [
+      [
+        68,
+        88
+      ],
+      [
+        95,
+        98
+      ],
+      [
+        135,
+        110
+      ],
+      [
+        151,
+        120
+      ],
+      [
+        112,
+        120
+      ]
+    ]
+  },
+  "oracle": {
+    "outside-path": [
+      [
+        222,
+        138,
+        57
+      ],
+      [
+        91,
+        101,
+        170
+      ],
+      [
+        143,
+        59,
+        239
+      ],
+      [
+        217,
+        43,
+        252
+      ]
+    ],
+    "diagonal-path": [
+      [
+        193,
+        130,
+        82
+      ],
+      [
+        148,
+        161,
+        65
+      ],
+      [
+        66,
+        77,
+        226
+      ],
+      [
+        124,
+        110,
+        142
+      ],
+      [
+        125,
+        111,
+        141
+      ]
+    ],
+    "transformed-path": [
+      [
+        8,
+        187,
+        104
+      ],
+      [
+        225,
+        147,
+        43
+      ],
+      [
+        55,
+        90,
+        202
+      ],
+      [
+        155,
+        57,
+        241
+      ],
+      [
+        159,
+        120,
+        111
+      ]
+    ]
+  },
+  "predecessor": {
+    "artifacts": {
+      "wasm": "a5185a62fd0edd23b231860baba6893286b1f65daaea48cf4d26ad46ed214e4c",
+      "daemon": "7f94d74d1ec8c7fbb9dab20c85e84c5ec57780fdc79aebbeb82dbefeeadb9506"
+    },
+    "lanes": {
+      "wide": {
+        "view": [
+          1100,
+          760,
+          2
+        ],
+        "chooser": [
+          [
+            "input",
+            [
+              "linear-geometry.svg",
+              "image/svg+xml",
+              1155
+            ]
+          ],
+          [
+            "change",
+            [
+              "linear-geometry.svg",
+              "image/svg+xml",
+              1155
+            ]
+          ]
+        ],
+        "authored": {
+          "outside-path": {
+            "id": "n3",
+            "bounds": [
+              21,
+              17,
+              88,
+              34
+            ],
+            "fill": {
+              "type": "linear_gradient",
+              "angle": 90,
+              "stops": [
+                {
+                  "offset": 0,
+                  "color": "#e2932c"
+                },
+                {
+                  "offset": 0.02,
+                  "color": "#f39027"
+                },
+                {
+                  "offset": 0.53,
+                  "color": "#2255dd"
+                },
+                {
+                  "offset": 0.75,
+                  "color": "#d92bfc"
+                },
+                {
+                  "offset": 1,
+                  "color": "#d92bfc"
+                }
+              ]
+            }
+          },
+          "diagonal-path": {
+            "id": "n4",
+            "bounds": [
+              129,
+              17,
+              80,
+              38
+            ],
+            "fill": {
+              "type": "linear_gradient",
+              "angle": 12.714463233947754,
+              "stops": [
+                {
+                  "offset": 0,
+                  "color": "#5bac51"
+                },
+                {
+                  "offset": 0.23401842,
+                  "color": "#f39027"
+                },
+                {
+                  "offset": 0.9165372,
+                  "color": "#2255dd"
+                },
+                {
+                  "offset": 1,
+                  "color": "#5649e6"
+                }
+              ]
+            }
+          },
+          "transformed-path": {
+            "id": "n5",
+            "bounds": [
+              56.25,
+              77.15,
+              103.75,
+              53.099999999999994
+            ],
+            "fill": {
+              "type": "linear_gradient",
+              "angle": 101.3745574951172,
+              "stops": [
+                {
+                  "offset": 0,
+                  "color": "#08bb68"
+                },
+                {
+                  "offset": 0.15978447,
+                  "color": "#08bb68"
+                },
+                {
+                  "offset": 0.38602826,
+                  "color": "#f39027"
+                },
+                {
+                  "offset": 0.8133776,
+                  "color": "#2255dd"
+                },
+                {
+                  "offset": 0.9977244,
+                  "color": "#d92bfc"
+                },
+                {
+                  "offset": 1,
+                  "color": "#d92bfc"
+                }
+              ]
+            }
+          }
+        },
+        "save": {
+          "status": 200,
+          "sha256": "6b9485852754a86193680c4e8a9eb02cc6fbda9aa438e92df8050977994cce25",
+          "frameId": "n6"
+        },
+        "mounted": {
+          "outside-path": 1,
+          "diagonal-path": 1,
+          "transformed-path": 2
+        },
+        "cold": {
+          "outside-path": 1,
+          "diagonal-path": 1,
+          "transformed-path": 2
+        },
+        "pixels": {
+          "outside-path": [
+            [
+              222,
+              138,
+              57
+            ],
+            [
+              92,
+              101,
+              171
+            ],
+            [
+              144,
+              60,
+              240
+            ],
+            [
+              217,
+              43,
+              252
+            ]
+          ],
+          "diagonal-path": [
+            [
+              193,
+              130,
+              82
+            ],
+            [
+              148,
+              162,
+              65
+            ],
+            [
+              66,
+              78,
+              227
+            ],
+            [
+              125,
+              111,
+              142
+            ],
+            [
+              126,
+              111,
+              141
+            ]
+          ],
+          "transformed-path": [
+            [
+              8,
+              187,
+              104
+            ],
+            [
+              227,
+              147,
+              43
+            ],
+            [
+              55,
+              91,
+              203
+            ],
+            [
+              156,
+              57,
+              242
+            ],
+            [
+              159,
+              120,
+              112
+            ]
+          ]
+        }
+      },
+      "narrow": {
+        "view": [
+          760,
+          760,
+          2
+        ],
+        "chooser": [
+          [
+            "input",
+            [
+              "linear-geometry.svg",
+              "image/svg+xml",
+              1155
+            ]
+          ],
+          [
+            "change",
+            [
+              "linear-geometry.svg",
+              "image/svg+xml",
+              1155
+            ]
+          ]
+        ],
+        "authored": {
+          "outside-path": {
+            "id": "n3",
+            "bounds": [
+              21,
+              17,
+              88,
+              34
+            ],
+            "fill": {
+              "type": "linear_gradient",
+              "angle": 90,
+              "stops": [
+                {
+                  "offset": 0,
+                  "color": "#e2932c"
+                },
+                {
+                  "offset": 0.02,
+                  "color": "#f39027"
+                },
+                {
+                  "offset": 0.53,
+                  "color": "#2255dd"
+                },
+                {
+                  "offset": 0.75,
+                  "color": "#d92bfc"
+                },
+                {
+                  "offset": 1,
+                  "color": "#d92bfc"
+                }
+              ]
+            }
+          },
+          "diagonal-path": {
+            "id": "n4",
+            "bounds": [
+              129,
+              17,
+              80,
+              38
+            ],
+            "fill": {
+              "type": "linear_gradient",
+              "angle": 12.714463233947754,
+              "stops": [
+                {
+                  "offset": 0,
+                  "color": "#5bac51"
+                },
+                {
+                  "offset": 0.23401842,
+                  "color": "#f39027"
+                },
+                {
+                  "offset": 0.9165372,
+                  "color": "#2255dd"
+                },
+                {
+                  "offset": 1,
+                  "color": "#5649e6"
+                }
+              ]
+            }
+          },
+          "transformed-path": {
+            "id": "n5",
+            "bounds": [
+              56.25,
+              77.15,
+              103.75,
+              53.099999999999994
+            ],
+            "fill": {
+              "type": "linear_gradient",
+              "angle": 101.3745574951172,
+              "stops": [
+                {
+                  "offset": 0,
+                  "color": "#08bb68"
+                },
+                {
+                  "offset": 0.15978447,
+                  "color": "#08bb68"
+                },
+                {
+                  "offset": 0.38602826,
+                  "color": "#f39027"
+                },
+                {
+                  "offset": 0.8133776,
+                  "color": "#2255dd"
+                },
+                {
+                  "offset": 0.9977244,
+                  "color": "#d92bfc"
+                },
+                {
+                  "offset": 1,
+                  "color": "#d92bfc"
+                }
+              ]
+            }
+          }
+        },
+        "save": {
+          "status": 200,
+          "sha256": "64984fcb64132b80ca6a62f6eb1571e703f8fb138f3073b7d83fdcb53e88b66c",
+          "frameId": "n6"
+        },
+        "mounted": {
+          "outside-path": 1,
+          "diagonal-path": 1,
+          "transformed-path": 2
+        },
+        "cold": {
+          "outside-path": 1,
+          "diagonal-path": 1,
+          "transformed-path": 2
+        },
+        "pixels": {
+          "outside-path": [
+            [
+              222,
+              138,
+              57
+            ],
+            [
+              92,
+              101,
+              171
+            ],
+            [
+              144,
+              60,
+              240
+            ],
+            [
+              217,
+              43,
+              252
+            ]
+          ],
+          "diagonal-path": [
+            [
+              193,
+              130,
+              82
+            ],
+            [
+              148,
+              162,
+              65
+            ],
+            [
+              66,
+              78,
+              227
+            ],
+            [
+              125,
+              111,
+              142
+            ],
+            [
+              126,
+              111,
+              141
+            ]
+          ],
+          "transformed-path": [
+            [
+              8,
+              187,
+              104
+            ],
+            [
+              227,
+              147,
+              43
+            ],
+            [
+              55,
+              91,
+              203
+            ],
+            [
+              156,
+              57,
+              242
+            ],
+            [
+              159,
+              120,
+              112
+            ]
+          ]
+        }
+      }
+    }
+  },
+  "release": {
+    "artifacts": {
+      "wasm": "cc71ca59767af481a60b761898ab13e84cc1ad24ffe53a5639be4d9a97d30c7b",
+      "daemon": "7f94d74d1ec8c7fbb9dab20c85e84c5ec57780fdc79aebbeb82dbefeeadb9506"
+    },
+    "lanes": {
+      "wide": {
+        "view": [
+          1100,
+          760,
+          2
+        ],
+        "chooser": [
+          [
+            "input",
+            [
+              "linear-geometry.svg",
+              "image/svg+xml",
+              1155
+            ]
+          ],
+          [
+            "change",
+            [
+              "linear-geometry.svg",
+              "image/svg+xml",
+              1155
+            ]
+          ]
+        ],
+        "authored": {
+          "outside-path": {
+            "id": "n3",
+            "bounds": [
+              21,
+              17,
+              88,
+              34
+            ],
+            "fill": {
+              "type": "linear_gradient",
+              "angle": 90,
+              "boxGeometry": {
+                "center": [
+                  0.25,
+                  0.125
+                ],
+                "length": 1.0000000000000002
+              },
+              "stops": [
+                {
+                  "offset": 0,
+                  "color": "#08bb68"
+                },
+                {
+                  "offset": 0.27,
+                  "color": "#f39027"
+                },
+                {
+                  "offset": 0.78,
+                  "color": "#2255dd"
+                },
+                {
+                  "offset": 1,
+                  "color": "#d92bfc"
+                }
+              ]
+            }
+          },
+          "diagonal-path": {
+            "id": "n4",
+            "bounds": [
+              129,
+              17,
+              80,
+              38
+            ],
+            "fill": {
+              "type": "linear_gradient",
+              "angle": 44.99999999999999,
+              "boxGeometry": {
+                "center": [
+                  0.55,
+                  0.5
+                ],
+                "length": 1.1313708498984762
+              },
+              "stops": [
+                {
+                  "offset": 0,
+                  "color": "#08bb68"
+                },
+                {
+                  "offset": 0.27,
+                  "color": "#f39027"
+                },
+                {
+                  "offset": 0.78,
+                  "color": "#2255dd"
+                },
+                {
+                  "offset": 1,
+                  "color": "#d92bfc"
+                }
+              ]
+            }
+          },
+          "transformed-path": {
+            "id": "n5",
+            "bounds": [
+              56.25,
+              77.15,
+              103.75,
+              53.099999999999994
+            ],
+            "fill": {
+              "type": "linear_gradient",
+              "angle": 93.01650571955268,
+              "boxGeometry": {
+                "center": [
+                  0.5870361445783135,
+                  0.329020715630885
+                ],
+                "length": 0.8290402092510393
+              },
+              "stops": [
+                {
+                  "offset": 0,
+                  "color": "#08bb68"
+                },
+                {
+                  "offset": 0.27,
+                  "color": "#f39027"
+                },
+                {
+                  "offset": 0.78,
+                  "color": "#2255dd"
+                },
+                {
+                  "offset": 1,
+                  "color": "#d92bfc"
+                }
+              ]
+            }
+          }
+        },
+        "save": {
+          "status": 200,
+          "sha256": "eca547d8a93168f0e2cde24e3e0057509fbe8fced55520c99676cd0b21b5a013",
+          "frameId": "n6"
+        },
+        "mounted": {
+          "outside-path": 1,
+          "diagonal-path": 1,
+          "transformed-path": 2
+        },
+        "cold": {
+          "outside-path": 1,
+          "diagonal-path": 1,
+          "transformed-path": 2
+        },
+        "pixels": {
+          "outside-path": [
+            [
+              222,
+              138,
+              57
+            ],
+            [
+              92,
+              101,
+              171
+            ],
+            [
+              144,
+              60,
+              240
+            ],
+            [
+              217,
+              43,
+              252
+            ]
+          ],
+          "diagonal-path": [
+            [
+              193,
+              130,
+              82
+            ],
+            [
+              148,
+              161,
+              65
+            ],
+            [
+              66,
+              78,
+              226
+            ],
+            [
+              125,
+              111,
+              142
+            ],
+            [
+              126,
+              111,
+              141
+            ]
+          ],
+          "transformed-path": [
+            [
+              8,
+              187,
+              104
+            ],
+            [
+              227,
+              147,
+              43
+            ],
+            [
+              55,
+              91,
+              203
+            ],
+            [
+              156,
+              57,
+              242
+            ],
+            [
+              159,
+              120,
+              112
+            ]
+          ]
+        }
+      },
+      "narrow": {
+        "view": [
+          760,
+          760,
+          2
+        ],
+        "chooser": [
+          [
+            "input",
+            [
+              "linear-geometry.svg",
+              "image/svg+xml",
+              1155
+            ]
+          ],
+          [
+            "change",
+            [
+              "linear-geometry.svg",
+              "image/svg+xml",
+              1155
+            ]
+          ]
+        ],
+        "authored": {
+          "outside-path": {
+            "id": "n3",
+            "bounds": [
+              21,
+              17,
+              88,
+              34
+            ],
+            "fill": {
+              "type": "linear_gradient",
+              "angle": 90,
+              "boxGeometry": {
+                "center": [
+                  0.25,
+                  0.125
+                ],
+                "length": 1.0000000000000002
+              },
+              "stops": [
+                {
+                  "offset": 0,
+                  "color": "#08bb68"
+                },
+                {
+                  "offset": 0.27,
+                  "color": "#f39027"
+                },
+                {
+                  "offset": 0.78,
+                  "color": "#2255dd"
+                },
+                {
+                  "offset": 1,
+                  "color": "#d92bfc"
+                }
+              ]
+            }
+          },
+          "diagonal-path": {
+            "id": "n4",
+            "bounds": [
+              129,
+              17,
+              80,
+              38
+            ],
+            "fill": {
+              "type": "linear_gradient",
+              "angle": 44.99999999999999,
+              "boxGeometry": {
+                "center": [
+                  0.55,
+                  0.5
+                ],
+                "length": 1.1313708498984762
+              },
+              "stops": [
+                {
+                  "offset": 0,
+                  "color": "#08bb68"
+                },
+                {
+                  "offset": 0.27,
+                  "color": "#f39027"
+                },
+                {
+                  "offset": 0.78,
+                  "color": "#2255dd"
+                },
+                {
+                  "offset": 1,
+                  "color": "#d92bfc"
+                }
+              ]
+            }
+          },
+          "transformed-path": {
+            "id": "n5",
+            "bounds": [
+              56.25,
+              77.15,
+              103.75,
+              53.099999999999994
+            ],
+            "fill": {
+              "type": "linear_gradient",
+              "angle": 93.01650571955268,
+              "boxGeometry": {
+                "center": [
+                  0.5870361445783135,
+                  0.329020715630885
+                ],
+                "length": 0.8290402092510393
+              },
+              "stops": [
+                {
+                  "offset": 0,
+                  "color": "#08bb68"
+                },
+                {
+                  "offset": 0.27,
+                  "color": "#f39027"
+                },
+                {
+                  "offset": 0.78,
+                  "color": "#2255dd"
+                },
+                {
+                  "offset": 1,
+                  "color": "#d92bfc"
+                }
+              ]
+            }
+          }
+        },
+        "save": {
+          "status": 200,
+          "sha256": "e73263272e70223629ea6c8ef6226a2cc2705c419ca9d7083b5fbd12c5d0d2ed",
+          "frameId": "n6"
+        },
+        "mounted": {
+          "outside-path": 1,
+          "diagonal-path": 1,
+          "transformed-path": 2
+        },
+        "cold": {
+          "outside-path": 1,
+          "diagonal-path": 1,
+          "transformed-path": 2
+        },
+        "pixels": {
+          "outside-path": [
+            [
+              222,
+              138,
+              57
+            ],
+            [
+              92,
+              101,
+              171
+            ],
+            [
+              144,
+              60,
+              240
+            ],
+            [
+              217,
+              43,
+              252
+            ]
+          ],
+          "diagonal-path": [
+            [
+              193,
+              130,
+              82
+            ],
+            [
+              148,
+              161,
+              65
+            ],
+            [
+              66,
+              78,
+              226
+            ],
+            [
+              125,
+              111,
+              142
+            ],
+            [
+              126,
+              111,
+              141
+            ]
+          ],
+          "transformed-path": [
+            [
+              8,
+              187,
+              104
+            ],
+            [
+              227,
+              147,
+              43
+            ],
+            [
+              55,
+              91,
+              203
+            ],
+            [
+              156,
+              57,
+              242
+            ],
+            [
+              159,
+              120,
+              112
+            ]
+          ]
+        }
+      }
+    }
+  },
+  "skia": {
+    "fixtureSha256": "e2b55d3163b05198ddde1829adf4ced381f2b98e80ab8eb171f6976763bf6c2c",
+    "desktop": "e7c166ed3c8e65e718a002c705596dc1a20c805f6fb52cac4b496ef7e2aa6d27",
+    "liveNativeInput": false,
+    "lanes": {
+      "wide": {
+        "cases": {
+          "outside-path": {
+            "samples": [
+              [
+                222,
+                138,
+                57
+              ],
+              [
+                92,
+                101,
+                171
+              ],
+              [
+                144,
+                60,
+                240
+              ],
+              [
+                217,
+                43,
+                252
+              ]
+            ],
+            "maxChannelError": 1,
+            "maxAgainstWeb": 0
+          },
+          "diagonal-path": {
+            "samples": [
+              [
+                193,
+                130,
+                82
+              ],
+              [
+                148,
+                161,
+                65
+              ],
+              [
+                66,
+                78,
+                226
+              ],
+              [
+                125,
+                111,
+                142
+              ],
+              [
+                126,
+                111,
+                141
+              ]
+            ],
+            "maxChannelError": 1,
+            "maxAgainstWeb": 0
+          },
+          "transformed-path": {
+            "samples": [
+              [
+                8,
+                187,
+                104
+              ],
+              [
+                227,
+                147,
+                43
+              ],
+              [
+                55,
+                91,
+                203
+              ],
+              [
+                156,
+                57,
+                242
+              ],
+              [
+                159,
+                120,
+                112
+              ]
+            ],
+            "maxChannelError": 2,
+            "maxAgainstWeb": 0
+          }
+        },
+        "pngSha256": "975df9df7c98314edb0914e7a850e491674d9ea174b5179a2d9430ff109795a4",
+        "savedSha256": "eca547d8a93168f0e2cde24e3e0057509fbe8fced55520c99676cd0b21b5a013"
+      },
+      "narrow": {
+        "cases": {
+          "outside-path": {
+            "samples": [
+              [
+                222,
+                138,
+                57
+              ],
+              [
+                92,
+                101,
+                171
+              ],
+              [
+                144,
+                60,
+                240
+              ],
+              [
+                217,
+                43,
+                252
+              ]
+            ],
+            "maxChannelError": 1,
+            "maxAgainstWeb": 0
+          },
+          "diagonal-path": {
+            "samples": [
+              [
+                193,
+                130,
+                82
+              ],
+              [
+                148,
+                161,
+                65
+              ],
+              [
+                66,
+                78,
+                226
+              ],
+              [
+                125,
+                111,
+                142
+              ],
+              [
+                126,
+                111,
+                141
+              ]
+            ],
+            "maxChannelError": 1,
+            "maxAgainstWeb": 0
+          },
+          "transformed-path": {
+            "samples": [
+              [
+                8,
+                187,
+                104
+              ],
+              [
+                227,
+                147,
+                43
+              ],
+              [
+                55,
+                91,
+                203
+              ],
+              [
+                156,
+                57,
+                242
+              ],
+              [
+                159,
+                120,
+                112
+              ]
+            ],
+            "maxChannelError": 2,
+            "maxAgainstWeb": 0
+          }
+        },
+        "pngSha256": "975df9df7c98314edb0914e7a850e491674d9ea174b5179a2d9430ff109795a4",
+        "savedSha256": "e73263272e70223629ea6c8ef6226a2cc2705c419ca9d7083b5fbd12c5d0d2ed"
+      }
+    }
+  },
+  "r122": {
+    "wasm": "cc71ca59767af481a60b761898ab13e84cc1ad24ffe53a5639be4d9a97d30c7b",
+    "pixelDiff": {
+      "size": [
+        520,
+        300
+      ],
+      "total": 156000,
+      "maxChannelDelta0": 152480,
+      "maxChannelDelta1": 3225,
+      "maxChannelDelta2": 0,
+      "maxChannelDeltaOver2": 295
+    },
+    "edited": {
+      "id": "n4",
+      "property": "x",
+      "before": 39,
+      "after": 40,
+      "undo": 39
+    },
+    "saved": {
+      "status": 200,
+      "sha256": "6176b6bf33788beeec7e164ec478b93d83329fe3a617c11a1cc49f2dce3991c0"
+    },
+    "reopened": true
+  }
+}

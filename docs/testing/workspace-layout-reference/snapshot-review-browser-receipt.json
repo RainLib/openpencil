@@ -1,0 +1,105 @@
+{
+  "daemon": "709e302cdc2887522d99fe3eea678be1c93c278ee9ed97c8a51110834be05e0c",
+  "lanes": [
+    {
+      "viewport": [
+        1280,
+        1130
+      ],
+      "dpr": 2,
+      "rail": [
+        394,
+        461,
+        36,
+        164
+      ],
+      "more": [
+        394,
+        633,
+        36,
+        36
+      ],
+      "dock": [
+        992,
+        56,
+        280,
+        1066
+      ],
+      "zoomError": [
+        0.03068298339849207,
+        0.00505828857421875
+      ],
+      "pan": [
+        25,
+        32
+      ],
+      "anchor": {
+        "x": 0.2999999532297653,
+        "y": 0.6000000340147161
+      },
+      "pinError": [
+        0.01284025606639716,
+        0.006055457906086303
+      ],
+      "cancelledDraft": true,
+      "published": 201,
+      "comment": 201,
+      "reply": 201,
+      "resolution": 200,
+      "updatedVersion": 2,
+      "revoked": 404,
+      "oldPinHidden": true,
+      "ownerArtworkUnchanged": true
+    },
+    {
+      "viewport": [
+        820,
+        760
+      ],
+      "dpr": 2,
+      "rail": [
+        228,
+        276,
+        36,
+        164
+      ],
+      "more": [
+        228,
+        448,
+        36,
+        36
+      ],
+      "dock": [
+        532,
+        56,
+        280,
+        696
+      ],
+      "zoomError": [
+        0.014425659179721606,
+        0.014665222167934644
+      ],
+      "pan": [
+        25,
+        32
+      ],
+      "anchor": {
+        "x": 0.2999999732301946,
+        "y": 0.5999999221242025
+      },
+      "pinError": [
+        0.0033534966335651006,
+        0.014464561626937211
+      ],
+      "cancelledDraft": true,
+      "published": 201,
+      "comment": 201,
+      "reply": 201,
+      "resolution": 200,
+      "updatedVersion": 2,
+      "revoked": 404,
+      "oldPinHidden": true,
+      "ownerArtworkUnchanged": true
+    }
+  ]
+}

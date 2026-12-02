@@ -37,6 +37,8 @@ use std::path::PathBuf;
 use op_editor_core::EditorState;
 
 pub mod atomic_file;
+#[cfg(target_os = "macos")]
+pub mod browser_fonts;
 mod canonical_save;
 mod clean_copy;
 #[cfg(test)]
@@ -44,10 +46,14 @@ mod editor_meta_roundtrip_tests;
 mod error;
 #[cfg(test)]
 mod hosted_catalog_tests;
+pub mod linked_pen;
 mod load;
 mod load_report;
 #[cfg(test)]
 mod load_report_tests;
+pub mod project_images;
+mod project_shader_sources;
+pub use project_shader_sources::read_project_shader_source;
 #[cfg(test)]
 #[path = "doc_io/work_family_tests.rs"]
 mod work_family_tests;
@@ -63,8 +69,8 @@ pub use error::DocIoError;
 #[cfg(test)]
 use load::looks_like_legacy_doc_payload;
 pub use load::{
-    load_editor_state, load_editor_state_from_source, load_editor_state_with_report,
-    load_editor_state_without_thumbnails,
+    load_desktop_editor_state_with_report, load_editor_state, load_editor_state_from_source,
+    load_editor_state_with_report, load_editor_state_without_thumbnails,
 };
 pub use load_report::{DocumentLoadReport, LoadedEditorState};
 
@@ -88,12 +94,23 @@ pub fn sidecar_path(path: &std::path::Path) -> PathBuf {
 /// without a separate sidecar.
 pub fn save_to_path(state: &EditorState, path: &std::path::Path) -> Result<(), DocIoError> {
     let thumbnails = jian_ops_schema::image_thumbs::capture_snapshot();
-    save_document_with_thumbnails_to_path(
-        &state.doc,
-        op_pen_loader::EditorMeta::from_state(state),
-        &thumbnails,
-        path,
-    )
+    save_editor_state_with_thumbnails_to_path(state, &thumbnails, path)
+}
+
+pub fn save_editor_state_with_thumbnails_to_path(
+    state: &EditorState,
+    thumbnails: &jian_ops_schema::image_thumbs::ImageThumbSnapshot,
+    path: &std::path::Path,
+) -> Result<(), DocIoError> {
+    let meta = op_pen_loader::EditorMeta::from_state(state);
+    #[cfg(target_os = "macos")]
+    if !state.browser_fonts.is_empty() {
+        let fonts = state.browser_fonts.referenced_in(&state.doc);
+        if !fonts.is_empty() {
+            return save_with_browser_fonts(&state.doc, meta, thumbnails, &fonts, path);
+        }
+    }
+    save_document_with_thumbnails_to_path(&state.doc, meta, thumbnails, path)
 }
 
 /// Save WITHOUT capturing the process-global thumbnail registry.
@@ -144,12 +161,42 @@ pub fn save_snapshot_to_path(
     snapshot: &CanonicalSaveSnapshot,
     path: &std::path::Path,
 ) -> Result<(), DocIoError> {
+    #[cfg(target_os = "macos")]
+    if !snapshot.browser_fonts().is_empty() {
+        return save_with_browser_fonts(
+            snapshot.document(),
+            snapshot.editor_meta(),
+            snapshot.image_thumbnails(),
+            snapshot.browser_fonts(),
+            path,
+        );
+    }
     save_serializable_document_with_thumbnails_to_path(
         snapshot.document(),
         snapshot.editor_meta(),
         snapshot.image_thumbnails(),
         path,
     )
+}
+
+#[cfg(target_os = "macos")]
+fn save_with_browser_fonts<
+    D: serde::Serialize + jian_ops_schema::image_table::SaveImageOrder + ?Sized,
+>(
+    document: &D,
+    meta: op_pen_loader::EditorMeta,
+    thumbnails: &jian_ops_schema::image_thumbs::ImageThumbSnapshot,
+    fonts: &op_editor_core::browser_fonts::BrowserFonts,
+    path: &std::path::Path,
+) -> Result<(), DocIoError> {
+    if !browser_fonts::is_op(path) {
+        return Err(DocIoError::Serialize(
+            "Browser font assets require an .op file. Choose an .op filename to keep these fonts."
+                .to_owned(),
+        ));
+    }
+    let document = browser_fonts::DocumentWithFonts::new(document, fonts);
+    save_serializable_document_with_thumbnails_to_path(&document, meta, thumbnails, path)
 }
 
 /// Save a captured document and its matching thumbnail registry. Callers
@@ -243,71 +290,9 @@ pub fn set_file_name_display(state: &mut EditorState, path: Option<&std::path::P
         .map(|n| n.to_string_lossy().into_owned());
 }
 
-/// Carry app-level preferences from the previously open document onto a
-/// freshly loaded / reset one (theme / locale / recents / agent config
-/// / UIKits / theme presets / chat model selection). `from_document`
-/// resets these to built-ins, so the New / Open paths re-apply them.
-/// Public — called by both the carved load path and the desktop
-/// residual's `run_action` New branch (codex Issue 4 — shared helper).
-pub fn preserve_app_preferences(previous: &EditorState, next: &mut EditorState) {
-    let previous_selected_model = previous.chat.selected_model_entry().cloned();
-    next.editor_ui.theme_mode = previous.editor_ui.theme_mode;
-    next.editor_ui.account_ui_available = previous.editor_ui.account_ui_available;
-    next.editor_ui.account = previous.editor_ui.account.clone();
-    next.editor_ui.locale = previous.editor_ui.locale;
-    next.editor_ui.entry_surface = previous.editor_ui.entry_surface;
-    next.editor_ui.recent_files = previous.editor_ui.recent_files.clone();
-    next.editor_ui.font_import_supported = previous.editor_ui.font_import_supported;
-    next.editor_ui.batch_frame_export_supported = previous.editor_ui.batch_frame_export_supported;
-    next.editor_ui.scene_template_center.save_current_supported = previous
-        .editor_ui
-        .scene_template_center
-        .save_current_supported;
-    next.editor_ui.deck_html_export_supported = previous.editor_ui.deck_html_export_supported;
-    next.editor_ui.motion_export.mp4_available = previous.editor_ui.motion_export.mp4_available;
-    next.editor_ui.slide_thumbnails_supported = previous.editor_ui.slide_thumbnails_supported;
-    next.editor_ui.scene_template_generate_supported =
-        previous.editor_ui.scene_template_generate_supported;
-    next.editor_ui.system_fonts_loaded = previous.editor_ui.system_fonts_loaded;
-    next.editor_ui.system_font_families = previous.editor_ui.system_font_families.clone();
-    next.editor_ui.bundled_font_families = previous.editor_ui.bundled_font_families.clone();
-    next.editor_ui.imported_font_families = previous.editor_ui.imported_font_families.clone();
-    next.editor_ui.prompt_center.custom_prompts =
-        previous.editor_ui.prompt_center.custom_prompts.clone();
-    next.editor_ui.prompt_center.custom_store_writable =
-        previous.editor_ui.prompt_center.custom_store_writable;
-    next.editor_ui.prompt_center.custom_store_dirty =
-        previous.editor_ui.prompt_center.custom_store_dirty;
-    // Imported UIKits are app-level (persisted in `uikits.json`), not
-    // document state — `from_document` reset them to the built-ins.
-    next.ui_kits = previous.ui_kits.clone();
-    // #20: theme presets are app-level too (`theme-presets.json`).
-    next.theme_presets = previous.theme_presets.clone();
-    next.theme_presets_dirty = previous.theme_presets_dirty;
-    // Entering a document (Open / recent / drop / template / New)
-    // starts the AI panel as its compact input bar, so the first thing
-    // the user sees is the document rather than a chat panel over it. A
-    // turn still streaming in the previous document keeps the panel
-    // open — hiding a reply mid-flight reads as having lost it.
-    if !previous.chat.has_streaming_turn() {
-        next.chat.minimize();
-    }
-    next.editor_ui.agent_settings = previous.editor_ui.agent_settings.clone();
-    next.editor_ui.chat_selected_agent = previous.editor_ui.chat_selected_agent;
-    next.chat.discovered_models = previous.chat.discovered_models.clone();
-    let _ = next.replace_hosted_model_catalog(previous.editor_ui.hosted_model_routes().to_vec());
-    next.rebuild_chat_models();
-    if let Some(prev) = previous_selected_model {
-        if let Some(idx) = next.chat.available_models.iter().position(|m| {
-            m.provider == prev.provider
-                && m.value == prev.value
-                && m.builtin_provider_id == prev.builtin_provider_id
-                && m.hosted_route_id() == prev.hosted_route_id()
-        }) {
-            next.select_chat_model(idx);
-        }
-    }
-}
+#[path = "doc_io_preferences.rs"]
+mod preferences;
+pub use preferences::{preserve_app_preferences, refresh_parked_document_preferences};
 
 /// Layout-resolved content bounding box of the active page (min_x, min_y,
 /// max_x, max_y) in document coordinates, or `None` for an empty page.
@@ -787,4 +772,27 @@ mod tests {
         assert_eq!(state.ui.active_page_index, 0);
         let _ = std::fs::remove_file(&path);
     }
+}
+
+/// Resolve the canonical path for an open Windows file or directory handle.
+#[cfg(windows)]
+pub fn final_handle_path(file: &std::fs::File) -> std::io::Result<std::path::PathBuf> {
+    use std::ffi::OsString;
+    use std::os::windows::{ffi::OsStringExt, io::AsRawHandle};
+    use windows_sys::Win32::Storage::FileSystem::GetFinalPathNameByHandleW;
+
+    let mut name = vec![0u16; 32_768];
+    // SAFETY: The file handle is live and the buffer has the passed length.
+    let len = unsafe {
+        GetFinalPathNameByHandleW(
+            file.as_raw_handle(),
+            name.as_mut_ptr(),
+            name.len() as u32,
+            0,
+        )
+    } as usize;
+    if len == 0 || len >= name.len() {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(std::path::PathBuf::from(OsString::from_wide(&name[..len])))
 }

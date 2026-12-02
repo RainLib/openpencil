@@ -222,6 +222,7 @@ winit = { package = "casement", path = "../../vendor/casement", default-features
 # Save/Open file dialogs so the user picks the path.
 serde = { workspace = true }
 serde_json = { workspace = true }
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 toml_edit = "0.25"
 rfd = "0.14"
 # OS clipboard for Cmd+C / Cmd+V / Cmd+X, including canvas images.
@@ -296,6 +297,9 @@ socket2 = "0.6"
 subtle = "2.6"
 if-addrs = "0.13"
 
+[target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
+tempfile = "3"
+
 # Native menu bar (`src/menu.rs`). winit owns the window but has no
 # menu primitive, so `muda` builds the NSMenu and routes selections
 # through its global event channel. macOS only — Windows and Linux
@@ -308,16 +312,43 @@ if-addrs = "0.13"
 # objc2 0.2 line winit / casement already use.
 [target.'cfg(target_os = "macos")'.dependencies]
 muda = { version = "0.17", default-features = false }
+block2 = "0.5"
 objc2 = "0.5"
 objc2-app-kit = { version = "0.2", default-features = false, features = [
   "std",
+  "block2",
   "NSApplication",
+  "NSAppearance",
+  "NSAttributedString",
+  "NSBezierPath",
+  "NSButton",
+  "NSBitmapImageRep",
+  "NSCell",
+  "NSColor",
   "NSColorSpace",
+  "NSControl",
   # `NSEvent::mouseLocation` — the live pointer position during a native
   # file drag, which winit's drag events do not carry (`src/drag_cursor.rs`).
   "NSEvent",
+  "NSFont",
+  "NSFontDescriptor",
+  "NSGraphics",
+  "NSGraphicsContext",
   "NSImage",
+  "NSImageRep",
+  "NSMenu",
+  "NSMenuItem",
+  "NSParagraphStyle",
+  "NSPasteboard",
+  "NSPDFImageRep",
+  "NSProgressIndicator",
   "NSResponder",
+  "NSScreen",
+  "NSScrollView",
+  "NSStringDrawing",
+  "NSText",
+  "NSTextField",
+  "NSTrackingArea",
   "NSView",
   "NSWindow",
   # `NSWorkspace::accessibilityDisplayShouldReduceMotion` — the system
@@ -327,10 +358,44 @@ objc2-app-kit = { version = "0.2", default-features = false, features = [
 ] }
 objc2-foundation = { version = "0.2", default-features = false, features = [
   "std",
+  "NSArray",
   "NSData",
+  "NSKeyValueObserving",
   "NSString",
   "NSProcessInfo",
+  "NSThread",
+  "NSURLError",
+  "NSURLProtectionSpace",
 ] }
+# The production Browser presenter links the system framework, using the same
+# objc2/AppKit ABI as casement. Neither the R13 shim nor Swift is part of the app.
+objc2-web-kit = { version = "0.2.2", features = [
+  "block2",
+  "objc2-app-kit",
+  "WKBackForwardList",
+  "WKBackForwardListItem",
+  "WKContentRuleList",
+  "WKContentRuleListStore",
+  "WKContentWorld",
+  "WKDownload",
+  "WKFrameInfo",
+  "WKNavigation",
+  "WKNavigationAction",
+  "WKNavigationDelegate",
+  "WKNavigationResponse",
+  "WKOpenPanelParameters",
+  "WKPDFConfiguration",
+  "WKPreferences",
+  "WKSecurityOrigin",
+  "WKSnapshotConfiguration",
+  "WKUIDelegate",
+  "WKUserContentController",
+  "WKWebView",
+  "WKWebViewConfiguration",
+  "WKWebsiteDataStore",
+  "WKWindowFeatures",
+] }
+url = "2"
 # Accessibility (#67) — macOS AT-SPI bridge. `SubclassingAdapter`
 # subclasses the window's NSView (raw pointer from
 # `Window::window_handle()`) so VoiceOver reads the assembled
@@ -344,7 +409,12 @@ accesskit_macos = "0.26"
 # Accessibility (#67) — Windows UI Automation bridge. `SubclassingAdapter`
 # subclasses the HWND (from `Window::window_handle()` → `RawWindowHandle::Win32`).
 # Scaffolded + compiled here; on-device Narrator verification is pending.
+[target.'cfg(unix)'.dependencies]
+# Descriptor-relative, no-follow Desktop project context search.
+rustix = { version = "1.1", features = ["fs"] }
+
 [target.'cfg(target_os = "windows")'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }
 accesskit_windows = "0.33"
 
 # Accessibility (#67) — Linux AT-SPI (D-Bus) bridge. The Unix adapter is
@@ -359,3 +429,7 @@ wl-clipboard-rs = "0.9"
 
 [dev-dependencies]
 static_assertions = "1"
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+# Only the opt-in R13 window probe loads the separately built Swift shim.
+libloading = "0.8"

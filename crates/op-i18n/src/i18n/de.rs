@@ -2,6 +2,13 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "editorRail.note" => "Notiz",
+        "canvasChat.new" => "Neu",
+        "canvasChat.inspectFrame" => "Frame {{frame}} prüfen.",
+        "canvasChat.inspectFrameVariables" => "Frame {{frame}} und Variablen prüfen.",
+        "canvasChat.activity" => "Agentenaktivität ein- oder ausblenden",
+        "canvasChat.history" => "Chatverlauf",
+        "canvasNote.sendToAgent" => "An Agenten senden",
         "common.rename" => "Umbenennen",
         "common.duplicate" => "Duplizieren",
         "common.delete" => "Löschen",
@@ -308,6 +315,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "ai.loadingModels" => "Modelle werden geladen...",
         "ai.noModelsConnected" => "Keine Modelle verbunden",
         "ai.searchModels" => "Modelle suchen...",
+        "ai.chooseModel" => "Modell auswählen",
+        "ai.models" => "Modelle",
         "ai.noModelsFound" => "Keine Modelle gefunden",
         "ai.quickAction.loginScreen" => "Einen mobilen Anmeldebildschirm gestalten",
         "ai.quickAction.loginScreenPrompt" => "Gestalte einen modernen mobilen Login-Bildschirm mit E-Mail-Eingabe, Passwort-Eingabe, Login-Schaltfläche und Social-Login-Optionen",

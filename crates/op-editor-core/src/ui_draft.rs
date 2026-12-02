@@ -27,6 +27,8 @@ use std::collections::{BTreeMap, HashMap};
 /// shell-core's `PropertyFocus`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PropertyFocus {
+    NodeName,
+    NodeContext,
     /// Active page's `#RRGGBB` / `#RRGGBBAA` canvas background. This is
     /// available with no node selection.
     PageBackgroundHex,
@@ -41,8 +43,11 @@ pub enum PropertyFocus {
     /// Compact Effects-row strength input. Shadow targets `blur`;
     /// layer/background blur target `radius`.
     EffectRadius(usize),
+    InnerShadowColor(crate::inner_shadow::ColorField),
     SizeW,
     SizeH,
+    /// Uniform Scale tool inputs; never route through ordinary Move resize.
+    Scale(crate::selection_scale::ScaleField),
     /// Container flex-layout gap in document px.
     LayoutGap,
     /// Container padding values, shown in top/right/bottom/left order.
@@ -60,6 +65,20 @@ pub enum PropertyFocus {
     /// One fill's opacity input — percentage (0..100), indexed into
     /// the node's `fill` list (same per-fill scoping as [`FillHex`]).
     FillOpacity(usize),
+    /// Embedded SkSL editor for one authored fill layer.
+    ShaderSource(usize),
+    /// One typed Shader parameter row (fill index, parameter index).
+    ShaderUniform(usize, usize),
+    /// The texture binding of one authored shader effect in the stack.
+    ShaderEffectTexture(usize, usize),
+    /// Source path or URL on the inspected Shader Effect row.
+    ShaderEffectSource(usize),
+    /// One annotated input on the inspected Shader Effect row.
+    ShaderEffectParameter(usize, usize),
+    /// A channel or format draft in the Shader Effect's swatch-owned picker.
+    ShaderEffectColor(usize, crate::primary_gradient::GradientField),
+    /// Number draft in the selection-bound ASCII Motion pane.
+    AsciiMotion(crate::ascii_motion::Field),
     /// Primary image fill's Figma TILE scale.
     ImageTileScale,
     /// LinearGradient angle input — degrees in the canonical `.op`
@@ -74,6 +93,8 @@ pub enum PropertyFocus {
     /// (stored as 0.0..=1.0 in the canonical schema). Same indexing
     /// + scope rules as [`GradientStopHex`].
     GradientStopOffset(usize),
+    /// A field owned by the selection-bound primary Linear popover.
+    LinearGradient(crate::primary_gradient::GradientField),
     /// Polygon side count input. UI clamps to `3..=100`.
     PolygonSides,
     /// Ellipse arc start angle, in degrees.
@@ -91,7 +112,15 @@ pub enum PropertyFocus {
     /// Text letter spacing in document px.
     LetterSpacing,
     StrokeHex,
+    /// Opacity of the existing solid stroke paint, distinct from layer opacity.
+    StrokeOpacity,
+    /// Rows in the literal Path stroke stack, indexed from the top paint.
+    StrokePaintHex(usize),
+    StrokePaintOpacity(usize),
     StrokeWidth,
+    StrokeDash,
+    StrokeGap,
+    StrokePattern,
     StrokeTopWidth,
     StrokeRightWidth,
     StrokeBottomWidth,
@@ -124,6 +153,10 @@ pub enum PropertyFocus {
     /// generator's declared `params` list. Free text for every kind; the
     /// commit parses it against the parameter's kind.
     GeneratorParam(usize),
+    /// One concrete field in a component set's property tree.
+    ComponentVariantProperty(crate::component_variants::VariantProperty),
+    /// Plain-text field inside a linked variant instance.
+    ComponentVariantText(usize),
     /// Interactions-section free-text parameter (toast text, URL, copy
     /// text, state key, delay ms) of action `index` under `trigger`.
     InteractionParam(crate::interaction_edit::InteractionTrigger, usize),
@@ -145,8 +178,18 @@ impl PropertyFocus {
     /// the paint body's separate opacity field.
     pub fn hex_max_len(self) -> Option<usize> {
         match self {
-            PropertyFocus::PageBackgroundHex | PropertyFocus::FillHex(_) => Some(9),
-            PropertyFocus::StrokeHex | PropertyFocus::GradientStopHex(_) => Some(7),
+            PropertyFocus::PageBackgroundHex
+            | PropertyFocus::FillHex(_)
+            | PropertyFocus::LinearGradient(crate::primary_gradient::GradientField::PickerHex(_)) => {
+                Some(9)
+            }
+            PropertyFocus::StrokeHex
+            | PropertyFocus::StrokePaintHex(_)
+            | PropertyFocus::InnerShadowColor(crate::inner_shadow::ColorField::Hex)
+            | PropertyFocus::GradientStopHex(_)
+            | PropertyFocus::LinearGradient(crate::primary_gradient::GradientField::Hex(_)) => {
+                Some(7)
+            }
             _ => None,
         }
     }
@@ -165,7 +208,9 @@ impl PropertyFocus {
     pub fn is_free_text(self) -> bool {
         matches!(
             self,
-            PropertyFocus::WidgetPlaceholder
+            PropertyFocus::NodeName
+                | PropertyFocus::NodeContext
+                | PropertyFocus::WidgetPlaceholder
                 | PropertyFocus::WidgetValue
                 | PropertyFocus::WidgetLabel
                 | PropertyFocus::WidgetLeadingIcon
@@ -173,48 +218,81 @@ impl PropertyFocus {
                 | PropertyFocus::WidgetBindKey
                 | PropertyFocus::VideoSrc
                 | PropertyFocus::GeneratorParam(_)
+                | PropertyFocus::ComponentVariantProperty(_)
+                | PropertyFocus::ComponentVariantText(_)
+                | PropertyFocus::ShaderSource(_)
+                | PropertyFocus::ShaderUniform(..)
+                | PropertyFocus::ShaderEffectTexture(..)
+                | PropertyFocus::ShaderEffectSource(..)
+                | PropertyFocus::ShaderEffectParameter(..)
+                | PropertyFocus::ShaderEffectColor(..)
+                | PropertyFocus::AsciiMotion(_)
+                | PropertyFocus::StrokePattern
                 | PropertyFocus::InteractionParam(..)
                 | PropertyFocus::MotionField(_, crate::motion_summary::MotionField::Id)
                 | PropertyFocus::MotionKeyframeValue(_)
+                | PropertyFocus::LinearGradient(crate::primary_gradient::GradientField::Css(_))
         )
     }
 
-    /// True when the focused row accepts a decimal point — used by
-    /// the numeric input validator. Position / Size / corner radius
-    /// reject `.` (integer doc px); rotation / opacity / stroke width
-    /// / gradient angle / gradient offset accept it.
-    pub fn accepts_decimal(self) -> bool {
+    pub fn is_canvas_geometry(self) -> bool {
         matches!(
             self,
-            PropertyFocus::Rotation
-                | PropertyFocus::PositionR
-                | PropertyFocus::Opacity
-                | PropertyFocus::FillOpacity(_)
-                | PropertyFocus::ImageTileScale
-                | PropertyFocus::LayoutGap
-                | PropertyFocus::PaddingTop
-                | PropertyFocus::PaddingRight
-                | PropertyFocus::PaddingBottom
-                | PropertyFocus::PaddingLeft
-                | PropertyFocus::StrokeWidth
-                | PropertyFocus::StrokeTopWidth
-                | PropertyFocus::StrokeRightWidth
-                | PropertyFocus::StrokeBottomWidth
-                | PropertyFocus::StrokeLeftWidth
-                | PropertyFocus::GradientAngle
-                | PropertyFocus::GradientStopOffset(_)
-                | PropertyFocus::EllipseStart
-                | PropertyFocus::EllipseSweep
-                | PropertyFocus::EllipseInnerRadius
-                | PropertyFocus::FontSize
-                | PropertyFocus::LineHeight
-                | PropertyFocus::LetterSpacing
-                | PropertyFocus::WidgetMin
-                | PropertyFocus::WidgetMax
-                | PropertyFocus::WidgetStep
-                | PropertyFocus::MotionField(_, crate::motion_summary::MotionField::Curve(_))
+            Self::PositionX | Self::PositionY | Self::SizeW | Self::SizeH
         )
     }
+
+    /// True when the focused row accepts a decimal point.
+    pub fn accepts_decimal(self) -> bool {
+        self.is_canvas_geometry()
+            || matches!(
+                self,
+                PropertyFocus::Rotation
+                    | PropertyFocus::Scale(_)
+                    | PropertyFocus::PositionR
+                    | PropertyFocus::Opacity
+                    | PropertyFocus::InnerShadowColor(crate::inner_shadow::ColorField::Opacity)
+                    | PropertyFocus::FillOpacity(_)
+                    | PropertyFocus::StrokeOpacity
+                    | PropertyFocus::StrokePaintOpacity(_)
+                    | PropertyFocus::ImageTileScale
+                    | PropertyFocus::LayoutGap
+                    | PropertyFocus::PaddingTop
+                    | PropertyFocus::PaddingRight
+                    | PropertyFocus::PaddingBottom
+                    | PropertyFocus::PaddingLeft
+                    | PropertyFocus::StrokeWidth
+                    | PropertyFocus::StrokeDash
+                    | PropertyFocus::StrokeGap
+                    | PropertyFocus::StrokeTopWidth
+                    | PropertyFocus::StrokeRightWidth
+                    | PropertyFocus::StrokeBottomWidth
+                    | PropertyFocus::StrokeLeftWidth
+                    | PropertyFocus::GradientAngle
+                    | PropertyFocus::GradientStopOffset(_)
+                    | PropertyFocus::LinearGradient(_)
+                    | PropertyFocus::EllipseStart
+                    | PropertyFocus::EllipseSweep
+                    | PropertyFocus::EllipseInnerRadius
+                    | PropertyFocus::FontSize
+                    | PropertyFocus::LineHeight
+                    | PropertyFocus::LetterSpacing
+                    | PropertyFocus::WidgetMin
+                    | PropertyFocus::WidgetMax
+                    | PropertyFocus::WidgetStep
+                    | PropertyFocus::MotionField(_, crate::motion_summary::MotionField::Curve(_))
+            )
+    }
+}
+
+/// Rejected shader edit, scoped to one fill in the current document revision.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ShaderFillNotice {
+    pub node: NodeId,
+    pub revision: u64,
+    pub index: usize,
+    pub message: String,
+    pub source_draft: Option<String>,
 }
 
 /// Which colour a draft edit / picker is targeting.
@@ -222,6 +300,7 @@ impl PropertyFocus {
 pub enum ColorTarget {
     Fill,
     Stroke,
+    StrokePaint(usize),
     /// One stop on the primary gradient body — indexed against
     /// `stops`. Out-of-range writes are silently dropped at commit.
     GradientStop(usize),
@@ -237,6 +316,7 @@ pub enum ColorTarget {
 pub enum LayerContextTarget {
     Layer(NodeId),
     Page(usize),
+    Canvas,
 }
 
 /// Right-click context menu on a path anchor / handle (Select tool).
@@ -369,9 +449,18 @@ pub struct UiDraftState {
     pub active_page_index: usize,
     /// Property-panel input with keyboard focus; `None` = no focus.
     pub property_focus: Option<PropertyFocus>,
+    /// Numeric Scale controls are owned by the currently resolved selection.
+    pub scale_inspector: crate::selection_scale::ScaleInspector,
+    /// Floating editor for the selected node's first Linear fill.
+    pub gradient_inspector: Option<crate::primary_gradient::GradientInspector>,
+    pub inner_shadow_inspector: Option<crate::inner_shadow::InnerShadowInspector>,
+    pub(crate) shader_catalog: crate::pen_shader_catalog_actions::Draft,
     /// Draft, caret, selection, and blink state for the focused
     /// property-panel input.
     pub property_input: jian_core::text_input::TextInputState,
+    /// Seed shown by a rounded geometry field. Committing the same label
+    /// must not overwrite the exact document value.
+    pub property_geometry_initial: Option<(PropertyFocus, String)>,
     /// Legacy compatibility mirror for focused property / variables
     /// inputs while older paint and preset-name paths are being
     /// migrated. New focused property edits live in `property_input`.
@@ -407,6 +496,8 @@ pub struct UiDraftState {
     /// mutates the tree, pushed onto the undo stack only when the
     /// finished path has ≥ 2 anchors. Dropped on a 1-anchor cancel.
     pub pending_pen_history: Option<crate::history::EditorSnapshot>,
+    /// Vector edit for an SVG Path that stores `d` rather than Pen anchors.
+    pub(crate) svg_path_point_edit: Option<crate::svg_path_point_edit::SvgPathPointEdit>,
     /// Open right-click menu on a path anchor; `None` when closed.
     pub path_anchor_menu: Option<PathAnchorMenuState>,
     /// Active HSV colour picker overlay; `None` when closed.

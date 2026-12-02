@@ -9,11 +9,11 @@
 //!   anywhere else opens a draft there. Outside comment mode, a press
 //!   that misses every pin closes an open popover and falls through.
 //!
-//! Hosts keep only the platform tail (`mark_dirty()`); a collaboration
-//! refusal becomes the session notice inside the shared flow.
+//! Hosts keep only the platform tail (`mark_dirty()`); the shared flow
+//! surfaces a document or local-provider refusal.
 
 use op_editor_core::comment_ui::{self, comment_anchor_at, CommentPopoverHit};
-use op_editor_core::EditorState;
+use op_editor_core::{comments::CommentLookup, EditorState};
 
 use crate::layout_scene::LayoutScene;
 use crate::widgets::comment_pins::{comment_pins, pin_at};
@@ -43,6 +43,7 @@ pub fn press_popover(state: &mut EditorState, point: Point2D, now_ms: u64) -> Co
     let Some(hit) = state.editor_ui.comments.popover_hit(point.x, point.y) else {
         return CommentPress::default();
     };
+    comment_ui::focus_comment_input(state);
     match hit {
         CommentPopoverHit::Close => {
             CommentPress::consumed(comment_ui::close_comment_popover(state))
@@ -81,10 +82,23 @@ pub fn press_canvas(
         return CommentPress::consumed(true);
     }
     if state.editor_ui.comments.mode {
+        if !comment_ui::can_edit_comments(state) {
+            return CommentPress::consumed(comment_ui::close_comment_popover(state));
+        }
         let doc = canvas_doc_point_unclamped(state, point.x, point.y);
         let node = scene
             .node_path_at_doc_point(doc, state.viewport.zoom)
-            .and_then(|path| path.last().cloned())
+            .and_then(|path| {
+                if state.is_bundled_library() {
+                    // A rendered Ref descendant may be virtual. Use the
+                    // deepest authored ancestor for a stable library pin.
+                    path.into_iter().rev().find(|id| {
+                        state.comment_page_of_node(id) == Some(state.ui.active_page_index)
+                    })
+                } else {
+                    path.last().cloned()
+                }
+            })
             .and_then(|id| {
                 let b = scene.active_page()?.find(&id)?.aggregate_bounds();
                 Some((id, [b.origin.x, b.origin.y]))

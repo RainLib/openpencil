@@ -291,14 +291,17 @@ mod tests {
 
     #[test]
     fn import_shell_action_consumes_the_file_request_exactly_once() {
+        use op_editor_core::svg_import::SvgLinearPlacement;
+
         let mut engine = engine();
+        let action = FileAction::ImportImageOrSvg(SvgLinearPlacement::PenEndpoints);
         engine
             .session_mut_for_test()
             .editor_mut()
             .unwrap()
             .editor_state_mut()
             .editor_ui
-            .pending_file_action = Some(FileAction::ImportImageOrSvg);
+            .pending_file_action = Some(action);
 
         assert_eq!(drain(&mut engine), SHELL_ACTION_IMPORT_IMAGE_OR_SVG);
         assert_eq!(drain(&mut engine), SHELL_ACTION_NONE);

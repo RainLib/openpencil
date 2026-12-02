@@ -112,12 +112,41 @@ pub fn lookup(key: &str) -> Option<&'static str> {
             self.assertIn("15 locales", result.stdout)
             self.assertIn(f"{self.exporter.EXPECTED_KEY_COUNT} keys", result.stdout)
 
+    def test_export_rejects_an_english_key_hidden_from_wasm(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            code = self.exporter.LOCALE_FILE.read_text(encoding="utf-8")
+            (root / "locale.rs").write_text(code, encoding="utf-8")
+            tables = root / "i18n"
+            tables.mkdir()
+            for suffix in self.exporter.TABLE_SUFFIXES:
+                name = f"en{suffix}.rs"
+                source = (self.exporter.I18N_DIR / name).read_text(encoding="utf-8")
+                if name == "en_panel.rs":
+                    arm = '        "topbar.documentTabs" =>'
+                    self.assertIn(arm, source)
+                    source = source.replace(
+                        arm, '        #[cfg(not(target_arch = "wasm32"))]\n' + arm, 1
+                    )
+                (tables / name).write_text(source, encoding="utf-8")
+            with self.assertRaisesRegex(
+                self.exporter.CatalogError,
+                r"en_panel\.rs:\d+: English catalog must be unconditional",
+            ):
+                self.exporter.load_catalogs(tables)
+
     def test_export_writes_exact_lazy_locale_set_deterministically(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             output_dir = Path(temporary) / "i18n"
+            canonical = self.exporter.load_catalogs()
+            expected = {
+                f"{code}.json": canonical[stem]
+                for stem, _, code in self.exporter.LOCALE_SPECS
+                if code != "en-US"
+            }
             self.exporter.export_catalogs(output_dir)
-            expected = {f"{code}.json" for _, code in self.exporter.LAZY_LOCALES}
-            self.assertEqual({path.name for path in output_dir.iterdir()}, expected)
+            self.assertEqual(len(expected), 14)
+            self.assertEqual({path.name for path in output_dir.iterdir()}, set(expected))
 
             first_pass = {path.name: path.read_bytes() for path in output_dir.iterdir()}
             self.exporter.export_catalogs(output_dir)
@@ -128,6 +157,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
                 self.assertTrue(payload.endswith(b"\n"), filename)
                 catalog = json.loads(payload)
                 self.assertEqual(len(catalog), self.exporter.EXPECTED_KEY_COUNT)
+                self.assertEqual(catalog, expected[filename], filename)
                 expected_payload = (
                     json.dumps(
                         catalog,
@@ -138,6 +168,10 @@ pub fn lookup(key: &str) -> Option<&'static str> {
                     + b"\n"
                 )
                 self.assertEqual(payload, expected_payload, filename)
+            self.assertEqual(
+                json.loads(first_pass["zh-CN.json"])["effects.addInnerShadow"],
+                "内阴影",
+            )
 
     def test_export_rejects_unexpected_output_entries(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

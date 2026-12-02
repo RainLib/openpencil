@@ -9,6 +9,7 @@
 
 use super::{DragState, WidgetHostNative};
 use op_editor_ui::Point2D;
+use op_preview_core::presentation_host::PresentationHost;
 
 impl WidgetHostNative {
     /// Mouse-release — ends active drag; chat-panel snaps corner.
@@ -35,6 +36,19 @@ impl WidgetHostNative {
     }
 
     fn apply_release_with_viewport_inner(&mut self, viewport_w: f32, viewport_h: f32) -> bool {
+        if self.release_prototype_link((viewport_w, viewport_h)) || self.locate_dialog_release() {
+            return true;
+        }
+        if self.release_selection_edit_gesture() {
+            return true;
+        }
+        if self.preview_active() {
+            // A shell press never arms a gesture in the design or runtime underneath.
+            return self.slideshow_toolbar_release()
+                || self.slideshow_board_release()
+                || self.preview_switcher_release()
+                || self.preview_dispatch_release();
+        }
         if let Some(consumed) = self.release_agent_settings_touch_gesture() {
             let pressed_released = self.release_pressed_feedback();
             return consumed || pressed_released;
@@ -43,27 +57,11 @@ impl WidgetHostNative {
             let pressed_released = self.release_pressed_feedback();
             return consumed || pressed_released;
         }
+        if self.editor_state.release_svg_path_control() {
+            return true;
+        }
         let pressed_released = self.release_pressed_feedback();
         if self.release_works_reader(viewport_w, viewport_h) {
-            return true;
-        }
-        if self.screen_switcher_release() {
-            return true;
-        }
-        if self.preview_switcher_release() {
-            return true;
-        }
-        // Presenting a deck: the toolbar's own release first, then the
-        // board's click-to-advance. Both precede the runtime release below,
-        // which a presentation never arms.
-        if self.slideshow_toolbar_release() {
-            return true;
-        }
-        if self.slideshow_board_release() {
-            return true;
-        }
-        // Live preview drag → pointer Up into the runtime.
-        if self.preview_dispatch_release() {
             return true;
         }
         // The rail's slides tab — a row click frames its board, a row
@@ -103,6 +101,8 @@ impl WidgetHostNative {
             return true;
         }
         if self.handle_drag.take().is_some() {
+            self.canvas_snap = None;
+            self.editor_state.editor_ui.active_guides.clear();
             self.invalidate_live_scene_for_rebuild();
             return true;
         }
@@ -115,42 +115,63 @@ impl WidgetHostNative {
         if self.finish_image_crop_drag() {
             return true;
         }
+        if self.node_drag.as_ref().is_some_and(|drag| drag.moved)
+            || op_editor_ui::widgets::browser_canvas::covered(&self.editor_state)
+        {
+            op_editor_core::browser_layer::cancel_canvas_body_press(&mut self.editor_state);
+        } else if op_editor_core::browser_layer::release_canvas_body_press(
+            &mut self.editor_state,
+            self.now_ms,
+        ) {
+            self.mark_dirty();
+        }
         if let Some(drag) = self.node_drag.take() {
+            self.canvas_snap = None;
             self.canvas_drop_index = None;
             // Drag ended — drop the transient smart-guide lines, then
             // run the drop policy (auto-layout reorder / reparent).
-            self.refresh_layout_scene();
-            let before_scene = self.layout_scene.clone();
             let release_overlay = (self.editor_state.selection_count() == 1)
                 .then(|| {
                     drag.overlay_bounds
                         .map(|bounds| (self.editor_state.selection.anchor.clone(), bounds))
                 })
                 .flatten();
-            let should_commit_drop = self
-                .editor_state
-                .editor_ui
-                .canvas_drop_indicator
-                .as_ref()
-                .map(|indicator| indicator.target.is_some())
-                .unwrap_or(false)
-                || self.editor_state.selection_count() != 1;
+            let should_commit_drop = drag.moved
+                && (self
+                    .editor_state
+                    .editor_ui
+                    .canvas_drop_indicator
+                    .as_ref()
+                    .is_some_and(|indicator| indicator.target.is_some())
+                    || self.editor_state.selection_count() != 1);
             self.editor_state.editor_ui.active_guides.clear();
             self.editor_state.editor_ui.canvas_drop_indicator = None;
-            if should_commit_drop {
-                let _ = self.commit_node_drag(&drag);
+            if should_commit_drop && self.commit_node_drag_scoped(&drag) {
+                self.option_drag_source_ids.clear();
+                return true;
             }
-            self.option_drag_source_ids.clear();
-            self.mark_dirty();
-            if should_commit_drop {
-                self.start_layout_transition_from_scene(before_scene);
-            } else {
+            if !should_commit_drop && self.settle_rigid_drag_in_place(&drag) {
+                self.option_drag_source_ids.clear();
+                return true;
+            }
+            let before_scene = if should_commit_drop {
                 self.refresh_layout_scene();
-                if let Some((node_id, bounds)) = release_overlay {
-                    self.start_layout_transition_from_bounds(&node_id, bounds);
-                }
+                let before = self.layout_scene.clone();
+                let _ = self.commit_node_drag(&drag);
+                Some(before)
+            } else {
+                None
+            };
+            self.option_drag_source_ids.clear();
+            if drag.moved {
+                self.mark_dirty();
             }
-            self.mark_dirty();
+            if let Some(before_scene) = before_scene {
+                self.start_layout_transition_from_scene(before_scene);
+            } else if let Some((node_id, bounds)) = release_overlay {
+                self.refresh_layout_scene();
+                self.start_layout_transition_from_bounds(&node_id, bounds);
+            }
             return true;
         }
         if self.code_selection_drag.take().is_some() {
@@ -228,15 +249,38 @@ impl WidgetHostNative {
         was_dragging || pressed_released
     }
 
-    /// Viewport-less release variant — drops viewport-bound drags.
+    /// A captured pan keeps owning pointer samples when crossing editor chrome.
+    pub fn canvas_pan_captured(&self) -> bool {
+        self.drag.is_some()
+    }
+
     /// Begin a canvas pan directly (middle-mouse press) — bypasses
     /// the tool branch; the shared cursor-move / release paths drive
     /// and end it like any pan drag.
     pub fn apply_pan_press(&mut self, x: f32, y: f32) -> bool {
+        if self.prototype_link_captured() {
+            return false;
+        }
+        if self.linked_library_locate_owns_input() {
+            return true;
+        }
+        if self.preview_active() {
+            return false;
+        }
         self.cancel_native_touch_gestures();
+        let ui = &self.editor_state.editor_ui;
+        if ui
+            .home
+            .dashboard
+            .motion(self.now_ms, ui.reduced_motion)
+            .is_some()
+        {
+            return true;
+        }
         if self.over_topmost_panel(x, y, self.last_viewport_w, self.last_viewport_h) {
             return true;
         }
+        self.editor_state.editor_ui.slide_camera = None;
         self.drag = Some(DragState {
             last_x: x,
             last_y: y,
@@ -245,6 +289,14 @@ impl WidgetHostNative {
     }
 
     pub fn apply_release(&mut self) -> bool {
+        if self.release_prototype_link((self.last_viewport_w, self.last_viewport_h))
+            || self.locate_dialog_release()
+        {
+            return true;
+        }
+        if self.release_selection_edit_gesture() {
+            return true;
+        }
         if let Some(consumed) = self.release_agent_settings_touch_gesture() {
             let pressed_released = self.release_pressed_feedback();
             return consumed || pressed_released;
@@ -281,6 +333,8 @@ impl WidgetHostNative {
             return true;
         }
         if self.handle_drag.take().is_some() {
+            self.canvas_snap = None;
+            self.editor_state.editor_ui.active_guides.clear();
             self.invalidate_live_scene_for_rebuild();
             return true;
         }
@@ -293,6 +347,7 @@ impl WidgetHostNative {
             return true;
         }
         if let Some(drag) = self.node_drag.take() {
+            self.canvas_snap = None;
             self.canvas_drop_index = None;
             // Drag ended — drop the transient smart-guide lines, then
             // run the drop policy (auto-layout reorder / reparent).
@@ -354,6 +409,9 @@ impl WidgetHostNative {
             return true;
         }
         // Commit path / arc history when the drag actually moved.
+        if self.editor_state.release_svg_path_control() {
+            return true;
+        }
         if let Some(drag) = self.path_anchor_drag.take() {
             if drag.moved {
                 self.editor_state.history_push_past(drag.pre_drag_snapshot);

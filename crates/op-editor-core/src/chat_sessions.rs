@@ -100,6 +100,7 @@ impl ChatSessions {
         fresh.available_models = from.available_models.clone();
         fresh.selected_model = from.selected_model;
         fresh.agent_team_size = from.agent_team_size;
+        fresh.team_build_separate = from.team_build_separate;
         self.tabs.push(fresh);
         self.active = self.tabs.len() - 1;
         self.active
@@ -132,6 +133,7 @@ impl ChatSessions {
             fresh.available_models = from.available_models.clone();
             fresh.selected_model = from.selected_model;
             fresh.agent_team_size = from.agent_team_size;
+            fresh.team_build_separate = from.team_build_separate;
             self.tabs[0] = fresh;
             self.active = 0;
             return;

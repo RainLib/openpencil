@@ -23,6 +23,10 @@ use op_editor_core::editor_ui_state::EditorUiState;
 use op_editor_core::Tool;
 
 pub const SHAPE_PICKER_WIDTH: f32 = 220.0;
+pub const PRIMITIVES_WIDTH: f32 = 185.875;
+const RAIL_ROW: f32 = 28.0;
+const RAIL_PAD: f32 = 5.0;
+pub(super) const VISIBLE_ROWS: usize = 7;
 const ROW_HEIGHT: f32 = 36.0;
 const ROW_PAD_X: f32 = 12.0;
 const ICON_SIZE: f32 = 16.0;
@@ -110,6 +114,9 @@ pub struct ShapePicker {
     pub theme: Theme,
     pub current_shape: Tool,
     pub state: SelectState,
+    rail: bool,
+    key_row: Option<usize>,
+    first: usize,
     rows: Vec<PickerRow>,
 }
 
@@ -161,15 +168,32 @@ impl ShapePicker {
                 } else {
                     Icon::LayoutGrid
                 },
-                label: translate(ui, starter.label_key).to_string(),
+                label: {
+                    let local = translate(ui, starter.label_key);
+                    if local == starter.label_key {
+                        starter.name
+                    } else {
+                        local
+                    }
+                    .to_string()
+                },
                 choice: ShapeChoice::InsertGenerator(index),
             }));
         }
+        let rail = !ui.touch_chrome();
+        let theme = theme_for(ui);
         Self {
             id: WidgetId::new(5200),
-            theme: theme_for(ui),
+            theme: if rail {
+                super::editor_menu_popup::palette(theme)
+            } else {
+                theme
+            },
             current_shape: ui.shape_tool,
             state: ui.shape_picker.clone(),
+            rail,
+            key_row: ui.editor_menus.row_focus,
+            first: ui.editor_menus.shape_first,
             rows,
         }
     }
@@ -179,6 +203,45 @@ impl ShapePicker {
         PANEL_PAD_Y * 2.0 + ROW_HEIGHT * row_count() as f32
     }
 
+    pub(super) fn rail_height() -> f32 {
+        RAIL_PAD * 2.0 + RAIL_ROW * VISIBLE_ROWS as f32
+    }
+
+    pub(super) fn row_rect(&self, panel: Rect, index: usize) -> Rect {
+        let pad = if self.rail { RAIL_PAD } else { PANEL_PAD_Y };
+        let height = if self.rail {
+            ((panel.size.y - pad * 2.0) / VISIBLE_ROWS as f32).clamp(0.0, RAIL_ROW)
+        } else {
+            ROW_HEIGHT
+        };
+        Rect::xywh(
+            panel.origin.x + 4.0,
+            panel.origin.y
+                + pad
+                + height
+                    * index.saturating_sub(if self.rail { self.first_visible() } else { 0 }) as f32,
+            (panel.size.x - 8.0).max(0.0),
+            height,
+        )
+    }
+
+    pub(super) fn rows(&self) -> impl Iterator<Item = (ShapeChoice, &str)> {
+        self.rows.iter().map(|row| (row.choice, row.label.as_str()))
+    }
+
+    pub(super) fn max_scroll(&self) -> usize {
+        self.rows.len().saturating_sub(VISIBLE_ROWS)
+    }
+
+    pub(super) fn first_visible(&self) -> usize {
+        self.first.min(self.max_scroll())
+    }
+
+    pub(super) fn visible_indices(&self) -> std::ops::Range<usize> {
+        let start = self.first_visible();
+        start..(start + VISIBLE_ROWS).min(self.rows.len())
+    }
+
     /// Map a point to a row, accounting for the panel's top/bottom padding so
     /// hit-testing stays aligned with `paint`. Own math (not `Select::hit`)
     /// because the shared Select has no padding concept and uses the density
@@ -186,6 +249,12 @@ impl ShapePicker {
     pub fn hit_popup(&self, panel_rect: Rect, point: Point2D) -> SelectHit {
         if !panel_rect.contains(point) {
             return SelectHit::Outside;
+        }
+        if self.rail {
+            return self
+                .visible_indices()
+                .find(|&i| self.row_rect(panel_rect, i).contains(point))
+                .map_or(SelectHit::Inside, SelectHit::Row);
         }
         let local_y = point.y - panel_rect.origin.y - PANEL_PAD_Y;
         if local_y < 0.0 {
@@ -211,6 +280,87 @@ impl ShapePicker {
             SelectHit::Inside | SelectHit::Outside => None,
         }
     }
+
+    fn paint_rail(&self, cx: &mut PaintCx<'_>, rect: Rect) {
+        cx.backend.fill_round_rect(rect, 8.0, self.theme.popover);
+        cx.backend
+            .stroke_round_rect(rect, 8.0, self.theme.border.with_alpha(0.55), 1.0);
+        cx.backend.save();
+        cx.backend.clip_round_rect(rect, 8.0);
+        for index in self.visible_indices() {
+            let row = &self.rows[index];
+            let slot = self.row_rect(rect, index);
+            let y = slot.origin.y + slot.size.y * 0.5;
+            let x = rect.origin.x;
+            if self.state.hover == Some(index) || self.key_row == Some(index) {
+                cx.backend
+                    .fill_round_rect(slot, 5.0, self.theme.button_hover.with_alpha(0.12));
+            }
+            if matches!(row.choice, ShapeChoice::Tool(tool) if tool == self.current_shape) {
+                draw_icon(
+                    cx.backend,
+                    Icon::Check,
+                    Point2D::new(x + 10.0, y - 6.0),
+                    12.0,
+                    self.theme.muted_foreground,
+                    1.35,
+                );
+            }
+            draw_icon(
+                cx.backend,
+                row.icon,
+                Point2D::new(x + 28.0, y - 7.0),
+                14.0,
+                self.theme.muted_foreground,
+                1.4,
+            );
+            let shortcut = match row.choice {
+                ShapeChoice::Tool(Tool::Rect) => "R",
+                ShapeChoice::Tool(Tool::Ellipse) => "O",
+                ShapeChoice::Tool(Tool::Line) => "L",
+                ShapeChoice::Tool(Tool::Pen) => "P",
+                _ => "",
+            };
+            let room = rect.size.x - 58.0 - if shortcut.is_empty() { 0.0 } else { 14.0 };
+            let label = super::ai_chat_panel_footer::fit_footer_label(
+                cx.backend,
+                &row.label,
+                12.0,
+                room.max(0.0),
+            );
+            super::ai_chat_panel_controls::draw_label(
+                cx,
+                &label,
+                12.0,
+                self.theme.foreground,
+                x + 51.0,
+                y + 4.1,
+            );
+            if !shortcut.is_empty() {
+                super::ai_chat_panel_controls::draw_label(
+                    cx,
+                    shortcut,
+                    10.5,
+                    self.theme.muted_foreground,
+                    x + rect.size.x - 21.0,
+                    y + 3.5,
+                );
+            }
+        }
+        if self.max_scroll() > 0 {
+            let h = rect.size.y - 2.0 * RAIL_PAD;
+            let thumb = h * VISIBLE_ROWS as f32 / self.rows.len() as f32;
+            let y = rect.origin.y
+                + RAIL_PAD
+                + (h - thumb) * (self.first_visible() as f32 / self.max_scroll() as f32);
+            cx.backend.fill_round_rect(
+                Rect::xywh(rect.origin.x + rect.size.x - 3.5, y, 2.0, thumb),
+                1.0,
+                self.theme.muted_foreground.with_alpha(0.55),
+            );
+        }
+        cx.backend.restore();
+    }
 }
 
 impl Widget for ShapePicker {
@@ -222,12 +372,20 @@ impl Widget for ShapePicker {
         LayoutBox {
             rect: Rect {
                 origin: Point2D::new(0.0, 0.0),
-                size: Point2D::new(SHAPE_PICKER_WIDTH, Self::panel_height()),
+                size: if self.rail {
+                    Point2D::new(PRIMITIVES_WIDTH, Self::rail_height())
+                } else {
+                    Point2D::new(SHAPE_PICKER_WIDTH, Self::panel_height())
+                },
             },
         }
     }
 
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
+        if self.rail {
+            self.paint_rail(cx, rect);
+            return;
+        }
         cx.backend.fill_round_rect(rect, 8.0, self.theme.popover);
         cx.backend
             .stroke_round_rect(rect, 8.0, self.theme.border, 1.0);
@@ -390,9 +548,9 @@ mod tests {
         let picker = ShapePicker::for_editor_ui(&ui);
         let panel_rect = Rect {
             origin: Point2D::new(0.0, 0.0),
-            size: Point2D::new(SHAPE_PICKER_WIDTH, ShapePicker::panel_height()),
+            size: Point2D::new(PRIMITIVES_WIDTH, ShapePicker::rail_height()),
         };
-        let last_y = PANEL_PAD_Y + (BASE_ROW_COUNT as f32 - 0.5) * ROW_HEIGHT;
+        let last_y = RAIL_PAD + (BASE_ROW_COUNT as f32 - 0.5) * RAIL_ROW;
         let hit = picker.hit_test(panel_rect, Point2D::new(50.0, last_y));
         assert_eq!(hit, Some(ShapeChoice::Tool(Tool::Pen)));
     }
@@ -400,6 +558,8 @@ mod tests {
     #[test]
     fn pressed_row_uses_shared_select_feedback() {
         let mut ui = op_editor_core::editor_ui_state::EditorUiState::new();
+        ui.touch = true;
+        ui.native_touch_dock = true;
         ui.shape_picker.open = true;
         ui.shape_picker.pressed = Some(1);
         let picker = ShapePicker::for_editor_ui(&ui);

@@ -1,0 +1,561 @@
+{
+  "implementation": [
+    "f9fb17268",
+    "ed345e376"
+  ],
+  "baseline": {
+    "bundle-sha256": "7a917685f7e29d7e23393d175cd43b2e451db981851d9922c1475809415750d9",
+    "baseline": true,
+    "wide": {
+      "viewport": [
+        1298,
+        1029,
+        2,
+        false
+      ],
+      "dialog-edges": [
+        16,
+        66,
+        1282,
+        963
+      ],
+      "focus-before": [
+        "DIV",
+        "op-accesskit-42114"
+      ],
+      "pointer": [
+        true,
+        170,
+        622
+      ],
+      "result": "open, no layers"
+    },
+    "narrow": {
+      "viewport": [
+        562,
+        720,
+        2,
+        false
+      ],
+      "dialog-edges": [
+        16,
+        66,
+        546,
+        654
+      ],
+      "focus-before": [
+        "DIV",
+        "op-accesskit-42114"
+      ],
+      "pointer": [
+        true,
+        166,
+        586
+      ],
+      "result": "open, no layers"
+    }
+  },
+  "verifiedBundle": {
+    "sha256": "c487be3404e70d992671b5ee2420bd912f705bb6bd9dfad827544924f14db95d",
+    "rawBytes": 17960866,
+    "gzipBytes": 6276927,
+    "gzipCeiling": 6291456,
+    "envImports": 0
+  },
+  "nativeAndWebRust": {
+    "goodiesPassed": 10,
+    "otherFilterExecutionsPassed": 235,
+    "filters": [
+      "scene_template",
+      "asset_center",
+      "accessibility",
+      "editor_workspace"
+    ]
+  },
+  "widgetBoundary": "pass",
+  "crossHostDuplicatedLines": {
+    "actual": 3549,
+    "ceiling": 3550
+  },
+  "newExample": {
+    "normal": {
+      "bundle-sha256": "c487be3404e70d992671b5ee2420bd912f705bb6bd9dfad827544924f14db95d",
+      "baseline": false,
+      "wide": {
+        "viewport": [
+          1298,
+          1029,
+          2,
+          false
+        ],
+        "dialog-edges": [
+          16,
+          66,
+          1282,
+          963
+        ],
+        "focus-before": [
+          "DIV",
+          "op-accesskit-42114"
+        ],
+        "pointer": [
+          true,
+          170,
+          622
+        ],
+        "selection": [
+          "Iridescent Glass — Shader Example"
+        ],
+        "authored": {
+          "type": "frame",
+          "id": "n1",
+          "name": "Iridescent Glass — Shader Example",
+          "x": 226.0,
+          "y": 318.5,
+          "width": 512.0,
+          "height": 288.0,
+          "layout": "none",
+          "clipContent": true,
+          "fill": [
+            {
+              "type": "shader",
+              "preset": "iridescent_glass"
+            },
+            {
+              "type": "solid",
+              "color": "#121317"
+            }
+          ],
+          "children": []
+        },
+        "focus-after": [
+          "DIV",
+          "op-a11y-mirror"
+        ],
+        "canvas-motion": {
+          "region": [
+            665,
+            410,
+            965,
+            600
+          ],
+          "changed-rgb-bytes": 101402
+        },
+        "save": {
+          "statuses": [
+            200
+          ],
+          "sha256": "74f1447354b73b4d988796737bda2ec7bc51c3e5ca0ae4685f7d1af8a1d68ef8"
+        },
+        "undo": "empty document and no selection",
+        "cold-reopen": {
+          "layer": "Iridescent Glass — Shader Example",
+          "all-authored-fields-match": true
+        }
+      },
+      "narrow": {
+        "viewport": [
+          562,
+          720,
+          2,
+          false
+        ],
+        "dialog-edges": [
+          16,
+          66,
+          546,
+          654
+        ],
+        "focus-before": [
+          "DIV",
+          "op-accesskit-42114"
+        ],
+        "pointer": [
+          true,
+          166,
+          586
+        ],
+        "selection": [
+          "Iridescent Glass — Shader Example"
+        ],
+        "authored": {
+          "type": "frame",
+          "id": "n1",
+          "name": "Iridescent Glass — Shader Example",
+          "x": -328.239990234375,
+          "y": 164.0,
+          "width": 512.0,
+          "height": 288.0,
+          "layout": "none",
+          "clipContent": true,
+          "fill": [
+            {
+              "type": "shader",
+              "preset": "iridescent_glass"
+            },
+            {
+              "type": "solid",
+              "color": "#121317"
+            }
+          ],
+          "children": []
+        },
+        "focus-after": [
+          "DIV",
+          "op-a11y-mirror"
+        ],
+        "canvas-motion": {
+          "region": [
+            260,
+            260,
+            335,
+            460
+          ],
+          "changed-rgb-bytes": 42809
+        },
+        "save": {
+          "statuses": [
+            200
+          ],
+          "sha256": "cfc60d694019a270254f7d2cd364a6f32091b37b4429f01f0b31c6d9bdb1e983"
+        },
+        "undo": "empty document and no selection",
+        "cold-reopen": {
+          "layer": "Iridescent Glass — Shader Example",
+          "all-authored-fields-match": true
+        }
+      }
+    },
+    "reduced": {
+      "bundle-sha256": "c487be3404e70d992671b5ee2420bd912f705bb6bd9dfad827544924f14db95d",
+      "baseline": false,
+      "wide": {
+        "viewport": [
+          1298,
+          1029,
+          2,
+          true
+        ],
+        "dialog-edges": [
+          16,
+          66,
+          1282,
+          963
+        ],
+        "focus-before": [
+          "DIV",
+          "op-accesskit-42114"
+        ],
+        "pointer": [
+          true,
+          170,
+          622
+        ],
+        "selection": [
+          "Iridescent Glass — Shader Example"
+        ],
+        "authored": {
+          "type": "frame",
+          "id": "n1",
+          "name": "Iridescent Glass — Shader Example",
+          "x": 226.0,
+          "y": 318.5,
+          "width": 512.0,
+          "height": 288.0,
+          "layout": "none",
+          "clipContent": true,
+          "fill": [
+            {
+              "type": "shader",
+              "preset": "iridescent_glass"
+            },
+            {
+              "type": "solid",
+              "color": "#121317"
+            }
+          ],
+          "children": []
+        },
+        "focus-after": [
+          "DIV",
+          "op-a11y-mirror"
+        ],
+        "canvas-motion": {
+          "region": [
+            665,
+            410,
+            965,
+            600
+          ],
+          "changed-rgb-bytes": 101251
+        },
+        "save": {
+          "statuses": [
+            200
+          ],
+          "sha256": "74f1447354b73b4d988796737bda2ec7bc51c3e5ca0ae4685f7d1af8a1d68ef8"
+        },
+        "undo": "empty document and no selection",
+        "cold-reopen": {
+          "layer": "Iridescent Glass — Shader Example",
+          "all-authored-fields-match": true
+        }
+      },
+      "narrow": {
+        "viewport": [
+          562,
+          720,
+          2,
+          true
+        ],
+        "dialog-edges": [
+          16,
+          66,
+          546,
+          654
+        ],
+        "focus-before": [
+          "DIV",
+          "op-accesskit-42114"
+        ],
+        "pointer": [
+          true,
+          166,
+          586
+        ],
+        "selection": [
+          "Iridescent Glass — Shader Example"
+        ],
+        "authored": {
+          "type": "frame",
+          "id": "n1",
+          "name": "Iridescent Glass — Shader Example",
+          "x": -328.239990234375,
+          "y": 164.0,
+          "width": 512.0,
+          "height": 288.0,
+          "layout": "none",
+          "clipContent": true,
+          "fill": [
+            {
+              "type": "shader",
+              "preset": "iridescent_glass"
+            },
+            {
+              "type": "solid",
+              "color": "#121317"
+            }
+          ],
+          "children": []
+        },
+        "focus-after": [
+          "DIV",
+          "op-a11y-mirror"
+        ],
+        "canvas-motion": {
+          "region": [
+            260,
+            260,
+            335,
+            460
+          ],
+          "changed-rgb-bytes": 42846
+        },
+        "save": {
+          "statuses": [
+            200
+          ],
+          "sha256": "cfc60d694019a270254f7d2cd364a6f32091b37b4429f01f0b31c6d9bdb1e983"
+        },
+        "undo": "empty document and no selection",
+        "cold-reopen": {
+          "layer": "Iridescent Glass — Shader Example",
+          "all-authored-fields-match": true
+        }
+      }
+    }
+  },
+  "selectedShape": {
+    "selected-and-keyboard": {
+      "viewport": [
+        1298,
+        1029,
+        2,
+        true,
+        false
+      ],
+      "idle": [
+        0,
+        0
+      ],
+      "primary-hover": [
+        96081,
+        0
+      ],
+      "secondary-hover": [
+        0,
+        20237
+      ],
+      "leave": [
+        0,
+        0
+      ],
+      "applied": [
+        {
+          "type": "shader",
+          "preset": "iridescent_glass"
+        },
+        {
+          "type": "solid",
+          "color": "#D4D9E8",
+          "opacity": 0.8
+        },
+        {
+          "type": "solid",
+          "color": "#742545"
+        }
+      ],
+      "parameter": [
+        {
+          "type": "shader",
+          "preset": "iridescent_glass",
+          "uniforms": {
+            "sphere": [
+              0.5,
+              0.5,
+              0.25,
+              1.0
+            ]
+          }
+        },
+        {
+          "type": "solid",
+          "color": "#D4D9E8",
+          "opacity": 0.8
+        },
+        {
+          "type": "solid",
+          "color": "#742545"
+        }
+      ],
+      "applied-keyboard": [
+        {
+          "type": "shader",
+          "preset": "iridescent_glass"
+        },
+        {
+          "type": "solid",
+          "color": "#D4D9E8",
+          "opacity": 0.8
+        },
+        {
+          "type": "solid",
+          "color": "#742545"
+        }
+      ],
+      "originalAfterUndo": true
+    },
+    "selected-reduced": {
+      "viewport": [
+        1298,
+        1029,
+        2,
+        true,
+        true
+      ],
+      "idle": [
+        0,
+        0
+      ],
+      "primary-hover": [
+        0,
+        0
+      ],
+      "secondary-hover": [
+        0,
+        0
+      ],
+      "leave": [
+        0,
+        0
+      ],
+      "applied": [
+        {
+          "type": "shader",
+          "preset": "iridescent_glass"
+        },
+        {
+          "type": "solid",
+          "color": "#D4D9E8",
+          "opacity": 0.8
+        },
+        {
+          "type": "solid",
+          "color": "#742545"
+        }
+      ],
+      "parameter": [
+        {
+          "type": "shader",
+          "preset": "iridescent_glass",
+          "uniforms": {
+            "sphere": [
+              0.5,
+              0.5,
+              0.25,
+              1.0
+            ]
+          }
+        },
+        {
+          "type": "solid",
+          "color": "#D4D9E8",
+          "opacity": 0.8
+        },
+        {
+          "type": "solid",
+          "color": "#742545"
+        }
+      ],
+      "applied-keyboard": [
+        {
+          "type": "shader",
+          "preset": "iridescent_glass"
+        },
+        {
+          "type": "solid",
+          "color": "#D4D9E8",
+          "opacity": 0.8
+        },
+        {
+          "type": "solid",
+          "color": "#742545"
+        }
+      ],
+      "originalAfterUndo": true
+    }
+  },
+  "evidenceSHA256": {
+    "narrow-selected.png": "3196bd894c40771e2415bedf74a5cd9e9610082d9d3bc2512f59a163d1389c90",
+    "shader-example.op": "74f1447354b73b4d988796737bda2ec7bc51c3e5ca0ae4685f7d1af8a1d68ef8",
+    "wide-reopened.png": "8d82abece9525532e53023a6f4dfe7abe2fa85acb76067afa683d17ab84d71b5"
+  },
+  "preview": {
+    "url": "http://127.0.0.1:4316/",
+    "readonly_probe": true,
+    "frame": "Iridescent Glass — Shader Example",
+    "roi_css_px": [
+      665,
+      410,
+      965,
+      600
+    ],
+    "changed_rgb_bytes": 102204,
+    "screenshot_sha256": "4be5cd3dca750c9c453b017b33590b5d0976fb4fbadd5cb092764e4ccfd43f71",
+    "orcaEmbeddedBrowser": {
+      "webgl": false,
+      "webgl2": false
+    },
+    "previous4315sha256": "7a917685f7e29d7e23393d175cd43b2e451db981851d9922c1475809415750d9"
+  }
+}

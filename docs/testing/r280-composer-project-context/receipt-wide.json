@@ -1,0 +1,26 @@
+{
+  "wasmSha256": "939b1973ffc5136946eb6a4c64a4a2506e1fa95e01fea085e1161449860d3650",
+  "user": "Synthetic draft 文",
+  "skills": [
+    "dashboard"
+  ],
+  "fontFamilies": [
+    "Archivo"
+  ],
+  "attachments": [
+    {
+      "name": "r279-context.md",
+      "media_type": "text/markdown",
+      "data_base64": "IyBTeW50aGV0aWMgY29udGV4dApVc2UgdGhlIGZpeHR1cmUgc3BhY2luZyBydWxlLgo="
+    }
+  ],
+  "providerCalls": 0,
+  "contextAboveDraft": {
+    "chipBottoms": [
+      928,
+      928,
+      928
+    ],
+    "caretTop": 964
+  }
+}

@@ -574,7 +574,17 @@ pub(crate) fn paint_agent_cursors(
         now_ms,
         Some(viewport_center),
     ) {
-        paint_sprite(cx, &sprite, now_ms, &silhouette);
+        if indicators.reveals.is_empty() {
+            paint_external_cursor(
+                cx,
+                sprite.pos,
+                sprite.color,
+                sprite.name.as_deref().unwrap_or(""),
+                sprite.alpha,
+            );
+        } else {
+            paint_sprite(cx, &sprite, now_ms, &silhouette);
+        }
     }
 }
 
@@ -590,9 +600,20 @@ pub(crate) fn paint_presence_cursor(
     name: &str,
     style: op_editor_core::PencilCursorStyle,
 ) {
+    paint_named_pen(cx, pos, color, name, style, 1.0);
+}
+
+pub(super) fn paint_named_pen(
+    cx: &mut PaintCx<'_>,
+    pos: Point2D,
+    color: Color,
+    name: &str,
+    style: op_editor_core::PencilCursorStyle,
+    alpha: f32,
+) {
     let sprite = CursorSprite {
         pos,
-        alpha: 1.0,
+        alpha,
         color,
         name: (!name.is_empty()).then(|| name.to_owned()),
         current_rect: None,
@@ -601,6 +622,10 @@ pub(crate) fn paint_presence_cursor(
     // never carries (`current_rect` is None).
     paint_sprite(cx, &sprite, 0, &silhouette_for(style));
 }
+
+#[path = "canvas_inspect_pointer.rs"]
+mod inspect_pointer;
+pub(super) use inspect_pointer::paint_external_cursor;
 
 #[path = "canvas_cursor_silhouette.rs"]
 mod silhouette_geometry;

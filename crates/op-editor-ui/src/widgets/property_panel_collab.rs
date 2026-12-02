@@ -15,6 +15,22 @@ pub fn collab_gate_action(action: &PropertyPanelAction) -> op_editor_core::Colla
     use PropertyPanelAction as A;
 
     match action {
+        A::Scale(super::property_panel::scale::ScaleAction::Preset(_)) => {
+            G::Document(D::Unsupported(U::UnsupportedNodeProperty))
+        }
+        A::Scale(_) => G::LocalUi,
+        A::Shape(action) => {
+            use super::property_panel::shape::ShapeAction as S;
+            match action {
+                S::Toggle(_) => G::LocalUi,
+                S::Align(_) => G::Document(D::NodePropertyBatch),
+                S::RotateRight => G::Document(D::NodeProperty(F::Rotation)),
+                S::NoteColor(_) => G::Document(D::NodeProperty(F::Fill)),
+                S::SetStroke(_) => G::Document(D::NodeProperty(F::Stroke)),
+                S::ToggleVisibility => G::Document(D::Unsupported(U::VisibilityAndLocking)),
+                S::FlipX | S::FlipY => G::Document(D::Unsupported(U::UnsupportedNodeProperty)),
+            }
+        }
         A::SetFlexLayout(_) => G::Document(D::NodeProperty(F::Layout)),
         A::ToggleSizeFillWidth | A::ToggleSizeHugWidth => G::Document(D::NodeProperty(F::Width)),
         A::ToggleSizeFillHeight | A::ToggleSizeHugHeight => G::Document(D::NodeProperty(F::Height)),
@@ -23,9 +39,13 @@ pub fn collab_gate_action(action: &PropertyPanelAction) -> op_editor_core::Colla
         A::SetLayoutJustify(_) => G::Document(D::NodeProperty(F::JustifyContent)),
         A::SetLayoutAlignment { .. } => G::Document(D::NodePropertyBatch),
         A::SetPaddingMode(_) => G::Document(D::NodeProperty(F::Padding)),
-        A::SetStrokeMode(_) => G::Document(D::NodeProperty(F::Stroke)),
+        A::SetStrokeMode(_) | A::PathStroke(_) => G::Document(D::NodeProperty(F::Stroke)),
 
+        A::ComponentVariant(super::property_panel_variants::VariantAction::CyclePreviewTheme(
+            _,
+        )) => G::LocalUi,
         A::CreateComponent
+        | A::ComponentVariant(_)
         | A::DetachComponent
         | A::DetachInstance
         | A::SetInstanceComponent(_) => G::Document(D::Unsupported(U::Components)),
@@ -34,23 +54,32 @@ pub fn collab_gate_action(action: &PropertyPanelAction) -> op_editor_core::Colla
         | A::SetFillBlendMode { .. }
         | A::SetFillRule(_)
         | A::SetFillType { .. }
+        | A::SetShaderSource { .. }
         | A::AddFill
         | A::RemoveFill(_)
         | A::MoveFill { .. }
         | A::AddGradientStop
         | A::RemoveGradientStop(_)
         | A::ToggleWidgetChecked(_)
+        | A::MarkPrototypeScreen
         | A::EditInteraction(_)
         | A::EditMotion(_) => G::Document(D::Unsupported(U::UnsupportedNodeProperty)),
         A::BindColorVariable { .. } | A::UnbindColorVariable(_) => {
             G::Document(D::Unsupported(U::VariablesThemes))
         }
         A::AddEffect(_)
+        | A::SetShaderEffectSource { .. }
+        | A::SetShaderEffectTextureMode { .. }
+        | A::ImportShaderEffectFile(_)
+        | A::SelectShaderEffectSample { .. }
+        | A::SetAsciiMotionSource(_)
         | A::SetEffectVisible(_, _)
         | A::RemoveEffect(_)
+        | A::MoveEffect { .. }
         | A::AdjustEffectParam { .. } => G::Document(D::Unsupported(U::Effects)),
         A::SetImageFillMode(_)
         | A::PickFillImage
+        | A::ImportShaderEffectImage { .. }
         | A::SetImageAdjustment { .. }
         | A::ResetImageAdjustments
         | A::MatchImageAspectRatio
@@ -80,6 +109,8 @@ pub fn collab_gate_action(action: &PropertyPanelAction) -> op_editor_core::Colla
         | A::GoToComponent
         | A::ToggleInstanceComponentPicker
         | A::ToggleFillTypePicker(_)
+        | A::TogglePrimaryLinearGradient
+        | A::OpenShaderSourcePicker(_)
         | A::OpenColorPicker(_)
         | A::OpenFillColorPicker(_)
         | A::ToggleColorVariablePicker(_)
@@ -89,6 +120,12 @@ pub fn collab_gate_action(action: &PropertyPanelAction) -> op_editor_core::Colla
         | A::SetExportFormat(_)
         | A::ExportImageNow
         | A::ToggleEffectAddPicker
+        | A::OpenInnerShadow(_)
+        | A::FocusShaderEffectSource(_)
+        | A::FocusShaderEffectParameter { .. }
+        | A::OpenShaderEffectGallery(_)
+        | A::OpenAsciiMotionPane(_)
+        | A::CloseAsciiMotionPane
         | A::FocusEffectParam { .. }
         | A::OpenEffectColorPicker(_)
         | A::ToggleImageFillPopover
@@ -110,6 +147,7 @@ pub fn collab_gate_action(action: &PropertyPanelAction) -> op_editor_core::Colla
         | A::ToggleMotionRow(_)
         | A::LeaveMotionKeyframe
         | A::CloseInteractionMenu
+        | A::OpenBrowserImport
         | A::Codegen(_) => G::LocalUi,
     }
 }

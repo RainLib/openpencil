@@ -1,20 +1,16 @@
 //! `apply_press` tiers 3-5 — the rail-overlay band, the TopBar, and
 //! Preview (Play) mode.
 //!
-//! Tier 3 covers surfaces that float over the rails: the image-fill
-//! popover, the StatusBar controls, the panel-resize gutter, and the slice
-//! of the chat model picker that can lift above the TopBar. Several of
-//! these are gated on `in_git_panel` / `in_chat_model_picker` because the
-//! Git panel and the picker paint above them.
-//!
 //! Tier 5 must stay AFTER the TopBar tier: the Play/Stop button lives in
 //! the bar, and every other press while previewing routes into the runtime.
 
 use super::press_ctx::PressCtx;
 use super::{PanelResize, PanelResizeKind, WidgetHostNative};
+use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 use op_editor_ui::widgets::press_flow::{self, TopBarPress};
 use op_editor_ui::widgets::{TopBar, TopBarHit, TOP_BAR_HEIGHT};
 use op_editor_ui::{Point2D, Rect};
+use op_preview_core::presentation_host::PresentationHost;
 
 impl WidgetHostNative {
     /// `None` — no rail overlay claimed the press.
@@ -46,28 +42,14 @@ impl WidgetHostNative {
             return Some(true);
         }
 
-        // StatusBar controls — Search frames content, `[-]` / `[+]`
-        // step the zoom. The bar paints above the canvas / toolbar but below
-        // the late PropertyPanel overlay pass.
-        if let Some(r) = self.status_bar_rect(viewport_width, viewport_height) {
-            use op_editor_core::StatusBarButton;
-            let bar = op_editor_ui::widgets::StatusBar::for_editor(&self.editor_state);
-            if let Some(btn) = bar.control_at(r, Point2D::new(x, y)) {
-                self.editor_state.editor_ui.pressed_button =
-                    Some(op_editor_core::ButtonPressTarget::StatusBar(btn));
-                match btn {
-                    StatusBarButton::Search => self.zoom_to_fit(viewport_width, viewport_height),
-                    StatusBarButton::ZoomOut => {
-                        self.status_bar_zoom(false, viewport_width, viewport_height)
-                    }
-                    StatusBarButton::ZoomIn => {
-                        self.status_bar_zoom(true, viewport_width, viewport_height)
-                    }
-                    StatusBarButton::Timeline => self.editor_state.toggle_motion_timeline(),
-                }
-                self.mark_dirty();
-                return Some(true);
-            }
+        let status = self.status_bar_rect(viewport_width, viewport_height);
+        if self.press_editor_rail(
+            status,
+            Point2D::new(x, y),
+            (viewport_width, viewport_height),
+            !in_git_panel && !in_chat_model_picker,
+        ) {
+            return Some(true);
         }
 
         // 0z. Panel-resize gutter — ±4 px from rail edges. The gutter is
@@ -78,7 +60,21 @@ impl WidgetHostNative {
         if y >= TOP_BAR_HEIGHT && !in_git_panel && !in_chat_model_picker {
             if let Some(kind) = self.panel_resize_hover(x, y, viewport_width) {
                 let start_width = match kind {
-                    PanelResizeKind::LayerRight => self.editor_state.editor_ui.layer_panel_width,
+                    PanelResizeKind::LayerRight
+                        if self.editor_state.editor_ui.professional_canvas_visible() =>
+                    {
+                        // A viewport cap is not a new drag preference.
+                        self.editor_state.editor_ui.editor_sidebar_width
+                    }
+                    PanelResizeKind::LayerRight => {
+                        op_editor_ui::widgets::host_canvas_geometry::layer_panel_rect_at(
+                            &self.editor_state,
+                            viewport_width,
+                            viewport_height,
+                        )
+                        .size
+                        .x
+                    }
                     PanelResizeKind::PropertyLeft => {
                         self.editor_state.editor_ui.property_panel_width
                     }
@@ -136,14 +132,17 @@ impl WidgetHostNative {
         let viewport_height = ctx.viewport_height;
         let rename_committed = ctx.rename_committed;
         let text_edit_committed = ctx.text_edit_committed;
-        // 0b. TopBar — sidebar toggle button + theme + locale picker.
-        self.refresh_layout_scene();
         let top_bar_rect = Rect {
             origin: Point2D::new(0.0, 0.0),
             size: Point2D::new(viewport_width, TOP_BAR_HEIGHT),
         };
-        let mut top_bar = TopBar::for_editor_ui(&self.editor_state.editor_ui);
-        top_bar.chip_text_w = Some(self.topbar_chip_text_w(&top_bar));
+        // A canvas press cannot be claimed by this tier. Don't refresh the
+        // scene or initialize native text measurement for the title bar.
+        if !top_bar_rect.contains(Point2D::new(x, y)) {
+            return None;
+        }
+        self.refresh_layout_scene();
+        let top_bar = TopBar::for_editor(&self.editor_state);
         // Window-control dots first: they are painted at the bar's left edge
         // and overlap nothing the app owns, so resolving them before the
         // normal hit-test keeps a dot click driving the WINDOW. Desktop
@@ -169,18 +168,22 @@ impl WidgetHostNative {
             }
         }
         if let Some(hit) = self.topbar_hit_test(&top_bar, top_bar_rect, Point2D::new(x, y)) {
-            if hit == TopBarHit::OpenAgentSettings {
-                // The modal paints above the inspector. Release its complete
-                // input family before the shared flow makes Settings visible.
-                self.release_property_keyboard_owner();
+            #[cfg(not(target_arch = "wasm32"))]
+            if matches!(
+                hit,
+                TopBarHit::ActivateDocumentTab(_) | TopBarHit::CloseDocumentTab(_)
+            ) {
+                self.blur_text_inputs_on_blank_press();
             }
-            self.close_image_popovers_for_higher_overlay();
-            // A TopBar destination replaces the collaboration Join caret.
-            // Clear even stale focus so reopening Join cannot resurrect it.
-            self.editor_state.editor_ui.blur_collab_join_input();
+            self.prepare_top_bar_hit(hit);
             let pressed = op_editor_ui::widgets::editor_state_ext::topbar_button_hover(hit);
             self.editor_state.editor_ui.pressed_button =
                 Some(op_editor_core::ButtonPressTarget::TopBar(pressed));
+            if let Some(handled) =
+                self.activate_top_bar_command(hit, viewport_width, viewport_height)
+            {
+                return Some(handled);
+            }
             // Arms whose behaviour is identical on both hosts live in
             // the shared flow; only the platform ones fall through.
             match press_flow::apply_shared_top_bar_hit(&mut self.editor_state, hit, self.now_ms) {
@@ -196,38 +199,11 @@ impl WidgetHostNative {
                 TopBarPress::Platform => {}
             }
             match hit {
-                // Handled by the shared flow above.
-                TopBarHit::ToggleSidebar
-                | TopBarHit::ToggleTheme
-                | TopBarHit::ToggleLocale
-                | TopBarHit::OpenAgentSettings
-                | TopBarHit::Collaboration
-                | TopBarHit::ToggleFileMenu
-                | TopBarHit::OpenExportMenu
-                | TopBarHit::OpenAssetCenter
-                | TopBarHit::OpenImportMenu
-                | TopBarHit::Home => return Some(true),
-                TopBarHit::ToggleFullscreen => {
-                    // The widget host doesn't own the winit window — raise
-                    // an intent the desktop runner consumes next frame.
-                    self.editor_state.editor_ui.pending_fullscreen_toggle = true;
-                    self.mark_dirty();
-                    return Some(true);
-                }
                 TopBarHit::ReplayMotion => {
                     if let Some(preview) = self.preview.as_mut() {
                         preview.replay_motion(self.now_ms);
                     }
                     self.mark_dirty();
-                    return Some(true);
-                }
-                TopBarHit::TogglePreview => {
-                    // Enter / exit canvas Preview (Play) mode. Layout is
-                    // solved per-root from the document; the canvas region
-                    // is passed only for API compatibility (paint transform
-                    // uses the viewport, layout does not).
-                    let (_cx0, _cy0, cw, ch) = self.canvas_region(viewport_width, viewport_height);
-                    self.toggle_preview((cw, ch));
                     return Some(true);
                 }
                 TopBarHit::ToggleGitPanel => {
@@ -254,56 +230,91 @@ impl WidgetHostNative {
                     self.mark_dirty();
                     return Some(true);
                 }
-                TopBarHit::Account => {
-                    if !self.open_account_entry() {
-                        return Some(false);
-                    }
-                    return Some(true);
-                }
+                // The shared flow already handled all other hits.
+                _ => return Some(true),
             }
         }
-        if (top_bar_rect).contains(Point2D::new(x, y)) {
-            // Other top-bar gaps eat clicks but don't act — still a
-            // blank press, so every text input blurs.
-            let image_closed = self.close_image_popovers_for_higher_overlay();
-            let blurred = self.blur_text_inputs_on_blank_press();
-            return Some(image_closed || blurred || rename_committed || text_edit_committed);
-        }
-        None
+        // Other top-bar gaps eat clicks but don't act — still a blank
+        // press, so every text input blurs.
+        let image_closed = self.close_image_popovers_for_higher_overlay();
+        let blurred = self.blur_text_inputs_on_blank_press();
+        Some(image_closed || blurred || rename_committed || text_edit_committed)
     }
 
-    /// Preview (Play) mode swallows every canvas press. `None` — not
-    /// previewing.
-    pub(in crate::widget_host) fn press_preview_tier(&mut self, ctx: &PressCtx) -> Option<bool> {
-        let (x, y) = (ctx.x, ctx.y);
-        let viewport_width = ctx.viewport_width;
-        let viewport_height = ctx.viewport_height;
-        // 0b'. Preview (Play) mode — the canvas belongs to the live
-        // runtime, not the editor. The TopBar Play/Stop button was
-        // already handled above; any other press routes into the
-        // runtime (taps on switches / buttons, caret placement) and is
-        // swallowed so no editor selection / node-creation fires.
-        if self.preview.is_some() {
-            // Presenting a deck owns the whole canvas: the toolbar first,
-            // then the board, which advances the deck on release. Neither
-            // switcher paints while presenting, and the runtime is not fed —
-            // a slide is being shown, not filled in.
-            if self.preview_slideshow_active() {
-                if !self.slideshow_toolbar_press(x, y, viewport_width, viewport_height) {
-                    self.slideshow_board_press(x, y);
-                }
-                return Some(true);
-            }
-            if self.screen_switcher_press(x, y, viewport_width, viewport_height) {
-                return Some(true);
-            }
-            if self.preview_switcher_press(x, y, viewport_width, viewport_height) {
-                return Some(true);
-            }
-            self.preview_dispatch_press(x, y, viewport_width, viewport_height);
-            return Some(true);
+    pub(super) fn prepare_top_bar_hit(&mut self, hit: TopBarHit) {
+        if hit == TopBarHit::OpenAgentSettings {
+            // The modal paints above the inspector. Release its complete
+            // input family before the shared flow makes Settings visible.
+            self.release_property_keyboard_owner();
         }
-        None
+        self.close_image_popovers_for_higher_overlay();
+        // A TopBar destination replaces the collaboration Join caret.
+        // Clear even stale focus so reopening Join cannot resurrect it.
+        self.editor_state.editor_ui.blur_collab_join_input();
+    }
+
+    /// The right command row shares the same native effects across input routes.
+    pub(super) fn activate_top_bar_command(
+        &mut self,
+        hit: TopBarHit,
+        viewport_width: f32,
+        viewport_height: f32,
+    ) -> Option<bool> {
+        match hit {
+            TopBarHit::Account => {
+                self.editor_state.editor_ui.dismiss_top_bar_tip();
+                if op_editor_ui::widgets::account_press_flow::open_workspace_account_menu(
+                    &mut self.editor_state,
+                    self.now_ms,
+                ) {
+                    self.release_property_keyboard_owner();
+                    self.mark_dirty();
+                    return Some(true);
+                }
+                return Some(self.open_account_entry());
+            }
+            TopBarHit::ToggleFullscreen => {
+                self.editor_state.editor_ui.dismiss_top_bar_tip();
+                self.editor_state.editor_ui.pending_fullscreen_toggle = true;
+            }
+            TopBarHit::TogglePreview => {
+                self.editor_state.editor_ui.dismiss_top_bar_tip();
+                let (_, _, cw, ch) = self.canvas_region(viewport_width, viewport_height);
+                self.toggle_preview((cw, ch));
+                return Some(true);
+            }
+            TopBarHit::ToggleTheme
+            | TopBarHit::ToggleLocale
+            | TopBarHit::OpenAssetCenter
+            | TopBarHit::OpenExportMenu
+            | TopBarHit::OpenAgentSettings
+            | TopBarHit::Collaboration
+            | TopBarHit::BrowserSidebar => {
+                press_flow::apply_shared_top_bar_hit(&mut self.editor_state, hit, self.now_ms);
+            }
+            _ => return None,
+        }
+        self.mark_dirty();
+        Some(true)
+    }
+
+    /// Real Play owns all press routing, before any editor hit-testing.
+    pub(in crate::widget_host) fn press_play_surface(
+        &mut self,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+    ) -> bool {
+        if self.slideshow_toolbar_press(x, y, w, h) {
+            return true;
+        }
+        if self.preview_slideshow_active() {
+            self.slideshow_board_press(x, y);
+        } else if !self.preview_switcher_press(x, y, w, h) {
+            self.preview_dispatch_press(x, y, w, h);
+        }
+        true
     }
 }
 

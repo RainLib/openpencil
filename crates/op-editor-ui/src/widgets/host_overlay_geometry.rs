@@ -14,47 +14,42 @@
 //! — a dropdown whose painted rect and hit rect disagree eats clicks on
 //! its own edge.
 
-use op_editor_core::EditorState;
+use op_editor_core::{viewport::ZoomRange, EditorState};
 
 use crate::layout_scene::LayoutScene;
-use crate::widgets::host_canvas_geometry::{
-    canvas_rect, canvas_region, TOOLBAR_INSET_X, TOOLBAR_INSET_Y,
-};
+use crate::widgets::host_canvas_geometry::{canvas_origin, usable_canvas_rect};
 use crate::widgets::{
-    ExportQuickMenu, ImportMenu, LayoutCx, LocalePicker, ShapePicker, Toolbar, TopBar, Widget,
+    ExportQuickMenu, ImportMenu, LocalePicker, ShapePicker, Toolbar, TopBar,
     COMPONENT_BROWSER_PANEL_H, COMPONENT_BROWSER_PANEL_W, DESIGN_MD_PANEL_H, DESIGN_MD_PANEL_W,
     ICON_PICKER_PANEL_H, ICON_PICKER_PANEL_W, IMPORT_MENU_WIDTH, LOCALE_PICKER_WIDTH,
     PROMPT_CENTER_MIN_H, PROMPT_CENTER_MIN_W, PROMPT_CENTER_VIEWPORT_H_RATIO,
     PROMPT_CENTER_VIEWPORT_W_RATIO, SCENE_TEMPLATE_GALLERY_INSET, SHAPE_PICKER_WIDTH,
-    TOOLBAR_WIDTH, TOP_BAR_HEIGHT,
+    TOP_BAR_HEIGHT,
 };
 use crate::{Point2D, Rect};
 
 /// The full-width TopBar rect — the anchor frame every TopBar-hosted
 /// dropdown measures its button from.
 pub fn top_bar_rect(viewport_w: f32) -> Rect {
-    Rect {
-        origin: Point2D::new(0.0, 0.0),
-        size: Point2D::new(viewport_w, TOP_BAR_HEIGHT),
-    }
+    super::editor_workspace::top_bar_rect(viewport_w)
 }
 
-/// Step the canvas zoom from a StatusBar `[-]` / `[+]` click, anchored
-/// at the canvas-region centre so the visible content scales in place.
-/// `zoom_in` picks the sign; the magnitude maps to ≈ ±20 % per click
-/// through `Viewport::zoom_at`.
+/// Step the professional camera to a fixed stop around its working centre.
+/// Other surfaces keep their existing proportional step.
 pub fn status_bar_zoom(state: &mut EditorState, zoom_in: bool, viewport_w: f32, viewport_h: f32) {
-    // `zoom_at`'s factor is `exp(delta * 0.0015)`; ±120 ≈ ±20 %.
-    const STEP: f32 = 120.0;
-    // `Viewport::zoom_at` works in CANVAS-LOCAL coordinates (every other
-    // call feeds it `window_pt - canvas_origin`), so the anchor is the
-    // canvas-region centre relative to the canvas origin — NOT the
-    // window-space centre.
-    let (_cx0, _cy0, cw, ch) = canvas_region(state, viewport_w, viewport_h);
-    let center = Point2D::new(cw / 2.0, ch / 2.0);
-    state
-        .viewport
-        .zoom_at(center, if zoom_in { STEP } else { -STEP });
+    let center = super::editor_camera::centre(state, viewport_w, viewport_h);
+    if state.canvas_zoom_range() == ZoomRange::PROFESSIONAL {
+        let next = state.viewport.professional_zoom_stop(zoom_in);
+        state.editor_ui.slide_camera = None;
+        state
+            .viewport
+            .zoom_to_at(center, next, ZoomRange::PROFESSIONAL);
+    } else {
+        const STEP: f32 = 120.0;
+        state
+            .viewport
+            .zoom_at(center, if zoom_in { STEP } else { -STEP });
+    }
 }
 
 /// Zoom + pan so the active page's content is framed within the canvas
@@ -62,12 +57,12 @@ pub fn status_bar_zoom(state: &mut EditorState, zoom_in: bool, viewport_w: f32, 
 /// Callers refresh the scene first and `mark_dirty` after.
 pub fn zoom_to_fit(state: &mut EditorState, scene: &LayoutScene, viewport_w: f32, viewport_h: f32) {
     if let Some(content) = scene.content_bounds() {
-        let canvas = canvas_rect(state, viewport_w, viewport_h);
         let fit = super::missing_fonts_notice::fit_canvas_rect(state, viewport_w, viewport_h);
         state
             .viewport
             .fit_to_with_max_zoom(content, fit.size.x, fit.size.y, 64.0, 1.0);
-        state.viewport.pan_y += fit.origin.y - canvas.origin.y;
+        let (x, y) = canvas_origin(state);
+        state.viewport.pan(fit.origin.x - x, fit.origin.y - y);
     }
 }
 
@@ -92,27 +87,14 @@ pub fn zoom_to_fit_node(
     else {
         return false;
     };
-    let canvas = canvas_rect(state, viewport_w, viewport_h);
     let fit = super::missing_fonts_notice::fit_canvas_rect(state, viewport_w, viewport_h);
     let before = state.viewport;
     state
         .viewport
         .fit_to_with_max_zoom(bounds, fit.size.x, fit.size.y, 48.0, 1.0);
-    state.viewport.pan_y += fit.origin.y - canvas.origin.y;
+    let (x, y) = canvas_origin(state);
+    state.viewport.pan(fit.origin.x - x, fit.origin.y - y);
     state.viewport != before
-}
-
-/// Intrinsic height of the floating tool column for the current tool
-/// set, at `dpi`.
-fn toolbar_height(toolbar: &Toolbar, dpi: f32) -> f32 {
-    toolbar
-        .layout(&LayoutCx {
-            available_width: TOOLBAR_WIDTH,
-            dpi,
-        })
-        .rect
-        .size
-        .y
 }
 
 /// Shape-picker dropdown rect — anchored to the right of the toolbar's
@@ -137,28 +119,69 @@ pub fn shape_picker_rect(state: &EditorState, viewport_w: f32, viewport_h: f32) 
             size: Point2D::new(SHAPE_PICKER_WIDTH, ShapePicker::panel_height()),
         };
     }
-    let (cx0, _cy, cw, _ch) = canvas_region(state, viewport_w, viewport_h);
-    let toolbar = Toolbar::for_editor(state);
-    let toolbar_rect = Rect {
-        origin: Point2D::new(cx0 + TOOLBAR_INSET_X, TOP_BAR_HEIGHT + TOOLBAR_INSET_Y),
-        size: Point2D::new(TOOLBAR_WIDTH, toolbar_height(&toolbar, 1.0)),
+    rail_popup(state, viewport_w, viewport_h).0
+}
+
+fn rail_popup(state: &EditorState, w: f32, h: f32) -> (Rect, Point2D) {
+    use super::shape_picker::PRIMITIVES_WIDTH;
+    let rail = super::host_canvas_geometry::toolbar_rect_for(state, w, h);
+    let chevron = Toolbar::for_editor(state).primitives_disclosure_rect(rail);
+    rail_popup_from_disclosure(
+        rail,
+        chevron,
+        w,
+        h,
+        PRIMITIVES_WIDTH,
+        ShapePicker::rail_height(),
+    )
+}
+
+pub(super) fn rail_popup_from_disclosure(
+    rail: Rect,
+    chevron: Rect,
+    w: f32,
+    h: f32,
+    width: f32,
+    height: f32,
+) -> (Rect, Point2D) {
+    let width = width.min((w - 8.0).max(1.0));
+    let height = height.min((h - 12.0).max(1.0));
+    let right = rail.origin.x + rail.size.x + 6.0;
+    let left = rail.origin.x - width - 6.0;
+    let flip = right + width > w - 4.0 && left >= 4.0;
+    let x = if flip { left } else { right }.clamp(4.0, (w - width - 4.0).max(4.0));
+    let y = chevron.origin.y.clamp(4.0, (h - height - 8.0).max(4.0));
+    let pivot_x = chevron.origin.x + if flip { 0.0 } else { chevron.size.x };
+    (Rect::xywh(x, y, width, height), Point2D::new(pivot_x, y))
+}
+
+pub fn shape_picker_frame(
+    state: &EditorState,
+    w: f32,
+    h: f32,
+    now: u64,
+) -> super::editor_menu_popup::MenuFrame {
+    use op_editor_core::editor_ui_state::editor_menus::MenuKind;
+    let ui = &state.editor_ui;
+    let (rect, pivot) = if ui.touch_chrome() {
+        let rect = shape_picker_rect(state, w, h);
+        (rect, rect.origin)
+    } else {
+        rail_popup(state, w, h)
     };
-    let slot = toolbar
-        .shape_slot_rect(toolbar_rect)
-        .unwrap_or(toolbar_rect);
-    let max_x = cx0 + cw - SHAPE_PICKER_WIDTH - 4.0;
-    let toolbar_right = toolbar_rect.origin.x + toolbar_rect.size.x;
-    Rect {
-        origin: Point2D::new((toolbar_right + 8.0).min(max_x), slot.origin.y),
-        size: Point2D::new(SHAPE_PICKER_WIDTH, ShapePicker::panel_height()),
+    super::editor_menu_popup::MenuFrame {
+        rect,
+        pivot,
+        alpha: ui
+            .editor_menus
+            .amount(MenuKind::Primitives, now, ui.reduced_motion),
     }
 }
 
 /// `(anchor, viewport)` for the top-bar import dropdown, so both chromes
 /// clamp the popup identically.
 pub fn import_menu_anchor(state: &EditorState, viewport_w: f32, viewport_h: f32) -> (Rect, Rect) {
-    let button =
-        TopBar::for_editor_ui(&state.editor_ui).import_button_rect(top_bar_rect(viewport_w));
+    let button = TopBar::for_editor(state).import_button_rect(top_bar_rect(viewport_w));
     let anchor = Rect {
         origin: button.origin,
         size: Point2D::new(IMPORT_MENU_WIDTH, button.size.y),
@@ -193,8 +216,10 @@ pub fn locale_picker_rect(state: &EditorState, viewport_w: f32) -> Rect {
     let ui = &state.editor_ui;
     let globe = if ui.home.visible {
         super::home_surface::layout::language_button_rect(viewport_w, ui.compact_layout())
+    } else if super::top_bar_commands::desktop_style(ui) {
+        super::touch_overlay_geometry::account_anchor(state, viewport_w)
     } else {
-        TopBar::for_editor_ui(ui).globe_rect(top_bar_rect(viewport_w))
+        TopBar::for_editor(state).globe_rect(top_bar_rect(viewport_w))
     };
     let max_x = (viewport_w - LOCALE_PICKER_WIDTH - 8.0).max(8.0);
     let x = (globe.origin.x + globe.size.x / 2.0 - LOCALE_PICKER_WIDTH / 2.0).clamp(8.0, max_x);
@@ -204,11 +229,14 @@ pub fn locale_picker_rect(state: &EditorState, viewport_w: f32) -> Rect {
     }
 }
 
-/// Export quick-menu dropdown rect — hangs under the TopBar download
-/// button, right-aligned to it and clamped inside the viewport.
+/// Export options hang from the desktop account trigger or the legacy
+/// download button, right-aligned and clamped to the viewport.
 pub fn export_quick_menu_rect(state: &EditorState, viewport_w: f32) -> Rect {
-    let bar = top_bar_rect(viewport_w);
-    let anchor = TopBar::for_editor_ui(&state.editor_ui).export_button_rect(bar);
+    let anchor = if super::top_bar_commands::desktop_style(&state.editor_ui) {
+        super::touch_overlay_geometry::account_anchor(state, viewport_w)
+    } else {
+        TopBar::for_editor(state).export_button_rect(top_bar_rect(viewport_w))
+    };
     ExportQuickMenu::for_editor_ui(&state.editor_ui).rect_at(anchor, viewport_w)
 }
 
@@ -296,7 +324,7 @@ pub fn prompt_center_panel_rect(
     if !state.editor_ui.prompt_center.open {
         return None;
     }
-    let canvas = canvas_rect(state, viewport_w, viewport_h);
+    let canvas = usable_canvas_rect(state, viewport_w, viewport_h);
     let viewport_w = viewport_w.max(0.0);
     let viewport_h = viewport_h.max(0.0);
     let available_h = (viewport_h - TOP_BAR_HEIGHT).max(0.0);
@@ -331,10 +359,9 @@ pub fn prompt_center_panel_rect(
 /// full-window gallery is meant to do; the scrim already swallows every press
 /// that reaches them.
 ///
-/// The inset shrinks on a small viewport instead of pushing the rect negative
-/// — an eighth of the shorter axis, capped at the nominal margin — so a
-/// narrow window still yields a usable (if tight) gallery rather than an empty
-/// or inverted rect.
+/// Horizontally the small-window inset caps at an eighth of the shorter
+/// axis. The desktop vertical margin caps at one fifth of the height so
+/// compact windows and touch hosts keep a usable gallery.
 pub fn scene_template_panel_rect(
     state: &EditorState,
     viewport_w: f32,
@@ -343,24 +370,14 @@ pub fn scene_template_panel_rect(
     if !state.editor_ui.scene_template_center.open {
         return None;
     }
-    let available_w = viewport_w.max(0.0);
-    let top = if state.editor_ui.touch_chrome() {
-        0.0
+    let (w, h) = (viewport_w.max(0.0), viewport_h.max(0.0));
+    let inset = SCENE_TEMPLATE_GALLERY_INSET.min(w / 8.0).min(h / 8.0);
+    let y = if state.editor_ui.touch_chrome() {
+        inset
     } else {
-        TOP_BAR_HEIGHT
+        66.0_f32.min(h / 5.0)
     };
-    let available_h = (viewport_h - top).max(0.0);
-    let inset = SCENE_TEMPLATE_GALLERY_INSET
-        .min(available_w / 8.0)
-        .min(available_h / 8.0)
-        .max(0.0);
-    Some(Rect {
-        origin: Point2D::new(inset, top + inset),
-        size: Point2D::new(
-            (available_w - inset * 2.0).max(0.0),
-            (available_h - inset * 2.0).max(0.0),
-        ),
-    })
+    Some(Rect::xywh(inset, y, w - inset * 2.0, h - y * 2.0))
 }
 
 /// The dimming layer painted under the Asset Center gallery — the whole

@@ -9,6 +9,7 @@
 //! Plan B 提供"零件"(类型 + intent/plan/parse/normalize/variables);
 //! Plan C 在 `run` 模块接出四阶段主轴。
 
+mod abort;
 pub mod agent_identity;
 pub mod compact_prompt;
 pub mod compact_skills;
@@ -171,6 +172,7 @@ mod run_salvage_feedback;
 pub mod scaffold;
 pub(crate) mod scaffold_right_rail;
 pub mod screen_groups;
+mod screen_team;
 pub(crate) mod section_headline;
 pub(crate) mod section_shell_fill_repair;
 pub(crate) mod sidebar_archetype;
@@ -186,6 +188,7 @@ pub mod subagent;
 pub(crate) mod subagent_self_check;
 pub mod subtask_completeness;
 pub mod table_repair;
+pub mod team;
 pub mod template_provenance;
 pub(crate) mod text_contrast_repair;
 pub(crate) mod text_effect_overlay;

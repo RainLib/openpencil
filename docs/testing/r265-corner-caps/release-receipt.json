@@ -1,0 +1,467 @@
+{
+  "bundle": {
+    "sha256": "62163df26e56f56ce08d1a983609414f778f1d7b76a2c2d594f130fd97ae9757",
+    "wasmBytes": 17188720,
+    "gzipBytes": 6284949,
+    "gzipLimit": 6291456,
+    "headroomBytes": 6507,
+    "envImports": 0,
+    "binaryenVersion": 132,
+    "compactedPrivateImports": 422,
+    "wasmImportBytesSaved": 13627,
+    "sameRustProfileBeforeCompactionGzipBytes": 6293461,
+    "discardedCodegenProfileGzipBytes": 6310057,
+    "packagingCommit": "c8ac4baf3"
+  },
+  "cornerReplay": {
+    "dpr": 2,
+    "viewport": [
+      1440,
+      960
+    ],
+    "svg": {
+      "rectangle-miter-none-13-8": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1664
+      },
+      "rectangle-miter-none-12-11": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1504
+      },
+      "rectangle-miter-none-10-11": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1264
+      },
+      "rectangle-miter-none-12-9": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1552
+      },
+      "rectangle-miter-square-13-8": {
+        "added": 0,
+        "missing": 0,
+        "pen": 2176
+      },
+      "rectangle-miter-square-12-11": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1952
+      },
+      "rectangle-miter-square-10-11": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1776
+      },
+      "rectangle-miter-square-12-9": {
+        "added": 0,
+        "missing": 0,
+        "pen": 2000
+      },
+      "rectangle-miter-round-13-8": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1989
+      },
+      "rectangle-miter-round-12-11": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1776
+      },
+      "rectangle-miter-round-10-11": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1589
+      },
+      "rectangle-miter-round-12-9": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1869
+      },
+      "rectangle-bevel-square-13-8": {
+        "added": 0,
+        "missing": 0,
+        "pen": 2032
+      },
+      "rectangle-bevel-square-12-11": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1808
+      },
+      "rectangle-round-square-13-8": {
+        "added": 0,
+        "missing": 0,
+        "pen": 2100
+      },
+      "rectangle-round-square-12-11": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1876
+      },
+      "concave-inside-none-13-8": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1392
+      },
+      "concave-inside-none-8-15": {
+        "added": 0,
+        "missing": 0,
+        "pen": 896
+      },
+      "concave-inside-round-13-8": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1670
+      },
+      "concave-inside-round-8-15": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1130
+      },
+      "concave-inside-square-13-8": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1792
+      },
+      "concave-inside-square-8-15": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1232
+      },
+      "concave-outside-none-13-8": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1616
+      },
+      "concave-outside-none-8-15": {
+        "added": 0,
+        "missing": 0,
+        "pen": 896
+      },
+      "concave-outside-round-13-8": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1927
+      },
+      "concave-outside-round-8-15": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1215
+      },
+      "concave-outside-square-13-8": {
+        "added": 0,
+        "missing": 0,
+        "pen": 2112
+      },
+      "concave-outside-square-8-15": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1440
+      },
+      "concave-center-none-13-8": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1480
+      },
+      "concave-center-none-8-15": {
+        "added": 0,
+        "missing": 0,
+        "pen": 896
+      },
+      "concave-center-round-13-8": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1781
+      },
+      "concave-center-round-8-15": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1185
+      },
+      "concave-center-square-13-8": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1920
+      },
+      "concave-center-square-8-15": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1312
+      }
+    },
+    "web": {
+      "rectangle-miter-none-13-8": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1664
+      },
+      "rectangle-miter-none-12-11": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1504
+      },
+      "rectangle-miter-none-10-11": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1264
+      },
+      "rectangle-miter-none-12-9": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1552
+      },
+      "rectangle-miter-square-13-8": {
+        "added": 0,
+        "missing": 0,
+        "pen": 2176
+      },
+      "rectangle-miter-square-12-11": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1952
+      },
+      "rectangle-miter-square-10-11": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1776
+      },
+      "rectangle-miter-square-12-9": {
+        "added": 0,
+        "missing": 0,
+        "pen": 2000
+      },
+      "rectangle-miter-round-13-8": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1989
+      },
+      "rectangle-miter-round-12-11": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1776
+      },
+      "rectangle-miter-round-10-11": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1589
+      },
+      "rectangle-miter-round-12-9": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1869
+      },
+      "rectangle-bevel-square-13-8": {
+        "added": 0,
+        "missing": 0,
+        "pen": 2032
+      },
+      "rectangle-bevel-square-12-11": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1808
+      },
+      "rectangle-round-square-13-8": {
+        "added": 0,
+        "missing": 0,
+        "pen": 2100
+      },
+      "rectangle-round-square-12-11": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1876
+      },
+      "concave-inside-none-13-8": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1392
+      },
+      "concave-inside-none-8-15": {
+        "added": 0,
+        "missing": 0,
+        "pen": 896
+      },
+      "concave-inside-round-13-8": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1670
+      },
+      "concave-inside-round-8-15": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1130
+      },
+      "concave-inside-square-13-8": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1792
+      },
+      "concave-inside-square-8-15": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1232
+      },
+      "concave-outside-none-13-8": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1616
+      },
+      "concave-outside-none-8-15": {
+        "added": 0,
+        "missing": 0,
+        "pen": 896
+      },
+      "concave-outside-round-13-8": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1927
+      },
+      "concave-outside-round-8-15": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1215
+      },
+      "concave-outside-square-13-8": {
+        "added": 0,
+        "missing": 0,
+        "pen": 2112
+      },
+      "concave-outside-square-8-15": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1440
+      },
+      "concave-center-none-13-8": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1480
+      },
+      "concave-center-none-8-15": {
+        "added": 0,
+        "missing": 0,
+        "pen": 896
+      },
+      "concave-center-round-13-8": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1781
+      },
+      "concave-center-round-8-15": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1185
+      },
+      "concave-center-square-13-8": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1920
+      },
+      "concave-center-square-8-15": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1312
+      },
+      "trusted-corner-swap": {
+        "added": 0,
+        "missing": 0,
+        "pen": 1952
+      },
+      "trusted-undo": {
+        "added": 0,
+        "missing": 0,
+        "pen": 2176
+      }
+    },
+    "editorHash": "62163df26e56f56ce08d1a983609414f778f1d7b76a2c2d594f130fd97ae9757",
+    "network": {
+      "admitted": 90,
+      "blocked": 0
+    }
+  },
+  "nativeCoverage": {
+    "cases": 34,
+    "compared": 433160,
+    "aboveTwoPercent": 1484,
+    "aboveHalf": 0,
+    "peakGap": 0.3050483122632273,
+    "meanGap": 0.0004892702283066955
+  },
+  "regressions": {
+    "browserLibrary": {
+      "openerEditedX": 26,
+      "archiveSha256": "8952c20404ea680680b3c3e09118e0612ec0d67d82dcbf85a01f042f589a02e6",
+      "editorSha256": "62163df26e56f56ce08d1a983609414f778f1d7b76a2c2d594f130fd97ae9757",
+      "libraryViewport": {
+        "size": [
+          1280,
+          1130,
+          1
+        ],
+        "zoom": "40%"
+      },
+      "reviewLayout": {
+        "chat": [
+          8,
+          99,
+          386,
+          1122
+        ],
+        "comments": [
+          992,
+          56,
+          1272,
+          1122
+        ],
+        "zoom": "40%"
+      },
+      "commentsAfterReload": true,
+      "libraryDaemonRequests": 0,
+      "boundSave": true,
+      "malformedRejected": true,
+      "editableReopen": true
+    },
+    "chatViewports": [
+      [
+        1280,
+        1130
+      ],
+      [
+        820,
+        760
+      ]
+    ],
+    "browserMounts": [
+      "smoke/step-1b.html",
+      "/"
+    ],
+    "strokeEscape": {
+      "closed": true,
+      "clearedSelection": true
+    },
+    "settledCanvasPlay": [
+      {
+        "dpr": 1,
+        "devicePixelsPerDocumentUnit": [
+          0.4105263157894737,
+          0.4125
+        ],
+        "zoom": 0.4105263157894737
+      },
+      {
+        "dpr": 2,
+        "devicePixelsPerDocumentUnit": [
+          0.9157894736842105,
+          0.9208333333333333
+        ],
+        "zoom": 0.45789473684210524
+      }
+    ],
+    "routedCanvasFadeKnownGap": {
+      "midCount": 6,
+      "midOverlapCount": 4,
+      "midWithCuts": 0,
+      "midWithBackdrop": 6
+    }
+  }
+}

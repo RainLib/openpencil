@@ -1,0 +1,71 @@
+{
+  "scopes": [
+    "full",
+    "picked",
+    "picked-strokeArt",
+    "picked-maskArt"
+  ],
+  "native_nodes": 44,
+  "samples": [
+    {
+      "sample": "flat",
+      "types_after_reopen": [
+        "ellipse",
+        "rectangle"
+      ],
+      "mean_max_rgb_error_0_to_255": 0.246
+    },
+    {
+      "sample": "stroke",
+      "types_after_reopen": [
+        "path"
+      ],
+      "mean_max_rgb_error_0_to_255": 0.448
+    },
+    {
+      "sample": "gradient",
+      "types_after_reopen": [
+        "rectangle"
+      ],
+      "mean_max_rgb_error_0_to_255": 0.319
+    },
+    {
+      "sample": "symbol",
+      "types_after_reopen": [
+        "image"
+      ],
+      "mean_max_rgb_error_0_to_255": 0.028,
+      "pixel_crop": true
+    },
+    {
+      "sample": "mask",
+      "types_after_reopen": [
+        "image"
+      ],
+      "mean_max_rgb_error_0_to_255": 0.221,
+      "pixel_crop": true
+    },
+    {
+      "sample": "external",
+      "types_after_reopen": [
+        "image"
+      ],
+      "mean_max_rgb_error_0_to_255": 0.217
+    },
+    {
+      "sample": "animated",
+      "types_after_reopen": [
+        "image"
+      ],
+      "pixel_crop": true,
+      "animation_preserved_as": "one static WebKit frame"
+    },
+    {
+      "sample": "cssfill",
+      "types_after_reopen": [
+        "path"
+      ],
+      "mean_max_rgb_error_0_to_255": 0.0
+    }
+  ]
+}

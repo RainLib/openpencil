@@ -1,15 +1,24 @@
 //! Runtime locale catalogs used by the slim browser bundle.
 //!
-//! The browser host parses JSON before calling this module, keeping
-//! `op-i18n` dependency-free. Each accepted lazy catalog is installed once
-//! and leaked for the process lifetime so translation keeps returning
-//! `&'static str`. The leak is bounded to the 13 non-embedded locales.
+//! The browser host parses JSON before calling this module. Each accepted
+//! lazy catalog is installed once and leaked for the process lifetime so
+//! translation keeps returning `&'static str`. The leak is bounded to at most
+//! 14 runtime locales.
 
 use crate::Locale;
 use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
 type Catalog = HashMap<&'static str, &'static str>;
+
+// Shared with the Rust integrity tests. The exporter checks the same count
+// before packaging (tools/export-i18n-catalogs.py).
+pub(super) const CANONICAL_KEY_COUNT: usize = 2398;
+
+const ACCEPT_RUNTIME_ZH_CN: bool = cfg!(any(
+    all(target_arch = "wasm32", feature = "runtime-zh-cn-catalog"),
+    test
+));
 
 #[derive(Default)]
 struct Registry {
@@ -29,13 +38,15 @@ fn lock() -> MutexGuard<'static, Registry> {
 
 /// Install one parsed lazy-locale catalog.
 ///
-/// Embedded catalogs are immutable, duplicate installs are ignored, and the
-/// whole map is rejected before leaking anything when it contains an unknown
-/// English key. Missing known keys are valid and fall back to English during
-/// lookup.
+/// Built-in English is immutable, and native translation always uses its
+/// embedded tables. Reject a duplicate or unknown key before leaking storage.
+/// The startup zh-CN asset must contain the full canonical table. Other lazy
+/// locales keep their existing per-key English fallback for missing keys.
 pub fn install_catalog(locale: Locale, entries: HashMap<String, String>) -> bool {
-    if matches!(locale, Locale::EnUs | Locale::ZhCn)
+    if matches!(locale, Locale::EnUs)
         || entries.is_empty()
+        || (locale == Locale::ZhCn
+            && (!ACCEPT_RUNTIME_ZH_CN || entries.len() != CANONICAL_KEY_COUNT))
         || entries
             .keys()
             .any(|key| super::en::lookup(key.as_str()).is_none())
@@ -62,7 +73,7 @@ pub fn install_catalog(locale: Locale, entries: HashMap<String, String>) -> bool
 
 /// Whether the active build can translate `locale` without fetching it.
 pub fn catalog_ready(locale: Locale) -> bool {
-    catalog_embedded(locale) || catalog_installed(locale)
+    catalog_synchronous(locale) || catalog_installed(locale)
 }
 
 /// Stable staged-asset route for a locale catalog.
@@ -87,13 +98,13 @@ pub(super) fn catalog_installed(locale: Locale) -> bool {
     not(all(target_arch = "wasm32", feature = "runtime-locale-catalog")),
     test
 ))]
-const fn catalog_embedded(_locale: Locale) -> bool {
+const fn catalog_synchronous(_locale: Locale) -> bool {
     true
 }
 
 #[cfg(all(target_arch = "wasm32", feature = "runtime-locale-catalog", not(test)))]
-const fn catalog_embedded(locale: Locale) -> bool {
-    matches!(locale, Locale::EnUs | Locale::ZhCn)
+const fn catalog_synchronous(locale: Locale) -> bool {
+    matches!(locale, Locale::EnUs) || (matches!(locale, Locale::ZhCn) && !ACCEPT_RUNTIME_ZH_CN)
 }
 
 #[cfg(test)]

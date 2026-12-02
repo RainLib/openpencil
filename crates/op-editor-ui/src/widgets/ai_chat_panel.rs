@@ -1,10 +1,11 @@
+use super::ai_chat_pinned_composer as pinned;
 use crate::theme::Theme;
 use crate::widgets::ai_chat_chip_row::ChipRowLayout;
 pub(crate) use crate::widgets::ai_chat_panel_controls::chat_neutral_feedback_color;
 // Re-exported for paint tests that verify hover tint colours.
 #[cfg(test)]
 pub(crate) use crate::widgets::ai_chat_panel_controls::chat_neutral_hover_color;
-use crate::widgets::ai_chat_panel_controls::{paint_attachment_row, ATTACHMENT_ROW_HEIGHT};
+use crate::widgets::ai_chat_panel_controls::paint_attachment_row;
 use crate::widgets::ai_chat_panel_footer::paint_bottom_toolbar;
 use crate::widgets::ai_chat_panel_header::{
     paint_header_tabs, paint_new_chat_tooltip, MAXIMIZE_GAP, MAXIMIZE_W, NEW_CHAT_D,
@@ -93,17 +94,23 @@ pub struct AIChatPlaceholder<'a> {
     pub label_input_placeholder: String,
     pub label_tip_select_elements: String,
     pub label_no_models: String,
-    /// Number of currently selected canvas nodes.
-    /// Kept for future affordances; paint tests verify it is seeded correctly.
+    /// Number of currently selected canvas nodes, kept for future affordances.
     #[allow(dead_code)]
     pub(crate) selected_count: usize,
+    pub(super) inspected_frame_label: Option<String>,
+    pub(super) inline_layer_labels: Vec<super::composer_inline_draft::LayerLabel>,
     /// Text painted in the selection chip: selected node name for a
     /// single resolved selection, count label for multi-selection.
     pub(crate) selected_label: Option<String>,
-    /// Model-picker dropdown interaction state.
+    pub(super) composer_context_focus:
+        op_editor_core::editor_ui_state::pickers::ComposerContextFocus,
     pub model_picker: &'a SelectState,
-    /// Text state for the model-picker search query.
     pub model_picker_input: &'a TextInputState,
+    pub(super) composer_model_focus:
+        Option<op_editor_core::editor_ui_state::pickers::ComposerModelFocus>,
+    pub(super) agent_settings: &'a op_editor_core::agent_settings::AgentSettings,
+    pub(super) quiver_available: bool,
+    pub(super) quiver_busy: bool,
     pub design_hover: Option<(usize, usize)>,
     /// Empty-state quick action card under the cursor.
     pub example_hover: Option<usize>,
@@ -111,10 +118,7 @@ pub struct AIChatPlaceholder<'a> {
     /// Which bare header button the cursor is over (chevron / maximize
     /// / new chat) — drives their `theme.button_hover` wash.
     pub header_hover: Option<op_editor_core::ChatHeaderButton>,
-    /// Whether the chat is pinned into a left column (the Agent tab or
-    /// the generation workspace's dock) rather than floating. Pinned, it
-    /// has no window to drag or maximize, so the header spends that room
-    /// on the session selector instead.
+    /// A docked conversation has no floating drag or resize handles.
     pub column_pinned: bool,
     /// Touch chrome hosts the chat as a sheet, which still collapses to
     /// its header — so the chevron lives on there, and only there.
@@ -124,8 +128,13 @@ pub struct AIChatPlaceholder<'a> {
     /// conversation has exactly ONE home (the Agent tab); this is the
     /// launcher that takes you there, not a second place to read it.
     pub composer_only: bool,
+    pub(super) editor_column: bool,
+    pub(super) pinned_header: op_editor_core::PinnedChatHeader,
+    pub(super) workbench: bool,
+    pub(super) composer_sidebar_fraction: f32,
     /// Which bottom-toolbar chat control the cursor is over.
     pub footer_hover: Option<op_editor_core::ChatFooterButton>,
+    pub(super) action_focused: bool,
     /// Whether an image-generation profile is usable at all (the 🖼
     /// toggle paints disabled and routes to Settings when not).
     pub(crate) image_gen_available: bool,
@@ -138,6 +147,7 @@ pub struct AIChatPlaceholder<'a> {
     pub(crate) examples: [ExampleCard; 4],
     /// Active UI locale.
     pub(crate) locale: op_editor_core::Locale,
+    pub(super) mention_ui: &'a op_editor_core::EditorUiState,
     /// What the next generation will style itself with, or `None` when there
     /// is nothing true to report. See `ai_chat_style_receipt`.
     pub(crate) style_receipt: Option<crate::widgets::ai_chat_style_receipt::StyleReceipt>,
@@ -159,11 +169,8 @@ pub struct AIChatPlaceholder<'a> {
     pub(crate) tab_hover: Option<usize>,
     /// Whether the Parallel Agents picker dropdown is open.
     pub(crate) parallel_agents_picker_open: bool,
-    /// Which row (1–6) the cursor is over inside the Parallel Agents picker.
-    pub(crate) parallel_agents_picker_hover: Option<u32>,
-    /// Localised pre-flight notice for the selected agent's missing MCP
-    /// integration, or `None` when it can run a canvas turn. See
-    /// `ai_chat_mcp_notice`.
+    pub(crate) run_trigger_hot: bool,
+    /// Localised notice only when the selected agent lacks canvas MCP access.
     pub(crate) mcp_notice: Option<String>,
     /// Opaque, stable per-panel-INSTANCE id used to scope the thread-local
     /// transcript cache. A host allocates ONE id (`Self::next_owner`) for its
@@ -187,15 +194,7 @@ fn mcp_notice_label(ui: &op_editor_core::EditorUiState) -> Option<String> {
     Some(translate(ui, "chat.mcpRequired").replace("{cli}", agent.name()))
 }
 
-/// Minimal per-tab snapshot used by the tab-row painter.
-///
-/// Only the fields the painter actually reads — avoids a full `ChatState`
-/// clone (which includes message histories and attachments).
-#[derive(Debug, Clone)]
-pub(crate) struct ChatTabInfo {
-    /// Tab display title (same as `ChatState::title`).
-    pub(crate) title: String,
-}
+use super::ai_chat_panel_header::ChatTabInfo;
 
 impl<'a> AIChatPlaceholder<'a> {
     pub fn from_editor(state: &'a EditorState) -> Self {
@@ -205,58 +204,67 @@ impl<'a> AIChatPlaceholder<'a> {
     pub fn from_editor_at(state: &'a EditorState, now_ms: u64) -> Self {
         let ui = &state.editor_ui;
         let workspace_copy = crate::widgets::ai_chat_workspace_copy::for_editor(state);
-        // Build a lightweight snapshot of all tabs so the tab-row painter
-        // can iterate titles without holding a borrow on the ChatSessions.
-        let tabs_snapshot: Vec<ChatTabInfo> = state
-            .chat
-            .tabs()
-            .iter()
-            .map(|tab| ChatTabInfo {
-                // The untitled sentinel is stored in English; show it in
-                // the UI locale ("New Chat" sat in every Chinese UI).
-                title: if op_editor_core::is_default_chat_title(&tab.title) {
-                    op_i18n::translate(ui.effective_locale(), "ai.newChat").to_string()
-                } else {
-                    tab.title.clone()
-                },
-            })
-            .collect();
+        let tabs_snapshot = ChatTabInfo::snapshot(state);
         let active_tab_index = state.chat.active_index();
-        Self {
+        let workbench = super::editor_workspace::active(state);
+        let fraction = super::editor_workspace::sidebar_fraction(state);
+        let moving = workbench && fraction < 1.0;
+        let mut panel = Self {
             id: WidgetId::new(7000),
             theme: theme_for(ui),
             state: &state.chat,
             now_ms,
+            mention_ui: ui,
             label_start_with_ai: workspace_copy
                 .as_ref()
                 .map(|c| c.hint.clone())
                 .unwrap_or_else(|| translate(ui, "ai.tryExample").to_string()),
-            label_input_placeholder: workspace_copy
-                .as_ref()
-                .map(|c| c.placeholder.clone())
-                .unwrap_or_else(|| translate(ui, "ai.designWithAgent").to_string()),
+            label_input_placeholder: if ui.browser_library_menu
+                == op_editor_core::editor_ui_state::chrome::BrowserLibraryMenu::DownloadCopy
+            {
+                translate(ui, "bundledLibrary.browserChatUnavailable").to_string()
+            } else {
+                workspace_copy
+                    .as_ref()
+                    .map(|c| c.placeholder.clone())
+                    .unwrap_or_else(|| translate(ui, "ai.designWithAgent").to_string())
+            },
             label_tip_select_elements: workspace_copy
                 .as_ref()
                 .map(|c| c.tip.clone())
                 .unwrap_or_else(|| translate(ui, "ai.tipSelectElements").to_string()),
             label_no_models: translate(ui, "ai.noModelsConnected").to_string(),
             selected_count: state.selection_count(),
+            inspected_frame_label: super::editor_canvas_conversation::inspected_frame_label(
+                state, now_ms,
+            ),
+            inline_layer_labels: super::composer_inline_draft::labels(state),
             selected_label: selection_chip_label_for_state(state),
             style_receipt: crate::widgets::ai_chat_style_receipt::StyleReceipt::for_state(state),
             style_card: crate::widgets::ai_chat_style_card::StyleCard::for_state(state, now_ms),
             model_picker: &ui.chat_model_picker,
+            composer_context_focus: ui.composer_context_focus,
             model_picker_input: &ui.chat_model_picker_input,
+            composer_model_focus: ui.composer_model_focus,
+            agent_settings: &ui.agent_settings,
+            quiver_available: state.quiver_svg_allowed(),
+            quiver_busy: state.svg_generation.is_busy(),
             design_hover: ui.chat_design_block_hover,
             example_hover: ui.chat_example_hover,
             example_pressed: match ui.pressed_button {
                 Some(op_editor_core::ButtonPressTarget::ChatExample(index)) => Some(index),
                 _ => None,
             },
-            column_pinned: ui.chat_pinned(),
+            column_pinned: ui.chat_pinned() && !moving,
             touch_sheet: ui.touch_chrome(),
-            composer_only: ui.chat_composer_only(),
+            composer_only: ui.chat_composer_only() || moving,
+            editor_column: workbench && ui.chat_pinned() && !moving,
+            pinned_header: ui.pinned_chat_header,
+            workbench,
+            composer_sidebar_fraction: fraction,
             header_hover: ui.chat_header_hover,
             footer_hover: ui.chat_footer_hover,
+            action_focused: ui.pinned_composer_action_focused,
             image_gen_available: ui.agent_settings.image_gen_available(),
             image_gen_enabled: ui.agent_settings.image_gen_enabled,
             header_pressed: match ui.pressed_button {
@@ -284,9 +292,24 @@ impl<'a> AIChatPlaceholder<'a> {
             active_tab_index,
             tab_hover: ui.chat_tab_hover,
             parallel_agents_picker_open: ui.parallel_agents_picker_open,
-            parallel_agents_picker_hover: ui.parallel_agents_picker_hover,
+            run_trigger_hot: ui.parallel_agents_picker_open
+                || ui.run_settings.focus
+                    == Some(op_editor_core::editor_ui_state::run_settings::RunControl::Trigger),
             owner: crate::widgets::ai_chat_transcript_cache::UNOWNED,
+        };
+        // The landing page uses the same stacked card, including its caret,
+        // suggestion menus, contextual attachments and model-picker children.
+        if ui.welcome.landing && ui.welcome.step.is_none() {
+            panel.theme = crate::theme::Theme::dark();
+            panel.composer_only = true;
+            panel.editor_column = false;
+            panel.column_pinned = false;
+            panel.workbench = true;
+            panel.composer_sidebar_fraction = 1.;
+            panel.label_input_placeholder =
+                "Create, plan or research… @ to attach, / for skills".into();
         }
+        panel
     }
 
     /// Allocate a fresh, process-unique panel-owner id. A host calls this ONCE
@@ -305,20 +328,13 @@ impl<'a> AIChatPlaceholder<'a> {
         self
     }
 
-    /// Height of the staged-attachment row — `0` when none is staged.
-    pub(crate) fn attachment_row_h(&self) -> f32 {
-        if self.state.pending_attachments.is_empty() {
-            0.0
-        } else {
-            ATTACHMENT_ROW_HEIGHT
-        }
-    }
-
     /// Height of the context-chip row — `0` when neither chip is live, so a
     /// user with nothing pinned and nothing selected gets no empty band
     /// above the input at all.
     pub(crate) fn chip_row_h(&self) -> f32 {
-        if self.style_receipt.is_some() || self.selected_count > 0 {
+        if self.style_receipt.is_some()
+            || (self.selected_count > 0 && !self.state.has_inline_layer_context())
+        {
             crate::widgets::ai_chat_chip_row::CHIP_ROW_HEIGHT
         } else {
             0.0
@@ -339,6 +355,9 @@ impl<'a> AIChatPlaceholder<'a> {
     /// The MCP notice's row, at the top of the input block. `None` when there
     /// is nothing to say — the single rect source paint and hit-test read.
     pub(crate) fn mcp_notice_row(&self, rect: Rect) -> Option<Rect> {
+        if self.workbench {
+            return super::editor_composer_card::layout(self, rect).notice;
+        }
         let h = self.mcp_notice_row_h();
         if h <= 0.0 {
             return None;
@@ -353,7 +372,10 @@ impl<'a> AIChatPlaceholder<'a> {
     /// The input block with the notice row (if any) already taken off the top,
     /// so every row below it lands in the same place whether or not the notice
     /// is showing.
-    fn input_rows_rect(&self, rect: Rect) -> Rect {
+    pub(super) fn input_rows_rect(&self, rect: Rect) -> Rect {
+        if self.workbench {
+            return super::editor_composer_card::layout(self, rect).context;
+        }
         let input = self.input_rect(rect);
         let offset = self.mcp_notice_row_h();
         Rect {
@@ -376,9 +398,10 @@ impl<'a> AIChatPlaceholder<'a> {
                     receipt.clearable,
                 )
             });
-        let selection_w = (self.selected_count > 0).then(|| {
-            crate::widgets::ai_chat_chip_row::label_chip_width(&self.selection_chip_label())
-        });
+        let selection_w =
+            (self.selected_count > 0 && !self.state.has_inline_layer_context()).then(|| {
+                crate::widgets::ai_chat_chip_row::label_chip_width(&self.selection_chip_label())
+            });
         crate::widgets::ai_chat_chip_row::chip_row_layout(style_w, selection_w, input_rect)
     }
 
@@ -391,7 +414,10 @@ impl<'a> AIChatPlaceholder<'a> {
     /// Where the pinned-style chip sits, or `None` when no style is in force.
     /// The same rect paint and hit-test read — see `ai_chat_chip_row`.
     pub fn style_chip_rect(&self, rect: Rect) -> Option<Rect> {
-        self.chip_row(self.input_rows_rect(rect)).style
+        let rows = self.input_rows_rect(rect);
+        (!self.workbench || rows.size.y >= self.chip_row_h())
+            .then(|| self.chip_row(rows).style)
+            .flatten()
     }
 
     /// Whether the chip's detail card is on screen at this panel's `now_ms`.
@@ -409,11 +435,10 @@ impl<'a> AIChatPlaceholder<'a> {
     /// An open model picker suppresses it for the same reason the footer's
     /// hover does — that dropdown is painted over this row.
     pub fn style_chip_hover_at(&self, rect: Rect, point: Point2D) -> bool {
-        if self.state.is_minimized() || self.model_picker.open || self.style_receipt.is_none() {
+        if self.is_minimized_panel() || self.model_picker.open || self.style_receipt.is_none() {
             return false;
         }
-        self.chip_row(self.input_rows_rect(rect))
-            .style
+        self.style_chip_rect(rect)
             .is_some_and(|chip| chip.contains(point))
     }
 
@@ -459,21 +484,33 @@ impl<'a> AIChatPlaceholder<'a> {
         // pasted into it showed a single row. Measure it against a fixed
         // budget instead, which lets it grow to `INPUT_MAX_LINES` and
         // stop there.
-        let budget_h = if self.composer_only {
+        let budget_h = if self.composer_only || self.editor_column {
             COMPOSER_ONLY_PROBE_H
         } else {
             panel_h
         };
-        let lines = crate::widgets::ai_chat_input_text::visible_input_line_count(
-            &self.state.input.effective_text(),
-            input_w,
-            budget_h,
-        );
+        let lines = if self.state.has_inline_layer_context() {
+            super::composer_inline_draft::line_count(self, input_w - 16.0).min(
+                crate::widgets::ai_chat_input_text::max_input_lines(budget_h),
+            )
+        } else {
+            crate::widgets::ai_chat_input_text::visible_input_line_count(
+                &self.state.input.effective_text(),
+                input_w,
+                budget_h,
+            )
+        };
         crate::widgets::ai_chat_input_text::input_area_height(lines)
+            - f32::from(self.editor_column) * pinned::TEXT_TRIM
     }
 
     pub(crate) fn input_area_height_for_width(&self, panel_w: f32, panel_h: f32) -> f32 {
-        let input_w = (panel_w - PAD * 2.0).max(0.0);
+        let input_pad = if self.editor_column {
+            pinned::TEXT_INSET
+        } else {
+            PAD
+        };
+        let input_w = (panel_w - input_pad * 2.0).max(0.0);
         self.input_area_height_for_input_width(input_w, panel_h)
     }
 
@@ -482,7 +519,8 @@ impl<'a> AIChatPlaceholder<'a> {
             + self.chip_row_h()
             + self.input_area_height_for_width(panel_w, panel_h)
             + INPUT_TOOLBAR_HEIGHT
-            + self.attachment_row_h()
+            + self.pre_draft_context_h(panel_w)
+            + self.post_draft_context_h()
     }
 
     pub(crate) fn input_area_height_for_rect(&self, rect: Rect) -> f32 {
@@ -501,6 +539,10 @@ impl<'a> AIChatPlaceholder<'a> {
         self.state.messages.iter().any(|message| message.streaming)
     }
 
+    pub(super) fn is_minimized_panel(&self) -> bool {
+        self.state.is_minimized() && !self.workbench
+    }
+
     /// Region available to the empty-state suggestion stack: everything
     /// between the header divider and the bottom-anchored composer block.
     /// Compact touch sheets shrink with the software keyboard, so this is
@@ -508,21 +550,22 @@ impl<'a> AIChatPlaceholder<'a> {
     /// the composer — paint clips to it and pills that do not fully fit
     /// are dropped (see `paint_examples`).
     pub fn empty_state_region(&self, rect: Rect) -> Rect {
-        let top = rect.origin.y + HEADER_HEIGHT + 1.0;
-        let bottom = rect.origin.y + rect.size.y - self.input_height_for_rect(rect);
+        let top = rect.origin.y + self.header_height() + f32::from(!self.editor_column);
+        let bottom = self.composer_start_y(rect);
         Rect {
             origin: Point2D::new(rect.origin.x, top),
             size: Point2D::new(rect.size.x, (bottom - top).max(0.0)),
         }
     }
 
-    pub fn body_rect(&self, rect: Rect) -> Rect {
-        let body_top = rect.origin.y + HEADER_HEIGHT + 14.0; // gap before first bubble
-        let body_bottom =
-            rect.origin.y + rect.size.y - self.input_height_for_rect(rect) - PAD - 8.0;
-        Rect {
-            origin: Point2D::new(rect.origin.x + PAD, body_top),
-            size: Point2D::new(rect.size.x - PAD * 2.0, (body_bottom - body_top).max(0.0)),
+    pub(super) fn composer_start_y(&self, rect: Rect) -> f32 {
+        if self.editor_column {
+            super::editor_composer_card::surface_rect(self, rect)
+                .origin
+                .y
+                - super::editor_workspace::INSET
+        } else {
+            rect.origin.y + rect.size.y - self.input_height_for_rect(rect)
         }
     }
 
@@ -537,7 +580,7 @@ impl<'a> AIChatPlaceholder<'a> {
         // cursor-shape hint matching between wheel events and paints.
         (crate::widgets::ai_chat_transcript_cache::cached_canonical_transcript_owned(
             self.owner,
-            &self.state.messages,
+            self.state.transcript_messages(),
             body,
             self.locale,
         )
@@ -547,14 +590,22 @@ impl<'a> AIChatPlaceholder<'a> {
     }
 
     pub(crate) fn model_picker_rect(&self, rect: Rect, input_rect: Rect) -> Rect {
+        if self.uses_composer_picker() {
+            return super::ai_chat_model_picker::composer::popup_rect(rect, self);
+        }
         let height = crate::widgets::ai_chat_model_picker::picker_view_height(
             &self.state.available_models,
             self.model_picker_input.text(),
         );
-        let toolbar_top = input_rect.origin.y
-            + self.chip_row_h()
-            + self.input_area_height_for_rect(rect)
-            + self.attachment_row_h();
+        let toolbar_top = self.composer_model_trigger(rect).map_or_else(
+            || {
+                input_rect.origin.y
+                    + self.chip_row_h()
+                    + self.input_area_height_for_rect(rect)
+                    + self.post_draft_context_h()
+            },
+            |model| model.origin.y,
+        );
         let bottom = toolbar_top - 4.0;
         let card = Rect {
             origin: Point2D::new(rect.origin.x + PAD, bottom - height),
@@ -595,112 +646,62 @@ impl<'a> AIChatPlaceholder<'a> {
     }
 
     pub fn model_picker_bounds(&self, rect: Rect) -> Option<Rect> {
-        if (self.state.is_minimized() && !self.composer_only) || !self.model_picker.open {
+        if (self.is_minimized_panel() && !self.composer_only) || !self.model_picker.open {
             return None;
         }
-        let input_rect = self.input_rect(rect);
-        Some(self.model_picker_rect(rect, input_rect))
+        let bounds = self.model_picker_rect(rect, self.input_rect(rect));
+        (!self.editor_column || (bounds.size.x > 0.0 && bounds.size.y > 0.0)).then_some(bounds)
     }
 
-    /// Bounding rect of the footer's image-generation toggle, or `None`
-    /// when the row was too narrow to lay it out. Public so widget hosts
-    /// (and their press tests) can target the control without re-deriving
-    /// the footer geometry.
-    pub fn footer_image_gen_rect(&self, rect: Rect) -> Option<Rect> {
-        let input_rect = self.input_rect(rect);
-        let toolbar_top = input_rect.origin.y + INPUT_AREA_HEIGHT;
-        let footer = self.footer_layout(rect, input_rect, toolbar_top);
-        (footer.image_gen.size.x > 0.0).then_some(footer.image_gen)
-    }
-
-    /// Bounding rect of the Parallel Agents picker dropdown overlay.
-    /// The picker lists 6 rows of "Nx" (N=1..=6) above the speed chip.
-    /// `None` when the picker is closed.
-    pub(crate) fn parallel_agents_picker_rect(
-        &self,
-        _rect: Rect,
-        footer: &FooterLayout,
-    ) -> Option<Rect> {
-        if !self.parallel_agents_picker_open {
-            return None;
-        }
-        Some(crate::widgets::ai_chat_panel_footer::parallel_agents_picker_rect(footer))
-    }
-
-    /// Height the composer-only card wants at `width`: the composer
-    /// block, plus the slim header that appears once the input has
-    /// focus. Unfocused it is the box alone (the design brief calls for
-    /// nothing but the input until you engage with it).
+    /// Full composer height, including the focus-only header.
     pub fn composer_only_height(&self, width: f32) -> f32 {
         let header = if self.state.focused {
             COMPOSER_HEADER_HEIGHT
         } else {
             0.0
         };
-        // One pass is enough now that the composer measures itself
-        // against a fixed budget rather than the card it is sizing:
-        // paint asking again with the card's own height gets the same
-        // answer, so there is no dead band to iterate away.
+        // A fixed measuring budget avoids sizing the composer against itself.
         self.input_height_for_width(width, COMPOSER_ONLY_PROBE_H) + header
     }
 
     pub fn input_rect(&self, rect: Rect) -> Rect {
-        let input_h = self.input_height_for_rect(rect);
-        Rect {
-            origin: Point2D::new(
-                rect.origin.x + PAD,
-                rect.origin.y + rect.size.y - input_h + 1.0,
-            ),
-            size: Point2D::new(rect.size.x - PAD * 2.0, input_h),
+        if self.workbench {
+            let card = super::editor_composer_card::layout(self, rect);
+            let mut input = card.context;
+            if let Some(notice) = card.notice {
+                input.origin.y = notice.origin.y;
+            } else if input.size.y == 0.0 {
+                input.origin.y = card.text.origin.y;
+            }
+            input.size.y = (card.text.origin.y + card.text.size.y - input.origin.y).max(0.0);
+            return input;
         }
+        let input_h = self.input_height_for_rect(rect);
+        let pad = if self.editor_column {
+            pinned::INPUT_INSET
+        } else {
+            PAD
+        };
+        Rect::xywh(
+            rect.origin.x + pad,
+            rect.origin.y + rect.size.y - input_h + 1.0,
+            rect.size.x - pad * 2.0,
+            input_h,
+        )
     }
 
     pub fn input_text_rect(&self, rect: Rect) -> Rect {
+        if self.workbench {
+            return super::editor_composer_card::layout(self, rect).text;
+        }
         let input_block = self.input_rows_rect(rect);
-        Rect {
+        self.composer_text_rect(Rect {
             origin: Point2D::new(
                 input_block.origin.x,
-                input_block.origin.y + self.chip_row_h(),
+                input_block.origin.y + self.chip_row_h() + self.pre_draft_context_h(rect.size.x),
             ),
             size: Point2D::new(input_block.size.x, self.input_area_height_for_rect(rect)),
-        }
-    }
-
-    pub fn input_caret_rect(&self, rect: Rect) -> Rect {
-        let input_text = self.input_text_rect(rect);
-        crate::widgets::ai_chat_input_text::input_caret_rect(
-            self.state,
-            input_text,
-            input_text.size.y,
-        )
-    }
-
-    /// Resolved `(current, max)` scroll offset of the draft input for the
-    /// panel laid out at `rect`. `max == 0.0` while the text still fits.
-    ///
-    /// `current` is what is on screen right now, which is not always the
-    /// stored offset — the caret overrides it after any caret motion — so a
-    /// wheel must apply its delta to this, not to `chat.input_scroll`.
-    pub fn input_scroll_state(&self, rect: Rect) -> (f32, f32) {
-        let input_text = self.input_text_rect(rect);
-        let view = crate::widgets::ai_chat_input_text::measured_input_text_view(
-            self.state,
-            input_text,
-            input_text.size.y,
-        );
-        (view.scroll, view.max_scroll)
-    }
-
-    /// Byte offset the caret moves to when it steps one visual line
-    /// up / down inside the draft input.
-    pub fn input_vertical_caret_offset(&self, rect: Rect, down: bool) -> Option<usize> {
-        let input_text = self.input_text_rect(rect);
-        crate::widgets::ai_chat_input_text::vertical_caret_offset(
-            self.state,
-            input_text,
-            input_text.size.y,
-            down,
-        )
+        })
     }
 }
 

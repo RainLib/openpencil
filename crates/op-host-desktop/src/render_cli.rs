@@ -17,7 +17,7 @@ use op_editor_ui::layout_scene::{stable_image_source_id, SceneNode};
 use op_editor_ui::widgets::canvas_viewport_image::{
     has_cached_image_bytes, has_pending_remote_image_requests, note_remote_image_miss,
 };
-use op_host_services::export::{export_node_raster_with_margin, RasterFormat};
+use op_host_services::export::{export_node_raster_with_margin, with_editor_fonts, RasterFormat};
 use std::time::{Duration, Instant};
 
 use crate::render_cli_error::RenderCliError;
@@ -102,24 +102,27 @@ pub fn run_cli_if_requested() -> bool {
 
     prefetch_remote_images(&page.children);
     let total = page.children.len();
-    let mut ok = 0usize;
-    for node in &page.children {
-        let target = out_dir.join(format!("{}.png", sanitize(&node.id)));
-        match export_node_raster_with_margin(
-            &scene,
-            &node.id,
-            &target,
-            RasterFormat::Png,
-            scale,
-            margin,
-        ) {
-            Ok(()) => {
-                ok += 1;
-                eprintln!("render-shots: wrote {}", target.display());
+    let ok = with_editor_fonts(&state, || {
+        let mut ok = 0usize;
+        for node in &page.children {
+            let target = out_dir.join(format!("{}.png", sanitize(&node.id)));
+            match export_node_raster_with_margin(
+                &scene,
+                &node.id,
+                &target,
+                RasterFormat::Png,
+                scale,
+                margin,
+            ) {
+                Ok(()) => {
+                    ok += 1;
+                    eprintln!("render-shots: wrote {}", target.display());
+                }
+                Err(e) => eprintln!("render-shots: node {} skipped: {e}", node.id),
             }
-            Err(e) => eprintln!("render-shots: node {} skipped: {e}", node.id),
         }
-    }
+        ok
+    });
     eprintln!("render-shots: {ok}/{total} node(s) → {}", out_dir.display());
     if ok < total {
         // A benchmark driver must see a non-zero exit when any node failed
@@ -132,14 +135,22 @@ pub fn run_cli_if_requested() -> bool {
 fn load_render_state(file: &str) -> Result<op_editor_core::EditorState, RenderCliError> {
     // `doc_io` belongs to `op-host-services`, a crate this pass does not own;
     // carry its message inside the `render-shots:` envelope.
-    op_host_services::doc_io::load_editor_state(
-        std::path::Path::new(file),
+    let path = std::path::Path::new(file);
+    // This is an explicit local Desktop file open. Use the same validated
+    // embedded font loading as the design window, not the daemon loader.
+    let mut state = op_host_services::doc_io::load_desktop_editor_state_with_report(
+        path,
         op_editor_core::Locale::EnUs,
     )
     .map_err(|e| RenderCliError::LoadDocument {
         file: file.to_string(),
         message: e.to_string(),
-    })
+    })?
+    .state;
+    // Match a normal desktop open. Do not widen the grant based on the
+    // document or an export option.
+    crate::persistence_project_assets::load_for_open(&mut state, path);
+    Ok(state)
 }
 
 /// Filesystem-safe filename from a node id (ids are short slugs like

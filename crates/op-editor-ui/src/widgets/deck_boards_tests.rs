@@ -151,3 +151,26 @@ fn a_refused_reorder_leaves_no_entry_on_the_undo_stack() {
         "a rejected reorder must not leave an empty undo step"
     );
 }
+
+#[test]
+fn slide_indices_skip_loose_annotations_in_both_directions() {
+    let mut deck = deck_state(
+        r#"{"version":"1.0.0","children":[
+        {"type":"rectangle","id":"note-1","width":10,"height":10},
+        {"type":"frame","id":"a","width":100,"height":100},
+        {"type":"rectangle","id":"note-2","width":15,"height":15},
+        {"type":"frame","id":"b","width":100,"height":100},
+        {"type":"frame","id":"c","width":100,"height":100}
+    ]}"#,
+    );
+    let doc = deck.doc.clone();
+    assert!(apply_reorder(&mut deck, "a", 1));
+    assert_eq!(active_page_boards(&deck), ["b", "a", "c"]);
+    assert!(apply_reorder(&mut deck, "c", 0));
+    assert_eq!(active_page_boards(&deck), ["c", "b", "a"]);
+    assert_eq!(deck.active_children()[0].id_str(), "note-1");
+    assert_eq!(deck.active_children()[1].id_str(), "note-2");
+    assert!(deck.undo());
+    assert!(deck.undo());
+    assert_eq!(deck.doc, doc);
+}

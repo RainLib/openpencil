@@ -15,8 +15,9 @@ pub(super) struct CkInner {
     pub(super) backend: CanvasKitBackend,
     pub(super) host: crate::widget_host::WidgetHost,
     pub(super) settings_fingerprint: Option<crate::web_settings::Fingerprint>,
-    pub(super) credential_fingerprint: crate::web_settings::CredentialFingerprint,
+    pub(super) credential_fingerprint: Option<crate::web_settings::CredentialFingerprint>,
     pub(super) canvas: web_sys::HtmlCanvasElement,
+    pub(super) mac_shortcuts: bool,
     /// Hidden ARIA DOM mirror (#57) — kept in sync after every paint so a
     /// screen reader can read the opaque CanvasKit surface. `None` only if
     /// the DOM container couldn't be created (non-browser host).
@@ -28,9 +29,18 @@ pub(super) struct CkInner {
     /// DOM-side video playback layer used only while CanvasKit preview is
     /// active. The painted canvas remains the poster source of truth.
     pub(super) video_overlay: crate::video_overlay::VideoOverlayLayer,
+    #[cfg(target_arch = "wasm32")]
+    pub(super) goodies_video: super::goodies_video::GoodiesVideo,
+    pub(super) live_browser: Option<super::live_browser::LiveBrowserOverlay>,
+    pub(super) mode: crate::bundled_library::Mode,
+    pub(super) bundled_comments: Option<crate::bundled_library::comments::Binding>,
 }
 
 impl CkInner {
+    pub(super) fn daemon_bound(&self) -> bool {
+        !self.mode.library()
+    }
+
     pub(super) fn repaint(&mut self) {
         if crate::web_asset_fetch::reconcile_pending_locale(
             &mut self.host.editor_state_mut().editor_ui,
@@ -53,42 +63,60 @@ impl CkInner {
         // fetch it through the daemon proxy (a wasm page cannot reach the CDN
         // directly). Bounded per frame; empty and cheap outside a session. The
         // self-account avatar is NOT handled here — `web_auth_sync` owns it.
-        crate::collab_avatar_fetch::drain_pending();
-        // A template clicked before its document arrived is instantiated here,
-        // the frame after the fetch lands. No-op on every other frame and on
-        // native, where the document was already in the binary.
-        self.host.retry_pending_scene_template();
-        // Generator runs the daemon answered land here (one undo step each),
-        // and runs the editor queued since the last frame are sent.
-        crate::web_generator_runner::pump(&mut self.host);
-        crate::web_chat::reconcile_models(self.host.editor_state_mut());
-        // Detect a credential edit and enqueue the daemon sync BEFORE mirroring
-        // the sync status below: a corrective edit clears the stale error in
-        // the sync state machine here, so the mirror reflects it in the SAME
-        // frame instead of leaving the banner up until the next repaint.
-        if crate::web_settings::save_credentials_if_changed(
-            self.host.editor_state(),
-            &mut self.credential_fingerprint,
-        )
-        .is_some()
-        {
-            if let Some(json) =
-                crate::web_settings::server_credentials_json(self.host.editor_state())
-            {
-                crate::web_credential_sync::credential_changed(json);
-            }
+        if self.daemon_bound() {
+            crate::collab_avatar_fetch::drain_pending();
+            self.host.retry_pending_scene_template();
+            crate::web_generator_runner::pump(&mut self.host);
+            crate::web_chat::reconcile_models(self.host.editor_state_mut());
         }
-        // Mirror the (now up-to-date) credential-sync status into the settings
-        // modal so a rejected server save is visible instead of console-only.
-        let sync_error = crate::web_credential_sync::current_sync_error();
-        {
+        if let Some(credentials) = self.credential_fingerprint.as_mut() {
+            // Enqueue changes before mirroring status into the modal.
+            if crate::web_settings::save_credentials_if_changed(
+                self.host.editor_state(),
+                credentials,
+            )
+            .is_some()
+            {
+                if let Some(json) =
+                    crate::web_settings::server_credentials_json(self.host.editor_state())
+                {
+                    crate::web_credential_sync::credential_changed(json);
+                }
+            }
+            let sync_error = crate::web_credential_sync::current_sync_error();
             let settings = &mut self.host.editor_state_mut().editor_ui.agent_settings;
             if settings.web_credential_sync_error != sync_error {
                 settings.web_credential_sync_error = sync_error;
             }
         }
         let (w, h) = self.backend.logical_size();
+        let native_pen_save = self.host.linked_pen_requires_native_save();
+        if let Some(browser) = &self.live_browser {
+            browser.sync_capabilities(self.host.editor_state_mut());
+        }
+        let ui = &mut self.host.editor_state_mut().editor_ui;
+        ui.editor_navigation.browser_presentation.native_pen_save = native_pen_save;
+        ui.editor_chrome_motion.web_mac_shortcuts = self.mac_shortcuts;
+        ui.reduced_motion = web_sys::window()
+            .and_then(|window| {
+                window
+                    .match_media("(prefers-reduced-motion: reduce)")
+                    .ok()
+                    .flatten()
+            })
+            .is_some_and(|query| query.matches());
         self.backend.begin_frame();
+        #[cfg(target_arch = "wasm32")]
+        self.goodies_video.paint(|| {
+            super::play_canvas::paint_mounted_host(
+                &mut self.backend,
+                &mut self.host,
+                self.mode,
+                w,
+                h,
+            );
+        });
+        #[cfg(not(target_arch = "wasm32"))]
         self.host.paint_dyn(&mut self.backend, w, h);
         self.backend.end_frame();
         // The web shell paints on events only; an animated shader fill (a
@@ -101,6 +129,19 @@ impl CkInner {
         }
         let placements = self.host.preview_video_overlay_placements(w, h);
         self.video_overlay.sync(&self.canvas, w, h, &placements);
+        if let Some(browser) = &self.live_browser {
+            browser.sync(&mut self.host, w, h);
+        }
+        let ui = &self.host.editor_state().editor_ui;
+        if ui
+            .scene_template_center
+            .entrance_active(crate::listener::now_ms_perf(), ui.reduced_motion)
+        {
+            crate::repaint_coalescer::request();
+        }
+        if self.host.dashboard_frame_pending() || self.host.command_palette_frame_pending() {
+            crate::repaint_coalescer::request();
+        }
         self.sync_a11y();
         // #54: focus the hidden IME input only while a text field owns the
         // keyboard, so CJK composition works when editing and no soft keyboard
@@ -133,18 +174,21 @@ impl CkInner {
         // fingerprint is `None` whenever the partition blob is unwritable, and
         // a device preference must not be collateral damage of an account blob
         // this tab refuses to touch. Cheap: a comparison, not a write.
-        let _ = crate::web_settings::theme::save_if_changed(self.host.editor_state());
-        if !crate::web_settings::credential_migration_pending(&self.credential_fingerprint) {
-            if let Some(settings_fingerprint) = self.settings_fingerprint.as_mut() {
-                let _ = crate::web_settings::save_if_changed(
-                    self.host.editor_state(),
-                    settings_fingerprint,
-                );
+        if let Some(credentials) = self.credential_fingerprint.as_ref() {
+            let _ = crate::web_settings::theme::save_if_changed(self.host.editor_state());
+            if !crate::web_settings::credential_migration_pending(credentials) {
+                if let Some(settings_fingerprint) = self.settings_fingerprint.as_mut() {
+                    let _ = crate::web_settings::save_if_changed(
+                        self.host.editor_state(),
+                        settings_fingerprint,
+                    );
+                }
             }
         }
-        if self.host.layout_transition_active() {
+        if self.host.layout_transition_active() || self.host.chrome_motion_pending() {
             crate::repaint_coalescer::request();
         }
+        self.host.schedule_layer_copy_feedback();
         if op_editor_ui::image_runtime::has_pending_decodes() {
             crate::repaint_coalescer::request();
         }
@@ -223,14 +267,20 @@ impl crate::repaint_ctx::RepaintContext for CkInner {
     fn host_mut(&mut self) -> &mut crate::widget_host::WidgetHost {
         &mut self.host
     }
+    fn daemon_actions_allowed(&self) -> bool {
+        self.daemon_bound() && !self.host.editor_state().is_bundled_library()
+    }
 
     fn reset_persistence_baselines(&mut self, load: &crate::web_settings::CredentialLoad) {
+        if !self.daemon_bound() {
+            return;
+        }
         // Through the SAME constructors mount uses. A bare recompute set
         // `settings_fingerprint` to `None` — which the save gate reads as
         // "never save" — and dropped the credential write-pending retry and
         // the fail-closed `write_disabled` an unsupported snapshot sets.
         self.settings_fingerprint = load.initial_settings_fingerprint(self.host.editor_state());
-        self.credential_fingerprint = load.initial_fingerprint(self.host.editor_state());
+        self.credential_fingerprint = Some(load.initial_fingerprint(self.host.editor_state()));
     }
     fn viewport_size(&self) -> (f32, f32) {
         self.backend.logical_size()
@@ -254,8 +304,22 @@ impl crate::repaint_ctx::RepaintContext for CkInner {
         self.backend.remove_imported_font(family);
     }
     fn repaint(&mut self) -> Result<(), JsValue> {
-        // CanvasKit present is infallible (GPU flush, no pixel round-trip).
-        CkInner::repaint(self);
+        // An async completion can land just after the first Deck frame,
+        // even with Reduce Motion. Hand its wake to the Deck's existing
+        // frame owner instead of submitting a second frame outside rAF.
+        if self.host.preview_slideshow_active()
+            || self
+                .host
+                .editor_state()
+                .editor_ui
+                .preview
+                .deck_handoff
+                .is_some()
+        {
+            crate::repaint_coalescer::request();
+        } else {
+            CkInner::repaint(self);
+        }
         Ok(())
     }
 }
@@ -283,8 +347,75 @@ pub(super) fn dispatch_a11y_dom_event(
         crate::listener::now_ms_perf(),
         crate::listener::now_unix_secs(),
     );
-    if b.host.apply_a11y_action(node_id.0, is_focus) {
+    let daemon_bound = b.daemon_bound();
+    let rail_menu_was_open = b.host.editor_rail_menu_active();
+    let handled = b.host.apply_a11y_action(node_id.0, is_focus);
+    if handled {
         crate::repaint_coalescer::request();
+        #[cfg(target_arch = "wasm32")]
+        if !is_focus && daemon_bound {
+            crate::web_shader_catalog::submit_copy(inner, b.host.editor_state_mut());
+        }
+    }
+    #[cfg(target_arch = "wasm32")]
+    if daemon_bound
+        && handled
+        && !is_focus
+        && op_editor_ui::accessibility_regions::is_effect_inspector_focus(node_id.0)
+    {
+        drop(b);
+        crate::web_shader_effect_image::drain(inner);
+        return;
+    }
+    if daemon_bound && handled && !is_focus && b.host.editor_state().chat.pending_attachment_pick {
+        drop(b);
+        crate::dom_io::drain_pending_attachment_pick(inner);
+        return;
+    }
+    use op_editor_ui::accessibility_regions::{
+        is_pinned_chat_header_control, is_team_roster_stop, PINNED_COMPOSER_ACTION_ID,
+    };
+    let state = b.host.editor_state();
+    let pending_chat_tab = is_pinned_chat_header_control(node_id.0)
+        && (state.chat.pending_new_chat || state.editor_ui.pending_close_chat_tab.is_some());
+    if handled
+        && !is_focus
+        && (is_team_roster_stop(node_id.0)
+            || pending_chat_tab
+            || node_id.0 == PINNED_COMPOSER_ACTION_ID)
+    {
+        drop(b);
+        crate::web_chat::drain_chat_flags(inner);
+        return;
+    }
+    if daemon_bound
+        && handled
+        && !is_focus
+        && node_id.0 == op_editor_ui::accessibility_regions::left_assets_a11y_ids::IMPORT_ID
+    {
+        drop(b);
+        crate::dom_io::drain_pending_kit_io(inner);
+        return;
+    }
+    if daemon_bound && handled && !is_focus && b.host.has_pending_web_pen_pick() {
+        drop(b);
+        crate::dom_io::drain_pending_web_pen_pick(inner);
+        return;
+    }
+    let rail_import = handled
+        && rail_menu_was_open
+        && matches!(
+            b.host.editor_state().editor_ui.pending_file_action,
+            Some(op_editor_core::FileAction::ImportImageOrSvg(_))
+        );
+    if !is_focus
+        && (crate::a11y_dom::is_dashboard_id(node_id.0)
+            || op_editor_ui::accessibility_regions::is_file_menu_id(node_id.0)
+            || op_editor_ui::accessibility_regions::slides_a11y_ids::is_control(node_id.0)
+            || rail_import)
+    {
+        drop(b);
+        crate::dom_io::drain_pending_file_action(inner);
     }
 }
 

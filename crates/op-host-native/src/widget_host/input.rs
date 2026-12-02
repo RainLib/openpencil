@@ -8,14 +8,16 @@
 use super::cursor_move_ctx::CursorMoveCtx;
 use super::WidgetHostNative;
 use op_editor_core::codegen::CodeSelection;
+use op_editor_ui::widgets::canvas_snapping;
+use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 use op_editor_ui::widgets::{motion_timeline_flow, AIChatHit, AIChatPlaceholder, PropertyPanel};
 use op_editor_ui::{Point2D, Rect};
+use op_preview_core::presentation_host::PresentationHost;
 
 /// Minimum cursor travel (logical px) from the node-drag press point
 /// before a move is committed. A pure click with sub-pixel jitter then
 /// never mutates the document — kills "first click breaks the layout".
 pub(in crate::widget_host) const NODE_DRAG_THRESHOLD_PX: f32 = 4.0;
-const MAX_SMART_GUIDE_NODES: usize = 1_000;
 
 impl WidgetHostNative {
     /// True iff a text-input surface owns the keyboard.
@@ -30,8 +32,11 @@ impl WidgetHostNative {
             return true;
         }
         let ui = &self.editor_state.ui;
-        self.editor_state.editor_ui.save_name_dialog.open
-            || self.editor_state.editor_ui.comments.owns_keyboard()
+        op_editor_ui::widgets::editor_navigation::owns_text(&self.editor_state)
+            || op_editor_ui::widgets::left_assets_panel::search_focused(&self.editor_state)
+            || self.editor_state.editor_ui.composer_context_focus.open()
+            || self.editor_state.editor_ui.save_name_dialog.open
+            || self.editor_state.comment_input_owns_keyboard()
             || self.editor_state.editor_ui.collab_join_input_active()
             || ui.layer_rename.is_some()
             || ui.text_editing.is_some()
@@ -160,52 +165,6 @@ impl WidgetHostNative {
         panel.open && panel.clone_form.is_some()
     }
 
-    /// Snap node drags to nearby top-level edge/centre guides.
-    fn apply_smart_guides(&mut self) -> (f64, f64) {
-        use op_editor_core::{
-            aggregate_bounds, align_guides::compute_alignment_guides, PenNodeExt,
-        };
-        /// Snap range in doc-px.
-        const GUIDE_THRESHOLD: f64 = 6.0;
-
-        if self.editor_state.active_children().len() > MAX_SMART_GUIDE_NODES {
-            self.editor_state.editor_ui.active_guides.clear();
-            return (0.0, 0.0);
-        }
-
-        let selected = self.editor_state.selection.anchor.as_str().to_string();
-        // Smart guides are a drag-time affordance, so keep them off the
-        // layout-scene hot path. The previous version refreshed the whole
-        // layout scene on every cursor move; with 100+ nodes that made node
-        // movement feel stuck. This mirrors the prior top-level-only behavior
-        // but reads the current canonical tree directly after translation.
-        let mut moving = None;
-        let mut others = Vec::new();
-        for node in self.editor_state.active_children() {
-            let b = aggregate_bounds(node);
-            let aabb = [b.x, b.y, b.w, b.h];
-            if node.id_str() == selected {
-                moving = Some(aabb);
-            } else {
-                others.push(aabb);
-            }
-        }
-        let Some(m) = moving else {
-            self.editor_state.editor_ui.active_guides.clear();
-            return (0.0, 0.0);
-        };
-        let others: Vec<(f64, f64, f64, f64)> =
-            others.iter().map(|a| (a[0], a[1], a[2], a[3])).collect();
-        let result = compute_alignment_guides((m[0], m[1], m[2], m[3]), &others, GUIDE_THRESHOLD);
-        let snap = (result.snap_dx, result.snap_dy);
-        if result.snap_dx != 0.0 || result.snap_dy != 0.0 {
-            self.editor_state
-                .translate_selected(result.snap_dx, result.snap_dy);
-        }
-        self.editor_state.editor_ui.active_guides = result.guides;
-        snap
-    }
-
     pub(in crate::widget_host) fn apply_node_drag_cursor_move(
         &mut self,
         x: f32,
@@ -237,6 +196,10 @@ impl WidgetHostNative {
                 self.node_drag = None;
                 return Some(true);
             }
+            self.reconcile_drag_backdrop();
+            self.canvas_snap =
+                canvas_snapping::CanvasSnap::capture(&self.editor_state, &self.layout_scene);
+            let before = self.editor_state.snapshot_for_history();
             let result = if let Some(allocator) = self.collab_id_allocator.as_mut() {
                 op_editor_core::host_drag_transitions::activate_node_drag_with_allocator(
                     &mut self.editor_state,
@@ -258,14 +221,15 @@ impl WidgetHostNative {
                 Ok(activation) => activation,
                 Err(error) => {
                     self.node_drag = None;
+                    self.canvas_snap = None;
                     self.show_collab_id_error(error);
                     return Some(true);
                 }
             };
+            self.editor_state.history_push_past(before);
             if activation.duplicated {
                 self.option_drag_source_ids = activation.option_drag_source_ids;
-                // The drag snapshot already advanced the revision before the
-                // clone and any flex reorder were authored.
+                // Advance the live scene from the just-snapshotted clone.
                 self.scene_cache.invalidate();
                 self.mark_dirty();
             }
@@ -275,17 +239,13 @@ impl WidgetHostNative {
         }
         // Net doc-space travel since the press — the release commit
         // uses it to locate dropped flex children (which never
-        // doc-translate during the drag). Recomputed from the press
-        // anchor so smart-guide rewinds of `last_screen_*` can't
-        // double-count.
+        // doc-translate during the drag). Keep that travel unsnapped.
         if let Some(d) = self.node_drag.as_mut() {
             d.total_dx = total_dx;
             d.total_dy = total_dy;
         }
-        let prev_screen_x = drag.last_screen_x;
-        let prev_screen_y = drag.last_screen_y;
-        let dx = (x - prev_screen_x) / zoom;
-        let dy = (y - prev_screen_y) / zoom;
+        let dx = (x - drag.last_screen_x) / zoom;
+        let dy = (y - drag.last_screen_y) / zoom;
         if dx != 0.0 || dy != 0.0 {
             // Re-check at the mutation sink. A role downgrade, disconnect, or
             // session end can arrive after the drag crossed its threshold.
@@ -293,6 +253,7 @@ impl WidgetHostNative {
                 .collab_allows_document_mutation(op_editor_core::CollabDocumentMutation::NodeMove)
             {
                 self.node_drag = None;
+                self.canvas_snap = None;
                 self.canvas_drop_index = None;
                 self.editor_state.editor_ui.active_guides.clear();
                 self.editor_state.editor_ui.canvas_drop_indicator = None;
@@ -302,42 +263,28 @@ impl WidgetHostNative {
                 drag.last_screen_x = x;
                 drag.last_screen_y = y;
             }
-            let translated = self.editor_state.translate_selected(dx as f64, dy as f64);
-            let (snap_dx, snap_dy) = if translated {
-                self.apply_smart_guides()
-            } else {
+            let (scene_dx, scene_dy) = canvas_snapping::move_delta(
+                &mut self.editor_state,
+                self.canvas_snap.as_ref(),
+                (total_dx, total_dy),
+                (dx.into(), dy.into()),
+            );
+            let previous_revision = self.editor_state.document_revision();
+            let translated = self.editor_state.translate_selected(scene_dx, scene_dy);
+            if !translated && (scene_dx != 0.0 || scene_dy != 0.0) {
                 self.editor_state.editor_ui.active_guides.clear();
-                (0.0, 0.0)
-            };
-            let scene_dx = dx as f64 + snap_dx;
-            let scene_dy = dy as f64 + snap_dy;
-            if translated && !self.editor_state_dirty {
-                let ids =
-                    op_editor_ui::widgets::drag_flow::drag_scene_translate_ids(&self.editor_state);
-                let _ = self
-                    .layout_scene
-                    .translate_nodes(&ids, scene_dx as f32, scene_dy as f32);
-                // The scene is now patched away from the last cached build, but
-                // `scene_cache.last` still reflects the pre-drag inputs. Invalidate
-                // it so a later refresh always rebuilds — otherwise, if the doc
-                // returns to the cached value (e.g. undo, or dirty flipping
-                // mid-drag), the cache would skip and leave this stale patch on
-                // screen. Cheap: it only clears a field; no rebuild happens until
-                // the next dirty refresh (release).
-                self.scene_cache.invalidate();
-            } else if translated {
-                self.mark_dirty();
             }
-            if let Some(drag) = self.node_drag.as_mut() {
-                if snap_dx != 0.0 {
-                    drag.last_screen_x = prev_screen_x;
-                }
-                if snap_dy != 0.0 {
-                    drag.last_screen_y = prev_screen_y;
-                }
-            }
+            let scene_patched =
+                translated && self.patch_node_drag_scene((scene_dx, scene_dy), previous_revision);
             if let Some(drag) = self.node_drag {
-                self.apply_live_node_drag_preview(&drag);
+                let reparented = self.apply_live_node_drag_preview(&drag, (dx.into(), dy.into()));
+                if scene_patched && !reparented {
+                    op_editor_ui::widgets::LayerPanel::advance_geometry_revision(
+                        self.layer_panel_owner,
+                        previous_revision,
+                        self.editor_state.document_revision(),
+                    );
+                }
             }
             return Some(true);
         }
@@ -412,7 +359,9 @@ impl WidgetHostNative {
             .owned_by(self.chat_panel_owner)
             .hit_test(chat_rect, Point2D::new(x, y))
         {
-            Some(AIChatHit::SelectInputText(offset)) => Some(offset),
+            Some(AIChatHit::SelectInputText(offset) | AIChatHit::SelectDraftLayer(_, offset)) => {
+                Some(offset)
+            }
             _ => None,
         }
     }
@@ -580,6 +529,56 @@ impl WidgetHostNative {
     }
 
     fn apply_cursor_move_inner(&mut self, x: f32, y: f32) -> bool {
+        if let Some(changed) = self.welcome_hover(x, y) {
+            return changed;
+        }
+        let browser_changed = !self.preview_active()
+            && op_editor_core::browser_layer::set_canvas_pointer(
+                &mut self.editor_state,
+                Point2D::new(x, y),
+            );
+        // Browser pointer affordances paint above the cached canvas.
+        if let Some(changed) = self.update_prototype_link(x, y) {
+            return changed || browser_changed;
+        }
+        if let Some(changed) = self.locate_dialog_hover(Point2D::new(x, y)) {
+            return changed;
+        }
+        self.with_canvas_gradient_hover(|host| host.route_cursor_move(x, y)) || browser_changed
+    }
+
+    fn route_cursor_move(&mut self, x: f32, y: f32) -> bool {
+        if let Some(changed) = self.move_shader_or_component_placement(x, y) {
+            return changed;
+        }
+        if let Some(changed) = self.drag_primary_gradient(x, y) {
+            return changed;
+        }
+        if self.update_move_selection(x, y) || self.update_scale_gesture(x, y) {
+            return true;
+        }
+        if self.preview_active() {
+            let (w, h) = (self.last_viewport_w, self.last_viewport_h);
+            let changed = self.slideshow_toolbar_hover(x, y, w, h);
+            if self.preview_slideshow_active()
+                || self
+                    .editor_state
+                    .editor_ui
+                    .preview
+                    .toolbar_pressed
+                    .is_some()
+            {
+                return changed;
+            }
+            let switcher_changed = self.preview_switcher_hover(x, y, w, h);
+            return self.preview_move_needs_redraw(x, y) || switcher_changed || changed;
+        }
+        if let Some(changed) = self.hover_editor_navigation(Point2D::new(x, y)) {
+            return changed;
+        }
+        if let Some(changed) = self.hover_move_tools(x, y) {
+            return changed;
+        }
         if let Some(changed) = self.update_agent_settings_touch_gesture(x, y) {
             return changed;
         }
@@ -610,6 +609,31 @@ impl WidgetHostNative {
         // Tier 1 — modals / top-most overlays own the cursor outright.
         if let Some(consumed) = self.cursor_move_modal_tiers(x, y) {
             return consumed;
+        }
+        // A pressed canvas pan owns the pointer over non-modal chrome.
+        // Rail hover must not swallow motion and invalidate the bitmap.
+        if let Some(drag) = self.drag.as_mut() {
+            let (dx, dy) = (x - drag.last_x, y - drag.last_y);
+            drag.last_x = x;
+            drag.last_y = y;
+            if dx == 0.0 && dy == 0.0 {
+                return false;
+            }
+            // Hover is suspended during a captured pan and is recomputed
+            // against the new camera on the first uncaptured move.
+            if self
+                .editor_state
+                .editor_ui
+                .canvas_hover_node
+                .take()
+                .is_some()
+            {
+                self.drop_baked_hover_pan_cache();
+            }
+            self.editor_state.viewport.pan(dx, dy);
+            self.last_hover_probe = None;
+            self.note_viewport_gesture();
+            return true;
         }
         // The workspace chrome's hover — AFTER the modal tiers (its
         // chrome sits under the modals it opens) and BEFORE the chat /
@@ -724,13 +748,14 @@ impl WidgetHostNative {
         // returned and acted on by the base tier.
         let chat_owns_point = self.cursor_move_chat_hover(&mut ctx);
         // Tier 9 — late pointer-capture drags (rotate / handle / create /
-        // path / arc / marquee / layer / panel + chat resize / pan).
+        // path / arc / marquee / layer / panel + chat resize).
         if let Some(consumed) = self.cursor_move_late_drag_tiers(x, y) {
-            return consumed;
+            return consumed || slides_hover.1;
         }
         // Tier 10 — chat ownership, then toolbar / property / code /
         // canvas-hierarchy hover. Produces the event's repaint signal.
-        self.cursor_move_base_tiers(&mut ctx, chat_owns_point)
+        let base_changed = self.cursor_move_base_tiers(&mut ctx, chat_owns_point);
+        base_changed || slides_hover.1
     }
 
     // `arc_drag_command` (the `SetEllipseArc` builder) lives in the

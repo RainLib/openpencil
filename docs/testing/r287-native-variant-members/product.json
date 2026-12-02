@@ -1,0 +1,53 @@
+{
+  "editorSha256": "b52b60a3bc0b2d515315cd3f2ec57352ab4097ef5c6e27f3cd02807b14dd9247",
+  "viewports": [
+    {
+      "w": 1298,
+      "h": 1029,
+      "dark": true,
+      "scale": 1,
+      "dpr": 2
+    },
+    {
+      "w": 820,
+      "h": 760,
+      "dark": true,
+      "scale": 1,
+      "dpr": 2
+    }
+  ],
+  "nativeVersion": "2.26",
+  "set": "buttons",
+  "pointerPlus": [
+    774,
+    561.5682983398438,
+    19,
+    19
+  ],
+  "keyboardPlus": [
+    535,
+    397.56439208984375,
+    19,
+    19
+  ],
+  "groupAdded": "n1",
+  "memberAdded": "n3",
+  "rules": [
+    {
+      "Tone": "Neutral-2",
+      "Size": "Small"
+    },
+    {
+      "Size": "Large-2"
+    }
+  ],
+  "firstMatch": "large-fallback",
+  "saveStatus": [
+    200,
+    200
+  ],
+  "singleUndoAndRedo": true,
+  "independentColdDocument": true,
+  "originalSourcesAndRefsUnchanged": true,
+  "rawOpaqueValuesCount": 4
+}

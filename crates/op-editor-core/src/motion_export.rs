@@ -127,6 +127,8 @@ pub struct MotionExportDialogState {
     pub background: MotionExportBackground,
     pub reduced_motion: Option<bool>,
     pub pending: Option<MotionExportRequest>,
+    /// A one-shot, web-only dispatch choice. It never enters the saved document or wire request.
+    pub pending_via_local_daemon: bool,
 }
 
 impl Default for MotionExportDialogState {
@@ -141,6 +143,7 @@ impl Default for MotionExportDialogState {
             background: MotionExportBackground::Transparent,
             reduced_motion: None,
             pending: None,
+            pending_via_local_daemon: false,
         }
     }
 }
@@ -175,7 +178,13 @@ impl MotionExportDialogState {
                     .then_some(DEFAULT_LOOP_DURATION_MS)
             }),
             repeat: self.repeat,
-            background: self.background,
+            // Both MP4 renderers use an opaque white matte. Serialize the
+            // option shown in the dialog, not a dormant GIF/APNG setting.
+            background: if format == MotionExportFormat::Mp4 {
+                MotionExportBackground::White
+            } else {
+                self.background
+            },
             reduced_motion: self.reduced_motion,
         })
     }

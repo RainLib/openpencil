@@ -1,0 +1,763 @@
+{
+  "artifacts": {
+    "wasm": "8f8dd411b80ff19b0c614f7aa7075188686bf37775d9215181210708972c7695",
+    "daemon": "7f94d74d1ec8c7fbb9dab20c85e84c5ec57780fdc79aebbeb82dbefeeadb9506",
+    "desktop": "e7c166ed3c8e65e718a002c705596dc1a20c805f6fb52cac4b496ef7e2aa6d27"
+  },
+  "fixtureHashes": {
+    "pen": "1fe384d7c2938444fffb8c0115d517d36005f4d0f944934dd694358581c9926a",
+    "legacy": "9894ef9109568197af9592663809201e56bca1530a67a1486fe3d9b4e08f552b"
+  },
+  "controlSha256": "e836d21af060ad3a340cd2947d2152aae1d847413ed6d801b75c9c847a37ec41",
+  "liveNativeInput": false,
+  "lanes": {
+    "wide": {
+      "view": [
+        1100,
+        760,
+        2
+      ],
+      "chrome": "Chrome/158.0.8127.37",
+      "legacy": {
+        "saveHttp": 200,
+        "savedSha256": "bcbf6a854ad6e97c17b292c9c7a45107664f604718a13a601e04332ed1edd47c",
+        "selectedPathAfterSave": true,
+        "coldMatchesPicker": true,
+        "boxGeometryCount": 0,
+        "picker": {
+          "baseline": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 0,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "start": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 53,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "end": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 53,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "endFree": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 67,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "resized": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 60,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          }
+        },
+        "bound": {
+          "baseline": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 0,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "start": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 53,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "end": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 53,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "endFree": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 67,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "resized": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 60,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          }
+        },
+        "cold": {
+          "baseline": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 0,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "start": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 53,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "end": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 53,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "endFree": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 67,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "resized": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 60,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          }
+        },
+        "desktop": {
+          "size": [
+            432,
+            340
+          ],
+          "pngSha256": "2a3a3091e43a2d445eac372b64ac3c68f4f16c11f4e6515b9550cb2ec9ff0442",
+          "samples": {
+            "baseline": {
+              "samples": 5,
+              "maxChannelError": 0,
+              "maxErrorWithPhysicalEndpoints": 0
+            },
+            "start": {
+              "samples": 5,
+              "maxChannelError": 0,
+              "maxErrorWithPhysicalEndpoints": 53
+            },
+            "end": {
+              "samples": 5,
+              "maxChannelError": 0,
+              "maxErrorWithPhysicalEndpoints": 53
+            },
+            "endFree": {
+              "samples": 5,
+              "maxChannelError": 0,
+              "maxErrorWithPhysicalEndpoints": 67
+            },
+            "resized": {
+              "samples": 5,
+              "maxChannelError": 0,
+              "maxErrorWithPhysicalEndpoints": 60
+            }
+          }
+        },
+        "startPickerPngSha256": "d40a9b62032ba07b40c8d965fe586ef21c0f71e9c83f63fe893541a1cf749c9f"
+      },
+      "normalized": {
+        "saveHttp": 200,
+        "savedSha256": "f8798893ac49f6765f6495d36be8e0cb0dcec9c83855cd129374c75d89f468f7",
+        "selectedPathAfterSave": true,
+        "coldMatchesPicker": true,
+        "boxGeometryCount": 5,
+        "picker": {
+          "baseline": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 0,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "start": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 67,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "end": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 29,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "endFree": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 38,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "resized": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 55,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          }
+        },
+        "bound": {
+          "baseline": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 0,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "start": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 67,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "end": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 29,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "endFree": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 38,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "resized": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 55,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          }
+        },
+        "cold": {
+          "baseline": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 0,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "start": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 67,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "end": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 29,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "endFree": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 38,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "resized": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 55,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          }
+        },
+        "desktop": {
+          "size": [
+            432,
+            340
+          ],
+          "pngSha256": "2ea128cee1f83ce602feda548b25ee19ba3453e5d1d3352b9f6d8daa5f157e97",
+          "samples": {
+            "baseline": {
+              "samples": 5,
+              "maxChannelError": 0,
+              "maxErrorWithPhysicalEndpoints": 0
+            },
+            "start": {
+              "samples": 5,
+              "maxChannelError": 0,
+              "maxErrorWithPhysicalEndpoints": 67
+            },
+            "end": {
+              "samples": 5,
+              "maxChannelError": 1,
+              "maxErrorWithPhysicalEndpoints": 29
+            },
+            "endFree": {
+              "samples": 5,
+              "maxChannelError": 0,
+              "maxErrorWithPhysicalEndpoints": 38
+            },
+            "resized": {
+              "samples": 5,
+              "maxChannelError": 0,
+              "maxErrorWithPhysicalEndpoints": 55
+            }
+          }
+        },
+        "startPickerPngSha256": "cf8521982aabba4c27c2523efcb2d005e8b5d99145ffd12f8312688f0278b74c"
+      }
+    },
+    "narrow": {
+      "view": [
+        760,
+        760,
+        2
+      ],
+      "chrome": "Chrome/158.0.8127.37",
+      "legacy": {
+        "saveHttp": 200,
+        "savedSha256": "bcbf6a854ad6e97c17b292c9c7a45107664f604718a13a601e04332ed1edd47c",
+        "selectedPathAfterSave": true,
+        "coldMatchesPicker": true,
+        "boxGeometryCount": 0,
+        "picker": {
+          "baseline": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 0,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "start": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 53,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "end": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 53,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "endFree": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 67,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "resized": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 60,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          }
+        },
+        "bound": {
+          "baseline": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 0,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "start": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 53,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "end": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 53,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "endFree": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 67,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "resized": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 60,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          }
+        },
+        "cold": {
+          "baseline": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 0,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "start": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 53,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "end": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 53,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "endFree": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 67,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "resized": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 60,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          }
+        },
+        "desktop": {
+          "size": [
+            432,
+            340
+          ],
+          "pngSha256": "2a3a3091e43a2d445eac372b64ac3c68f4f16c11f4e6515b9550cb2ec9ff0442",
+          "samples": {
+            "baseline": {
+              "samples": 5,
+              "maxChannelError": 0,
+              "maxErrorWithPhysicalEndpoints": 0
+            },
+            "start": {
+              "samples": 5,
+              "maxChannelError": 0,
+              "maxErrorWithPhysicalEndpoints": 53
+            },
+            "end": {
+              "samples": 5,
+              "maxChannelError": 0,
+              "maxErrorWithPhysicalEndpoints": 53
+            },
+            "endFree": {
+              "samples": 5,
+              "maxChannelError": 0,
+              "maxErrorWithPhysicalEndpoints": 67
+            },
+            "resized": {
+              "samples": 5,
+              "maxChannelError": 0,
+              "maxErrorWithPhysicalEndpoints": 60
+            }
+          }
+        },
+        "startPickerPngSha256": "a475b1c12ef43660733c9238bf4720a03493f25c14492d65d2fc803534db1eab"
+      },
+      "normalized": {
+        "saveHttp": 200,
+        "savedSha256": "f8798893ac49f6765f6495d36be8e0cb0dcec9c83855cd129374c75d89f468f7",
+        "selectedPathAfterSave": true,
+        "coldMatchesPicker": true,
+        "boxGeometryCount": 5,
+        "picker": {
+          "baseline": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 0,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "start": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 67,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "end": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 29,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "endFree": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 38,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "resized": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 55,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          }
+        },
+        "bound": {
+          "baseline": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 0,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "start": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 67,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "end": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 29,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "endFree": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 38,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "resized": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 55,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          }
+        },
+        "cold": {
+          "baseline": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 0,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "start": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 67,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "end": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 29,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "endFree": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 38,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          },
+          "resized": {
+            "samples": 5,
+            "maxChannelError": 0,
+            "maxErrorWithPhysicalEndpoints": 55,
+            "selectedOutline": [
+              4,
+              4
+            ]
+          }
+        },
+        "desktop": {
+          "size": [
+            432,
+            340
+          ],
+          "pngSha256": "2ea128cee1f83ce602feda548b25ee19ba3453e5d1d3352b9f6d8daa5f157e97",
+          "samples": {
+            "baseline": {
+              "samples": 5,
+              "maxChannelError": 0,
+              "maxErrorWithPhysicalEndpoints": 0
+            },
+            "start": {
+              "samples": 5,
+              "maxChannelError": 0,
+              "maxErrorWithPhysicalEndpoints": 67
+            },
+            "end": {
+              "samples": 5,
+              "maxChannelError": 1,
+              "maxErrorWithPhysicalEndpoints": 29
+            },
+            "endFree": {
+              "samples": 5,
+              "maxChannelError": 0,
+              "maxErrorWithPhysicalEndpoints": 38
+            },
+            "resized": {
+              "samples": 5,
+              "maxChannelError": 0,
+              "maxErrorWithPhysicalEndpoints": 55
+            }
+          }
+        },
+        "startPickerPngSha256": "2787b411daa0c4ec58d912aab3693e27be295e16e40201dd7a6d4f2f0ecc94fe"
+      }
+    }
+  }
+}

@@ -12,32 +12,45 @@
 //! they live here; the hosts keep only the surrounding glue (the
 //! variables-panel commits that run first, and `mark_dirty`).
 //!
-//! Keeping seed and commit in one module is deliberate: several rows
-//! rely on the two agreeing (e.g. `StrokeHex` seeds exactly the colour
-//! the swatch paints so focusing an unset stroke doesn't flip it to
-//! `#000000`), and that invariant is easiest to hold when both halves
-//! are read side by side.
+//! Both paths use the same displayed defaults so a focus alone need not
+//! materialize an unstyled field.
 
 use jian_ops_schema::node::PenNode;
-use op_editor_core::{EditorState, PropertyFocus};
+use op_editor_core::{EditorState, PenNodeExt, PropertyFocus};
 
+use super::property_panel_shader_model::{self as shader, ShaderEditError};
 use crate::util::{
-    color_to_hex, color_to_hex_with_alpha, format_panel_number, format_panel_number_roundtrip,
-    parse_hex_color,
+    color_to_hex, color_to_hex_with_alpha, format_canvas_geometry_number, format_panel_number,
+    format_panel_number_roundtrip, parse_hex_color,
 };
 use crate::widgets::{property_panel_corner, property_panel_fill, PropertyPanel};
 use crate::Color;
+
+pub use super::property_panel::workspace_ime::workspace_text_inspector_ime_rect;
+pub use super::property_panel::workspace_text_fields::step_workspace_line_height;
+
+#[path = "property_panel_tab_stops.rs"]
+mod tab_stops;
+pub(crate) use tab_stops::step_workspace_stop;
+pub use tab_stops::{
+    seed_workspace_input, step_workspace_input, workspace_tab_anchor, InspectorTabStop,
+};
 
 /// Seed the property-input draft from the panel snapshot for the
 /// freshly-focused `PropertyFocus` row.
 pub fn property_focus_initial(focus: PropertyFocus, panel: &PropertyPanel) -> String {
     use PropertyFocus as F;
+    if let Some(mixed) = &panel.mixed {
+        return mixed.initial_draft(focus, panel.locale);
+    }
     match focus {
+        F::Scale(field) => panel.scale_input_value(field),
+        F::AsciiMotion(field) => panel.ascii_motion_display(field),
         F::PageBackgroundHex => panel.page_background.clone().unwrap_or_default(),
-        F::PositionX => panel.snapshot.x.to_string(),
-        F::PositionY => panel.snapshot.y.to_string(),
-        F::SizeW => panel.snapshot.width.to_string(),
-        F::SizeH => panel.snapshot.height.to_string(),
+        F::PositionX => format_canvas_geometry_number(panel.snapshot.x),
+        F::PositionY => format_canvas_geometry_number(panel.snapshot.y),
+        F::SizeW => format_canvas_geometry_number(panel.snapshot.width),
+        F::SizeH => format_canvas_geometry_number(panel.snapshot.height),
         F::LayoutGap => format_panel_number(panel.snapshot.layout_gap),
         F::PaddingTop | F::PaddingRight | F::PaddingBottom | F::PaddingLeft => panel
             .snapshot
@@ -58,12 +71,23 @@ pub fn property_focus_initial(focus: PropertyFocus, panel: &PropertyPanel) -> St
                 .map(format_panel_number)
                 .unwrap_or_else(|| "0".to_string())
         }
+        F::ShaderEffectSource(_) => String::new(), // seeded from the guarded effect in shared dispatch
+        F::ShaderEffectTexture(index, row) => panel
+            .snapshot
+            .effects
+            .get(index)
+            .and_then(|effect| effect.shader_inputs.get(row))
+            .map_or_else(String::new, |parameter| parameter.draft()),
+        // The scoped Shader card seeds this draft from its live reflection.
+        F::ShaderEffectParameter(..) | F::ShaderEffectColor(..) => String::new(),
         F::EffectRadius(index) => panel
             .snapshot
             .effects
             .get(index)
             .map(|effect| format_panel_number(effect.blur))
             .unwrap_or_else(|| "0".to_string()),
+        F::NodeName => panel.snapshot.name.clone(),
+        F::NodeContext => panel.shape_context.clone(),
         F::Opacity => format_panel_number(panel.snapshot.opacity_percent),
         F::PolygonSides => panel.snapshot.polygon_sides.unwrap_or(3).to_string(),
         F::EllipseStart => format_panel_number(
@@ -103,7 +127,16 @@ pub fn property_focus_initial(focus: PropertyFocus, panel: &PropertyPanel) -> St
             .snapshot
             .text
             .as_ref()
-            .map(|t| format_panel_number(t.line_height_percent))
+            .map(|t| {
+                if panel.uses_workspace_text() {
+                    super::property_panel::workspace_text_fields::line_height_draft(
+                        t.authored_line_height,
+                        panel.locale,
+                    )
+                } else {
+                    format_panel_number(t.line_height_percent)
+                }
+            })
             .unwrap_or_else(|| "120".to_string()),
         F::LetterSpacing => panel
             .snapshot
@@ -122,6 +155,10 @@ pub fn property_focus_initial(focus: PropertyFocus, panel: &PropertyPanel) -> St
         F::GeneratorParam(index) => {
             crate::widgets::property_panel_generator::param_initial(&panel.snapshot, index)
         }
+        F::ComponentVariantProperty(property) => {
+            panel.component_variants.label(property).to_owned()
+        }
+        F::ComponentVariantText(index) => panel.component_variants.text_at(index).to_owned(),
         F::MotionField(..) | F::TransitionDuration | F::MotionKeyframeValue(_) => {
             crate::widgets::property_panel_motion::field_initial(
                 focus,
@@ -173,16 +210,59 @@ pub fn property_focus_initial(focus: PropertyFocus, panel: &PropertyPanel) -> St
             .or(panel.snapshot.fill)
             .map(color_to_hex_with_alpha)
             .unwrap_or_else(|| "#FFFFFF".to_string()),
+        F::ShaderSource(index) => panel
+            .snapshot
+            .fills
+            .get(index)
+            .and_then(|fill| fill.shader.as_ref())
+            .map(|shader| {
+                shader
+                    .notice
+                    .as_ref()
+                    .and_then(|n| n.source_draft.as_ref())
+                    .unwrap_or(&shader.source)
+                    .clone()
+            })
+            .unwrap_or_default(),
+        F::ShaderUniform(index, row) => panel
+            .snapshot
+            .fills
+            .get(index)
+            .and_then(|fill| fill.shader.as_ref())
+            .and_then(|shader| shader.parameters.get(row))
+            .map(shader::ShaderParameter::draft)
+            .unwrap_or_default(),
         // Seed the SAME color the stroke swatch paints (the real stroke
         // when set, else the slate placeholder) so clicking the hex input
         // doesn't flip it to #000000.
-        F::StrokeHex => color_to_hex(panel.snapshot.stroke_swatch_color()),
+        F::StrokeHex => {
+            let hex = color_to_hex(panel.snapshot.stroke_swatch_color());
+            if panel.path_stroke.is_some() {
+                hex.trim_start_matches('#').to_owned()
+            } else {
+                hex
+            }
+        }
+        F::StrokeOpacity
+        | F::StrokePaintHex(_)
+        | F::StrokePaintOpacity(_)
+        | F::StrokeDash
+        | F::StrokeGap
+        | F::StrokePattern => panel
+            .path_stroke
+            .as_ref()
+            .and_then(|stroke| stroke.initial(focus))
+            .unwrap_or_default(),
         // Seed the SAME width the inline input paints (0 when unset, and
         // un-rounded) so clicking in never changes the displayed value —
         // mirrors the `stroke_swatch_color` seed-matches-paint invariant.
-        F::StrokeWidth => {
-            format_panel_number(panel.snapshot.stroke.map(|s| s.width).unwrap_or(0.0))
-        }
+        F::StrokeWidth => panel
+            .path_stroke
+            .as_ref()
+            .and_then(|stroke| stroke.initial(focus))
+            .unwrap_or_else(|| {
+                format_panel_number(panel.snapshot.stroke.map(|s| s.width).unwrap_or(0.0))
+            }),
         F::StrokeTopWidth | F::StrokeRightWidth | F::StrokeBottomWidth | F::StrokeLeftWidth => {
             panel
                 .snapshot
@@ -212,6 +292,7 @@ pub fn property_focus_initial(focus: PropertyFocus, panel: &PropertyPanel) -> St
             .get(i)
             .map(|s| ((s.offset * 100.0).round() as i32).to_string())
             .unwrap_or_else(|| "0".to_string()),
+        F::LinearGradient(_) | F::InnerShadowColor(_) => String::new(), // Seeded by the popover.
     }
 }
 
@@ -243,24 +324,7 @@ pub fn commit_effect_param_focus(state: &mut EditorState) -> bool {
     state.ui.property_input_draft.clear();
     state.ui.property_caret_pos = 0;
     if let Ok(value) = draft.trim().parse::<f32>() {
-        if value.is_finite() {
-            let id = state.selection.anchor.clone();
-            if id.is_real() {
-                // Instance-write redirect (GAP #10) — see
-                // `apply_property_action` for the choke-point note.
-                let instance_scope = state.begin_instance_write_for_anchor();
-                state.commit_history();
-                let _ = state.apply(op_editor_core::EditorCommand::SetEffectParam {
-                    node_id: id,
-                    index: focus.effect as u32,
-                    field: focus.field,
-                    value,
-                });
-                if let Some(scope) = instance_scope {
-                    state.finish_instance_write(scope);
-                }
-            }
-        }
+        super::property_panel_dispatch_support::commit_effect_param(state, focus, value);
     }
     true
 }
@@ -288,6 +352,7 @@ pub fn discard_property_focus(state: &mut EditorState) -> bool {
 
 fn clear_property_draft(state: &mut EditorState) {
     state.ui.property_draft_select_all = false;
+    state.ui.property_geometry_initial = None;
     state.ui.property_input.set_text("");
     state.ui.property_input_draft.clear();
     state.ui.property_caret_pos = 0;
@@ -299,20 +364,86 @@ fn clear_property_draft(state: &mut EditorState) {
 /// The caller commits the variables-panel header / row drafts and the
 /// effect-param draft first — those live host-side because they route
 /// through host-owned panel state.
-pub fn commit_property_focus(state: &mut EditorState) -> bool {
+pub fn commit_property_focus(
+    state: &mut EditorState,
+    validate_shader: impl FnOnce(&str) -> Result<(), ShaderEditError>,
+) -> bool {
+    if matches!(
+        state.ui.property_focus,
+        Some(PropertyFocus::ShaderEffectSource(_))
+    ) {
+        super::property_panel_inner_shadow::commit_shader_effect_source(state);
+        return true;
+    }
     let Some(focus) = state.ui.property_focus.take() else {
         return false;
     };
-    state.ui.property_draft_select_all = false;
     let draft = state.ui.property_input.text().to_owned();
-    state.ui.property_input.set_text("");
-    state.ui.property_input_draft.clear();
-    state.ui.property_caret_pos = 0;
+    let unchanged_geometry = state
+        .ui
+        .property_geometry_initial
+        .as_ref()
+        .is_some_and(|(field, initial)| *field == focus && *initial == draft);
+    clear_property_draft(state);
+    if let PropertyFocus::InnerShadowColor(field) = focus {
+        op_editor_core::inner_shadow::commit_color(state, field, &draft);
+        return true;
+    }
+    if super::property_panel_inner_shadow::shader_input::commit_draft(state, focus, &draft) {
+        return true;
+    }
+    if let PropertyFocus::LinearGradient(field) = focus {
+        op_editor_core::primary_gradient::commit_field(state, field, &draft);
+        return true;
+    }
+    if unchanged_geometry {
+        return true;
+    }
+    if super::property_panel::path_stroke::commit_draft(state, focus, &draft) {
+        return true;
+    }
+    if let PropertyFocus::AsciiMotion(field) = focus {
+        super::property_panel::ascii_motion::commit_field(state, field, &draft);
+        return true;
+    }
+    if let PropertyFocus::Scale(field) = focus {
+        super::property_panel::scale::commit_field(state, field, &draft);
+        return true;
+    }
+    if super::property_panel::path_appearance::unchanged_draft(state, focus, &draft) {
+        return true;
+    }
+    if state.selection_count() >= 2 {
+        super::property_panel::mixed::commit(state, focus, &draft);
+        return true;
+    }
+    if let PropertyFocus::ComponentVariantProperty(property) = focus {
+        state.rename_variant_property(property, &draft);
+        return true;
+    }
+    if let PropertyFocus::ComponentVariantText(index) = focus {
+        state.set_variant_instance_text(index, &draft);
+        return true;
+    }
     // Instance-write redirect (GAP #10) — see `apply_property_action`
     // for the choke-point note.
     let before = state.snapshot_for_history();
     let instance_scope = state.begin_instance_write_for_anchor();
     match focus {
+        PropertyFocus::NodeName => {
+            if state
+                .selected_node()
+                .and_then(|node| node.base().name.as_deref())
+                != Some(draft.trim())
+                && !draft.trim().is_empty()
+            {
+                let _ = state.apply(op_editor_core::EditorCommand::SetNodeName {
+                    node_id: state.selection.anchor.clone(),
+                    name: draft,
+                });
+            }
+        }
+        PropertyFocus::NodeContext => super::property_panel::shape::commit_context(state, &draft),
         PropertyFocus::PageBackgroundHex => {
             let authored = draft.trim();
             // A page with no authored background seeds an empty draft.
@@ -329,6 +460,26 @@ pub fn commit_property_focus(state: &mut EditorState) -> bool {
             if let Ok(value) = draft.trim().parse::<f32>() {
                 let _ = state.set_selected_image_tile_scale(value);
             }
+        }
+        PropertyFocus::ShaderSource(index) => {
+            let result = shader::edit_source(state, index, &draft, validate_shader);
+            store_shader_result(state, index, Some(draft), result);
+        }
+        PropertyFocus::ShaderUniform(index, row) => {
+            let result = shader::edit_parameter(state, index, row, &draft);
+            store_shader_result(state, index, None, result);
+        }
+        PropertyFocus::ShaderEffectTexture(index, row) => {
+            state.editor_ui.shader_effect_notice =
+                shader::edit_effect_texture(state, index, row, &draft)
+                    .err()
+                    .map(|error| op_editor_core::ui_draft::ShaderFillNotice {
+                        node: state.selection.anchor.clone(),
+                        revision: state.document_revision(),
+                        index,
+                        message: error.message(),
+                        source_draft: None,
+                    });
         }
         PropertyFocus::FillHex(index) => {
             let stripped = draft.trim().trim_start_matches('#');
@@ -444,6 +595,17 @@ pub fn commit_property_focus(state: &mut EditorState) -> bool {
         PropertyFocus::GeneratorParam(index) => {
             crate::widgets::property_panel_generator::commit_param(state, index, &draft);
         }
+        PropertyFocus::FontSize if super::editor_workspace::active(state) => {
+            super::property_panel::workspace_text_fields::commit_font_size(state, &draft);
+        }
+        PropertyFocus::LineHeight if super::editor_workspace::active(state) => {
+            super::property_panel::workspace_text_fields::commit_line_height(state, &draft);
+        }
+        field if field.is_canvas_geometry() => {
+            if let Ok(value) = draft.trim().parse::<f64>() {
+                let _ = state.commit_property_edit(field, value);
+            }
+        }
         _ => {
             if let Ok(value) = draft.trim().parse::<f32>() {
                 let _ = state.commit_property_edit(focus, value);
@@ -459,11 +621,45 @@ pub fn commit_property_focus(state: &mut EditorState) -> bool {
     true
 }
 
-/// Read the live alpha of gradient stop `index` on `node`, parsed out
-/// of the canonical hex (8-char `#RRGGBBAA`). `None` when the first
-/// fill isn't a gradient or the stop hex omits alpha — the caller
-/// defaults to `1.0` in that case so opaque stops stay opaque through
-/// an RGB edit.
+pub(crate) fn store_shader_result(
+    state: &mut EditorState,
+    index: usize,
+    source_draft: Option<String>,
+    result: Result<(), ShaderEditError>,
+) {
+    state.editor_ui.shader_fill_notice =
+        result
+            .err()
+            .map(|error| op_editor_core::ui_draft::ShaderFillNotice {
+                node: state.selection.anchor.clone(),
+                revision: state.document_revision(),
+                index,
+                message: error.message(),
+                source_draft,
+            });
+}
+
+/// Preserve newlines in Context and shader source without widening legacy single-line inputs.
+pub fn paste_property_multiline(state: &mut EditorState, text: &str, now_ms: u64) -> Option<bool> {
+    if let Some(changed) = super::property_panel::path_context::insert(state, text, now_ms) {
+        return Some(changed);
+    }
+    if !matches!(
+        state.ui.property_focus,
+        Some(PropertyFocus::ShaderSource(_))
+    ) {
+        return None;
+    }
+    let normalized = text.replace("\r\n", "\n").replace('\r', "\n");
+    if normalized.is_empty() {
+        return Some(false);
+    }
+    state.ui.property_input.insert_str(&normalized, now_ms);
+    op_editor_core::host_keyboard_transitions::mirror_property_input_legacy(state, false, now_ms);
+    Some(true)
+}
+
+/// Read the live alpha of a primary gradient stop, if present.
 pub fn current_stop_alpha(node: &PenNode, index: usize) -> Option<f32> {
     use jian_ops_schema::style::PenFill;
     let first = op_editor_core::fills::node_fills(node).and_then(|f| f.first())?;
@@ -476,9 +672,7 @@ pub fn current_stop_alpha(node: &PenNode, index: usize) -> Option<f32> {
     Some(op_editor_core::parse_hex_alpha(hex))
 }
 
-/// Validate and canonicalize an authored page colour without routing it
-/// through the RGB-only helper (which would discard an imported alpha
-/// byte).
+/// Validate an authored page colour without discarding an imported alpha byte.
 fn normalized_page_background_hex(value: &str) -> Option<String> {
     let digits = value.strip_prefix('#')?;
     if !matches!(digits.len(), 6 | 8) || !digits.bytes().all(|byte| byte.is_ascii_hexdigit()) {

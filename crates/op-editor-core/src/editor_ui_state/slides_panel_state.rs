@@ -1,8 +1,8 @@
 //! Left-rail tab selection + the slides tab's pointer bookkeeping.
 //!
-//! The left rail is a three-tab surface: the Agent conversation
-//! (`Chat`), the ordinary Pages + Layers tree, and a page navigator
-//! that lists one thumbnail per top-level board. Which tab is showing,
+//! The left rail hosts the Agent conversation (`Chat`), Pages + Layers,
+//! the slide navigator, and the desktop Components and Libraries panels.
+//! Which tab is showing,
 //! which row the cursor is on, and the reorder gesture in flight are
 //! all transient UI state and live here. The Chat tab is desktop-only
 //! (touch chrome hosts the conversation as its own bottom sheet), and
@@ -14,6 +14,8 @@
 //! slides in".
 
 use jian_core::scroll::ScrollState;
+
+use crate::EditorState;
 
 use super::EditorUiState;
 
@@ -38,15 +40,38 @@ pub enum LeftPanelTab {
     /// The Agent conversation, pinned into the rail's body.
     Chat,
     Slides,
+    Components,
+    Libraries,
+}
+
+impl LeftPanelTab {
+    pub const ORDER: [Self; 5] = [
+        Self::Chat,
+        Self::Layers,
+        Self::Slides,
+        Self::Components,
+        Self::Libraries,
+    ];
+
+    pub const fn target(self) -> SlidesPanelTarget {
+        match self {
+            Self::Chat => SlidesPanelTarget::ChatTab,
+            Self::Layers => SlidesPanelTarget::LayersTab,
+            Self::Slides => SlidesPanelTarget::SlidesTab,
+            Self::Components => SlidesPanelTarget::ComponentsTab,
+            Self::Libraries => SlidesPanelTarget::LibrariesTab,
+        }
+    }
+
+    pub const fn is_assets(self) -> bool {
+        matches!(self, Self::Components | Self::Libraries)
+    }
 }
 
 /// A slides-list reorder gesture in flight.
 ///
-/// `press_y` is kept alongside the live `pointer_y` so the release can
-/// tell a click (jump to the slide) from a drag (reorder the deck) —
-/// the two are the same gesture until the pointer has travelled far
-/// enough, and deciding on release is what lets a shaky click still
-/// navigate.
+/// The gesture is a click until vertical movement crosses the threshold.
+/// Once started, returning to the press point is a no-op drop, not a click.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SlidesDrag {
     /// Index of the slide being dragged, in page order.
@@ -54,7 +79,32 @@ pub struct SlidesDrag {
     /// Where the press landed, in screen px.
     pub press_y: f32,
     /// Where the cursor is now, in screen px.
+    pub pointer_x: f32,
     pub pointer_y: f32,
+    pub started: bool,
+    pub scope: SlidesReorderScope,
+}
+
+/// Row indices are meaningful only for the page and revision that issued them.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SlidesReorderScope(u64, u64, usize);
+
+impl SlidesReorderScope {
+    pub fn current(state: &EditorState) -> Self {
+        Self(
+            state.document_generation(),
+            state.document_revision(),
+            state.ui.active_page_index,
+        )
+    }
+}
+
+/// The purely visual landing cue for a move that has already committed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SlidesLanding {
+    pub row: usize,
+    pub started_ms: u64,
+    pub scope: SlidesReorderScope,
 }
 
 /// What a press on the slides panel landed on. Hover and press both
@@ -62,12 +112,16 @@ pub struct SlidesDrag {
 /// the cursor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SlidesPanelTarget {
+    /// The independent history view of the pinned Chat panel.
+    ChatHistory,
     /// The "Chat" tab in the tab row.
     ChatTab,
     /// The "Layers" tab in the tab row.
     LayersTab,
     /// The "Slides" / "Cards" tab in the tab row.
     SlidesTab,
+    ComponentsTab,
+    LibrariesTab,
     /// A slide row, by index in page order.
     Slide(usize),
     /// The action bar's present button.
@@ -82,6 +136,19 @@ pub enum SlidesPanelTarget {
     ExportSelectedSlides,
 }
 
+impl SlidesPanelTarget {
+    pub const fn tab(self) -> Option<LeftPanelTab> {
+        match self {
+            Self::ChatTab => Some(LeftPanelTab::Chat),
+            Self::LayersTab => Some(LeftPanelTab::Layers),
+            Self::SlidesTab => Some(LeftPanelTab::Slides),
+            Self::ComponentsTab => Some(LeftPanelTab::Components),
+            Self::LibrariesTab => Some(LeftPanelTab::Libraries),
+            _ => None,
+        }
+    }
+}
+
 /// Left-rail tab selection + the slides tab's transient pointer state.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct SlidesPanelState {
@@ -94,6 +161,12 @@ pub struct SlidesPanelState {
     pub pressed: Option<SlidesPanelTarget>,
     /// The reorder gesture in flight, once the pointer has moved.
     pub drag: Option<SlidesDrag>,
+    pub landing: Option<SlidesLanding>,
+    /// Offset from the pointer to the top of a captured scrollbar thumb.
+    pub scrollbar_grab: Option<f32>,
+    /// Transient keyboard/assistive focus, independent of the current slide.
+    pub focus: Option<SlidesPanelTarget>,
+    pub focus_visible: bool,
     /// Whether the action bar's export dropdown is showing.
     pub export_menu_open: bool,
     /// Vertical scroll of the slide list.
@@ -112,11 +185,30 @@ impl SlidesPanelState {
     /// being drawn would otherwise strand an open menu that reappears —
     /// still open — the next time the tab is shown.
     pub fn clear_pointer(&mut self) -> bool {
-        let live = self.hover.is_some() || self.pressed.is_some() || self.drag.is_some();
+        let live = self.hover.is_some()
+            || self.pressed.is_some()
+            || self.drag.is_some()
+            || self.landing.is_some()
+            || self.scrollbar_grab.is_some()
+            || self.focus.is_some();
+        self.scrollbar_grab = None;
+        self.focus = None;
+        self.focus_visible = false;
         self.hover = None;
         self.pressed = None;
         self.drag = None;
+        self.landing = None;
         self.close_export_menu() || live
+    }
+
+    /// Cancel only the armed row gesture, leaving the document selection alone.
+    pub fn cancel_drag(&mut self) -> bool {
+        if self.drag.take().is_none() {
+            return false;
+        }
+        self.pressed = None;
+        self.hover = None;
+        true
     }
 
     /// Close the export dropdown. Returns whether it was open, which is
@@ -125,6 +217,14 @@ impl SlidesPanelState {
     pub fn close_export_menu(&mut self) -> bool {
         let was_open = self.export_menu_open;
         self.export_menu_open = false;
+        if was_open
+            && matches!(
+                self.focus,
+                Some(SlidesPanelTarget::ExportAllSlides | SlidesPanelTarget::ExportSelectedSlides)
+            )
+        {
+            self.focus = Some(SlidesPanelTarget::ExportMenu);
+        }
         // A hover left on a menu row belongs to a menu that no longer
         // exists; it would light the row up again the moment the menu
         // reopened, before the cursor had moved.
@@ -169,6 +269,7 @@ impl EditorUiState {
         if self.slides_panel.tab != LeftPanelTab::Chat {
             self.slides_panel.tab = LeftPanelTab::Chat;
             self.slides_panel.clear_pointer();
+            self.left_assets.blur();
             changed = true;
         }
         if !self.chat_tab_width_bumped {
@@ -208,10 +309,19 @@ mod tests {
             drag: Some(SlidesDrag {
                 from: 2,
                 press_y: 10.0,
+                pointer_x: 50.0,
                 pointer_y: 40.0,
+                started: true,
+                scope: Default::default(),
+            }),
+            landing: Some(SlidesLanding {
+                row: 1,
+                started_ms: 100,
+                scope: Default::default(),
             }),
             export_menu_open: false,
             scroll: ScrollState { offset: 24.0 },
+            ..SlidesPanelState::default()
         };
         assert!(state.clear_pointer());
         assert_eq!(state.tab, LeftPanelTab::Slides);
@@ -219,6 +329,7 @@ mod tests {
         assert_eq!(state.hover, None);
         assert_eq!(state.pressed, None);
         assert_eq!(state.drag, None);
+        assert_eq!(state.landing, None);
         // Idle again — nothing to repaint for.
         assert!(!state.clear_pointer());
     }

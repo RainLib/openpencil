@@ -47,11 +47,11 @@ fn point_on_slot(host: &mut WidgetHostNative) -> (f32, f32) {
     )
 }
 
-/// A point on bare canvas: left of the placeholder, clear of the floating
+/// A point on bare canvas: right of the placeholder, clear of the floating
 /// toolbar column and of the bottom-centred chat panel.
 fn point_off_slot(host: &mut WidgetHostNative) -> (f32, f32) {
     let rect = slot_rect(host);
-    (rect.origin.x - 120.0, rect.origin.y + 50.0)
+    (rect.origin.x + rect.size.x + 60.0, rect.origin.y + 50.0)
 }
 
 /// A real 7×5 PNG on disk — the drop path decodes it for the fill's

@@ -1,0 +1,50 @@
+R34 UX-01 / ED-01 / I01
+Base 2b3c6fc939dc94dd4b19edfff3af9077bedf45e2 (local)
+Chrome 158.0.8127.37, Node v26.13.0, Rust 1.94.1, wasm-bindgen 0.2.117
+Dark mode, CSS 1298x1029 and 820x700 at DPR 2
+Baseline web wasm SHA-256 b0e774e434f1b0e12968c59508648f6933f47635a69d73a43c5e1d0c4cc7434f
+Candidate web wasm SHA-256 a46152063a56d488de33914dab9ab36ad82bc5d941a0145d10d07d35bbe70765
+
+PASS  node tools/replay-mixed-inspector-pen.mjs "$out/pen"
+      Two independent anonymous drafts, typing and mouse, font/leading edit+Undo
+      in both widths and 16/20 -> 22/22 -> 16/20 for both texts in the wide
+      three-sibling case. Stroke count and nesting inspected through the UI.
+PASS  node tools/replay-mixed-inspector.mjs "$out/before" "$BASE_PKG" observe
+      Exact baseline before images and existing daemon selection-cache reset.
+PASS  node tools/replay-mixed-inspector.mjs "$out/canvas" "$out/pkg" verify
+      Both widths. Trusted pointer/Tab/Enter/Escape and three selection outlines,
+      distinct Undo steps and saved file read back after actual file picker.
+PASS  OPENPENCIL_R34_SKIA_DIR="$out/skia" cargo test --locked --offline -p op-host-native
+      --features gl-host,bundled-design-fonts --test mixed_typography_workspace -- --nocapture
+      1 host replay covering both widths, real raster, hits, keys and history.
+PASS  node tools/replay-text-inspector.mjs "$out/r17" "$out/pkg" verify
+      Wide + narrow. R17 shared X/opacity, R12 range, text and mechanical browser
+      composition, per-edit Undo, one R7 command lookup, save and reopen.
+PASS  node tools/replay-text-sizing.mjs "$out/r21" "$out/pkg" verify
+      Wide + narrow. Auto/Fixed W-H, Auto/%/px, focus, Undo and persistence.
+PASS  node tools/replay-text-metrics.mjs "$out/r25" "$out/pkg" verify
+      Default H=38, named Roboto Auto H=38, 150% H=48, W=92 single line H=19.
+PASS  OPENPENCIL_R29_NAMED_INTER=1 OPENPENCIL_R29_NARROW=1 OPENPENCIL_R29_BATCH=r25-boundary
+      OPENPENCIL_R29_VERIFY=1 node tools/replay-auto-leading-product.mjs "$out/r29" "$out/pkg"
+      Stock CanvasKit narrow Inter H=38, 150% H=48 and Roboto W=92 H=19.
+PASS  OPENPENCIL_R29_PUBLIC_INTER="$previous_r29_public_font" OPENPENCIL_R29_VERIFY=1
+      node tools/replay-auto-leading-product.mjs "$out/r29-same" "$out/pkg"
+      Full CanvasKit same-byte R29 Auto/150% and fixed width benchmark, plus real
+      Inspector input and file round trip. Test-only R29 font, not shipped.
+PASS  OPENPENCIL_R29_PUBLIC_INTER="$previous_r29_public_font" OPENPENCIL_R29_VERIFY=1
+      OPENPENCIL_R25_VERIFY=1 cargo test --locked --offline -p op-host-native
+      --features gl-host,bundled-design-fonts --test text_inspector_workspace
+      --test text_sizing_workspace --test text_metrics_probe --test auto_leading_matrix -- --nocapture
+      4 Skia host regressions. Same-byte font SHA-256
+      0be2399ea925f1f83ff974764761da9860ec50742ed29a5d4c1ffd0c5c7ac3a8.
+PASS  cargo test --locked --offline -p op-editor-core -p op-editor-ui -p op-pen-loader --lib
+      1565 / 2116 / 271 passed, 2 pre-existing ignored in op-pen-loader.
+PASS  cargo test --locked --offline -p op-host-web --features canvaskit --lib
+      858 passed.
+PASS  Offline wasm32 release build with CanvasKit.
+PASS  cargo fmt --all -- --check, git diff --check, Node syntax, changed source line cap,
+      tools/check-widget-boundary.sh, tools/check-text-measure.sh and check-duplication.py.
+      Duplication baseline left alone. Submodule gitlinks unchanged.
+
+Native raster and inputs are host tests. No OS window, physical IME candidate UI,
+screen reader or Pen account evidence. No deployment or remote push.

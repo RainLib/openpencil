@@ -1,0 +1,37 @@
+// Use the host's real blender, but keep the stage a source image. Subtract
+// the parent's contribution so later shaders never acquire its pixels.
+uniform shader objectMap;
+uniform shader shadowMap;
+uniform shader parentMap;
+uniform blender shadowBlend;
+uniform float additive;
+
+half4 main(float2 p) {
+    half4 object = objectMap.eval(p);
+    half4 shadow = shadowMap.eval(p);
+    if (object.a >= 1.0 || shadow.a <= 0.0) {
+        return object;
+    }
+    half4 parent = parentMap.eval(p);
+    if (parent.a <= 0.0) {
+        return object + shadow * (1.0 - object.a);
+    }
+
+    float4 combined = clamp(float4(shadowBlend.eval(shadow, parent)), 0.0, 1.0);
+    float a = float(shadow.a);
+    if (additive > 0.5) {
+        // Plus can increase the final alpha beyond source-over. For an
+        // opaque parent the alpha is underdetermined. Choose the smallest
+        // alpha that can carry the added color as a premultiplied source.
+        if (parent.a < 1.0) {
+            a = max(a, (combined.a - float(parent.a)) / (1.0 - float(parent.a)));
+        } else {
+            float3 required = (combined.rgb - float3(parent.rgb))
+                / max(1.0 - float3(parent.rgb), 0.000001);
+            a = max(a, max(required.r, max(required.g, required.b)));
+        }
+        a = clamp(a, 0.0, 1.0);
+    }
+    float3 shadowOnly = clamp(combined.rgb - float3(parent.rgb) * (1.0 - a), 0.0, a);
+    return object + half4(shadowOnly, a) * (1.0 - object.a);
+}

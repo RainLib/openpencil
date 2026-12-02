@@ -119,6 +119,19 @@ fn an_older_reply_is_cached_but_not_reapplied_over_a_newer_request() {
 }
 
 #[test]
+fn an_answer_superseded_between_reply_and_paint_is_not_applied() {
+    let mut cache = GeneratorCache::default();
+    assert!(!run(&mut cache, "g1", &spec_with_title("old"), &frame()));
+    let old = cache.take_queued().remove(0);
+    cache.complete(old, ok_reply());
+    assert!(!run(&mut cache, "g1", &spec_with_title("new"), &frame()));
+    assert!(cache.take_ready().is_empty());
+    let new = cache.take_queued().remove(0);
+    cache.complete(new.clone(), ok_reply());
+    assert_eq!(cache.take_ready(), vec![new]);
+}
+
+#[test]
 fn deterministic_errors_stick_and_transient_ones_are_served_once() {
     let mut cache = GeneratorCache::default();
     let failing = spec_with_title("fails");

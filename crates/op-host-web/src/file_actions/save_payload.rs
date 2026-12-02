@@ -13,6 +13,8 @@ use op_editor_core::EditorState;
 /// for byte, so the `[save] …` console lines stay identical.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SavePayloadError {
+    /// The installed catalogue may only be downloaded as an editable copy.
+    ReadOnlyLibrary,
     /// The canonical document (with its `editorMeta` extension) could not be
     /// written.
     WriteDocument(String),
@@ -25,16 +27,25 @@ pub enum SavePayloadError {
     /// The daemon reported a failed save (message verbatim from the daemon, or
     /// the fallback when it sent none).
     Daemon(String),
+    /// The authorized native path refused this write. Never download a shadow.
+    LinkedPen(String),
+    /// A newer daemon snapshot won the race. It must not be overwritten.
+    VersionConflict(u64),
 }
 
 impl std::fmt::Display for SavePayloadError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::ReadOnlyLibrary => write!(f, "the bundled library cannot be saved to the daemon"),
             SavePayloadError::WriteDocument(error) => write!(f, "{error}"),
             SavePayloadError::NotUtf8(error) => write!(f, "{error}"),
             SavePayloadError::SerializeRequest(error) => write!(f, "{error}"),
             SavePayloadError::ResponseParse(error) => write!(f, "{error}"),
             SavePayloadError::Daemon(message) => write!(f, "{message}"),
+            SavePayloadError::LinkedPen(message) => write!(f, "{message}"),
+            SavePayloadError::VersionConflict(version) => {
+                write!(f, "document advanced to daemon version {version}")
+            }
         }
     }
 }
@@ -50,7 +61,7 @@ impl From<SavePayloadError> for String {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SavePayloadTarget {
     /// Compact request body consumed by `/api/file/save`.
-    Daemon,
+    Daemon { base_version: u64 },
     /// Canonical, image-table-externalized `.op` downloaded by the browser.
     BrowserDownload,
 }
@@ -97,7 +108,10 @@ pub fn serialize_save_payload(
     target: SavePayloadTarget,
 ) -> Result<String, SavePayloadError> {
     match target {
-        SavePayloadTarget::Daemon => serialize_daemon_request(state),
+        SavePayloadTarget::Daemon { .. } if state.is_bundled_library() => {
+            Err(SavePayloadError::ReadOnlyLibrary)
+        }
+        SavePayloadTarget::Daemon { base_version } => serialize_daemon_request(state, base_version),
         SavePayloadTarget::BrowserDownload => serialize_download_document(state),
     }
 }
@@ -111,6 +125,13 @@ pub fn serialize_document(state: &EditorState) -> Result<String, SavePayloadErro
 /// Download file name for Save / Save As — the current display name when one
 /// is set (a previously opened file), else `untitled.op`.
 pub fn save_file_name(state: &EditorState) -> String {
+    if state.is_bundled_library() {
+        return op_i18n::translate(
+            state.editor_ui.effective_locale(),
+            "bundledLibrary.copyName",
+        )
+        .into();
+    }
     match state.editor_ui.file_name_display.as_deref() {
         Some(name) if !name.trim().is_empty() => name.to_string(),
         _ => "untitled.op".to_string(),
@@ -130,7 +151,7 @@ pub fn acknowledge_browser_download(state: &mut EditorState, file_name: &str) {
 /// Compatibility entry point for the daemon request body.
 #[cfg(test)]
 pub fn save_request_body(state: &EditorState) -> Result<String, SavePayloadError> {
-    serialize_save_payload(state, SavePayloadTarget::Daemon)
+    serialize_save_payload(state, SavePayloadTarget::Daemon { base_version: 0 })
 }
 
 fn write_canonical_document(
@@ -159,12 +180,18 @@ fn serialize_download_document(state: &EditorState) -> Result<String, SavePayloa
     finish_utf8(out)
 }
 
-fn serialize_daemon_request(state: &EditorState) -> Result<String, SavePayloadError> {
+fn serialize_daemon_request(
+    state: &EditorState,
+    base_version: u64,
+) -> Result<String, SavePayloadError> {
     let mut out = Vec::new();
     out.extend_from_slice(br#"{"document":"#);
     write_canonical_document(&mut out, state)?;
     out.extend_from_slice(br#", "activePageIndex": "#);
     serde_json::to_writer(&mut out, &state.ui.active_page_index)
+        .map_err(|e| SavePayloadError::SerializeRequest(e.to_string()))?;
+    out.extend_from_slice(br#","baseVersion":"#);
+    serde_json::to_writer(&mut out, &base_version)
         .map_err(|e| SavePayloadError::SerializeRequest(e.to_string()))?;
     out.push(b'}');
     finish_utf8(out)
@@ -180,11 +207,20 @@ pub fn parse_save_response(response: &str) -> Result<SaveResponse, SavePayloadEr
     let parsed: serde_json::Value = serde_json::from_str(response)
         .map_err(|e| SavePayloadError::ResponseParse(e.to_string()))?;
     if !parsed.get("ok").and_then(|v| v.as_bool()).unwrap_or(false) {
+        if parsed.get("error").and_then(|value| value.as_str()) == Some("version-conflict") {
+            if let Some(version) = parsed.get("version").and_then(|value| value.as_u64()) {
+                return Err(SavePayloadError::VersionConflict(version));
+            }
+        }
         let message = parsed
             .get("error")
             .and_then(|v| v.as_str())
             .unwrap_or("Save failed");
-        return Err(SavePayloadError::Daemon(message.to_string()));
+        return Err(if parsed["linkedPen"] == true {
+            SavePayloadError::LinkedPen(message.to_string())
+        } else {
+            SavePayloadError::Daemon(message.to_string())
+        });
     }
     let file_name = parsed
         .get("fileName")
@@ -214,12 +250,14 @@ mod tests {
     fn destination_selects_one_wire_contract() {
         let mut state = two_page_state();
         state.editor_ui.preserve_authored_geometry = true;
-        let daemon = serialize_save_payload(&state, SavePayloadTarget::Daemon).unwrap();
+        let daemon =
+            serialize_save_payload(&state, SavePayloadTarget::Daemon { base_version: 42 }).unwrap();
         let download = serialize_save_payload(&state, SavePayloadTarget::BrowserDownload).unwrap();
         let daemon: serde_json::Value = serde_json::from_str(&daemon).unwrap();
         let download: serde_json::Value = serde_json::from_str(&download).unwrap();
 
         assert_eq!(daemon["activePageIndex"], 1);
+        assert_eq!(daemon["baseVersion"], 42);
         assert_eq!(
             daemon["document"]["pages"][1]["children"][0]["id"],
             "save-node"
@@ -248,7 +286,7 @@ mod tests {
         state.ui.active_page_index = 3;
 
         let daemon: serde_json::Value = serde_json::from_str(
-            &serialize_save_payload(&state, SavePayloadTarget::Daemon).unwrap(),
+            &serialize_save_payload(&state, SavePayloadTarget::Daemon { base_version: 7 }).unwrap(),
         )
         .unwrap();
         let download: serde_json::Value = serde_json::from_str(
@@ -272,12 +310,24 @@ mod tests {
         let state = two_page_state();
         assert_eq!(
             save_request_body(&state).unwrap(),
-            serialize_save_payload(&state, SavePayloadTarget::Daemon).unwrap()
+            serialize_save_payload(&state, SavePayloadTarget::Daemon { base_version: 0 }).unwrap()
         );
         assert_eq!(
             serialize_document(&state).unwrap(),
             serialize_save_payload(&state, SavePayloadTarget::BrowserDownload).unwrap()
         );
+    }
+
+    #[test]
+    fn save_conflict_has_a_distinct_outcome_from_an_unbound_file() {
+        assert!(matches!(
+            parse_save_response(r#"{"ok":false,"error":"version-conflict","version":49}"#),
+            Err(SavePayloadError::VersionConflict(49))
+        ));
+        assert!(matches!(
+            parse_save_response(r#"{"ok":false,"error":"No file path"}"#),
+            Err(SavePayloadError::Daemon(_))
+        ));
     }
 
     #[test]

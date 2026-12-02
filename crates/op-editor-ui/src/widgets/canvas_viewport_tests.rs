@@ -38,6 +38,9 @@ mod hover_hierarchy;
 #[path = "canvas_viewport_tests/transforms.rs"]
 mod transforms;
 
+#[path = "canvas_viewport_tests/svg_path_points.rs"]
+mod svg_path_points;
+
 #[path = "canvas_viewport_tests/hit_tests.rs"]
 mod hit_tests;
 
@@ -72,6 +75,9 @@ struct RecordingBackend {
     dots: usize,
     mesh_fills: usize,
     shader_fills: usize,
+    adaptive_grid_supported: bool,
+    adaptive_grid_attempts: usize,
+    difference_layers: Vec<f32>,
     /// One `(radians, pivot)` per [`Op::Rotate`], in op order.
     rotations: Vec<(f32, Point2D)>,
     /// One `(scale, pivot)` per [`Op::Scale`], in op order.
@@ -82,6 +88,8 @@ struct RecordingBackend {
     stroke_is_line: Vec<bool>,
     stroke_rects: Vec<(Rect, Color)>,
     stroke_lines: Vec<(Point2D, Point2D, Color)>,
+    stroke_line_widths: Vec<f32>,
+    svg_clips: Vec<(String, Rect, bool)>,
 }
 
 impl crate::RenderBackend for RecordingBackend {
@@ -128,7 +136,8 @@ impl crate::RenderBackend for RecordingBackend {
         self.rotations.push((radians, pivot));
         self.ops.push(Op::Rotate);
     }
-    fn stroke_line(&mut self, from: Point2D, to: Point2D, color: Color, _: f32) {
+    fn stroke_line(&mut self, from: Point2D, to: Point2D, color: Color, width: f32) {
+        self.stroke_line_widths.push(width);
         self.strokes += 1;
         self.stroke_colors.push(color);
         self.stroke_is_line.push(true);
@@ -165,6 +174,10 @@ impl crate::RenderBackend for RecordingBackend {
         self.stroke_is_line.push(false);
         self.ops.push(Op::Stroke);
     }
+    fn clip_svg_path_in_rect(&mut self, d: &str, rect: Rect, even_odd: bool) {
+        self.svg_clips.push((d.to_string(), rect, even_odd));
+        self.clip_rect(rect);
+    }
     fn fill_round_rect_mesh_gradient(
         &mut self,
         _: Rect,
@@ -188,6 +201,22 @@ impl crate::RenderBackend for RecordingBackend {
     ) {
         self.shader_fills += 1;
         self.ops.push(Op::Fill);
+    }
+    fn try_fill_adaptive_contrast_mask(
+        &mut self,
+        _: Rect,
+        _: &'static str,
+        _: &[(&str, &[f32])],
+        _: f32,
+    ) -> bool {
+        self.adaptive_grid_attempts += 1;
+        self.adaptive_grid_supported
+    }
+    fn push_composite_layer(&mut self, _: Rect, opacity: f32, mode: crate::ImageBlendMode) {
+        if mode == crate::ImageBlendMode::Difference {
+            self.difference_layers.push(opacity);
+        }
+        self.save();
     }
     fn resize(&mut self, _: u32, _: u32) {}
     fn dpi_scale(&self) -> f32 {

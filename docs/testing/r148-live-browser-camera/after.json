@@ -1,0 +1,274 @@
+{
+  "mode": "candidate",
+  "wasm": "3785af3e7a10af2f0a783da55a550acb0de7fd5f89b3eaab4237b609d4e616d4",
+  "daemon": "d4840283d5e3d2b497e781b24eec70283fe17a5fcb0653d8d3388bab9ea17525",
+  "fileSha": "15be8d740186d4dce52ff45d43f88d45b9964f08463326b3873680269bd7316a",
+  "lanes": {
+    "wide": {
+      "view": [
+        1298,
+        900,
+        2
+      ],
+      "beforeZoom": "25%",
+      "lastActivation": {
+        "rect": [
+          298,
+          220.5,
+          1000,
+          420
+        ],
+        "clip": [
+          298,
+          220.5,
+          1000,
+          420
+        ],
+        "doc": [
+          1000,
+          420
+        ],
+        "same": false,
+        "opaque": true,
+        "isolated": true
+      },
+      "active": {
+        "rect": [
+          298,
+          220.5,
+          1000,
+          420
+        ],
+        "clip": [
+          298,
+          220.5,
+          1000,
+          420
+        ],
+        "doc": [
+          1000,
+          420
+        ],
+        "same": false,
+        "opaque": true,
+        "isolated": true,
+        "zoom": "100%",
+        "png": "82c14fdc39ba39406d5a4e75964717a92748559ff2ba0e7c8be16c2fe98ced5f"
+      },
+      "nearestTranslation": {
+        "displaced": {
+          "rect": [
+            364,
+            220.5,
+            1000,
+            420
+          ],
+          "clip": [
+            364,
+            220.5,
+            934,
+            420
+          ],
+          "doc": [
+            1000,
+            420
+          ],
+          "same": true,
+          "opaque": true,
+          "isolated": true
+        },
+        "adjusted": {
+          "rect": [
+            298,
+            220.5,
+            1000,
+            420
+          ],
+          "clip": [
+            298,
+            220.5,
+            1000,
+            420
+          ],
+          "doc": [
+            1000,
+            420
+          ],
+          "same": true,
+          "opaque": true,
+          "isolated": true
+        },
+        "png": "d0f7c2687d25a4f3c8503cd3f5d032374238c956ef19f32687d56d37f06fe98e"
+      },
+      "receipt": {
+        "path": "/receipt.html",
+        "query": "?label=R148-live&taps=1",
+        "credential": false,
+        "referrer": false
+      },
+      "receiptPng": "1cab755fc8e6f406e1a9cf3849b0e85da61d5526a4d3aeb1eef2ef98a4bdeda6",
+      "settingsPng": "be9dc3021343ac12456cc4215fabd39c1a5f1f6255c26fd61b69944c576f88b4",
+      "disabled": {
+        "rect": [
+          643.96875,
+          378,
+          250,
+          105
+        ],
+        "clip": [
+          643.96875,
+          378,
+          250,
+          105
+        ],
+        "doc": [
+          1000,
+          420
+        ],
+        "same": false,
+        "opaque": true,
+        "isolated": true,
+        "zoom": "25%",
+        "png": "fb9865dd6f13ba3e55dcefbfe78df8175cc0d861ab652c7d05a4609eb9e09b1d"
+      },
+      "input": [
+        "Browse",
+        "Exit to design"
+      ],
+      "fileUnchanged": true
+    },
+    "narrow": {
+      "view": [
+        760,
+        760,
+        2
+      ],
+      "beforeZoom": "25%",
+      "lastActivation": {
+        "rect": [
+          52,
+          229.3125,
+          708,
+          297.3599853515625
+        ],
+        "clip": [
+          52,
+          229.3125,
+          708,
+          297.359375
+        ],
+        "doc": [
+          1000,
+          420
+        ],
+        "same": false,
+        "opaque": true,
+        "isolated": true
+      },
+      "active": {
+        "rect": [
+          52,
+          229.3125,
+          708,
+          297.3599853515625
+        ],
+        "clip": [
+          52,
+          229.3125,
+          708,
+          297.359375
+        ],
+        "doc": [
+          1000,
+          420
+        ],
+        "same": false,
+        "opaque": true,
+        "isolated": true,
+        "zoom": "71%",
+        "png": "8d63913a082c23c2462b9b45e66de1a6ba2d8096b05026fa9dbe8b1bab5ce546"
+      },
+      "nearestTranslation": {
+        "displaced": {
+          "rect": [
+            118,
+            229.3125,
+            708,
+            297.3599853515625
+          ],
+          "clip": [
+            118,
+            229.3125,
+            642,
+            297.359375
+          ],
+          "doc": [
+            1000,
+            420
+          ],
+          "same": true,
+          "opaque": true,
+          "isolated": true
+        },
+        "adjusted": {
+          "rect": [
+            52,
+            229.3125,
+            708,
+            297.3599853515625
+          ],
+          "clip": [
+            52,
+            229.3125,
+            708,
+            297.359375
+          ],
+          "doc": [
+            1000,
+            420
+          ],
+          "same": true,
+          "opaque": true,
+          "isolated": true
+        },
+        "png": "28e0ea61070c56cd01aae8ee67e6cea5e357ec4e17dcfb5aa54520c0dcdae7e3"
+      },
+      "receipt": {
+        "path": "/receipt.html",
+        "query": "?label=R148-live&taps=1",
+        "credential": false,
+        "referrer": false
+      },
+      "receiptPng": "ebb4cc3798fda4f1614a01d7f1d73ec6db47c3ac11061b7fcf3e2580dd5cd7a7",
+      "settingsPng": "0c97f51f57111f62a354524af08abd59dc31406987f1651ba8fe8ed9344ff13b",
+      "disabled": {
+        "rect": [
+          565.75,
+          325.5,
+          250,
+          105
+        ],
+        "clip": [
+          565.75,
+          325.5,
+          194.25,
+          105
+        ],
+        "doc": [
+          1000,
+          420
+        ],
+        "same": false,
+        "opaque": true,
+        "isolated": true,
+        "zoom": "25%",
+        "png": "61bd05308cfeeb84ea3e8d5f0201e2b900b4fd2527e2434616a1a36f80f5ca47"
+      },
+      "input": [
+        "Browse",
+        "Exit to design"
+      ],
+      "fileUnchanged": true
+    }
+  }
+}

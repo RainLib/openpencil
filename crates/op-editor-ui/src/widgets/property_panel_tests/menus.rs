@@ -16,9 +16,51 @@ use jian_ops_schema::variable::{VariableKind, VariableScalar};
 use op_editor_core::{EditorState, NodeId};
 
 #[test]
-fn effects_add_menu_hits_all_three_effect_kinds() {
+fn inspector_copies_and_exports_live_html_without_starting_codegen() {
+    use crate::widgets::property_panel_action::CodegenAction as Act;
+    use crate::widgets::property_panel_dispatch::{apply_codegen_action, CodegenFollowUp};
+
+    let mut state = state_from(
+        r##"{"version":"1.0.0","children":[{"type":"frame","id":"frame","width":480,"height":270,
+        "fill":[{"type":"solid","color":"#f7f7f8"}],
+        "children":[{"type":"text","id":"text","content":"Inspector HTML","fontSize":16}]}]}"##,
+    );
+    state.editor_ui.home.hide();
+    state.set_single_selection(NodeId::new("frame"));
+    let revision = state.document_revision();
+    let CodegenFollowUp::Copy(tailwind) =
+        apply_codegen_action(&mut state, &Act::CopyDesignMarkup, 0)
+    else {
+        panic!("copy must produce standalone utility HTML")
+    };
+    assert!(tailwind.contains("Inspector HTML") && tailwind.contains("class=\""));
+    assert_eq!(
+        apply_codegen_action(&mut state, &Act::ToggleDesignMarkup, 1),
+        CodegenFollowUp::None
+    );
+    assert!(state.codegen.design_markup_open);
+    assert_eq!(
+        apply_codegen_action(&mut state, &Act::SelectDesignMarkup(true), 2),
+        CodegenFollowUp::None
+    );
+    assert!(!state.codegen.design_markup_open);
+    let CodegenFollowUp::SaveDesignMarkup(html) =
+        apply_codegen_action(&mut state, &Act::ExportDesignMarkup, 3)
+    else {
+        panic!("export must produce the same live selection in plain HTML")
+    };
+    assert!(html.contains("Inspector HTML") && html.contains("style=\""));
+    assert_ne!(tailwind, html);
+    assert!(!state.codegen.pending_generate);
+    assert_eq!(state.document_revision(), revision);
+}
+
+#[test]
+fn effects_add_menu_hits_ordinary_effects_and_generic_shader() {
     use crate::widgets::EffectAddMenuHit;
     let mut state = EditorState::sample();
+    state.editor_ui.home.hide();
+    state.editor_ui.workspace.enter_professional();
     state.set_single_selection(NodeId::new("n10"));
     // Open the add-menu, then rebuild the panel so it reflects the flag.
     state.editor_ui.toggle_effect_add_picker();
@@ -32,12 +74,28 @@ fn effects_add_menu_hits_all_three_effect_kinds() {
     let add_rect = panel
         .effect_add_button_rect(panel.scrolled_rect(rect))
         .expect("effects header emits an AddEffect '+' rect");
-    let menu = crate::widgets::property_panel_effects::effect_add_menu_rect(add_rect);
-    let rows = crate::widgets::property_panel_effects::effect_add_menu_row_rects(menu);
+    let menu = crate::widgets::property_panel_effects::effect_add_menu_rect(
+        add_rect,
+        panel.effect_add_options(),
+    );
+    let rows = panel.effect_add_menu_rows(menu);
     assert_eq!(
         rows.len(),
-        3,
-        "menu has Shadow + Layer Blur + Background Blur rows"
+        5,
+        "the editable Frame offers four ordinary effects and one general Shader action"
+    );
+    use crate::widgets::property_panel::EffectKind;
+    assert!(rows
+        .iter()
+        .any(|(action, _)| { *action == PropertyPanelAction::AddEffect(EffectKind::InnerShadow) }));
+    assert_eq!(
+        rows.iter()
+            .filter_map(|(action, _)| match action {
+                PropertyPanelAction::AddEffect(kind) if kind.is_shader() => Some(*kind),
+                _ => None,
+            })
+            .collect::<Vec<_>>(),
+        vec![EffectKind::ShaderCustom]
     );
     // Hit-testing each row centre resolves to the matching add action.
     for (expected, row) in rows {
@@ -58,7 +116,7 @@ fn effects_add_menu_hits_all_three_effect_kinds() {
 }
 
 #[test]
-fn effects_add_menu_owns_feedback_above_the_covered_interaction_row() {
+fn effects_add_menu_owns_feedback_above_the_covered_export_row() {
     use crate::widgets::EffectAddMenuHit;
 
     let mut state = EditorState::sample();
@@ -83,18 +141,17 @@ fn effects_add_menu_owns_feedback_above_the_covered_interaction_row() {
         false,
         false,
     );
-    let (interaction_index, interaction_rect) = action_rects
+    let (export_index, export_rect) = action_rects
         .iter()
         .enumerate()
         .find_map(|(index, (action, rect))| {
-            matches!(action, PropertyPanelAction::ToggleInteractionMenu(_))
-                .then_some((index, *rect))
+            matches!(action, PropertyPanelAction::ToggleExportScalePicker).then_some((index, *rect))
         })
-        .expect("frame panel has an Add interaction action");
+        .expect("frame panel has an Export scale action");
 
     // Reproduce the stale lower hover that existed when the Effects menu was
-    // opened while the cursor crossed into its overlap with Interactions.
-    state.editor_ui.property_action_hover = Some(interaction_index);
+    // opened while the cursor crossed into its overlap with Export.
+    state.editor_ui.property_action_hover = Some(export_index);
     state.editor_ui.toggle_effect_add_picker();
     let mut panel = PropertyPanel::for_selection(&state).expect("open effects menu panel");
     assert_eq!(
@@ -105,22 +162,22 @@ fn effects_add_menu_owns_feedback_above_the_covered_interaction_row() {
     let menu = panel
         .effect_add_menu_rect(rect)
         .expect("open effects menu bounds");
-    let rows = crate::widgets::property_panel_effects::effect_add_menu_row_rects(menu);
+    let rows = panel.effect_add_menu_rows(menu);
     let (popup_action, overlap_point) = rows
         .iter()
         .find_map(|(action, popup_row)| {
-            let left = popup_row.origin.x.max(interaction_rect.origin.x);
-            let top = popup_row.origin.y.max(interaction_rect.origin.y);
+            let left = popup_row.origin.x.max(export_rect.origin.x);
+            let top = popup_row.origin.y.max(export_rect.origin.y);
             let right = (popup_row.origin.x + popup_row.size.x)
-                .min(interaction_rect.origin.x + interaction_rect.size.x);
+                .min(export_rect.origin.x + export_rect.size.x);
             let bottom = (popup_row.origin.y + popup_row.size.y)
-                .min(interaction_rect.origin.y + interaction_rect.size.y);
+                .min(export_rect.origin.y + export_rect.size.y);
             (right > left && bottom > top).then_some((
                 action.clone(),
                 Point2D::new((left + right) / 2.0, (top + bottom) / 2.0),
             ))
         })
-        .expect("downward Effects menu overlaps Add interaction");
+        .expect("downward Effects menu overlaps Export");
 
     assert!(matches!(
         panel.effect_add_menu_hit(rect, overlap_point),
@@ -135,7 +192,7 @@ fn effects_add_menu_owns_feedback_above_the_covered_interaction_row() {
 
     // Even if a caller injects a stale body hover into the immutable panel,
     // popup chrome is painted later and therefore remains visually top-most.
-    panel.action_hover = Some(interaction_index);
+    panel.action_hover = Some(export_index);
     let theme = panel.theme;
     let mut backend = RoundFillBackend::default();
     {
@@ -148,7 +205,7 @@ fn effects_add_menu_owns_feedback_above_the_covered_interaction_row() {
         .fills
         .iter()
         .position(|(painted, color)| {
-            *painted == interaction_rect && color_eq(*color, theme.button_hover)
+            *painted == export_rect && color_eq(*color, theme.button_hover)
         })
         .expect("injected body hover paints its feedback wash");
     let popup_background_paint = backend

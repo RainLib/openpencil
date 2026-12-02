@@ -13,6 +13,17 @@ use crate::widgets::SelectionHandle;
 use crate::{Color, Rect};
 use jian_core::scroll::ScrollState;
 
+/// Bounds accepted by drawing and DOM overlays: finite on both axes with
+/// positive extents.
+pub fn rect_has_finite_area(rect: Rect) -> bool {
+    rect.origin.x.is_finite()
+        && rect.origin.y.is_finite()
+        && rect.size.x.is_finite()
+        && rect.size.y.is_finite()
+        && rect.size.x > 0.0
+        && rect.size.y > 0.0
+}
+
 /// Parse a `#RRGGBB` / `#RRGGBBAA` / `#RGB` / bare-hex string into a `Color`.
 ///
 /// Forgiving on purpose: 1–8 hex digits parse. CSS 3-char shorthand expands
@@ -92,6 +103,16 @@ pub fn format_panel_number(value: f32) -> String {
 /// blurring the input must not quantize the authored value.
 pub fn format_panel_number_roundtrip(value: f32) -> String {
     value.to_string()
+}
+
+/// Compact geometry labels are rounded independently of the authored value.
+pub(crate) fn format_canvas_geometry_number(value: f64) -> String {
+    let rounded = (value * 100.0).round() / 100.0;
+    if rounded == 0.0 {
+        "0".into()
+    } else {
+        rounded.to_string()
+    }
 }
 
 /// Resize `start` by `(dx, dy)` document px in the direction `handle`

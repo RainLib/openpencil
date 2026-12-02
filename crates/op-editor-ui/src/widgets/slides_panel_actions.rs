@@ -3,23 +3,12 @@
 //!
 //! Split out of `slides_panel.rs` at the 800-line ceiling. The bar is
 //! the panel's only permanently-visible control surface, so it is
-//! **pinned to the rail's bottom edge and never scrolls**: the list band
-//! above it is laid out at `panel height − tab row − bar`, which is what
-//! keeps the last thumbnail clear of it rather than sliding underneath.
+//! pinned to the rail's bottom edge and never scrolls. The shared layout
+//! stops the list's clip at the bar so it cannot cover the actions.
 //!
-//! **The dropdown opens UPWARD.** It hangs off a control that is already
-//! sitting on the rail's bottom edge, so there is no room below it; it
-//! grows towards the list and paints OVER the thumbnails, as an overlay
-//! drawn after everything else. That is also why its rects live on
-//! [`SlidesActionLayout`] rather than being derived at paint time — the
-//! hit-test has no backend and must land on exactly the rows that were
-//! painted.
-//!
-//! Nothing here measures text to decide a rect. The bar splits its width
-//! evenly between the two buttons and the menu takes the rail's full
-//! inner width, so paint and hit-test agree at every rail width and in
-//! every locale; labels that overrun their button are truncated at paint
-//! time instead of moving the button.
+//! The dropdown is anchored to Export, opens below when the viewport
+//! allows it and flips above the trigger otherwise. The same layout
+//! supplies paint, hit-testing and semantic bounds, including clipping.
 
 use jian_widgets::centered_text_baseline_y;
 use op_editor_core::SlidesPanelTarget;
@@ -33,11 +22,14 @@ use crate::{Color, Point2D, Rect, TextLayout, Theme};
 /// Height of the bar pinned to the rail's bottom edge.
 pub const ACTION_BAR_HEIGHT: f32 = 48.0;
 /// Height of the two buttons inside it.
-const BUTTON_H: f32 = 30.0;
+const BUTTON_H: f32 = 32.0;
+const TOUCH_BUTTON_H: f32 = 44.0;
+const BUTTON_INSET: f32 = 8.0;
+const EXPORT_EXTRA: f32 = 8.0;
 /// Gap between the two buttons.
-const BUTTON_GAP: f32 = 8.0;
+const BUTTON_GAP: f32 = 6.0;
 const BUTTON_RADIUS: f32 = 6.0;
-const LABEL_FONT: f32 = 12.0;
+const LABEL_FONT: f32 = 13.0;
 const PLAY_ICON: f32 = 13.0;
 const LABEL_GAP: f32 = 6.0;
 /// The dropdown chevron on the export button, and the gap before it.
@@ -46,14 +38,14 @@ const CHEVRON_GAP: f32 = 4.0;
 /// Padding inside a button, either side of its content.
 const BUTTON_PAD_X: f32 = 8.0;
 
-/// Height of one dropdown row — the same 30 px the export quick menu
-/// and the file menu use, so every menu in the app scans alike.
-const MENU_ROW_H: f32 = 30.0;
-const MENU_PAD_Y: f32 = 6.0;
-const MENU_PAD_X: f32 = 12.0;
-const MENU_RADIUS: f32 = 10.0;
+/// Height of a desktop dropdown row, before viewport constraints.
+const MENU_ROW_H: f32 = 31.5;
+const MIN_MENU_ROW_H: f32 = 17.0;
+const MENU_PAD: f32 = 5.0;
+const MENU_TEXT_INSET: f32 = 6.0;
+const MENU_RADIUS: f32 = 8.0;
 /// Gap between the menu's bottom edge and the bar it hangs off.
-const MENU_GAP: f32 = 6.0;
+const MENU_GAP: f32 = 4.0;
 /// The dropdown's two rows, top to bottom.
 const MENU_ROWS: [SlidesPanelTarget; 2] = [
     SlidesPanelTarget::ExportAllSlides,
@@ -93,6 +85,7 @@ pub struct SlidesActionLayout {
     pub export: Rect,
     /// The dropdown's surface, when it is open.
     pub menu: Option<Rect>,
+    menu_row_height: f32,
     /// How many of the listed slides the selection covers. Drives the
     /// `(N)` in the second row's label, live at every count including 0.
     pub selected_slides: usize,
@@ -111,66 +104,62 @@ pub struct SlidesActionState {
     pub selected_slides: usize,
     /// Whether a subset export exists to route the second row to. Passed
     /// in rather than read from [`selected_slides_export_supported`]
-    /// directly so tests can exercise the enabled path that no host
-    /// enables yet.
+    /// directly so tests can cover both supported and disabled states.
     pub selected_export_supported: bool,
 }
 
 impl SlidesActionLayout {
-    /// Lay the bar across the bottom of `panel`, and the dropdown above
-    /// it when it is open.
-    ///
-    /// `list_top` is the top of the scrolling band — the dropdown is
-    /// clamped to it so a rail too short to hold the menu pushes it down
-    /// over the thumbnails rather than up over the tab row, which is the
-    /// one piece of chrome that must stay reachable (it is how the user
-    /// gets back to the Layers tree).
-    pub fn new(panel: Rect, list_top: f32, actions: SlidesActionState) -> Self {
-        let bar = Rect {
-            origin: Point2D::new(
-                panel.origin.x,
-                panel.origin.y + panel.size.y - ACTION_BAR_HEIGHT,
-            ),
-            size: Point2D::new(panel.size.x, ACTION_BAR_HEIGHT),
-        };
-        let inner_w = (panel.size.x - super::slides_panel::ROW_PAD_X * 2.0).max(0.0);
-        // An even split, not a measured one: the widths must be identical
-        // at hit-test time, where there is no shaper, and a locale whose
-        // "Present" is three words must not move the export button out
-        // from under the cursor.
-        let half = ((inner_w - BUTTON_GAP) / 2.0).max(0.0);
-        let x = panel.origin.x + super::slides_panel::ROW_PAD_X;
-        let y = bar.origin.y + (ACTION_BAR_HEIGHT - BUTTON_H) / 2.0;
-        let present = Rect {
-            origin: Point2D::new(x, y),
-            size: Point2D::new(half, BUTTON_H),
-        };
-        let export = Rect {
-            origin: Point2D::new(x + half + BUTTON_GAP, y),
-            size: Point2D::new(half, BUTTON_H),
-        };
+    pub fn new(
+        panel: Rect,
+        list_top: f32,
+        viewport_bottom: f32,
+        touch: bool,
+        actions: SlidesActionState,
+    ) -> Self {
+        use super::slides_panel::bottom;
+        let bar_h = bar_height(touch);
+        let button_h = if touch { TOUCH_BUTTON_H } else { BUTTON_H };
+        let bar = Rect::xywh(panel.origin.x, bottom(panel) - bar_h, panel.size.x, bar_h);
+        let inner = (bar.size.x - BUTTON_INSET * 2.0 - BUTTON_GAP).max(0.0);
+        let present_w = ((inner - EXPORT_EXTRA) / 2.0).max(0.0);
+        let x = bar.origin.x + BUTTON_INSET;
+        let y = bar.origin.y + (bar_h - button_h) / 2.0;
+        let present = Rect::xywh(x, y, present_w, button_h);
+        let export = Rect::xywh(x + present_w + BUTTON_GAP, y, inner - present_w, button_h);
+
         let selected_enabled = actions.selected_slides > 0 && actions.selected_export_supported;
-        let menu = actions.export_menu_open.then(|| {
-            let height = MENU_PAD_Y * 2.0 + MENU_ROW_H * MENU_ROWS.len() as f32;
-            // Upward: the bar is on the rail's bottom edge, so the menu
-            // grows towards the list and covers it.
-            let top = (bar.origin.y - MENU_GAP - height).max(list_top);
-            Rect {
-                // The rail's full inner width rather than the export
-                // button's. A menu anchored to a half-width button would
-                // be ~100 px across on a default rail and truncate both
-                // of its labels; the rows are the content here, and the
-                // rail is narrow enough that its inner width IS the
-                // natural menu width.
-                origin: Point2D::new(x, top),
-                size: Point2D::new(inner_w, height),
-            }
-        });
+        let row_h = if touch { TOUCH_BUTTON_H } else { MENU_ROW_H };
+        let wanted_h = MENU_PAD * 2.0 + row_h * MENU_ROWS.len() as f32;
+        let below = bottom(export) + MENU_GAP;
+        let above = export.origin.y - MENU_GAP;
+        let lower_room = (viewport_bottom - super::editor_workspace::INSET - below).max(0.0);
+        let upper_room = (above - list_top).max(0.0);
+        let opens_below =
+            lower_room >= wanted_h || (upper_room < wanted_h && lower_room > upper_room);
+        let (top, height) = if opens_below {
+            (below, wanted_h.min(lower_room))
+        } else {
+            (above - wanted_h.min(upper_room), wanted_h.min(upper_room))
+        };
+        // Fit localised labels independently of the split buttons, keeping
+        // the right edge within the rail. Stable English reference is ~176.
+        let w = (export.size.x - BUTTON_GAP)
+            .max(176.0)
+            .min((panel.size.x - BUTTON_INSET * 2.0).max(0.0));
+        let menu_x = export
+            .origin
+            .x
+            .min(panel.origin.x + panel.size.x - BUTTON_INSET - w);
+        let menu = (actions.export_menu_open
+            && height >= MENU_PAD * 2.0 + MIN_MENU_ROW_H * MENU_ROWS.len() as f32)
+            .then(|| Rect::xywh(menu_x, top, w, height));
+        let menu_row_height = ((height - MENU_PAD * 2.0) / MENU_ROWS.len() as f32).max(0.0);
         Self {
             bar,
             present,
             export,
             menu,
+            menu_row_height,
             selected_slides: actions.selected_slides,
             selected_enabled,
         }
@@ -180,12 +169,13 @@ impl SlidesActionLayout {
     /// is closed or the index is past its rows.
     pub fn menu_row_rect(&self, index: usize) -> Option<Rect> {
         let menu = self.menu?;
-        (index < MENU_ROWS.len()).then(|| Rect {
-            origin: Point2D::new(
-                menu.origin.x,
-                menu.origin.y + MENU_PAD_Y + index as f32 * MENU_ROW_H,
-            ),
-            size: Point2D::new(menu.size.x, MENU_ROW_H),
+        (index < MENU_ROWS.len()).then(|| {
+            Rect::xywh(
+                menu.origin.x + MENU_PAD,
+                menu.origin.y + MENU_PAD + index as f32 * self.menu_row_height,
+                (menu.size.x - 2.0 * MENU_PAD).max(0.0),
+                self.menu_row_height,
+            )
         })
     }
 
@@ -220,7 +210,7 @@ impl SlidesActionLayout {
         contains(self.export, point).then_some(SlidesPanelTarget::ExportMenu)
     }
 
-    fn row_enabled(&self, row: SlidesPanelTarget) -> bool {
+    pub(super) fn row_enabled(&self, row: SlidesPanelTarget) -> bool {
         match row {
             SlidesPanelTarget::ExportSelectedSlides => self.selected_enabled,
             _ => true,
@@ -239,49 +229,54 @@ pub struct SlidesActionLabels<'a> {
     pub export_selected: &'a str,
 }
 
-/// Paint the bar. The dropdown is NOT painted here — it is an overlay
-/// over the thumbnails, so it goes last, in [`paint_menu`].
+pub(super) fn bar_height(touch: bool) -> f32 {
+    if touch {
+        56.0
+    } else {
+        ACTION_BAR_HEIGHT
+    }
+}
+
+/// Paint the footer, on the same surface as the title and scroller.
 pub fn paint_bar(
     cx: &mut PaintCx<'_>,
     theme: &Theme,
     layout: &SlidesActionLayout,
     labels: SlidesActionLabels<'_>,
     hover: Option<SlidesPanelTarget>,
+    focus: Option<SlidesPanelTarget>,
 ) {
-    cx.backend.fill_rect(layout.bar, theme.card);
-    cx.backend.fill_rect(
-        Rect {
-            origin: layout.bar.origin,
-            size: Point2D::new(layout.bar.size.x, 1.0),
-        },
-        theme.border,
-    );
     paint_present_button(cx, theme, layout, labels.present, hover);
     paint_export_button(cx, theme, layout, labels.export, hover);
+    let rect = match focus {
+        Some(SlidesPanelTarget::Present) => layout.present,
+        Some(SlidesPanelTarget::ExportMenu) => layout.export,
+        _ => return,
+    };
+    super::slides_panel::paint_focus(cx, rect, BUTTON_RADIUS, theme);
 }
 
-/// Paint the open dropdown, over everything else in the rail.
-///
-/// Called after the thumbnails and after `paint_overlay`, because the
-/// whole point of an upward menu on a bottom-pinned control is that it
-/// covers the list it grew into.
+/// Paint at the overlay tier, outside the dock and scroller clips.
 pub fn paint_menu(
     cx: &mut PaintCx<'_>,
     theme: &Theme,
     layout: &SlidesActionLayout,
     labels: SlidesActionLabels<'_>,
     hover: Option<SlidesPanelTarget>,
+    focus: Option<SlidesPanelTarget>,
 ) {
     let Some(menu) = layout.menu else {
         return;
     };
-    cx.backend.fill_round_rect(menu, MENU_RADIUS, theme.card);
-    cx.backend
-        .stroke_round_rect(menu, MENU_RADIUS, theme.border, 1.0);
+    let (surface, border) = theme.editor_panel_colors();
+    cx.backend.fill_round_rect(menu, MENU_RADIUS, surface);
+    cx.backend.stroke_round_rect(menu, MENU_RADIUS, border, 1.0);
     for (index, row) in MENU_ROWS.iter().enumerate() {
         let Some(rect) = layout.menu_row_rect(index) else {
             continue;
         };
+        cx.backend.save();
+        cx.backend.clip_rect(rect);
         let enabled = layout.row_enabled(*row);
         if enabled && hover == Some(*row) {
             menu_paint::paint_row_tint(
@@ -304,24 +299,22 @@ pub fn paint_menu(
         } else {
             fade(theme.muted_foreground, 0.55)
         };
-        let label = crate::widgets::file_menu::truncate_to_width(
-            cx,
-            label,
-            13.0,
-            (rect.size.x - MENU_PAD_X * 2.0).max(0.0),
-        );
+        let (label, font) = fit_label(cx, label, 400, rect.size.x - MENU_TEXT_INSET * 2.0);
         cx.backend.draw_text(
-            &TextLayout::single_run(&label, "system-ui", 13.0, color.to_jian(), Point2D::ZERO),
+            &TextLayout::single_run(&label, "system-ui", font, color.to_jian(), Point2D::ZERO),
             Point2D::new(
-                rect.origin.x + MENU_PAD_X,
-                centered_text_baseline_y(rect, 13.0),
+                rect.origin.x + MENU_TEXT_INSET,
+                centered_text_baseline_y(rect, font),
             ),
         );
+        if focus == Some(*row) {
+            super::slides_panel::paint_focus(cx, rect, BUTTON_RADIUS, theme);
+        }
+        cx.backend.restore();
     }
 }
 
-/// `▷ Present` — the bar's primary action, so it keeps the filled
-/// treatment the footer's full-width button had.
+/// A ghost button with a centred play icon and label.
 fn paint_present_button(
     cx: &mut PaintCx<'_>,
     theme: &Theme,
@@ -333,19 +326,12 @@ fn paint_present_button(
     if button.size.x <= 0.0 {
         return;
     }
-    let hovered = hover == Some(SlidesPanelTarget::Present);
-    cx.backend.fill_round_rect(
-        button,
-        BUTTON_RADIUS,
-        if hovered {
-            theme.primary
-        } else {
-            Color {
-                a: 0.86,
-                ..theme.primary
-            }
-        },
-    );
+    if hover == Some(SlidesPanelTarget::Present) {
+        cx.backend
+            .fill_round_rect(button, BUTTON_RADIUS, theme.button_hover);
+    }
+    cx.backend.save();
+    cx.backend.clip_rect(button);
     let label = crate::widgets::file_menu::truncate_to_width(
         cx,
         label,
@@ -360,7 +346,7 @@ fn paint_present_button(
         Icon::Play,
         Point2D::new(icon_x, button.origin.y + (button.size.y - PLAY_ICON) / 2.0),
         PLAY_ICON,
-        theme.primary_foreground,
+        theme.foreground.with_alpha(0.78),
         1.6,
     );
     if !label.is_empty() {
@@ -369,7 +355,7 @@ fn paint_present_button(
                 &label,
                 "system-ui",
                 LABEL_FONT,
-                theme.primary_foreground.to_jian(),
+                theme.foreground.with_alpha(0.78).to_jian(),
                 Point2D::ZERO,
             )
             .with_font_weight(600),
@@ -379,10 +365,10 @@ fn paint_present_button(
             ),
         );
     }
+    cx.backend.restore();
 }
 
-/// `Export PDF ⌄` — the secondary action, so it is an outlined button
-/// rather than a second filled one competing with Present.
+/// The export label and its disclosure anchor occupy opposite ends.
 fn paint_export_button(
     cx: &mut PaintCx<'_>,
     theme: &Theme,
@@ -397,52 +383,66 @@ fn paint_export_button(
     // Held open counts as engaged, not just hovered: the button is the
     // menu's anchor and has to look pressed while the menu is showing.
     let lit = hover == Some(SlidesPanelTarget::ExportMenu) || layout.menu.is_some();
-    cx.backend.fill_round_rect(
-        button,
-        BUTTON_RADIUS,
-        if lit { theme.button_hover } else { theme.muted },
-    );
-    cx.backend
-        .stroke_round_rect(button, BUTTON_RADIUS, theme.border, 1.0);
-    let label = crate::widgets::file_menu::truncate_to_width(
-        cx,
-        label,
-        LABEL_FONT,
-        (button.size.x - BUTTON_PAD_X * 2.0 - CHEVRON_SIZE - CHEVRON_GAP).max(0.0),
-    );
-    let label_w = text_metrics::measure_chrome_weighted(cx.backend, &label, LABEL_FONT, 500);
-    let content_w = label_w + CHEVRON_GAP + CHEVRON_SIZE;
-    let text_x = button.origin.x + (button.size.x - content_w) / 2.0;
+    if lit {
+        cx.backend
+            .fill_round_rect(button, BUTTON_RADIUS, theme.button_hover);
+    }
+    cx.backend.save();
+    cx.backend.clip_rect(button);
+    let compact = button.size.x < 112.0;
+    let inset = if compact { 5.0 } else { 12.0 };
+    let tail = if compact { 6.0 } else { BUTTON_PAD_X };
+    let chevron = if compact { 10.0 } else { CHEVRON_SIZE };
+    let gap = if compact { 3.0 } else { CHEVRON_GAP };
+    let available = button.size.x - inset - tail - chevron - gap;
+    let (label, font) = fit_label(cx, label, 600, available);
+    let text_x = button.origin.x + inset;
     if !label.is_empty() {
         cx.backend.draw_text(
             &TextLayout::single_run(
                 &label,
                 "system-ui",
-                LABEL_FONT,
-                theme.foreground.to_jian(),
+                font,
+                theme.foreground.with_alpha(0.78).to_jian(),
                 Point2D::ZERO,
             )
-            .with_font_weight(500),
-            Point2D::new(text_x, centered_text_baseline_y(button, LABEL_FONT)),
+            .with_font_weight(600),
+            Point2D::new(text_x, centered_text_baseline_y(button, font)),
         );
     }
-    // Points the way the menu opens, so the glyph is not lying about
-    // where the rows will appear.
     draw_icon(
         cx.backend,
-        if layout.menu.is_some() {
-            Icon::ChevronDown
-        } else {
-            Icon::ChevronUp
-        },
+        Icon::ChevronDown,
         Point2D::new(
-            text_x + label_w + CHEVRON_GAP,
-            button.origin.y + (button.size.y - CHEVRON_SIZE) / 2.0,
+            button.origin.x + button.size.x - tail - chevron,
+            button.origin.y + (button.size.y - chevron) / 2.0,
         ),
-        CHEVRON_SIZE,
+        chevron,
         theme.muted_foreground,
         1.6,
     );
+    cx.backend.restore();
+}
+
+/// Fit the actual glyphs (including the PDF selection count) before
+/// resorting to ellipsis. The hit rect and the accessible label never
+/// depend on the font or available pixel width.
+fn fit_label(cx: &mut PaintCx<'_>, label: &str, weight: u16, available: f32) -> (String, f32) {
+    let budget = available.max(0.0);
+    let width = text_metrics::measure_chrome_weighted(cx.backend, label, LABEL_FONT, weight);
+    const MIN_FONT: f32 = 11.0;
+    let mut font = (LABEL_FONT * (budget / width.max(1.0))).clamp(MIN_FONT, LABEL_FONT);
+    // Some host fonts quantize advances. Recheck the fitted size before
+    // dropping the count or suffix from an otherwise legible label.
+    while font > MIN_FONT
+        && text_metrics::measure_chrome_weighted(cx.backend, label, font, weight) > budget
+    {
+        font = (font - 0.25).max(MIN_FONT);
+    }
+    let text = super::file_menu::truncate_to_width_measured(label, budget, |s| {
+        text_metrics::measure_chrome_weighted(cx.backend, s, font, weight)
+    });
+    (text, font)
 }
 
 fn fade(color: Color, alpha: f32) -> Color {

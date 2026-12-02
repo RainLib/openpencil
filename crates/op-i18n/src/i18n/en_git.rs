@@ -4,8 +4,8 @@
 //! repo's 800-line file cap. The main table falls through
 //! here for any `git.*` key.
 
-pub fn lookup(key: &str) -> Option<&'static str> {
-    Some(match key {
+english_shard! {
+    match key {
         "git.openPanel" => "Open Git panel",
         "git.closePanel" => "Close Git panel",
         "git.title" => "Git · {{fileName}}",
@@ -333,6 +333,33 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "git.gitError.mergeInProgress" => "A merge is already in progress — resolve or abort it first.",
         "git.gitError.workingTreeDirty" => "The working tree has uncommitted changes — commit or stash them before merging.",
         "git.gitError.io" => "Git process error: {{detail}}",
+        "effects.shaderNoSource" => "No shader source configured",
+        "shaderCatalog.appliedOne" => "Applied {{name}} to 1 layer",
+        "shaderCatalog.appliedMany" => "Applied {{name}} to {{count}} layers",
+        "shaderCatalog.failed" => "{{reason}}",
+        "shaderCatalog.copied" => "Fill copied to clipboard",
+        "shaderCatalog.copyFailed" => "Could not write Shader Fill as clipboard HTML.",
+        "effects.shaderSourcePath" => "Shader path or URL",
+        "effects.shaderChooseFile" => "Choose shader file",
+        "effects.shaderGallery" => "Shader Gallery…",
+        "effects.shaderTip" => "Tip: You can ask an agent to draft a shader from your description or find more shaders in Goodies.",
+        "effects.shaderSampleAsciiAlternate" => "ASCII Echo — Alternate palette",
+        "effects.shaderSampleAsciiOnly" => "ASCII Echo — Shader only",
+        "effects.shaderSampleFrostAlternate" => "Frost — Alternate",
+        "effects.shaderSampleLiquidGlass" => "Liquid Glass — Photo controls",
+        "effects.shaderSampleRimGlass" => "Rim Glass — Detail",
+        "effects.shaderSampleSmoke" => "Smoke — Original smoke",
+        "effects.shaderSampleUnavailable" => "Unavailable",
+        "effects.shaderSourceLoaded" => "Shader source loaded",
+        "effects.shaderSourceUnresolved" => "Shader source not loaded",
+        "effects.shaderLegacySource" => "Embedded shader source",
+        "effects.shaderUsedInFile" => "Used in this file",
+        "effects.shaderTextureBackground" => "Background",
+        "effects.shaderTextureObject" => "Object",
+        "effects.shaderTextureImageHint" => "Enter an image reference from this project.",
+        "effects.shaderTextureBackgroundHint" => "Samples what is rendered behind the layer.",
+        "effects.shaderTextureObjectHint" => "Samples this layer’s rendered content.",
+        "effects.shaderTextureImageReference" => "Image reference",
         _ => return super::en_panel::lookup(key),
-    })
+    }
 }

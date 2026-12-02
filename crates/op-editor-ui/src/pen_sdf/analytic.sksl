@@ -1,0 +1,66 @@
+uniform float2 centerFromCrop;
+uniform float2 halfSize;
+uniform float2 localPerTexel;
+uniform float radius;
+uniform float oval;
+
+// Positive distance and inward normal in the Y-down geometry basis.
+float3 boxField(float2 fromCenter, float2 h, float r) {
+    float2 q = abs(fromCenter) - h + r;
+    float2 outside = max(q, 0.0);
+    float diagonal = length(outside);
+    float distance = r - diagonal - min(max(q.x, q.y), 0.0);
+    float2 n = q.x > q.y ? float2(1, 0) : float2(0, 1);
+    if (diagonal > 0.0) {
+        n = outside / diagonal;
+    }
+    return float3(distance, -n * sign(fromCenter));
+}
+
+// Solve the closest point on an ellipse with the major axis first.
+// The Lagrange multiplier has one monotone root when both coordinates
+// are nonzero. Handle the symmetry axes separately, including the medial
+// axis where two closest points tie.
+float3 ovalField(float2 fromCenter, float2 h) {
+    if (h.x == h.y) {
+        float d = length(fromCenter);
+        float2 n = d > 0.0 ? -fromCenter / d : float2(0);
+        return float3(h.x - d, n);
+    }
+    bool swapAxes = h.x < h.y;
+    float2 axes = swapAxes ? h.yx : h;
+    float2 p = abs(swapAxes ? fromCenter.yx : fromCenter);
+    float2 normalized = p / axes;
+    float ratio = axes.x / axes.y;
+    float ratioSq = ratio * ratio;
+    float2 boundary;
+    if (p.x == 0.0) {
+        boundary = float2(0, 1);
+    } else if (p.y == 0.0) {
+        float u = min(1.0, normalized.x * ratioSq / (ratioSq - 1.0));
+        boundary = float2(u, sqrt(max(1.0 - u*u, 0.0)));
+    } else {
+        float low = normalized.y;
+        float high = 1.0 + ratioSq * max(length(normalized) - 1.0, 0.0);
+        for (int i = 0; i < 32; ++i) {
+            float t = (low + high) * 0.5;
+            float2 uv = float2(ratioSq * normalized.x / ((ratioSq - 1.0) + t),
+                              normalized.y / t);
+            if (dot(uv, uv) > 1.0) low = t;
+            else high = t;
+        }
+        float t = (low + high) * 0.5;
+        boundary = float2(ratioSq * normalized.x / ((ratioSq - 1.0) + t),
+                          normalized.y / t);
+    }
+    float d = length(axes * boundary - p);
+    float2 n = normalize(float2(boundary.x / ratio, boundary.y));
+    return float3(dot(normalized, normalized) <= 1.0 ? d : -d,
+                  -(swapAxes ? n.yx : n) * sign(fromCenter));
+}
+
+half4 main(float2 texelCenter) {
+    float2 p = texelCenter * localPerTexel - centerFromCrop;
+    float3 field = oval > 0.0 ? ovalField(p, halfSize) : boxField(p, halfSize, radius);
+    return half4(field.x, field.yz * localPerTexel * float2(1, -1), 1);
+}

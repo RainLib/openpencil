@@ -1,7 +1,7 @@
 //! Asset Center tab row + Styles tab geometry, hit-testing, and pinning.
 
 use super::asset_center_style_cards::style_test_support::exclusive_user_styles;
-use super::scene_template_panel::test_rects::MEDIUM as PANEL;
+use super::scene_template_panel::test_rects::{MEDIUM as PANEL, MEDIUM_VIEWPORT};
 use super::scene_template_panel::{SceneTemplatePanel, STYLE_CARD_H};
 use super::SceneTemplateHit;
 use crate::{Point2D, Rect};
@@ -30,7 +30,13 @@ fn styles_state() -> (MutexGuard<'static, ()>, EditorState) {
 }
 
 fn press(state: &mut EditorState, point: Point2D) -> Option<bool> {
-    crate::widgets::scene_template_press_flow::press_scene_template_center(state, PANEL, point, 0)
+    crate::widgets::scene_template_press_flow::press_scene_template_center(
+        state,
+        PANEL,
+        point,
+        MEDIUM_VIEWPORT,
+        0,
+    )
 }
 
 fn centre(rect: Rect) -> Point2D {

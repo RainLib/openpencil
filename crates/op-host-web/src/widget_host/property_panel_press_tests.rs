@@ -13,9 +13,12 @@ use op_editor_ui::widgets::property_panel_action::CodegenAction;
 use op_editor_ui::widgets::property_panel_action::{
     LayoutAlignValue, LayoutJustifyValue, TextAlignValue, TextGrowthValue,
 };
-use op_editor_ui::widgets::{PropertyPanel, PropertyPanelAction, TOP_BAR_HEIGHT};
+use op_editor_ui::widgets::{PropertyPanel, PropertyPanelAction};
 use op_editor_ui::{Point2D, Rect};
 
+mod canvas_note_palette_tests;
+#[path = "component_variants_host_tests.rs"]
+mod component_variants_host_tests;
 const VIEWPORT_W: f32 = 1200.0;
 const VIEWPORT_H: f32 = 800.0;
 
@@ -84,11 +87,7 @@ fn seed(host: &mut WidgetHost, json: &str) {
 }
 
 fn property_rect(host: &WidgetHost) -> Rect {
-    let width = host.editor_state.editor_ui.property_panel_width;
-    Rect {
-        origin: Point2D::new(VIEWPORT_W - width, TOP_BAR_HEIGHT),
-        size: Point2D::new(width, VIEWPORT_H - TOP_BAR_HEIGHT),
-    }
+    host.property_rect(VIEWPORT_W, VIEWPORT_H)
 }
 
 fn point_for_action(host: &WidgetHost, want: impl Fn(&PropertyPanelAction) -> bool) -> Point2D {
@@ -462,6 +461,16 @@ fn web_property_panel_layout_actions_write_selected_node() {
         ]}"##,
     );
     host.editor_state.set_single_selection(NodeId::new("n62"));
+
+    let toggle_layout = point_for_action(&host, |action| {
+        use op_editor_core::property_panel_state::InspectorDisclosure;
+        use op_editor_ui::widgets::property_panel::ShapeAction;
+        matches!(
+            action,
+            PropertyPanelAction::Shape(ShapeAction::Toggle(InspectorDisclosure::Layout))
+        )
+    });
+    assert!(host.apply_press(toggle_layout.x, toggle_layout.y, VIEWPORT_W, VIEWPORT_H));
 
     let vertical = point_for_action(&host, |action| {
         matches!(

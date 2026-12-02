@@ -457,11 +457,34 @@ fn batch_export_label_names_the_selected_frames_only_from_two_up() {
 #[test]
 fn recent_columns_keep_an_exact_gap_before_the_right_aligned_age() {
     let age_width = 42.0;
-    let (name_x, name_budget, age_x) = recent_row_columns(0.0, age_width);
+    let panel = Rect::xywh(0.0, 0.0, MENU_WIDTH, 222.0);
+    let (name_x, name_budget, age_x) = recent_row_columns(panel, age_width);
     let name_right = name_x + name_budget;
 
     assert_eq!(age_x + age_width, MENU_WIDTH - PAD_X);
     assert_eq!(age_x - name_right, RECENT_COLUMN_GAP);
+}
+
+#[test]
+fn short_file_menu_clips_rows_and_scroll_keeps_recents_reachable() {
+    let mut ui = EditorUiState::default();
+    ui.touch_recent_file("/isolated/test.op".into(), 1);
+    let anchor = Rect::xywh(12.0, 12.0, 42.0, 28.0);
+    let menu = FileMenu::from_editor_ui(&ui, 0);
+    let wide = menu.rect_in(anchor, 1298.0, 1029.0);
+    assert_eq!(wide, Rect::xywh(13.0, 49.0, 208.0, 222.0));
+    let narrow = menu.rect_in(anchor, 190.0, 155.0);
+    assert_eq!(narrow, Rect::xywh(8.0, 49.0, 174.0, 98.0));
+    let recent = menu.recent_row_start();
+    assert!(menu.visible_row_rect(narrow, recent).is_none());
+    ui.file_menu_scroll = menu.scroll_to_row(narrow, recent);
+    let menu = FileMenu::from_editor_ui(&ui, 0);
+    let row = menu.visible_row_rect(narrow, recent).unwrap();
+    assert_eq!(
+        menu.hit_test(narrow, row.origin + row.size * 0.5),
+        Some(FileMenuChoice::OpenRecent(0))
+    );
+    assert!(menu.visible_row_rect(narrow, 0).is_none());
 }
 
 #[test]
@@ -473,4 +496,30 @@ fn measured_truncation_stays_inside_its_budget() {
     assert!(output.ends_with('…'), "{output:?}");
     assert!(measure(&output) <= 98.0, "{output:?}");
     assert_eq!(truncate_to_width_measured("abc", 0.0, measure), "");
+}
+
+#[test]
+fn product_menu_keeps_file_actions_and_canvas_visibility_reversible() {
+    use crate::widgets::file_menu::ProductMenuAction as Action;
+    let mut ui = op_editor_core::EditorUiState::default();
+    op_editor_core::host_press_transitions::toggle_file_menu(&mut ui);
+    assert!(ui.product_menu.showing_resources);
+    let anchor = crate::Rect::xywh(92., 8., 78., 30.);
+    let menu = FileMenu::from_editor_ui(&ui, 0);
+    let panel = menu.rect_in(anchor, 1200., 900.);
+    assert_eq!(panel.size.x, 216.);
+    assert_eq!(panel.origin.y, 39.);
+    assert_eq!(
+        menu.choice_for_row(5),
+        Some(FileMenuChoice::Product(Action::ToggleUi))
+    );
+    Action::ToggleUi.activate(&mut ui);
+    assert!(ui.product_menu.canvas_only);
+    Action::ToggleUi.activate(&mut ui);
+    assert!(!ui.product_menu.canvas_only);
+    Action::Files.activate(&mut ui);
+    assert_eq!(
+        FileMenu::from_editor_ui(&ui, 0).choice_for_row(3),
+        Some(FileMenuChoice::OpenFile)
+    );
 }

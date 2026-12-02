@@ -1,0 +1,460 @@
+{
+  "viewport": [
+    1280,
+    1130,
+    2
+  ],
+  "artifacts": {
+    "wasm": "610dfdd6bf58f46892d4c14f295ca433535f92de9326b49789fba7e750246745",
+    "js": "905060b038f2f406d37e8077b049fa440ab67822d87d1f37af296b83e6b8d988",
+    "server": "cb41cc4511fcca1d892e18836195870abcd8cbc04eb0cb88a3d75de66609b78a",
+    "skiaWasm": "2abfa191f92f0aee6e0c8e3ff9612294a7721a40761216867c1c059e7993c9d3"
+  },
+  "fixtureSha256": "c7a0ad23e004ffc69cf43f71ba2f997c5c3280b3c5d3df62098a7d7bbb0265cd",
+  "pen": {
+    "kind": "read-only original Pen desktop raster",
+    "viewport": [
+      1280,
+      1130,
+      2
+    ],
+    "displayedZoom": "40%",
+    "headerInterior": [
+      [
+        8,
+        5,
+        198.5,
+        41.5
+      ],
+      [
+        216.5,
+        8,
+        824,
+        36
+      ],
+      [
+        1050.5,
+        5,
+        221.5,
+        42
+      ]
+    ],
+    "leftInterior": [
+      8,
+      56,
+      377,
+      967
+    ],
+    "composerInterior": [
+      9,
+      1031,
+      376,
+      90
+    ],
+    "railInteriors": [
+      [
+        395,
+        462.5,
+        34,
+        161
+      ],
+      [
+        395,
+        634.5,
+        34,
+        33
+      ]
+    ],
+    "rightInterior": [
+      993,
+      57,
+      278,
+      1064
+    ],
+    "panelRgb": [
+      39,
+      39,
+      42
+    ],
+    "chatBodyRgb": [
+      39,
+      39,
+      42
+    ]
+  },
+  "editor": {
+    "browser": "Chrome/158.0.8127.37",
+    "fixture": {
+      "origins": 7,
+      "refs": 18,
+      "authoredNodes": 86,
+      "tableRows": [
+        "Ready",
+        "In review",
+        "Blocked",
+        "Draft",
+        "Ready"
+      ]
+    },
+    "layout": {
+      "zoom": "40%",
+      "pixels": {
+        "headerOutlines": [
+          [
+            8,
+            7,
+            133,
+            38
+          ],
+          [
+            149,
+            7,
+            840,
+            38
+          ],
+          [
+            997,
+            7,
+            275,
+            38
+          ]
+        ],
+        "leftInterior": [
+          8,
+          56.5,
+          378,
+          966.5
+        ],
+        "composerInterior": [
+          9,
+          1032,
+          376,
+          89
+        ],
+        "railInteriors": [
+          [
+            395,
+            364.5,
+            34,
+            33
+          ],
+          [
+            395,
+            408.5,
+            34,
+            313
+          ],
+          [
+            395,
+            732.5,
+            34,
+            33
+          ]
+        ],
+        "rightInterior": [
+          992.5,
+          56.5,
+          279,
+          1065
+        ],
+        "panelRgb": [
+          39,
+          39,
+          42
+        ],
+        "chatBodyRgb": [
+          38,
+          38,
+          40
+        ]
+      },
+      "toolbar": [
+        394,
+        363,
+        36,
+        404
+      ],
+      "tools": [
+        "Sidebar",
+        "Move",
+        "Move Tools",
+        "Rectangle",
+        "Primitives",
+        "Pen",
+        "Text",
+        "Frame",
+        "Comment mode",
+        "Hand",
+        "Variables",
+        "Find layers",
+        "Command palette"
+      ],
+      "comments": [
+        992,
+        56,
+        280,
+        1066
+      ],
+      "tabs": [
+        [
+          "Chat",
+          [
+            20,
+            68,
+            75.36000061035156,
+            29
+          ]
+        ],
+        [
+          "Layers",
+          [
+            255,
+            68,
+            29,
+            29
+          ]
+        ],
+        [
+          "Slides",
+          [
+            285,
+            68,
+            29,
+            29
+          ]
+        ],
+        [
+          "Components",
+          [
+            315,
+            68,
+            29,
+            29
+          ]
+        ],
+        [
+          "Libraries",
+          [
+            345,
+            68,
+            29,
+            29
+          ]
+        ]
+      ],
+      "zoomControl": [
+        840,
+        1090,
+        144,
+        32
+      ],
+      "commentsTabs": [
+        "Resolved",
+        "Open"
+      ]
+    },
+    "board": [
+      459,
+      97,
+      512,
+      936
+    ],
+    "paint": [
+      [
+        "Ready table cells",
+        2700
+      ],
+      [
+        "In review cell",
+        2490
+      ],
+      [
+        "Blocked cell",
+        2557
+      ],
+      [
+        "Draft cell",
+        2814
+      ],
+      [
+        "Invalid field",
+        533
+      ],
+      [
+        "Checkbox checked",
+        663
+      ],
+      [
+        "Switch off",
+        1070
+      ],
+      [
+        "Card",
+        135572
+      ],
+      [
+        "Danger dialog",
+        1673
+      ]
+    ],
+    "ref": {
+      "type": "ref",
+      "id": "n1",
+      "name": "Button / Release action",
+      "x": 840.5,
+      "y": 2190,
+      "ref": "rd-button"
+    },
+    "drop": {
+      "screen": [
+        832,
+        987
+      ],
+      "document": [
+        840.5,
+        2190
+      ],
+      "changedMarkerDevicePixels": 1984
+    },
+    "noSelectionDrop": {
+      "refWasLastRoot": true,
+      "paintedFill": false,
+      "realUndoRestored": true
+    },
+    "override": {
+      "values": {
+        "rd-button": {
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#7053d5"
+            }
+          ],
+          "width": 266
+        },
+        "rd-button-label": {
+          "content": "Queue draft",
+          "width": 155,
+          "fontSize": 24
+        }
+      },
+      "sourceWidth": 234,
+      "inheritedBefore": 72,
+      "inheritedAfter": 93,
+      "instanceWidth": 106
+    },
+    "saveHttp": 200,
+    "savedSha256": "92f57b75cf4f0691731df4e57a16aaedc3506dc604ef9f9e907da591fcbad570",
+    "cold": {
+      "freshDaemonAndProfile": true,
+      "refId": "n1",
+      "zoom": "40%",
+      "inherited": 93,
+      "instance": 106
+    }
+  },
+  "reviewer": {
+    "layout": {
+      "zoom": "40%",
+      "rasterPixels": [
+        788,
+        1440
+      ],
+      "shownRaster": [
+        553.4,
+        281,
+        315.2,
+        576
+      ],
+      "header": [
+        [
+          8,
+          8,
+          140.92,
+          38
+        ],
+        [
+          156.92,
+          8,
+          1031.08,
+          38
+        ],
+        [
+          1196,
+          8,
+          76,
+          38
+        ]
+      ],
+      "left": [
+        8,
+        56,
+        378,
+        966
+      ],
+      "leftHeading": "Snapshot",
+      "accessFooter": [
+        8,
+        1030,
+        378,
+        92
+      ],
+      "toolbar": [
+        394,
+        461,
+        36,
+        164
+      ],
+      "more": [
+        394,
+        633,
+        36,
+        36
+      ],
+      "comments": [
+        992,
+        56,
+        280,
+        1066
+      ],
+      "zoomControl": [
+        872,
+        1090,
+        112,
+        32
+      ],
+      "tools": [
+        "Move",
+        "Hand",
+        "Comment",
+        "Variables",
+        "Find"
+      ],
+      "panelRgb": [
+        36,
+        36,
+        38
+      ]
+    },
+    "publishedSamePage": true,
+    "publishHttp": 201,
+    "downloadHttp": 403,
+    "drawingShortcutIgnored": true,
+    "commentHttp": 201,
+    "unchangedEditableDocument": true,
+    "unchangedPublishedRasterSha256": "4acd26f1ffc4c3ecb0e5e393afc575fb4d328cadc8d0611f924b28fc7bc42aec"
+  },
+  "boundaries": {
+    "packageAndDaemonUnchanged": true,
+    "noExternalBrowserDelivery": true,
+    "penVerified": [
+      "One supplied desktop state with Chat, the short toolbar and Comments at 40%"
+    ],
+    "penNotReplayed": [
+      "Editing and save",
+      "Read-only permission transition",
+      "Publication and reviewer actions"
+    ],
+    "largestVisibleGap": "The sampled Pen state combines Chat and its independent composer with a short read-only rail. The proven OpenPencil editor keeps Chat with the full rail, while the authenticated snapshot has a short rail but a Snapshot sidebar."
+  }
+}

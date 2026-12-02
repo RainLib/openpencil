@@ -1,12 +1,13 @@
-//! Track C-2 host-glue tests: screen-switcher pill press/hover/release +
-//! the single-screen (non-APP-MODE) gate.
+//! Routed Play navigation uses the presentation toolbar without a scene-name strip.
 
 #![cfg(test)]
 
 use super::WidgetHostNative;
+use op_editor_core::preview_slideshow::SlideshowToolbarButton as Button;
 use op_editor_core::EditorState;
-use op_editor_ui::widgets::ScreenSwitcherPills;
+use op_editor_ui::widgets::presentation_shell::accessibility;
 use op_editor_ui::Rect;
+use op_preview_core::presentation_host::PresentationHost;
 use std::sync::{LazyLock, Mutex, MutexGuard};
 
 static TEST_LOCK: LazyLock<Mutex<()>> = LazyLock::new(|| Mutex::new(()));
@@ -66,109 +67,77 @@ fn center(r: Rect) -> (f32, f32) {
 }
 
 #[test]
-fn single_screen_session_never_arms_the_switcher() {
+fn single_screen_session_has_no_previous_or_next_control() {
     let _guard = test_lock();
     let mut host = host_with_doc(SINGLE_SCREEN_DOC_JSON);
     assert!(host.enter_preview((800.0, 600.0)));
-    assert!(!host.preview.as_ref().unwrap().is_app_mode());
-    assert!(!host.screen_switcher_press(0.0, 0.0, 800.0, 600.0));
-    assert!(!host.screen_switcher_release());
+    assert!(!host.preview.as_ref().unwrap().can_cycle_screens());
+    assert!(!host
+        .presentation_shell(800.0, 600.0)
+        .button_rects()
+        .any(|(button, _)| matches!(button, Button::Previous | Button::Next)));
+}
+
+fn button(host: &WidgetHostNative, button: Button) -> (f32, f32) {
+    center(
+        host.presentation_shell(1200.0, 800.0)
+            .button_rects()
+            .find(|(candidate, _)| *candidate == button)
+            .unwrap()
+            .1,
+    )
 }
 
 #[test]
-fn entries_are_stably_ordered_with_entry_path_first() {
+fn routed_chrome_exposes_controls_without_raw_scene_names() {
     let _guard = test_lock();
     let host = app_mode_host();
-    let entries = host.preview.as_ref().unwrap().screen_switcher_entries();
-    assert_eq!(
-        entries,
-        vec![
-            ("/".to_string(), "Home".to_string()),
-            ("/profile".to_string(), "Profile".to_string()),
-        ]
-    );
-    assert_eq!(
-        host.preview.as_ref().unwrap().current_screen_index(),
-        Some(0)
-    );
+    let shell = host.presentation_shell(1200.0, 800.0);
+    let tree = accessibility::tree(shell, &host.editor_state.editor_ui.preview, false);
+    let labels: Vec<_> = tree
+        .nodes
+        .iter()
+        .filter_map(|(_, node)| node.label())
+        .collect();
+    assert!(labels.contains(&"Next screen"));
+    assert!(labels.contains(&"Previous screen"));
+    assert!(labels.contains(&"Fullscreen"));
+    assert!(!labels.contains(&"Home"));
+    assert!(!labels.contains(&"Profile"));
 }
 
 #[test]
-fn press_hover_release_navigates_to_the_pressed_pill() {
+fn screen_navigation_uses_real_pointer_and_keyboard_actions_without_editor_changes() {
     let _guard = test_lock();
     let mut host = app_mode_host();
-    let (viewport_w, viewport_h) = (1200.0, 800.0);
-    let canvas = host.preview_canvas_rect(viewport_w, viewport_h);
-    let rects = ScreenSwitcherPills::pill_rects(canvas, 2);
-    let (px, py) = center(rects[1]); // "/profile" pill
-
-    assert!(host.screen_switcher_press(px, py, viewport_w, viewport_h));
-    assert_eq!(
-        host.editor_state.editor_ui.preview.screen_switcher_pressed,
-        Some(1)
-    );
-
-    host.screen_switcher_hover(px, py, viewport_w, viewport_h);
-    assert_eq!(
-        host.editor_state.editor_ui.preview.screen_switcher_hover,
-        Some(1)
-    );
-
-    assert!(host.screen_switcher_release());
-    assert!(host
-        .editor_state
-        .editor_ui
-        .preview
-        .screen_switcher_pressed
-        .is_none());
-
-    // The release dispatched `router.replace("/profile")`; the mounted
-    // screen actually swaps on the next per-frame reconcile — same as a
-    // real runtime tap, which also resolves one frame later.
-    let outcome = host.preview.as_mut().unwrap().reconcile(1_000);
-    assert!(outcome.switched);
+    let editor_doc = host.editor_state.doc.clone();
+    let editor_selection = host.editor_state.selection.clone();
+    let editor_viewport = host.editor_state.viewport;
+    let (x, y) = button(&host, Button::Next);
+    assert!(host.slideshow_toolbar_press(x, y, 1200.0, 800.0));
+    assert!(host.slideshow_toolbar_release());
+    assert!(host.preview.as_mut().unwrap().reconcile(1_000).switched);
     assert_eq!(
         host.preview.as_ref().unwrap().current_path_for_test(),
         "/profile"
     );
-}
 
-#[test]
-fn release_off_the_pressed_pill_does_not_navigate() {
-    let _guard = test_lock();
-    let mut host = app_mode_host();
-    let (viewport_w, viewport_h) = (1200.0, 800.0);
-    let canvas = host.preview_canvas_rect(viewport_w, viewport_h);
-    let rects = ScreenSwitcherPills::pill_rects(canvas, 2);
-    let (p0x, p0y) = center(rects[0]);
-    let (p1x, p1y) = center(rects[1]);
-
-    assert!(host.screen_switcher_press(p1x, p1y, viewport_w, viewport_h));
-    // Cursor drags off the pressed pill before release.
-    host.screen_switcher_hover(p0x, p0y, viewport_w, viewport_h);
-    assert!(host.screen_switcher_release());
-
-    let outcome = host.preview.as_mut().unwrap().reconcile(1_000);
-    assert!(
-        !outcome.switched,
-        "release outside the pressed pill must not navigate"
-    );
+    host.preview.as_mut().unwrap().reconcile(1_400);
+    assert!(host.preview_dispatch_key("PageUp", false));
+    assert!(host.preview.as_mut().unwrap().reconcile(1_500).switched);
     assert_eq!(host.preview.as_ref().unwrap().current_path_for_test(), "/");
+    assert_eq!(host.editor_state.doc, editor_doc);
+    assert_eq!(host.editor_state.selection, editor_selection);
+    assert_eq!(host.editor_state.viewport, editor_viewport);
 }
 
 #[test]
-fn exit_preview_clears_switcher_press_and_hover_state() {
+fn release_off_the_play_button_does_not_navigate() {
     let _guard = test_lock();
     let mut host = app_mode_host();
-    host.editor_state.editor_ui.preview.screen_switcher_hover = Some(1);
-    host.editor_state.editor_ui.preview.screen_switcher_pressed = Some(1);
-    host.exit_preview();
-    assert_eq!(
-        host.editor_state.editor_ui.preview.screen_switcher_hover,
-        None
-    );
-    assert_eq!(
-        host.editor_state.editor_ui.preview.screen_switcher_pressed,
-        None
-    );
+    let (x, y) = button(&host, Button::Next);
+    assert!(host.slideshow_toolbar_press(x, y, 1200.0, 800.0));
+    assert!(host.slideshow_toolbar_hover(1.0, 1.0, 1200.0, 800.0));
+    assert!(host.slideshow_toolbar_release());
+    assert!(!host.preview.as_mut().unwrap().reconcile(1_000).switched);
 }

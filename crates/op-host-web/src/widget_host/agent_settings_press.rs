@@ -19,6 +19,26 @@ use op_editor_ui::widgets::agent_settings_press_flow::{
 use op_editor_ui::Point2D;
 
 impl WidgetHost {
+    pub(crate) fn apply_system_switch_settings_key(
+        &mut self,
+        key: &str,
+        repeat: bool,
+        reverse_tab: bool,
+    ) -> bool {
+        if self.is_preview_active()
+            || !op_editor_ui::widgets::agent_settings_system::apply_web_system_switch_key(
+                &mut self.editor_state,
+                key,
+                repeat,
+                reverse_tab,
+            )
+        {
+            return false;
+        }
+        self.mark_dirty();
+        true
+    }
+
     /// Returns true once the modal swallowed the press.
     pub(in crate::widget_host) fn dispatch_agent_settings_press(
         &mut self,
@@ -27,6 +47,11 @@ impl WidgetHost {
         vw: f32,
         vh: f32,
     ) -> bool {
+        if self.editor_state.is_bundled_library() {
+            self.editor_state.editor_ui.agent_settings_open = false;
+            self.mark_dirty();
+            return true;
+        }
         self.refresh_layout_scene();
         let before_mcp = {
             let mcp = self.editor_state.editor_ui.agent_settings.mcp_server;

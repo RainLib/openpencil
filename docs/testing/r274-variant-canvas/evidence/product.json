@@ -1,0 +1,115 @@
+{
+  "editorSha256": "e486cb2a8aa44d4164297b7630bec5abd55bca31ed2bbda613f4a8395dc42b2a",
+  "viewports": [
+    {
+      "w": 1298,
+      "h": 1029,
+      "dark": true,
+      "scale": 1,
+      "dpr": 2
+    },
+    {
+      "w": 820,
+      "h": 760,
+      "dark": true,
+      "scale": 1,
+      "dpr": 2
+    }
+  ],
+  "groupBounds": [
+    536,
+    317,
+    334,
+    112
+  ],
+  "groupPlus": [
+    727,
+    435,
+    19,
+    19
+  ],
+  "narrowPlus": [
+    535,
+    405.1824645996094,
+    19,
+    19
+  ],
+  "selectedTopEdge": {
+    "length": 284,
+    "violet": 284,
+    "periods": []
+  },
+  "unselectedTopEdge": {
+    "length": 284,
+    "violet": 190,
+    "periods": [
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6
+    ]
+  },
+  "originalRef": {
+    "id": "original-ref",
+    "type": "ref",
+    "ref": "source",
+    "name": "Existing instance",
+    "x": 170,
+    "y": 540
+  },
+  "saveStatus": 200,
+  "groupAdded": "n4",
+  "memberAdded": "n6",
+  "coldAdded": "n8",
+  "keyboardAdded": "n10",
+  "variantValues": [
+    "Frame 1",
+    "Frame 1-2",
+    "Frame 1-3",
+    "Frame 1-2-2",
+    "Frame 1-4",
+    "Frame 1-5"
+  ]
+}

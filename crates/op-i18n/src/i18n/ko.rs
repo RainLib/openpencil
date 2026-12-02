@@ -2,6 +2,13 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "editorRail.note" => "메모",
+        "canvasChat.new" => "새 대화",
+        "canvasChat.inspectFrame" => "{{frame}} 프레임을 검사합니다.",
+        "canvasChat.inspectFrameVariables" => "{{frame}} 프레임과 변수를 검사합니다.",
+        "canvasChat.activity" => "에이전트 활동 표시 전환",
+        "canvasChat.history" => "채팅 기록",
+        "canvasNote.sendToAgent" => "에이전트에게 보내기",
         "common.rename" => "이름 변경",
         "common.duplicate" => "복제",
         "common.delete" => "삭제",
@@ -308,6 +315,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "ai.loadingModels" => "모델 로딩 중...",
         "ai.noModelsConnected" => "연결된 모델 없음",
         "ai.searchModels" => "모델 검색...",
+        "ai.chooseModel" => "모델 선택",
+        "ai.models" => "모델",
         "ai.noModelsFound" => "일치하는 모델이 없습니다",
         "ai.quickAction.loginScreen" => "모바일 로그인 화면 디자인",
         "ai.quickAction.loginScreenPrompt" => "이메일 입력, 비밀번호 입력, 로그인 버튼, 소셜 로그인 옵션이 있는 모던 모바일 로그인 화면을 디자인해 주세요",

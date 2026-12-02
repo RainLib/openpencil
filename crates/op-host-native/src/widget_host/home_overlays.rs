@@ -11,6 +11,7 @@
 
 use super::WidgetHostNative;
 use crate::backend::NativeFrameBackend;
+use op_editor_ui::widgets::account_menu::AccountMenu;
 use op_editor_ui::widgets::ai_chat_model_picker::{
     fit_picker_to_bounds, model_picker_hit, paint_model_picker, search_clear_hit, SelectHit,
 };
@@ -122,11 +123,10 @@ impl WidgetHostNative {
         _viewport_height: f32,
     ) {
         let ui = &self.editor_state.editor_ui;
-        if !ui.account_ui_available || !ui.account_menu_open {
+        if !AccountMenu::is_open(ui) {
             return;
         }
-        use op_editor_ui::widgets::account_menu::AccountMenu;
-        let Some(menu) = AccountMenu::for_editor_ui(ui) else {
+        let Some(menu) = AccountMenu::for_editor(&self.editor_state) else {
             return;
         };
         let menu_rect = op_editor_ui::widgets::touch_overlay_geometry::account_menu_rect(
@@ -178,23 +178,21 @@ impl WidgetHostNative {
         viewport_width: f32,
         viewport_height: f32,
     ) {
-        if !self.editor_state.editor_ui.agent_settings_open {
+        let ui = &self.editor_state.editor_ui;
+        let alpha = ui.editor_chrome_motion.settings(ui.agent_settings_open);
+        if !ui.agent_settings_open && alpha <= 0.0 {
             return;
         }
-        frame.fill_rect(
-            Rect::xywh(0.0, 0.0, viewport_width, viewport_height),
-            op_editor_ui::Color {
-                r: 0.0,
-                g: 0.0,
-                b: 0.0,
-                a: 0.45,
-            },
-        );
         let (panel, panel_rect) = self.agent_settings_geometry(viewport_width, viewport_height);
         let mut cx = PaintCx {
             backend: &mut *frame,
         };
-        panel.paint(&mut cx, panel_rect);
+        panel.paint_modal(
+            &mut cx,
+            panel_rect,
+            Rect::xywh(0.0, 0.0, viewport_width, viewport_height),
+            alpha,
+        );
     }
 
     /// The Home-anchored picker card + its "接入更多模型…" row.

@@ -3,6 +3,8 @@
 //! re-exports both under their original paths
 //! (`op_host_services::chat_runtime::{shared_runtime, block_on_anywhere}`).
 
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 use tokio::runtime::{Builder, Handle, Runtime, RuntimeFlavor};
 
 /// Process-wide tokio runtime used for every BuiltIn chat turn. We
@@ -68,5 +70,12 @@ pub fn block_on_anywhere<F: std::future::Future>(fut: F) -> F::Output {
         Ok(handle) => tokio::task::block_in_place(|| handle.block_on(fut)),
         // No runtime on this thread — the plain, historical path.
         Err(_) => shared_runtime().block_on(fut),
+    }
+}
+
+/// Resolve when the transport's caller requests cancellation.
+pub async fn wait_for_cancellation(cancel: &AtomicBool) {
+    while !cancel.load(Ordering::Acquire) {
+        tokio::time::sleep(Duration::from_millis(20)).await;
     }
 }

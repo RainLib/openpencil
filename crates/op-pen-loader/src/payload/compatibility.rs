@@ -4,8 +4,9 @@
 //! writer preserves unknown raw fields; a future declared schema still blocks
 //! rewriting because its semantics are not known to this build.
 
-/// Compatibility repairs that make a loaded document eligible for an
-/// explicit, user-approved rewrite in the current canonical shape.
+/// Compatibility repairs and degradations from opening an older or foreign
+/// document. Diagnosed pen.dev fallbacks are not eligible for an in-place
+/// upgrade.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct CompatibilityReport {
     /// At least one known legacy wire shape was repaired in the parsed DOM.
@@ -13,13 +14,16 @@ pub struct CompatibilityReport {
     /// A legacy top-level `version` (with no `formatVersion`) used an
     /// unsupported product-version major and was interpreted as schema v1.
     pub patched_legacy_version: Option<String>,
+    /// Import diagnostics kept separate from the strict schema's warnings.
+    pub pen_dev_diagnostics: Vec<super::PenDevImportDiagnostic>,
 }
 
 impl CompatibilityReport {
     /// Whether the loader performed an explicit, understood compatibility
     /// repair worth persisting through the raw-preserving migration writer.
     pub fn needs_schema_upgrade(&self) -> bool {
-        self.normalized_legacy || self.patched_legacy_version.is_some()
+        self.pen_dev_diagnostics.is_empty()
+            && (self.normalized_legacy || self.patched_legacy_version.is_some())
     }
 }
 
@@ -91,7 +95,7 @@ pub fn write_normalized_source_with_current_schema<W: std::io::Write>(
 
     let mut raw: serde_json::Value = super::deserialize_deep(src)
         .map_err(|error| NormalizedWriteError::Parse(error.to_string()))?;
-    super::normalize_legacy_value(&mut raw);
+    super::normalize_legacy_value(&mut raw, &mut Vec::new());
     let root = raw
         .as_object_mut()
         .ok_or(NormalizedWriteError::NotTopLevelObject)?;
@@ -115,7 +119,7 @@ pub fn write_normalized_source_with_current_schema<W: std::io::Write>(
 /// `serde_json::Value` drops recursively. Drain containers iteratively after
 /// stack-protected serialization so a valid deeply nested legacy document
 /// cannot overflow the process stack while its migration DOM is released.
-fn drop_json_value_iteratively(root: serde_json::Value) {
+pub(super) fn drop_json_value_iteratively(root: serde_json::Value) {
     let mut pending = vec![root];
     while let Some(value) = pending.pop() {
         match value {

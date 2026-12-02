@@ -1,17 +1,19 @@
 //! Preview scene overlay + paint impls for [`PreviewSession`].
 //!
 //! Split out of `preview/mod.rs` (the crate spine) so no file exceeds the
-//! repo's 800-line-per-file cap. Owns `paint_scene` — the design-scene
+//! repo's 800-line-per-file cap. Owns the design-scene
 //! paint pass with live runtime widget values overlaid and a focus caret on
 //! top — plus the overlay walkers (`overlay_runtime_state` /
 //! `overlay_node`), the caret paint, and the
 //! contrast-derived caret color helper. Typed binding/scroll application
 //! lives in `binding_overlay.rs`.
 //!
-//! `paint_scene` is the public entry; `overlay_runtime_state` and
-//! `paint_focus_caret` are `pub(crate)` so the sibling `present` /
+//! The stage entry points are in `canvas_stage`. `overlay_runtime_state`
+//! and `paint_focus_caret` are `pub(crate)` so the sibling `present` /
 //! `transition` / `app_mode` modules reuse the exact same overlay for
 //! framed / animated rendering, and the render tests can walk it.
+
+use std::borrow::Cow;
 
 use jian_core::render::widget_style::{
     active_override, derived_overlay, resolve_authored_widget_visual, with_visual_opacity,
@@ -26,11 +28,13 @@ use op_editor_ui::layout_scene::{
     BlurEffect, DropShadow, Effect, LayoutScene, SceneNode, SceneStroke, SceneStrokeAlign,
     SceneVideo,
 };
+use op_editor_ui::widgets::canvas_viewport_paint::paint_scene_nodes_with_stroke_geometry;
 use op_editor_ui::widgets::{paint_scene_page_without_video_badge, PaintCx};
 use op_editor_ui::{Color, Point2D, Rect, RenderBackend};
 
-use crate::scene_helpers::apply_widget_state;
 use crate::session::PreviewSession;
+use crate::transition::TransitionViewport;
+use crate::{scene_helpers::apply_widget_state, PlayCanvasSceneTarget};
 
 /// A video poster that a web preview host should mount as a DOM media
 /// element. The scene remains the source of truth for geometry; this DTO
@@ -90,38 +94,16 @@ impl PreviewSession {
             .is_some_and(|ancestor| subtree_contains(ancestor, node_id))
     }
 
-    /// Paint the live preview by rendering the session's own design
-    /// `LayoutScene` (built from the promoted document) with the current
-    /// widget runtime state overlaid, then a focus caret on top.
-    /// `canvas_region` is the screen-space canvas rect (clip + transform
-    /// origin); `pan` / `zoom` come from the editor viewport. The scene
-    /// paints through the SAME painter the design canvas uses, so preview
-    /// is pixel-identical plus live.
-    pub fn paint_scene(
+    pub(crate) fn paint_scene_on_target(
         &self,
-        backend: &mut dyn RenderBackend,
+        target: &mut dyn PlayCanvasSceneTarget,
         canvas_region: Rect,
         pan: (f32, f32),
         zoom: f32,
         now_ms: u64,
+        editor_play: bool,
     ) {
-        // Avoid cloning the (potentially large) design scene when it has no
-        // live state and no preview widgets. A widget scene must use the
-        // overlay from its first frame because a static disabled flag or a
-        // later hover can change its paint without changing geometry.
-        let overlaid;
-        let scene: &LayoutScene = if self.runtime.widget_states.iter().next().is_none()
-            && !self.has_preview_widget_visuals()
-            && self.binding_sites.is_empty()
-            && !self.ui_actions.has_visual_state()
-            && !self.binding_overlay.has_visual_state()
-            && !self.scene_motion_needs_overlay()
-        {
-            &self.scene
-        } else {
-            overlaid = self.overlay_runtime_state(&self.scene);
-            &overlaid
-        };
+        let scene = self.live_paint_scene();
         let Some(page) = scene.active_page() else {
             return;
         };
@@ -140,15 +122,60 @@ impl PreviewSession {
                 canvas_region.size.y + CULL_MARGIN * 2.0,
             ),
         };
+        if let Some(transition) = self.active_screen_transition() {
+            // Transition snapshots own their clips and shader samples. Only
+            // the individual layers can request a host capability.
+            self.paint_screen_transition(
+                target,
+                transition,
+                page,
+                None,
+                &TransitionViewport {
+                    clip: canvas_region,
+                    origin: viewport_origin,
+                    fit: zoom,
+                    cull,
+                },
+            );
+            return;
+        }
+        let _sample = self.begin_shader_sample();
+        let backend = target.backend_mut();
         backend.save();
         backend.clip_rect(canvas_region);
-        {
-            let mut cx = PaintCx {
-                backend: &mut *backend,
-            };
-            paint_scene_page_without_video_badge(&mut cx, page, viewport_origin, zoom, cull);
-        }
-        self.paint_focus_caret(backend, scene, viewport_origin, zoom, now_ms);
+        target.paint_scene_content(zoom, &mut |backend| {
+            let mut cx = PaintCx { backend };
+            // Only a static editor stage uses the authored projection. The
+            // promoted/routed or animated runtime can apply its own styles.
+            if editor_play && matches!(&scene, Cow::Borrowed(_)) && !self.is_app_mode() {
+                let paths = self.play_stroke_geometry.get_or_init(|| {
+                    op_pen_loader::CanvasStrokeGeometry::for_whole_page_output(
+                        &self.reset_seed.document,
+                        self.reset_seed.active_page_index,
+                        page,
+                    )
+                });
+                paint_scene_nodes_with_stroke_geometry(
+                    &mut cx,
+                    &page.children,
+                    viewport_origin,
+                    zoom,
+                    cull,
+                    paths,
+                    false,
+                );
+            } else {
+                paint_scene_page_without_video_badge(&mut cx, page, viewport_origin, zoom, cull);
+            }
+        });
+        let backend = target.backend_mut();
+        self.paint_focus_caret(
+            backend,
+            &scene,
+            viewport_origin,
+            zoom,
+            self.logical_frame_time(now_ms),
+        );
         backend.restore();
     }
 
@@ -162,6 +189,26 @@ impl PreviewSession {
         self.observe_motion(&scene);
         self.animation.apply_to_scene(&mut scene);
         scene
+    }
+
+    pub(crate) fn needs_scene_overlay(&self) -> bool {
+        self.runtime.widget_states.iter().next().is_some()
+            || self.has_preview_widget_visuals()
+            || !self.binding_sites.is_empty()
+            || self.ui_actions.has_visual_state()
+            || self.binding_overlay.has_visual_state()
+            || self.scene_motion_needs_overlay()
+    }
+
+    /// Pointer mapping and painting share one choice of geometry. A plain
+    /// imported page already has the right scene and must not clone it on
+    /// every cursor movement or page scroll.
+    pub(crate) fn live_paint_scene(&self) -> Cow<'_, LayoutScene> {
+        if self.needs_scene_overlay() {
+            Cow::Owned(self.overlay_runtime_state(&self.scene))
+        } else {
+            Cow::Borrowed(&self.scene)
+        }
     }
 
     /// Preview widgets always need the cloned overlay: even before a runtime
@@ -606,6 +653,7 @@ fn state_effects(
                     blur: body.blur,
                     color: with_scene_opacity(color, opacity),
                     inner: body.inner.unwrap_or(false),
+                    blend_mode: op_pen_loader::blend_mode_to_scene(body.blend_mode.as_ref()),
                 }))
             }
             _ => None,

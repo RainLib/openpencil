@@ -1,0 +1,199 @@
+{
+  "source": "https://app.pen.dev/",
+  "viewport": [
+    1298,
+    1029,
+    2
+  ],
+  "onSource": {
+    "box": [
+      20,
+      243,
+      173,
+      173
+    ],
+    "pixels": [
+      512,
+      270
+    ],
+    "previewSha256": "8545426de9580ee68adf5059d415bf445bf37d0f74f7d56d4e89795f18c16639"
+  },
+  "sourceLayers": [
+    "Variants",
+    "Frame 1",
+    "Frame 1"
+  ],
+  "pageControls": [
+    {
+      "name": "Add to context",
+      "box": [
+        13,
+        985,
+        28,
+        28
+      ],
+      "role": null
+    },
+    {
+      "name": "Run settings (1 agent, 0 variations)",
+      "box": [
+        270,
+        985,
+        31,
+        28
+      ],
+      "role": null
+    },
+    {
+      "name": "",
+      "box": [
+        307,
+        985,
+        32,
+        28
+      ],
+      "role": null
+    },
+    {
+      "name": "Send message",
+      "box": [
+        347,
+        985,
+        28,
+        28
+      ],
+      "role": null
+    },
+    {
+      "name": "pen.dev menu",
+      "box": [
+        13,
+        10,
+        82.171875,
+        32
+      ],
+      "role": null
+    },
+    {
+      "name": "Dashboard",
+      "box": [
+        97.171875,
+        12,
+        28,
+        28
+      ],
+      "role": null
+    },
+    {
+      "name": "Chat history",
+      "box": [
+        20,
+        64,
+        31,
+        29
+      ],
+      "role": null
+    },
+    {
+      "name": "Chat",
+      "box": [
+        52,
+        64,
+        67.03125,
+        29
+      ],
+      "role": null
+    },
+    {
+      "name": "Layers",
+      "box": [
+        255,
+        64,
+        29,
+        29
+      ],
+      "role": null
+    },
+    {
+      "name": "Slides",
+      "box": [
+        285,
+        64,
+        29,
+        29
+      ],
+      "role": null
+    },
+    {
+      "name": "Components",
+      "box": [
+        315,
+        64,
+        29,
+        29
+      ],
+      "role": null
+    },
+    {
+      "name": "Libraries",
+      "box": [
+        345,
+        64,
+        29,
+        29
+      ],
+      "role": null
+    },
+    {
+      "name": "Add page",
+      "box": [
+        350,
+        104.5,
+        24,
+        24
+      ],
+      "role": null
+    },
+    {
+      "name": "",
+      "box": [
+        19,
+        226,
+        16,
+        28
+      ],
+      "role": null
+    }
+  ],
+  "afterAddLayers": [],
+  "destinationLayers": {
+    "rows": []
+  },
+  "onDestination": {
+    "box": [
+      20,
+      270.5,
+      173,
+      173
+    ],
+    "pixels": [
+      512,
+      270
+    ],
+    "previewSha256": "8545426de9580ee68adf5059d415bf445bf37d0f74f7d56d4e89795f18c16639"
+  },
+  "createHint": {
+    "text": "Select an element to create a component.",
+    "box": [
+      22,
+      239,
+      350,
+      19.5
+    ],
+    "fontSize": "13px",
+    "color": "rgb(161, 161, 170)"
+  },
+  "insertedLayers": [
+    "Frame 1"
+  ]
+}

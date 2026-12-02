@@ -1,0 +1,167 @@
+{
+  "viewport": [
+    1298,
+    1029,
+    2,
+    true,
+    false
+  ],
+  "original": [
+    {
+      "type": "solid",
+      "color": "#D4D9E8",
+      "opacity": 0.8
+    },
+    {
+      "type": "solid",
+      "color": "#742545"
+    }
+  ],
+  "no-eligible-target": true,
+  "semantic-add": {
+    "label": "Add Shader Fill \u00b7 Iridescent Glass",
+    "role": "button",
+    "selected": null,
+    "pressed": null,
+    "bounds": [
+      48,
+      505.5625,
+      214,
+      535.5625
+    ]
+  },
+  "idle": [
+    0,
+    0
+  ],
+  "primary-hover": [
+    96090,
+    0
+  ],
+  "secondary-hover": [
+    0,
+    20255
+  ],
+  "leave": [
+    0,
+    0
+  ],
+  "secondary-direct": "applied",
+  "applied": [
+    {
+      "type": "shader",
+      "preset": "iridescent_glass"
+    },
+    {
+      "type": "solid",
+      "color": "#D4D9E8",
+      "opacity": 0.8
+    },
+    {
+      "type": "solid",
+      "color": "#742545"
+    }
+  ],
+  "parameter": [
+    {
+      "type": "shader",
+      "preset": "iridescent_glass",
+      "uniforms": {
+        "sphere": [
+          0.5,
+          0.5,
+          0.25,
+          1.0
+        ]
+      }
+    },
+    {
+      "type": "solid",
+      "color": "#D4D9E8",
+      "opacity": 0.8
+    },
+    {
+      "type": "solid",
+      "color": "#742545"
+    }
+  ],
+  "undo-parameter": [
+    {
+      "type": "shader",
+      "preset": "iridescent_glass"
+    },
+    {
+      "type": "solid",
+      "color": "#D4D9E8",
+      "opacity": 0.8
+    },
+    {
+      "type": "solid",
+      "color": "#742545"
+    }
+  ],
+  "undo-apply": [
+    {
+      "type": "solid",
+      "color": "#D4D9E8",
+      "opacity": 0.8
+    },
+    {
+      "type": "solid",
+      "color": "#742545"
+    }
+  ],
+  "primary-direct": "applied",
+  "applied-primary": [
+    {
+      "type": "shader",
+      "preset": "iridescent_glass"
+    },
+    {
+      "type": "solid",
+      "color": "#D4D9E8",
+      "opacity": 0.8
+    },
+    {
+      "type": "solid",
+      "color": "#742545"
+    }
+  ],
+  "undo-primary": [
+    {
+      "type": "solid",
+      "color": "#D4D9E8",
+      "opacity": 0.8
+    },
+    {
+      "type": "solid",
+      "color": "#742545"
+    }
+  ],
+  "applied-keyboard": [
+    {
+      "type": "shader",
+      "preset": "iridescent_glass"
+    },
+    {
+      "type": "solid",
+      "color": "#D4D9E8",
+      "opacity": 0.8
+    },
+    {
+      "type": "solid",
+      "color": "#742545"
+    }
+  ],
+  "undo-keyboard": [
+    {
+      "type": "solid",
+      "color": "#D4D9E8",
+      "opacity": 0.8
+    },
+    {
+      "type": "solid",
+      "color": "#742545"
+    }
+  ]
+}

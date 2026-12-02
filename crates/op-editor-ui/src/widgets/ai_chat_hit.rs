@@ -4,19 +4,28 @@ pub enum AIChatHit {
     /// Click landed inside disabled/non-actionable chat chrome. Host
     /// should consume it so the canvas underneath is not affected.
     Inside,
+    /// A visibly disabled pinned composer target consumes the press without blurring the draft.
+    InactiveComposerControl,
     /// Click landed on the input area — host should focus chat.
     FocusInput,
     /// Unpin the style guide named by the receipt row above the input.
     ClearPinnedStyle,
-    /// Press landed on selectable input text at a byte offset.
+    /// Press landed on selectable input text at a mixed draft position.
     SelectInputText(usize),
+    /// Select the inline atom at the first position. A text drag instead
+    /// uses the second position, the edge nearer the pointer.
+    SelectDraftLayer(usize, usize),
+    /// Remove one staged reference, leaving the actual canvas selection alone.
     /// Click landed on the send affordance.
     Send,
     /// Click landed on the stop affordance shown during a streaming
     /// turn.
     Stop,
     /// Click landed on an example card; `prompt` fills the input.
-    Example { index: usize, prompt: String },
+    Example {
+        index: usize,
+        prompt: String,
+    },
     /// Click landed on the header / margin — host should start a
     /// drag so the user can move the panel between canvas corners.
     DragHandle,
@@ -27,6 +36,10 @@ pub enum AIChatHit {
     ToggleCollapse,
     /// Click on the maximize / restore affordance in the header.
     ToggleMaximize,
+    ToggleCanvasChatActivity,
+    OpenCanvasChatHistory,
+    /// The professional editor's pinned conversation header (not the floating window).
+    PinnedHeader(op_editor_core::PinnedChatControl),
     /// Click on the plus affordance in the header.
     NewChat,
     /// Click on the model chip (bottom-left of the input toolbar) —
@@ -37,12 +50,16 @@ pub enum AIChatHit {
     /// is the index into `chat.available_models`
     /// (`Document::select_chat_model`).
     SelectModel(usize),
+    ShowModelReasoning(usize),
     /// Click landed inside the model-picker search/header area.
     /// The picker owns keyboard input while open, so this consumes
     /// the click without closing the dropdown.
     FocusModelSearch,
     /// Click on the clear affordance inside the model-picker search.
     ClearModelSearch,
+    ToggleImageModelMenu,
+    ToggleSvgModelMenu,
+    InactiveModelPickerRow,
     /// The model picker's 接入更多模型 footer action. Chrome as far as
     /// the row hit-test is concerned, so it needs its own variant or it
     /// paints as a blue action and does nothing.
@@ -70,15 +87,22 @@ pub enum AIChatHit {
     /// — host toggles `EditorUiState::parallel_agents_picker_open`.
     ToggleParallelAgentsPicker,
     /// Click on a row inside the open Parallel Agents picker.
-    /// Payload is the selected multiplier (1–6). Host sets
-    /// `ChatState::agent_team_size` and closes the picker.
+    /// Payload is the selected multiplier (1–6).
     SetParallelAgents(u32),
+    SetTeamMode {
+        separate: bool,
+    },
+    ResetVersionModels,
     /// Click on the attach button — host opens a file picker and
     /// stages the chosen file via `ChatState::add_attachment`.
     AddAttachment,
+    ToggleComposerContext,
     /// Click on a staged-attachment chip — payload is the index
     /// into `chat.pending_attachments` to drop.
     RemoveAttachment(usize),
+    RemoveMentionSkill,
+    RemoveMentionFont(usize),
+    RemoveBrowserElement(usize),
     /// Click on the selected-count chip's clear target — host clears
     /// the current canvas selection.
     ClearSelection,
@@ -99,6 +123,7 @@ pub enum AIChatHit {
     SetActionStepExpanded(usize, usize, bool),
     /// Click on a design JSON card's copy affordance.
     CopyDesignBlock(String),
+    RevealTeamResult(usize, op_editor_core::agent_team::TeamMemberId, usize),
     /// Click on an expanded design JSON card's apply affordance.
     ApplyDesignBlock(usize, String),
     /// Press on selectable transcript text.
@@ -113,6 +138,12 @@ pub enum AIChatHit {
     /// `(message_index, activity/source_index)`. Host calls
     /// `state.chat.begin_subtask_retry(message_index, source_index)`.
     RetrySubtask(usize, usize),
+    ToggleMemberRecord(usize, op_editor_core::agent_team::TeamMemberId),
+    StopMember(op_editor_core::agent_team::TeamMemberId),
+    ToggleTeamConversationMenu,
+    ChooseTeamConversation(Option<op_editor_core::agent_team::TeamMemberId>),
+    /// Return to the latest admitted team at this whole-CSS-pixel transcript offset.
+    JumpToTeam(u32),
 }
 
 /// Everything a host needs from the chat panel for a single cursor event,
@@ -177,6 +208,16 @@ impl From<super::ai_chat_transcript::TranscriptHit> for AIChatHit {
             }
             super::ai_chat_transcript::TranscriptHit::RetrySubtask(message_index, source_index) => {
                 Self::RetrySubtask(message_index, source_index)
+            }
+            super::ai_chat_transcript::TranscriptHit::ToggleMemberRecord(index, id) => {
+                Self::ToggleMemberRecord(index, id)
+            }
+            super::ai_chat_transcript::TranscriptHit::StopMember(id) => Self::StopMember(id),
+            super::ai_chat_transcript::TranscriptHit::OpenTeamConversation(id) => {
+                Self::ChooseTeamConversation(Some(id))
+            }
+            super::ai_chat_transcript::TranscriptHit::RevealTeamResult(message, member, result) => {
+                Self::RevealTeamResult(message, member, result)
             }
         }
     }

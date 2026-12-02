@@ -13,6 +13,7 @@ use super::{
 };
 use op_editor_core::host_press_transitions as core_press;
 use op_editor_ui::widgets::chat_click_flow;
+use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 use op_editor_ui::widgets::{AIChatHit, AIChatPlaceholder, Toolbar};
 use op_editor_ui::Point2D;
 
@@ -125,7 +126,7 @@ impl WidgetHostNative {
         let toolbar_rect = self.toolbar_rect(viewport_width, viewport_height);
         let toolbar = Toolbar::for_editor(&self.editor_state);
         if !self.editor_state.editor_ui.touch_chrome()
-            && (toolbar_rect).contains(Point2D::new(x, y))
+            && toolbar.consumes_press(toolbar_rect, Point2D::new(x, y))
         {
             if let Some(hit) = toolbar.hit_test(toolbar_rect, Point2D::new(x, y)) {
                 match hit {
@@ -139,8 +140,12 @@ impl WidgetHostNative {
                         let acted = self.dispatch_toolbar_action(action);
                         return Some(acted || rename_committed || text_edit_committed);
                     }
-                    op_editor_ui::widgets::ToolbarHit::ToggleShapePicker => {
-                        core_press::toggle_shape_picker(&mut self.editor_state.editor_ui);
+                    disclosure => {
+                        op_editor_ui::widgets::editor_menus::toggle_disclosure(
+                            &mut self.editor_state,
+                            disclosure,
+                            self.now_ms,
+                        );
                         self.mark_dirty();
                         return Some(true);
                     }
@@ -159,8 +164,7 @@ impl WidgetHostNative {
                     ) {
                         return Some(true);
                     }
-                    self.editor_state.align_selected(action);
-                    self.mark_dirty();
+                    self.apply_editor_selection_alignment(action);
                 }
                 op_editor_ui::widgets::AlignToolbarHit::Boolean(op) => {
                     #[cfg(feature = "gl-host")]
@@ -218,6 +222,11 @@ impl WidgetHostNative {
                     active: false,
                 });
             }
+        }
+        if self.over_canvas(x, y, viewport_width, viewport_height)
+            && chat_click_flow::blur_floating_draft_for_canvas(&mut self.editor_state, self.now_ms)
+        {
+            self.mark_dirty();
         }
         let consumed = self.apply_click(x, y, viewport_width, viewport_height);
         if consumed {

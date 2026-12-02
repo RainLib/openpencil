@@ -1,0 +1,505 @@
+{
+  "fixtureSha256": "ec7dd9dff6a4aa2f96f93e93d3f36a54532f81f7cb525c01c8eaddfce7a9a829",
+  "viewport": [
+    1100,
+    760,
+    2
+  ],
+  "penImport": {
+    "signedOut": true,
+    "untitled": true,
+    "controls": [
+      "Primitives",
+      "Import Image or SVG…"
+    ],
+    "chooser": {
+      "mode": "selectMultiple",
+      "realInput": true
+    },
+    "fileEvents": [
+      {
+        "type": "input",
+        "trusted": true,
+        "tag": "INPUT",
+        "direct": true,
+        "files": [
+          [
+            "r122-editable-import.svg",
+            "image/svg+xml",
+            1144
+          ]
+        ]
+      },
+      {
+        "type": "change",
+        "trusted": true,
+        "tag": "INPUT",
+        "direct": true,
+        "files": [
+          [
+            "r122-editable-import.svg",
+            "image/svg+xml",
+            1144
+          ]
+        ]
+      }
+    ],
+    "observedPublicEntry": "/_next/static/chunks/app/(editor)/page-de931e5f62c3b46b.js",
+    "docNotSynced": true,
+    "trustedEvents": 54,
+    "publicStaticGets": 47,
+    "blockedAtRequestStage": 15,
+    "applicationOrProviderRequestsDelivered": 0,
+    "frameTree": [
+      [
+        "r122-editable-import.svg",
+        1,
+        "true"
+      ],
+      [
+        "Path",
+        2,
+        null
+      ],
+      [
+        "Path",
+        2,
+        null
+      ],
+      [
+        "Path",
+        2,
+        null
+      ],
+      [
+        "Path",
+        2,
+        null
+      ],
+      [
+        "Path",
+        2,
+        null
+      ],
+      [
+        "Path",
+        2,
+        null
+      ],
+      [
+        "Path",
+        2,
+        null
+      ]
+    ],
+    "artworkScreenOrigin": [
+      446,
+      305
+    ],
+    "zoom": "100%"
+  },
+  "cases": {
+    "overlap": {
+      "lower": {
+        "layerIndex": 6,
+        "name": "Path",
+        "box": {
+          "X": 17,
+          "Y": 17,
+          "W": 46,
+          "H": 35
+        },
+        "rotation": "0°",
+        "paintValues": [
+          "2060E0"
+        ]
+      },
+      "upper": {
+        "layerIndex": 5,
+        "name": "Path",
+        "box": {
+          "X": 39,
+          "Y": 33,
+          "W": 41,
+          "H": 34
+        },
+        "rotation": "0°",
+        "paintValues": [
+          "FF8630"
+        ]
+      },
+      "moveUndo": {
+        "before": {
+          "X": "39",
+          "Y": "33",
+          "W": "41",
+          "H": "34"
+        },
+        "nudged": {
+          "X": "40",
+          "Y": "33",
+          "W": "41",
+          "H": "34"
+        },
+        "undo": {
+          "X": "39",
+          "Y": "33",
+          "W": "41",
+          "H": "34"
+        }
+      },
+      "pixels": {
+        "under": {
+          "at": [
+            22,
+            20
+          ],
+          "pen": [
+            32,
+            96,
+            224
+          ],
+          "nativeSvg": [
+            32,
+            96,
+            224
+          ]
+        },
+        "overlap": {
+          "at": [
+            45,
+            40
+          ],
+          "pen": [
+            255,
+            134,
+            48
+          ],
+          "nativeSvg": [
+            255,
+            134,
+            48
+          ]
+        },
+        "over": {
+          "at": [
+            74,
+            63
+          ],
+          "pen": [
+            255,
+            134,
+            48
+          ],
+          "nativeSvg": [
+            255,
+            134,
+            48
+          ]
+        }
+      }
+    },
+    "viewBox": {
+      "source": [
+        100,
+        50,
+        260,
+        150
+      ],
+      "standaloneRootMatrix": [
+        1,
+        0,
+        0,
+        1,
+        -100,
+        -50
+      ],
+      "penFrameXYWH": {
+        "X": -130,
+        "Y": -75,
+        "W": 260,
+        "H": 150
+      },
+      "originMarker": {
+        "layerIndex": 6,
+        "name": "Path",
+        "box": {
+          "X": 17,
+          "Y": 17,
+          "W": 46,
+          "H": 35
+        },
+        "rotation": "0°",
+        "paintValues": [
+          "2060E0"
+        ]
+      },
+      "endMarker": {
+        "layerIndex": 7,
+        "name": "Path",
+        "box": {
+          "X": 0,
+          "Y": 0,
+          "W": 260,
+          "H": 150
+        },
+        "rotation": "0°",
+        "paintValues": [
+          "159F88"
+        ]
+      },
+      "combinedMarkerPaintBounds": [
+        0,
+        0,
+        260,
+        150
+      ],
+      "pixels": {
+        "origin": {
+          "at": [
+            4,
+            4
+          ],
+          "pen": [
+            21,
+            159,
+            136
+          ],
+          "nativeSvg": [
+            21,
+            159,
+            136
+          ]
+        },
+        "end": {
+          "at": [
+            255,
+            145
+          ],
+          "pen": [
+            21,
+            159,
+            136
+          ],
+          "nativeSvg": [
+            21,
+            159,
+            136
+          ]
+        }
+      }
+    },
+    "group": {
+      "standaloneScreenMatrix": [
+        0.866,
+        0.5,
+        -0.5,
+        0.866,
+        114,
+        22
+      ],
+      "penPurple": {
+        "layerIndex": 4,
+        "name": "Path",
+        "box": {
+          "X": 101,
+          "Y": 22,
+          "W": 47.64,
+          "H": 30.52
+        },
+        "rotation": "0°",
+        "paintValues": [
+          "7040C8"
+        ]
+      },
+      "penLime": {
+        "layerIndex": 3,
+        "name": "Path",
+        "box": {
+          "X": 108.46,
+          "Y": 29.2,
+          "W": 12.06,
+          "H": 13.89
+        },
+        "rotation": "0°",
+        "paintValues": [
+          "A7DA38"
+        ]
+      },
+      "sourceGroupLayerPresent": false,
+      "pixels": {
+        "groupPurple": {
+          "at": [
+            132,
+            38
+          ],
+          "pen": [
+            112,
+            64,
+            200
+          ],
+          "nativeSvg": [
+            112,
+            64,
+            200
+          ]
+        },
+        "groupLime": {
+          "at": [
+            113,
+            35
+          ],
+          "pen": [
+            167,
+            218,
+            56
+          ],
+          "nativeSvg": [
+            167,
+            218,
+            56
+          ]
+        }
+      }
+    },
+    "gradient": {
+      "model": "Linear",
+      "target": {
+        "layerIndex": 2,
+        "name": "Path",
+        "box": {
+          "X": 22,
+          "Y": 98,
+          "W": 68,
+          "H": 22
+        },
+        "rotation": "0°",
+        "paintValues": []
+      },
+      "editableStops": [
+        [
+          "0%",
+          "08BB68",
+          "100"
+        ],
+        [
+          "100%",
+          "D92BFC",
+          "100"
+        ]
+      ],
+      "pixels": {
+        "gradientLeft": {
+          "at": [
+            24,
+            106
+          ],
+          "pen": [
+            15,
+            182,
+            109
+          ],
+          "nativeSvg": [
+            14,
+            182,
+            108
+          ]
+        },
+        "gradientMid": {
+          "at": [
+            55,
+            106
+          ],
+          "pen": [
+            110,
+            116,
+            176
+          ],
+          "nativeSvg": [
+            110,
+            116,
+            176
+          ]
+        },
+        "gradientRight": {
+          "at": [
+            86,
+            106
+          ],
+          "pen": [
+            205,
+            51,
+            244
+          ],
+          "nativeSvg": [
+            205,
+            50,
+            243
+          ]
+        }
+      }
+    },
+    "clipPath": {
+      "outsidePointPenSelection": {
+        "layerIndex": 1,
+        "name": "Path",
+        "box": {
+          "X": 124,
+          "Y": 93,
+          "W": 62,
+          "H": 36
+        },
+        "rotation": "0°",
+        "paintValues": [
+          "ED20B6"
+        ]
+      },
+      "targetPaintBoundsPen": [
+        124,
+        93,
+        62,
+        36
+      ],
+      "expectedClippedBounds": [
+        139,
+        101,
+        30,
+        20
+      ],
+      "pixels": {
+        "clipInside": {
+          "at": [
+            151,
+            109
+          ],
+          "pen": [
+            237,
+            32,
+            182
+          ],
+          "nativeSvg": [
+            237,
+            32,
+            182
+          ]
+        },
+        "clipOutside": {
+          "at": [
+            130,
+            98
+          ],
+          "pen": [
+            237,
+            32,
+            182
+          ],
+          "nativeSvg": [
+            255,
+            255,
+            255
+          ]
+        }
+      }
+    }
+  }
+}

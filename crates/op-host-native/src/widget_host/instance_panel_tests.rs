@@ -254,6 +254,7 @@ fn context_menu_swaps_create_component_for_detach_rows() {
             host.editor_state(),
             LayerContextMenuState {
                 target: LayerContextTarget::Layer(NodeId::new(id)),
+                canvas_paste_point: None,
                 anchor_x: 0.0,
                 anchor_y: 0.0,
                 menu: Default::default(),
@@ -434,13 +435,21 @@ fn host_commit_creates_stroke_on_a_bare_shape() {
 }
 
 /// End-to-end repro of the user-reported bug: a bare shape, the user
-/// clicks the inline stroke-width input, types a value, then blurs —
+/// adds its stroke, clicks the width, types a value, then blurs —
 /// the width must persist. Scans the live panel for the hit-testable
 /// StrokeWidth rect so it catches a paint/hit-test divergence.
 #[test]
 fn host_click_type_blur_persists_stroke_width() {
     let mut host = seeded_rect_host();
     let (vw, vh) = (1200.0_f32, 800.0_f32);
+    let rect = host.property_rect(vw, vh);
+    assert!(host.apply_press(
+        rect.origin.x + rect.size.x - 26.0,
+        rect.origin.y + 541.0,
+        vw,
+        vh
+    ));
+    host.apply_release();
     let rect = host.property_rect(vw, vh);
     let panel = op_editor_ui::widgets::PropertyPanel::for_selection(host.editor_state())
         .expect("property panel for the selected rect");

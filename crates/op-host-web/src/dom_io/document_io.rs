@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use op_editor_core::editor_ui_state::{ExportFormat, FileAction};
+use op_editor_core::editor_ui_state::ExportFormat;
 
 use crate::file_actions;
 use crate::listener::now_unix_secs;
@@ -15,6 +15,8 @@ use super::{
 
 type DaemonSaveLaunch = Box<dyn FnOnce()>;
 
+const SAVE_CONFLICT_KEY: &str = "fileMenu.saveConflict";
+
 thread_local! {
     /// The daemon has one bound file destination, so all mounted web editors
     /// share one serialized write lane. Pending launches contain only an
@@ -24,120 +26,8 @@ thread_local! {
         RefCell::new(file_actions::LatestSaveQueue::default());
 }
 
-/// Consume a pending file action raised by a press dispatcher.
-/// Mirrors the desktop's `persistence::run_action` routing; called
-/// from the mousedown listener right after `codegen_web::drain_codegen_flags`,
-/// once the press-time `inner` borrow is released. The flag is taken
-/// FIRST so a failed handler can't re-fire on every later press.
-pub(crate) fn drain_pending_file_action<C: RepaintContext + 'static>(inner: &InnerRc<C>) {
-    let action = inner
-        .borrow_mut()
-        .host_mut()
-        .editor_state_mut()
-        .editor_ui
-        .pending_file_action
-        .take();
-    let Some(action) = action else {
-        return;
-    };
-    match action {
-        FileAction::Home => {
-            // Studio Home over the same document (desktop `run_action`
-            // parity). A live workspace stays active underneath, so Home's
-            // footer offers 回到工作区 and a running generation keeps going.
-            let mut b = inner.borrow_mut();
-            let ui = &mut b.host_mut().editor_state_mut().editor_ui;
-            ui.entry_surface = op_editor_core::EntrySurface::Home;
-            ui.home.visible = true;
-            b.host_mut().mark_editor_state_dirty();
-            let _ = b.repaint();
-        }
-        FileAction::New => new_document(inner),
-        FileAction::Open => open_document(inner),
-        FileAction::Save => save_document(inner, true),
-        FileAction::SaveAs => save_document(inner, false),
-        FileAction::ExportImage => {
-            // Same fallback as the desktop run_action: open the
-            // format/scale picker dialog; Export raises
-            // `ExportImageConfirm` which lands below.
-            let mut b = inner.borrow_mut();
-            b.host_mut()
-                .editor_state_mut()
-                .editor_ui
-                .open_export_dialog();
-            b.host_mut().mark_editor_state_dirty();
-            let _ = b.repaint();
-        }
-        FileAction::ExportImageConfirm => export_image(inner),
-        FileAction::ExportMotionConfirm => export_motion(inner),
-        FileAction::ExportDeckPdfSelection => {
-            // Unlike the batch / slideshow / pptx rows below, this one IS
-            // reachable in a browser: the slides rail paints its export
-            // menu on every host, and the daemon already writes the
-            // whole-deck PDF the sibling row asks for. Only the board
-            // list differs.
-            let b = inner.borrow();
-            let state = b.host().editor_state();
-            let boards = op_editor_core::preview_slideshow::selected_page_boards(state);
-            request_pdf_download(state, Some(&boards));
-        }
-        FileAction::ExportAllFrames => {
-            // Web leaves `batch_frame_export_supported` at `false`, so
-            // the File menu never paints the row that raises this — a
-            // browser has no directory to write a frame set into. Kept
-            // as an explicit no-op branch so the shared action stays
-            // exhaustive without inventing a web-only fan-out of
-            // downloads.
-        }
-        FileAction::ExportSlideshowHtml => {
-            // Same shape as the batch row above: web leaves
-            // `deck_html_export_supported` at `false`, so the File menu
-            // never paints the row that raises this. Kept as an explicit
-            // no-op branch so the shared action stays exhaustive without
-            // inventing a browser download path here.
-        }
-        FileAction::ExportPptx => {
-            // Same shape as the two export rows above: the deck rows are
-            // gated on `deck_html_export_supported`, which web leaves at
-            // `false`, so this action never reaches a browser. Kept as an
-            // explicit no-op branch so the shared action stays
-            // exhaustive.
-        }
-        FileAction::Share => {
-            // Gated like the deck rows: web leaves
-            // `deck_html_export_supported` at `false`, so neither the File
-            // menu row nor the workspace button that raise this is shown.
-        }
-        FileAction::ImportFigma => import_figma(inner),
-        FileAction::FinishFigmaImport(_) => {
-            // Desktop alone holds a PreparedFig between modal steps.
-            // Keep the shared action exhaustive without introducing a
-            // second web-side cache or changing web's all-page import.
-            let mut b = inner.borrow_mut();
-            let ui = &mut b.host_mut().editor_state_mut().editor_ui;
-            ui.figma_import_pages.clear();
-            ui.figma_import_page_select = Default::default();
-            ui.figma_import_open = false;
-            b.host_mut().mark_editor_state_dirty();
-            let _ = b.repaint();
-        }
-        FileAction::ImportHtml => import_html_file(inner),
-        FileAction::ImportImageOrSvg => import_image_or_svg(inner),
-        FileAction::PickFillImage => pick_fill_image(inner),
-        FileAction::RelinkImage => relink_image(inner),
-        FileAction::OpenRecent(i) => open_recent_document(inner, i),
-        FileAction::ClearRecent => {
-            let mut b = inner.borrow_mut();
-            b.host_mut()
-                .editor_state_mut()
-                .editor_ui
-                .recent_files
-                .clear();
-            b.host_mut().mark_editor_state_dirty();
-            let _ = b.repaint();
-        }
-    }
-}
+mod action;
+pub(crate) use action::drain_pending_file_action;
 
 pub(super) fn open_recent_document<C: RepaintContext + 'static>(inner: &InnerRc<C>, index: usize) {
     let Some(path) = inner
@@ -214,7 +104,9 @@ pub(super) fn new_document<C: RepaintContext + 'static>(inner: &InnerRc<C>) {
 /// Save As does not build a daemon body it will never send.
 pub(super) fn save_document<C: RepaintContext + 'static>(inner: &InnerRc<C>, daemon_first: bool) {
     if daemon_first {
-        save_to_daemon(inner);
+        if inner.borrow().daemon_actions_allowed() {
+            save_to_daemon(inner);
+        }
     } else {
         save_to_browser(inner);
     }
@@ -258,6 +150,8 @@ fn start_daemon_save<C: RepaintContext + 'static>(
         snap_rev,
         snap_active_page_index,
         snap_preserve_authored_geometry,
+        snap_scenario,
+        linked_receipt,
     ) = {
         let b = inner.borrow();
         let state = b.host().editor_state();
@@ -273,8 +167,27 @@ fn start_daemon_save<C: RepaintContext + 'static>(
             finish_daemon_save();
             return;
         }
-        let body =
-            file_actions::serialize_save_payload(state, file_actions::SavePayloadTarget::Daemon);
+        let Some((base_version, bound_file_edit)) =
+            crate::live_sync_glue::daemon_save_sync_context((snap_epoch, snap_gen))
+        else {
+            if b.host().linked_pen_requires_native_save() {
+                drop(b);
+                note_pen_save_error(inner, "The linked Pen file is not ready to save. Reopen the file-bound editor if it remains disconnected.");
+                finish_daemon_save();
+                return;
+            }
+            drop(b);
+            save_to_browser(inner);
+            finish_daemon_save();
+            return;
+        };
+        let mut body = file_actions::serialize_save_payload(
+            state,
+            file_actions::SavePayloadTarget::Daemon { base_version },
+        );
+        if let (true, Ok(body)) = (bound_file_edit, &mut body) {
+            crate::live_sync_glue::mark_bound_file_edit(body);
+        }
         let snap_rev = state.document_revision();
         (
             body,
@@ -283,6 +196,8 @@ fn start_daemon_save<C: RepaintContext + 'static>(
             snap_rev,
             state.ui.active_page_index,
             state.editor_ui.preserve_authored_geometry,
+            state.editor_ui.scenario,
+            b.host().linked_pen_save_receipt(),
         )
     };
     let body = match body {
@@ -312,6 +227,9 @@ fn start_daemon_save<C: RepaintContext + 'static>(
                         .editor_state_mut()
                         .mark_saved_revision_at(snap_gen, snap_rev);
                     if acknowledged {
+                        if let Some(receipt) = linked_receipt.clone() {
+                            b.host_mut().acknowledge_linked_pen_save(receipt);
+                        }
                         if let Some(version) = saved.version {
                             crate::live_sync_glue::acknowledge_daemon_save(
                                 version,
@@ -319,13 +237,45 @@ fn start_daemon_save<C: RepaintContext + 'static>(
                                 snap_rev,
                                 snap_active_page_index,
                                 snap_preserve_authored_geometry,
+                                snap_scenario,
                             );
                         }
-                        b.host_mut().editor_state_mut().editor_ui.file_name_display =
-                            Some(saved.file_name);
+                        let ui = &mut b.host_mut().editor_state_mut().editor_ui;
+                        ui.file_name_display = Some(saved.file_name);
+                        if ui
+                            .editor_toast
+                            .as_ref()
+                            .is_some_and(|toast| toast.i18n_key == SAVE_CONFLICT_KEY)
+                        {
+                            ui.dismiss_toast();
+                        }
                         b.host_mut().mark_editor_state_dirty();
                         let _ = b.repaint();
                     }
+                }
+            }
+            Err(file_actions::SavePayloadError::VersionConflict(_)) => {
+                let mut b = inner_for_response.borrow_mut();
+                if file_actions::save_ack_matches_document(
+                    b.host().document_epoch(),
+                    b.host().editor_state().document_generation(),
+                    snap_epoch,
+                    snap_gen,
+                ) {
+                    // Neither save nor download stale bytes as a successful
+                    // Save. Live sync can catch up when no local edits conflict.
+                    if b.host().linked_pen_requires_native_save() {
+                        b.host_mut().note_web_pen("The file changed in another editor. Review the current Pen document before retrying Save.");
+                    } else {
+                        b.host_mut().editor_state_mut().editor_ui.show_toast(
+                            SAVE_CONFLICT_KEY,
+                            Vec::new(),
+                            op_editor_core::editor_toast::EditorToastLevel::Warn,
+                            crate::listener::now_ms_perf(),
+                        );
+                    }
+                    b.host_mut().mark_editor_state_dirty();
+                    let _ = b.repaint();
                 }
             }
             Err(e) => {
@@ -334,12 +284,30 @@ fn start_daemon_save<C: RepaintContext + 'static>(
                 // Open/New. Build a fallback only while the exact snapshot
                 // is still live; otherwise it would download and mark
                 // saved an unrelated current document.
-                save_to_browser_if_snapshot_current(
-                    &inner_for_response,
-                    snap_epoch,
-                    snap_gen,
-                    snap_rev,
-                );
+                {
+                    let b = inner_for_response.borrow();
+                    let was_linked = b.host().linked_pen_requires_native_save();
+                    let current = file_actions::save_ack_matches_document(
+                        b.host().document_epoch(),
+                        b.host().editor_state().document_generation(),
+                        snap_epoch,
+                        snap_gen,
+                    );
+                    drop(b);
+                    if current
+                        && (was_linked
+                            || matches!(&e, file_actions::SavePayloadError::LinkedPen(_)))
+                    {
+                        note_pen_save_error(&inner_for_response, &e.to_string());
+                    } else {
+                        save_to_browser_if_snapshot_current(
+                            &inner_for_response,
+                            snap_epoch,
+                            snap_gen,
+                            snap_rev,
+                        );
+                    }
+                }
             }
         }
         finish_daemon_save();
@@ -379,6 +347,10 @@ fn save_to_browser_if_snapshot_current<C: RepaintContext + 'static>(
 }
 
 fn save_to_browser<C: RepaintContext + 'static>(inner: &InnerRc<C>) {
+    if inner.borrow().host().linked_pen_requires_native_save() {
+        note_pen_save_error(inner, "Use File → Save in the connected editor. A download cannot preserve the linked Pen file’s relative library bindings.");
+        return;
+    }
     let (name, json) = {
         let b = inner.borrow();
         let state = b.host().editor_state();
@@ -395,6 +367,12 @@ fn save_to_browser<C: RepaintContext + 'static>(inner: &InnerRc<C>) {
     }
 }
 
+fn note_pen_save_error<C: RepaintContext>(inner: &InnerRc<C>, message: &str) {
+    let mut b = inner.borrow_mut();
+    b.host_mut().note_web_pen(message);
+    let _ = b.repaint();
+}
+
 fn download_saved_document<C: RepaintContext + 'static>(
     inner: &InnerRc<C>,
     name: &str,
@@ -406,7 +384,16 @@ fn download_saved_document<C: RepaintContext + 'static>(
         return;
     }
     let mut b = inner.borrow_mut();
-    file_actions::acknowledge_browser_download(b.host_mut().editor_state_mut(), name);
+    if b.daemon_actions_allowed() {
+        file_actions::acknowledge_browser_download(b.host_mut().editor_state_mut(), name);
+    } else {
+        b.host_mut().editor_state_mut().editor_ui.show_toast(
+            "bundledLibrary.browserCopySaved",
+            Vec::new(),
+            op_editor_core::editor_toast::EditorToastLevel::Info,
+            crate::listener::now_ms_perf(),
+        );
+    }
     b.host_mut().mark_editor_state_dirty();
     let _ = b.repaint();
 }
@@ -453,8 +440,8 @@ pub(super) fn request_pdf_download(state: &op_editor_core::EditorState, boards: 
     }
 }
 
-/// Export dialog → Export: SVG downloads vector markup from the
-/// shared serializer; PDF asks the local web-canvas daemon to emit
+/// Export dialog → Export: SVG downloads the shared vector markup and any
+/// local image patches; PDF asks the local web-canvas daemon to emit
 /// the same Skia vector PDF as desktop; raster formats ask that same
 /// daemon to run desktop's Skia offscreen exporter.
 pub(super) fn export_image<C: RepaintContext + 'static>(inner: &InnerRc<C>) {
@@ -464,7 +451,18 @@ pub(super) fn export_image<C: RepaintContext + 'static>(inner: &InnerRc<C>) {
     // dialog derives its pre-filled name.
     let file_name = file_actions::export_download_file_name(b.host().editor_state());
     if fmt == ExportFormat::Svg {
-        match file_actions::export_svg_document(b.host().editor_state()) {
+        #[cfg(target_arch = "wasm32")]
+        let canvas = b.host().motion_export_canvas();
+        let result = file_actions::export_svg_document(b.host().editor_state(), |bitmap| {
+            #[cfg(target_arch = "wasm32")]
+            return crate::canvaskit::file_svg::rasterize(canvas.as_ref(), bitmap);
+            #[cfg(not(target_arch = "wasm32"))]
+            Err(op_editor_ui::svg_export::SvgExportError::FileRasterFailed(
+                bitmap.node.id.clone(),
+            ))
+        });
+        drop(b);
+        match result {
             Ok(svg) => {
                 if let Err(e) = crate::web_clipboard::download_bytes(
                     &file_name,
@@ -474,7 +472,19 @@ pub(super) fn export_image<C: RepaintContext + 'static>(inner: &InnerRc<C>) {
                     web_sys::console::error_1(&e);
                 }
             }
-            Err(e) => console_error(&format!("[export-svg] {e}")),
+            Err(e) => {
+                console_error(&format!("[export-svg] {e}"));
+                let mut b = inner.borrow_mut();
+                let host = b.host_mut();
+                host.editor_state_mut().editor_ui.show_toast(
+                    "preview.toast",
+                    vec![("message".to_string(), e.to_string())],
+                    op_editor_core::editor_toast::EditorToastLevel::Warn,
+                    crate::listener::now_ms_perf(),
+                );
+                host.mark_editor_state_dirty();
+                let _ = b.repaint();
+            }
         }
         return;
     }
@@ -524,6 +534,15 @@ fn export_motion<C: RepaintContext + 'static>(inner: &InnerRc<C>) {
         return;
     };
     let file_name = op_editor_core::export_name::motion_export_file_name(state, &request);
+    #[cfg(target_arch = "wasm32")]
+    if std::mem::take(&mut state.editor_ui.motion_export.pending_via_local_daemon) {
+        // Capture the current edited document and exact dialog options before
+        // awaiting the local daemon. Do not enter either default branch.
+        let body = file_actions::export_motion_request_body(state, &request);
+        drop(b);
+        super::unified_mp4::start(inner, body, file_name);
+        return;
+    }
     #[cfg(target_arch = "wasm32")]
     if request.format == op_editor_core::motion_export::MotionExportFormat::Mp4
         && !op_editor_core::NodeId::new_opt(request.root_id.clone())
@@ -642,7 +661,7 @@ fn apply_opened_document<C: RepaintContext + 'static>(
     match file_actions::ingest_op_source(src, b.host().editor_state()) {
         Ok(ingested) => {
             for w in &ingested.warnings {
-                console_warn(&format!("[open] schema warning: {w}"));
+                console_warn(&format!("[open] {file_name}: {w}"));
             }
             let mut state = ingested.state;
             state.editor_ui.file_name_display = Some(file_name.to_string());
@@ -650,12 +669,21 @@ fn apply_opened_document<C: RepaintContext + 'static>(
             // the same cache invalidation and missing-font detection as Figma
             // and HTML document imports.
             b.host_mut().install_ingested_state(state);
+            let state = b.host_mut().editor_state_mut();
+            if !op_editor_core::project_images::relative_image_sources(&state.doc).is_empty() {
+                super::note_link_project_assets(state);
+            }
             let (w, h) = b.viewport_size();
             b.host_mut().fit_content_to_viewport(w, h);
             let _ = b.repaint();
             // A file read in the browser is not the daemon's bound file; its
             // Save downloads rather than overwriting that file.
             crate::studio_web::unbind_daemon_file(b.host().editor_state().editor_ui.embed);
+        }
+        Err(file_actions::DocumentIngestError::LinkedPenNeedsFileBinding) => {
+            let message = file_actions::DocumentIngestError::LinkedPenNeedsFileBinding.to_string();
+            b.host_mut().note_web_pen(&message);
+            let _ = b.repaint();
         }
         Err(e) => console_error(&format!("[open] {file_name}: {e}")),
     }

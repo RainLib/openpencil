@@ -13,21 +13,36 @@
 //! the struct definition, its implementations, and regression coverage.
 
 pub mod chrome;
+pub mod dashboard;
 mod defaults;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod document_tabs;
+pub mod editor_chrome_motion;
+pub mod editor_menus;
 mod exports;
 pub mod git_panel;
 pub mod groups;
 pub mod home;
 pub mod home_example_draft;
+pub mod inspector_presentation;
+pub mod layer_copy_feedback;
+pub mod left_assets;
 mod methods;
+pub mod mixed_stroke_edges;
 mod motion_inspector;
 pub mod motion_timeline;
+pub mod onboarding;
 pub mod pickers;
+pub mod run_settings;
+mod shader_catalog_controls;
+pub mod slide_camera;
 pub mod slides_panel_state;
 mod state;
 #[cfg(test)]
 mod tests;
+pub mod top_bar_tip_motion;
 pub mod workspace;
 
 pub use exports::*;
+pub use shader_catalog_controls::{ShaderCatalogAction, ShaderCatalogControl};
 pub use state::EditorUiState;

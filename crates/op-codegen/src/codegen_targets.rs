@@ -26,7 +26,7 @@ mod codegen_motion_css;
 #[path = "codegen_motion_script.rs"]
 mod codegen_motion_script;
 use codegen_html::emit_node_html;
-pub use codegen_html::Html;
+pub use codegen_html::{ClipboardVector, Html};
 
 // --- First-class widget element mapping ----------------------------
 //

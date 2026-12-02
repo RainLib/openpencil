@@ -13,6 +13,25 @@ use crate::widgets::variables_panel::{
 use crate::widgets::TOOLBAR_WIDTH;
 use crate::{Point2D, Rect};
 
+pub fn anchored_rect(state: &EditorState, w: f32, h: f32) -> Option<Rect> {
+    use super::host_canvas_geometry::{usable_canvas_rect, TOOLBAR_INSET_X, TOOLBAR_INSET_Y};
+    let fit = |r: Rect| {
+        variables_panel_rect(
+            state,
+            (r.origin.x, r.origin.y, r.size.x, r.size.y),
+            TOOLBAR_INSET_X,
+            TOOLBAR_INSET_Y,
+        )
+    };
+    let aperture = usable_canvas_rect(state, w, h);
+    fit(aperture).or_else(|| {
+        // In short work areas this is still a real overlay, not a
+        // disappearing action. Its input tier already outranks the docks.
+        let top = super::TOP_BAR_HEIGHT;
+        fit(Rect::xywh(0.0, top, w, (h - top).max(0.0)))
+    })
+}
+
 /// Gap between the floating toolbar column and the panel.
 const VARIABLES_PANEL_GAP: f32 = 8.0;
 /// TS reserves 72 px of container width / 16 px of height beyond the
@@ -26,8 +45,7 @@ const VARIABLES_PANEL_FLOOR_H: f32 = 120.0;
 /// Screen rect of the floating panel, or `None` when it is closed or the
 /// canvas band is too small to host it.
 ///
-/// `canvas` is `(left, top, width, height)` — exactly what both hosts'
-/// `canvas_region` returns.
+/// `canvas` is the layout's unobstructed `(left, top, width, height)` band.
 pub fn variables_panel_rect(
     state: &EditorState,
     canvas: (f32, f32, f32, f32),

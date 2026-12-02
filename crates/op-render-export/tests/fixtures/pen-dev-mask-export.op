@@ -1,0 +1,157 @@
+{
+  "version": "1.1",
+  "children": [],
+  "pages": [{
+    "id": "effects-page",
+    "name": "Shader masks and export parity",
+    "children": [
+      {
+        "type": "rectangle", "id": "root-mask-content", "name": "Alpha subject",
+        "x": 16, "y": 36, "width": 112, "height": 44,
+        "fill": [{"type": "solid", "color": "#F02434"}]
+      },
+      {
+        "type": "rectangle", "id": "root-mask", "name": "Alpha from an effected source at half opacity",
+        "maskType": "alpha", "x": 16, "y": 36, "width": 96, "height": 44, "opacity": 0.5,
+        "effects": [{
+          "type": "shader",
+          "sksl": "half4 main(float2 p) { return p.x < 48.0 ? half4(0.75) : half4(0.0); }"
+        }]
+      },
+      {
+        "type": "rectangle", "id": "root-luma-content", "name": "Luminance subject",
+        "x": 16, "y": 96, "width": 112, "height": 38,
+        "fill": [{"type": "solid", "color": "#34EC64"}]
+      },
+      {
+        "type": "group", "id": "root-luma", "name": "Half-opaque white, gray and black mask",
+        "maskType": "luminance", "x": 16, "y": 96, "opacity": 0.5,
+        "children": [
+          {"type": "rectangle", "id": "luma-white", "width": 32, "height": 38,
+           "fill": [{"type": "solid", "color": "#FFFFFF"}]},
+          {"type": "rectangle", "id": "luma-gray", "x": 32, "width": 32, "height": 38,
+           "fill": [{"type": "solid", "color": "#808080"}]},
+          {"type": "rectangle", "id": "luma-black", "x": 64, "width": 32, "height": 38,
+           "fill": [{"type": "solid", "color": "#000000"}]}
+        ]
+      },
+      {
+        "type": "rectangle", "id": "root-vector-content", "name": "Vector subject",
+        "x": 8, "y": 152, "width": 112, "height": 50,
+        "fill": [{"type": "solid", "color": "#F7A34A"}]
+      },
+      {
+        "type": "path", "id": "root-vector", "name": "Even-odd Vector mask with ordinary stroke",
+        "x": 16, "y": 160, "width": 80, "height": 32, "maskType": "vector", "opacity": 0.35,
+        "d": "M0 0 H80 V32 H0 Z M27 10 H53 V22 H27 Z", "fillRule": "evenodd",
+        "fill": [{"type": "solid", "color": "#FFFFFF30"}],
+        "stroke": {"thickness": 8, "align": "center", "fill": [{"type": "solid", "color": "#FFFFFF50"}]}
+      },
+      {
+        "type": "frame", "id": "effect-board", "name": "Mask Export Board",
+        "width": 384, "height": 240, "layout": "none", "clipContent": true,
+        "fill": [{"type": "solid", "color": "#102240"}],
+        "children": [
+          {
+            "type": "rectangle", "id": "fixture-marker", "name": "Registration mark",
+            "x": 8, "y": 8, "width": 16, "height": 12,
+            "fill": [{"type": "solid", "color": "#0FFA7C"}]
+          },
+          {
+            "type": "rectangle", "id": "nested-mask-sample", "name": "Rotated, mirrored, clipped / 60%",
+            "x": 200, "y": 24, "width": 144, "height": 166, "rotation": 13,
+            "flipX": true, "opacity": 0.6, "clipContent": true, "cornerRadius": 14,
+            "fill": [{"type": "solid", "color": "#305C36"}],
+            "children": [
+              {
+                "type": "rectangle", "id": "nested-vector-subject", "name": "Backdrop in Vector mask run",
+                "x": -20, "y": 114, "width": 180, "height": 48,
+                "effects": [{
+                  "type": "shader",
+                  "sksl": "uniform shader tex; half4 main(float2 p) { half4 c=tex.eval(p-float2(16,0)); return c.a > 0.5 ? c : half4(1,0,1,1); }",
+                  "uniforms": {"tex": {"source": "backdrop"}}
+                }]
+              },
+              {
+                "type": "rectangle", "id": "local-vector-color",
+                "x": -6, "y": 114, "width": 28, "height": 48,
+                "fill": [{"type": "solid", "color": "#FF8000"}]
+              },
+              {
+                "type": "ellipse", "id": "nested-vector", "name": "Rotated Vector donut",
+                "x": -14, "y": 116, "width": 144, "height": 44, "rotation": -6.0,
+                "innerRadius": 0.52, "maskType": "vector", "opacity": 0.4,
+                "fill": [{"type": "solid", "color": "#FFFFFF54"}]
+              },
+              {
+                "type": "rectangle", "id": "nested-luma-content", "name": "Luminance subject",
+                "x": -20, "y": 60, "width": 180, "height": 38,
+                "fill": [{"type": "solid", "color": "#FFE040"}]
+              },
+              {
+                "type": "frame", "id": "nested-luma", "name": "Clipped Luminance source",
+                "x": 10, "y": 60, "width": 122, "height": 38,
+                "maskType": "luminance", "layout": "none", "clipContent": true,
+                "children": [
+                  {"type": "rectangle", "id": "luma-inside-gray", "x": 61, "width": 74, "height": 38,
+                   "fill": [{"type": "solid", "color": "#808080"}]},
+                  {"type": "rectangle", "id": "luma-inside-white", "x": -20, "width": 81, "height": 38,
+                   "fill": [{"type": "solid", "color": "#FFFFFF"}]}
+                ]
+              },
+              {
+                "type": "rectangle", "id": "nested-mask-content", "name": "Backdrop in opaque Alpha mask run",
+                "x": -20, "y": 8, "width": 180, "height": 40,
+                "effects": [{
+                  "type": "shader",
+                  "sksl": "uniform shader tex; half4 main(float2 p) { half4 c=tex.eval(p-float2(16,0)); return c.a > 0.5 ? c : half4(0,0,1,1); }",
+                  "uniforms": {"tex": {"source": "backdrop"}}
+                }]
+              },
+              {
+                "type": "rectangle", "id": "local-alpha-color",
+                "x": 8, "y": 8, "width": 26, "height": 40,
+                "fill": [{"type": "solid", "color": "#FF0000"}]
+              },
+              {
+                "type": "path", "id": "nested-mask", "name": "Opaque path Alpha",
+                "x": -14, "y": 8, "width": 140, "height": 40, "maskType": "alpha",
+                "d": "M0 0 H140 V40 H0 Z", "closed": true,
+                "fill": [{"type": "solid", "color": "#FFFFFF"}]
+              }
+            ]
+          },
+          {
+            "type": "rectangle", "id": "backdrop-sample", "name": "Backdrop (board vs isolated selection)",
+            "x": 16, "y": 210, "width": 96, "height": 22, "cornerRadius": 5,
+            "effects": [{
+              "type": "shader",
+              "sksl": "uniform shader tex; half4 main(float2 p) { half4 c=tex.eval(p); return c.a > 0.5 ? c.bgra : half4(0,1,1,1); }",
+              "uniforms": {"tex": {"source":"backdrop"}}
+            }]
+          },
+          {
+            "type": "rectangle", "id": "motion-glass", "name": "Backdrop shifted from moving chip",
+            "x": 145, "y": 210, "width": 220, "height": 22, "cornerRadius": 3,
+            "effects": [{
+              "type": "shader",
+              "sksl": "uniform shader tex; half4 main(float2 p) { return tex.eval(p-float2(8,0)); }",
+              "uniforms": {"tex": {"source":"backdrop"}}
+            }]
+          },
+          {
+            "type": "path", "id": "motion-chip", "name": "Editable vector moving on mount",
+            "x": 156, "y": 212, "width": 36, "height": 16,
+            "d": "M0 4 L30 0 L36 7 L7 16 Z", "closed": true,
+            "anchors": [{"x":0,"y":4},{"x":30,"y":0},{"x":36,"y":7},{"x":7,"y":16}],
+            "fill": [{"type": "solid", "color": "#50E098"}],
+            "animations": [{
+              "trigger": "mount", "durationMs": 1000, "easing": "linear",
+              "keyframes": {"from": {"translateX": 0}, "to": {"translateX": 144}}
+            }]
+          }
+        ]
+      }
+    ]
+  }]
+}

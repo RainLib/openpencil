@@ -52,6 +52,13 @@ fn professional_from_preview_releases_runtime_on_workspace_and_home() {
                 .professional
         };
         assert!(host.apply_press(rect.origin.x + 4.0, rect.origin.y + 4.0, W, H));
+        assert!(
+            host.is_preview_active(),
+            "the workspace control is not hit-testable in Play"
+        );
+        host.apply_release_with_viewport(W, H);
+        // Programmatic navigation still tears down the live runtime immediately.
+        host.enter_professional_canvas();
         assert!(host.preview.is_none(), "editing owns input immediately");
         assert!(!host.editor_state.editor_ui.preview.mode);
         assert!(host.preview_mode_transition.is_none());

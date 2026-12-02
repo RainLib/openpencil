@@ -2,7 +2,9 @@
 //! No design tool catalog, planning loop, layout normalization or finalize.
 
 use super::*;
-use op_ai::chat_provider::{ChatProvider, ChatRequest, ChatToolResult, ThinkingMode};
+use op_ai::chat_provider::{
+    send_untracked, ChatProvider, ChatRequest, ChatToolResult, ThinkingMode,
+};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
@@ -40,7 +42,7 @@ impl ChatProvider for MobileModifyProvider {
     }
 
     fn send(&self, request: ChatRequest) -> Box<dyn Iterator<Item = ChatDelta> + Send> {
-        self.send_cancellable(request, Arc::new(AtomicBool::new(false)))
+        send_untracked(self, request)
     }
 
     fn send_cancellable(

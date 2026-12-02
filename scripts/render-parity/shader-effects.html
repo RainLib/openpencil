@@ -1,0 +1,136 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>OpenPencil shader effect parity</title>
+<style>body { margin: 0 } canvas { width: 100vw; height: 100vh; display: block }</style>
+<canvas id="op" width="1280" height="800"></canvas>
+<script src="/canvaskit/canvaskit.js"></script>
+<script type="module">
+// Serve this harness, the editable fixture (as /fixture.op), the generated
+// Web bundle (/pkg) and the vendored CanvasKit (/canvaskit) on one loopback
+// origin. Only this test reads pixels; rendering is the actual editor mount.
+const el = document.querySelector('canvas');
+const CK = await window.CanvasKitInit({ locateFile: file => `/canvaskit/${file}` });
+let surface;
+const makeWebGL = CK.MakeWebGLCanvasSurface;
+CK.MakeWebGLCanvasSurface = (id, colorSpace, options) => {
+  surface = makeWebGL.call(CK, id, colorSpace, { ...options, preserveDrawingBuffer: 1 });
+  return surface;
+};
+window.CanvasKitInit = async () => CK;
+const mod = await import('/pkg/op_host_web.js');
+await mod.default();
+await mod.mount_ck('op');
+
+const fixture = await fetch('/fixture.op').then(r => r.json());
+const marker = { x: 12, y: 380, width: 16, height: 10 };
+const delay = () => new Promise(requestAnimationFrame);
+function capture() {
+  const { width, height } = el;
+  const pixels = surface.getCanvas().readPixels(0, 0, {
+    width, height, colorType: CK.ColorType.RGBA_8888,
+    alphaType: CK.AlphaType.Unpremul, colorSpace: CK.ColorSpace.SRGB,
+  });
+  if (!pixels) return null;
+  let l = width, t = height, r = 0;
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (pixels[i] !== 15 || pixels[i+1] !== 250 || pixels[i+2] !== 124 || pixels[i+3] !== 255) continue;
+    const at = i / 4;
+    l = Math.min(l, at % width);
+    t = Math.min(t, Math.floor(at / width));
+    r = Math.max(r, at % width + 1);
+  }
+  if (r <= l) return null;
+  const zoom = (r - l) / marker.width;
+  const ox = l - marker.x * zoom;
+  const oy = t - marker.y * zoom;
+  const sample = (x, y) => {
+    const ix = Math.floor(ox + (x + 0.5) * zoom);
+    const iy = Math.floor(oy + (y + 0.5) * zoom);
+    return Array.from(pixels.subarray(4 * (iy * width + ix), 4 * (iy * width + ix) + 4));
+  };
+  const point = (x, y) => [(ox + x * zoom) * el.clientWidth / width, (oy + y * zoom) * el.clientHeight / height];
+  return { sample, point, zoom, ox, oy };
+}
+
+async function open(doc) {
+  if (typeof doc !== 'string') doc = JSON.stringify(doc);
+  const transfer = new DataTransfer();
+  transfer.items.add(new File([doc], 'shader-effects.op', { type: 'application/json' }));
+  el.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer }));
+  for (let i = 0; i < 65; i++) {
+    await delay();
+    const image = capture();
+    if (i > 3 && image?.sample(183, 337)[0] > 210) return image;
+  }
+  throw new Error('Fixture pixel not painted after opening');
+}
+
+function documentWithMarker(reverse = false) {
+  const doc = structuredClone(fixture);
+  const board = doc.pages[0].children.find(n => n.id === 'effect-board');
+  board.children.unshift({ type: 'rectangle', id: 'test-marker', ...marker, fill: [{ type: 'solid', color: '#0FFA7C' }] });
+  if (reverse) board.children.find(n => n.id === 'layer-blur-sample').effects.reverse();
+  return doc;
+}
+
+function changes(before, after, [x1, y1, x2, y2]) {
+  let count = 0;
+  for (let y = y1; y < y2; y++) for (let x = x1; x < x2; x++) {
+    const a = before.sample(x, y);
+    const b = after.sample(x, y);
+    if (a.some((value, i) => Math.abs(value - b[i]) > 12)) count++;
+  }
+  return count;
+}
+
+async function drag(image, from, to, release = true) {
+  const event = (type, pos, buttons) => {
+    const [clientX, clientY] = image.point(...pos);
+    el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, buttons, clientX, clientY }));
+  };
+  event('mousedown', from, 1);
+  for (let i = 1; i <= 5; i++) {
+    event('mousemove', [from[0]+(to[0]-from[0])*i/5, from[1]+(to[1]-from[1])*i/5], 1);
+    await delay();
+  }
+  if (release) event('mouseup', to, 0);
+  await delay(); await delay();
+  return capture();
+}
+
+async function deselect(image) {
+  const [clientX, clientY] = image.point(-32, 100);
+  for (const type of ['mousedown', 'mouseup']) {
+    el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true,
+      button: 0, buttons: type === 'mousedown' ? 1 : 0, clientX, clientY }));
+  }
+  await delay(); await delay();
+  return capture();
+}
+
+try {
+  const before = await open(documentWithMarker());
+  const reversed = await open(documentWithMarker(true));
+  const stackPixels = changes(before, reversed, [32, 150, 277, 246]);
+  const probes = [before.sample(82, 336), before.sample(183, 337), before.sample(254, 337)];
+  const movedText = await deselect(await drag(reversed, [452, 283], [484, 255]));
+  const movedVector = await deselect(await drag(movedText, [330, 264], [350, 294]));
+  const movedGroup = await deselect(await drag(movedVector, [40, 158], [64, 170]));
+  const glassInterior = [375, 182, 551, 277];
+  const report = { gpu: surface.reportBackendTypeIsGPU(), dpr: devicePixelRatio,
+    devicePixelsPerDocumentPixel: before.zoom, probes, stackPixels,
+    movedText: changes(reversed, movedText, glassInterior),
+    movedVector: changes(movedText, movedVector, glassInterior),
+    movedGroup: changes(movedVector, movedGroup, [32, 150, 305, 268]) };
+  console.log('shader-effects: ' + JSON.stringify(report));
+  window.fx = { capture, open, changes, drag, documentWithMarker, report };
+  if (!report.gpu || stackPixels < 1200 || probes[0][1] < 240 || probes[1][0] < 240 || probes[2][2] < 240
+      || report.movedText < 100 || report.movedVector < 300 || report.movedGroup < 1200) {
+    throw new Error(JSON.stringify(report));
+  }
+  document.documentElement.dataset.fx = 'ok';
+} catch (error) {
+  document.documentElement.dataset.fx = 'failed';
+  console.error('shader-effects: ' + (error.stack || error));
+}
+</script>

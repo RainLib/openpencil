@@ -5,6 +5,7 @@
 //! 800-line cap.
 
 use super::WidgetHostNative;
+use op_editor_ui::widgets::{editor_navigation_host::NavigationHost, property_panel_commit};
 
 impl WidgetHostNative {
     /// Paste `text` into the focused chat input — appended at the
@@ -31,6 +32,9 @@ impl WidgetHostNative {
     /// field's `!cloning` lock) still applies. Returns `true` if anything was
     /// inserted.
     pub fn apply_input_paste(&mut self, text: &str) -> bool {
+        if self.insert_editor_navigation_text(text) {
+            return true;
+        }
         // The save-name dialog is modal and filters characters a file name
         // cannot carry, so it takes the paste as a unit.
         if let Some(changed) =
@@ -83,6 +87,20 @@ impl WidgetHostNative {
             }
             return changed;
         }
+        if self.insert_multiline_property_text(text) {
+            return true;
+        }
+        if self.chat_input_owns_keyboard_pub() {
+            let changed = op_editor_core::host_keyboard_transitions::chat_input_paste(
+                &mut self.editor_state,
+                text,
+                self.now_ms,
+            );
+            if changed {
+                self.mark_dirty();
+            }
+            return changed;
+        }
         let mut inserted = false;
         for c in text.chars() {
             if c.is_control() {
@@ -95,12 +113,40 @@ impl WidgetHostNative {
         inserted
     }
 
+    pub(super) fn insert_multiline_property_text(&mut self, text: &str) -> bool {
+        let Some(changed) = property_panel_commit::paste_property_multiline(
+            &mut self.editor_state,
+            text,
+            self.now_ms,
+        ) else {
+            return false;
+        };
+        if changed {
+            self.mark_dirty();
+        }
+        true
+    }
+
     /// Cut the focused chat input — returns its text and empties the
     /// buffer. `None` when the chat input is not focused or already
     /// empty. The desktop host writes the returned text to the OS
     /// clipboard on Cmd+X.
     pub fn chat_input_cut(&mut self) -> Option<String> {
-        if !self.editor_state.chat.focused || self.editor_state.chat.input.text().is_empty() {
+        if !self.editor_state.chat.focused {
+            return None;
+        }
+        if self.editor_state.chat.has_inline_layer_context() {
+            let text = self
+                .editor_state
+                .chat
+                .selected_input_text()
+                .map(str::to_owned);
+            if self.editor_state.chat.delete_input_selection(self.now_ms) {
+                self.mark_dirty();
+            }
+            return text;
+        }
+        if self.editor_state.chat.input.text().is_empty() {
             return None;
         }
         if let Some(selected) = self

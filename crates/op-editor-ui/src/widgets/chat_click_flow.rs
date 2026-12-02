@@ -48,11 +48,107 @@ pub enum ChatHostAction {
     Send,
     /// Apply a transcript design block onto the document.
     ApplyDesignBlock { message_index: usize, text: String },
+    /// Select and reveal a layer from a committed Agent result.
+    RevealTeamResult(op_editor_core::NodeId),
     /// Retry a failed subtask row.
     RetrySubtask {
         message_index: usize,
         source_index: usize,
     },
+}
+
+fn team_result_node(state: &EditorState, hit: &AIChatHit) -> Option<op_editor_core::NodeId> {
+    let AIChatHit::RevealTeamResult(message, member, result) = hit else {
+        return None;
+    };
+    let ids = state
+        .chat
+        .transcript_messages()
+        .get(*message)?
+        .team_members
+        .iter()
+        .find(|record| &record.id == member)?
+        .results
+        .get(*result)?
+        .node_ids
+        .as_ref()?;
+    ids.iter()
+        .filter_map(op_editor_core::NodeId::new_opt)
+        .find(|id| op_editor_core::walkers::find_node(state.active_children(), id).is_some())
+}
+
+#[test]
+fn team_receipt_targets_actual_canvas_layers_without_touching_the_draft_on_hover() {
+    use op_editor_core::{agent_team::*, ChatMessage, NodeId};
+
+    let doc = jian_ops_schema::load_str(
+        r#"{"version":"1.1","children":[{"type":"frame","id":"landed","width":160,"height":90}]}"#,
+    )
+    .unwrap()
+    .value;
+    let mut state = EditorState::from_document(doc);
+    state.chat.set_input_text("Keep this draft");
+    state.chat.messages.push(ChatMessage::assistant_streaming());
+    let member = TeamMemberId {
+        session_id: "scratch".into(),
+        index: 0,
+    };
+    let event = |update| TeamEvent::new(member.clone(), TeamKind::ScreenSplit, update);
+    state.chat.record_team_event(event(TeamUpdate::Queued {
+        assignment: TeamAssignment {
+            name: "Agent".into(),
+            color: "#111111".into(),
+            label: "Fixture".into(),
+            tasks: Vec::new(),
+            model: None,
+        },
+    }));
+    state.chat.record_team_event(event(TeamUpdate::Committed {
+        task: "Fixture".into(),
+        node_ids: vec!["deleted".into(), "landed".into()],
+        node_count: 2,
+    }));
+    let hit = AIChatHit::RevealTeamResult(0, member.clone(), 0);
+    assert!(set_team_result_hover(&mut state, Some(&hit)));
+    assert_eq!(
+        state.editor_ui.chat_team_result_hover,
+        Some(NodeId::new("landed"))
+    );
+    assert_eq!(state.selection_count(), 0);
+    assert_eq!(state.chat.input.text(), "Keep this draft");
+    assert_eq!(
+        apply_chat_hit(&mut state, hit.clone(), 0),
+        ChatClickStep::Host(ChatHostAction::RevealTeamResult(NodeId::new("landed")))
+    );
+    state.active_children_mut().clear();
+    assert_eq!(
+        apply_chat_hit(&mut state, hit.clone(), 0),
+        ChatClickStep::Clean
+    );
+    assert!(set_team_result_hover(&mut state, Some(&hit)));
+    assert_eq!(state.editor_ui.chat_team_result_hover, None);
+}
+
+/// Hovering a real result does not change the selection, camera or draft.
+pub fn set_team_result_hover(state: &mut EditorState, hit: Option<&AIChatHit>) -> bool {
+    let id = hit.and_then(|hit| team_result_node(state, hit));
+    if state.editor_ui.chat_team_result_hover == id {
+        return false;
+    }
+    state.editor_ui.chat_team_result_hover = id;
+    true
+}
+
+pub fn reveal_team_result<H: super::editor_navigation_host::NavigationHost + ?Sized>(
+    host: &mut H,
+    id: op_editor_core::NodeId,
+) -> bool {
+    let (w, h, _) = host.navigation_metrics();
+    let (state, scene) = host.navigation_scene();
+    state.editor_ui.chat_team_result_hover = None;
+    super::editor_navigation::select_result(state, scene, id, w, h);
+    host.navigation_invalidate();
+    true
 }
 
 /// Map a chat hit onto the pressed-button wash target (footer chips,
@@ -72,7 +168,9 @@ pub fn chat_button_press_target(hit: &AIChatHit) -> Option<ButtonPressTarget> {
         AIChatHit::CycleAgentTeam => ChatFooterButton::AgentTeam,
         AIChatHit::CycleThinking => ChatFooterButton::ThinkingMode,
         AIChatHit::ToggleImageGen => ChatFooterButton::ImageGen,
-        AIChatHit::AddAttachment => ChatFooterButton::AddAttachment,
+        AIChatHit::AddAttachment | AIChatHit::ToggleComposerContext => {
+            ChatFooterButton::AddAttachment
+        }
         AIChatHit::Send => ChatFooterButton::Send,
         AIChatHit::Stop => ChatFooterButton::Stop,
         _ => return None,
@@ -90,6 +188,7 @@ pub fn apply_chat_hit(state: &mut EditorState, hit: AIChatHit, now_ms: u64) -> C
         // Panel chrome that hit no control — blank press: blur every
         // input (the chat's own textarea included, DOM parity).
         AIChatHit::Inside => ChatClickStep::BlankPress,
+        AIChatHit::InactiveComposerControl => ChatClickStep::Clean,
         // Same shared entry point the Asset Center card uses.
         AIChatHit::ClearPinnedStyle => {
             if state.editor_ui.clear_pinned_style_guide() {
@@ -105,13 +204,57 @@ pub fn apply_chat_hit(state: &mut EditorState, hit: AIChatHit, now_ms: u64) -> C
         }
         AIChatHit::SelectInputText(offset) => {
             state.chat.focused = true;
-            state.chat.set_input_caret(offset, now_ms);
+            state.chat.set_draft_preedit("", 0, 0, now_ms);
+            state.chat.move_draft_caret_to(offset, false, now_ms);
             state.chat.transcript_selection = None;
+            ChatClickStep::Dirty
+        }
+        AIChatHit::SelectDraftLayer(offset, _) => {
+            state.select_chat_draft_layer(offset, now_ms);
             ChatClickStep::Dirty
         }
         AIChatHit::Send => ChatClickStep::Host(ChatHostAction::Send),
         AIChatHit::Stop => {
             state.chat.stop_streaming();
+            ChatClickStep::Dirty
+        }
+        AIChatHit::StopMember(id) => {
+            if state.chat.request_member_stop(&id) {
+                ChatClickStep::Dirty
+            } else {
+                ChatClickStep::Clean
+            }
+        }
+        AIChatHit::ToggleMemberRecord(message, id) => {
+            if state.chat.toggle_member_record(message, id) {
+                ChatClickStep::Dirty
+            } else {
+                ChatClickStep::Clean
+            }
+        }
+        hit @ AIChatHit::RevealTeamResult(..) => team_result_node(state, &hit)
+            .map(|id| ChatClickStep::Host(ChatHostAction::RevealTeamResult(id)))
+            .unwrap_or(ChatClickStep::Clean),
+        AIChatHit::ToggleTeamConversationMenu => {
+            state.chat.team_conversation_menu_open ^= true;
+            state.chat.blur_input(now_ms);
+            state.chat.team_keyboard_focus = Some(super::ai_chat_team_conversation::TRIGGER);
+            ChatClickStep::Dirty
+        }
+        AIChatHit::ChooseTeamConversation(member) => {
+            if state.chat.select_team_conversation(member) {
+                state.chat.blur_input(now_ms);
+                state.chat.team_keyboard_focus = Some(super::ai_chat_team_conversation::TRIGGER);
+                ChatClickStep::Dirty
+            } else {
+                ChatClickStep::Clean
+            }
+        }
+        AIChatHit::JumpToTeam(offset) => {
+            state.chat.team_conversation_menu_open = false;
+            state.chat.blur_input(now_ms);
+            state.chat.transcript_pinned = false;
+            state.chat.transcript_scroll.offset = offset as f32;
             ChatClickStep::Dirty
         }
         AIChatHit::Example { prompt, .. } => {
@@ -165,6 +308,17 @@ pub fn apply_chat_hit(state: &mut EditorState, hit: AIChatHit, now_ms: u64) -> C
             state.editor_ui.close_chat_model_picker();
             ChatClickStep::Dirty
         }
+        AIChatHit::ToggleCanvasChatActivity => {
+            let header = &mut state.editor_ui.pinned_chat_header;
+            header.canvas_activity_collapsed = !header.canvas_activity_collapsed;
+            ChatClickStep::Dirty
+        }
+        AIChatHit::OpenCanvasChatHistory => {
+            state.editor_ui.enter_chat_tab();
+            state.editor_ui.pinned_chat_header.menu_open = true;
+            state.editor_ui.pinned_chat_header.history_scroll = 0.0;
+            ChatClickStep::Dirty
+        }
         AIChatHit::ToggleMaximize => {
             // Pinned chat (see ToggleCollapse) has no floating size of
             // its own — the column's width is the panel width.
@@ -184,6 +338,9 @@ pub fn apply_chat_hit(state: &mut EditorState, hit: AIChatHit, now_ms: u64) -> C
             state.editor_ui.close_chat_model_picker();
             ChatClickStep::Dirty
         }
+        AIChatHit::PinnedHeader(control) => {
+            super::ai_chat_workspace_header::activate(state, control, now_ms)
+        }
         AIChatHit::NewChat => {
             // "+" opens a fresh, PRESERVED tab — the old tab keeps its
             // transcript intact (MT.1-review regression fix: `new_chat()`
@@ -201,6 +358,8 @@ pub fn apply_chat_hit(state: &mut EditorState, hit: AIChatHit, now_ms: u64) -> C
             ChatClickStep::RotateChatOwner
         }
         AIChatHit::ToggleModelPicker => {
+            use super::ai_chat_model_picker::composer;
+            let compact = super::AIChatPlaceholder::from_editor(state).uses_composer_picker();
             let opening = state.editor_ui.toggle_chat_model_picker();
             if opening {
                 // The chat picker is a read-only view of models already saved
@@ -210,16 +369,41 @@ pub fn apply_chat_hit(state: &mut EditorState, hit: AIChatHit, now_ms: u64) -> C
                 // Close the parallel-agents picker when model picker opens.
                 state.editor_ui.close_parallel_agents_picker();
                 state.editor_ui.chat_model_picker_input.touch(now_ms);
+                if compact {
+                    // The search now owns input, but the draft keeps its
+                    // caret and selection for Escape or choosing a model.
+                    state.chat.focused = true;
+                    composer::focus_search(state, now_ms);
+                }
+            } else if compact {
+                state.chat.input.touch(now_ms);
             }
             ChatClickStep::ModelPickerToggled { opening }
         }
         AIChatHit::FocusModelSearch => {
-            state.editor_ui.chat_model_picker_input.touch(now_ms);
+            use super::ai_chat_model_picker::composer;
+            if composer::owns_keyboard(state) {
+                composer::focus_search(state, now_ms);
+            } else {
+                state.editor_ui.chat_model_picker_input.touch(now_ms);
+            }
             ChatClickStep::Dirty
         }
+        AIChatHit::ToggleImageModelMenu => {
+            super::ai_chat_model_picker::composer::toggle_image_menu(state);
+            ChatClickStep::Dirty
+        }
+        AIChatHit::ToggleSvgModelMenu => {
+            super::ai_chat_model_picker::composer::toggle_svg_menu(state);
+            ChatClickStep::Dirty
+        }
+        AIChatHit::InactiveModelPickerRow => ChatClickStep::Clean,
         AIChatHit::ConnectMoreModels => {
             // Same destination Home's picker sends it to: the agent
             // settings, on the tab that lists agents.
+            if super::ai_chat_model_picker::composer::owns_keyboard(state) {
+                state.chat.focused = false;
+            }
             state.editor_ui.close_chat_model_picker();
             state.editor_ui.agent_settings_open = true;
             state.editor_ui.agent_settings.tab = op_editor_core::AgentSettingsTab::Agents;
@@ -231,6 +415,9 @@ pub fn apply_chat_hit(state: &mut EditorState, hit: AIChatHit, now_ms: u64) -> C
             state.editor_ui.chat_model_picker.hover = None;
             state.editor_ui.chat_model_picker.pressed = None;
             state.editor_ui.chat_model_picker_input.touch(now_ms);
+            if super::ai_chat_model_picker::composer::owns_keyboard(state) {
+                super::ai_chat_model_picker::composer::focus_search(state, now_ms);
+            }
             ChatClickStep::Dirty
         }
         AIChatHit::SelectModel(idx) => {
@@ -238,11 +425,21 @@ pub fn apply_chat_hit(state: &mut EditorState, hit: AIChatHit, now_ms: u64) -> C
             // appear in the first repaint. A deferred bare index could
             // also target the wrong row if saved provider settings changed
             // before pointer release.
+            if super::ai_chat_model_picker::composer::owns_keyboard(state) {
+                state.chat.input.touch(now_ms);
+            }
             state.select_chat_model(idx);
             // The consumed press schedules the repaint; the document
             // layout scene is NOT stale for this UI-only preference
             // change, so no `mark_dirty`.
             ChatClickStep::Clean
+        }
+        AIChatHit::ShowModelReasoning(idx) => {
+            if super::ai_chat_model_picker::composer::toggle_reasoning(state, idx, now_ms) {
+                ChatClickStep::Dirty
+            } else {
+                ChatClickStep::Clean
+            }
         }
         AIChatHit::CycleThinking => {
             state.chat.cycle_thinking_mode();
@@ -284,19 +481,37 @@ pub fn apply_chat_hit(state: &mut EditorState, hit: AIChatHit, now_ms: u64) -> C
             ChatClickStep::Dirty
         }
         AIChatHit::ToggleParallelAgentsPicker => {
-            // Toggle the Parallel Agents picker open/closed.
-            // Also closes the model picker when opening this one.
-            if !state.editor_ui.parallel_agents_picker_open {
-                state.editor_ui.close_chat_model_picker();
-            }
-            state.editor_ui.toggle_parallel_agents_picker();
+            super::ai_chat_run_settings::toggle(state, now_ms);
             ChatClickStep::Dirty
         }
         AIChatHit::SetParallelAgents(n) => {
-            // Set the agent_team_size (mirrors into the sticky
-            // `preferred_agent_team_size` preference) and close the picker.
-            state.set_agent_team_size(n);
-            state.editor_ui.close_parallel_agents_picker();
+            if (1..=u32::from(op_editor_core::MAX_VARIANT_COUNT)).contains(&n) {
+                state.set_agent_team_size(n);
+            }
+            ChatClickStep::Dirty
+        }
+        AIChatHit::SetTeamMode { separate } => {
+            if !separate || !state.editor_ui.home.variants_unavailable {
+                state.chat.team_build_separate = separate;
+                if separate {
+                    state.set_agent_team_size(
+                        state
+                            .chat
+                            .agent_team_size
+                            .clamp(1, op_editor_core::MAX_VARIANT_COUNT.into()),
+                    );
+                }
+            }
+            ChatClickStep::Dirty
+        }
+        AIChatHit::ResetVersionModels => {
+            if super::ai_chat_run_settings::can_reset_models(state) {
+                state.chat.reset_version_models();
+            }
+            ChatClickStep::Dirty
+        }
+        AIChatHit::ToggleComposerContext => {
+            super::composer_context_menu::toggle(state, false, now_ms);
             ChatClickStep::Dirty
         }
         AIChatHit::AddAttachment => {
@@ -308,6 +523,23 @@ pub fn apply_chat_hit(state: &mut EditorState, hit: AIChatHit, now_ms: u64) -> C
         }
         AIChatHit::RemoveAttachment(idx) => {
             state.chat.remove_attachment(idx);
+            ChatClickStep::Dirty
+        }
+        AIChatHit::RemoveMentionSkill => {
+            state.chat.draft_context.skill = None;
+            ChatClickStep::Dirty
+        }
+        AIChatHit::RemoveMentionFont(index) => {
+            if index < state.chat.draft_context.font_families.len() {
+                state.chat.draft_context.font_families.remove(index);
+            }
+            ChatClickStep::Dirty
+        }
+        AIChatHit::RemoveBrowserElement(index) => {
+            let references = &mut state.chat.draft_context.browser_elements;
+            if index < references.len() {
+                references.remove(index);
+            }
             ChatClickStep::Dirty
         }
         AIChatHit::ClearSelection => {
@@ -393,9 +625,38 @@ pub fn apply_chat_hit(state: &mut EditorState, hit: AIChatHit, now_ms: u64) -> C
 /// its own drag-state struct around this).
 pub fn begin_chat_input_selection(state: &mut EditorState, anchor: usize, now_ms: u64) {
     state.chat.focused = true;
-    state.chat.set_input_caret(anchor, now_ms);
+    state.chat.set_draft_preedit("", 0, 0, now_ms);
+    state.chat.move_draft_caret_to(anchor, false, now_ms);
     state.chat.transcript_selection = None;
     state.codegen.code_selection = None;
+}
+
+pub use super::editor_canvas_conversation::blur_floating_draft_for_canvas;
+
+/// Move one visual line in the focused draft. A platform preedit owns its
+/// arrows, and the draft keeps the chord even when no line exists above it.
+pub fn step_chat_input_vertically(
+    host: &mut impl super::editor_navigation_host::NavigationHost,
+    down: bool,
+    extend: bool,
+) -> bool {
+    if !host.navigation_state().chat.focused {
+        return false;
+    }
+    if host.navigation_state().chat.input.composition().is_some() {
+        return true;
+    }
+    let (w, h, now) = host.navigation_metrics();
+    if let Some(rect) = host.navigation_composer(w, h) {
+        let state = host.navigation_state();
+        if let Some(offset) = super::AIChatPlaceholder::from_editor_at(state, now)
+            .input_vertical_caret_offset(rect, down)
+        {
+            state.chat.move_draft_caret_to(offset, extend, now);
+            host.navigation_invalidate();
+        }
+    }
+    true
 }
 
 /// Start a transcript-text selection drag from a chat press.

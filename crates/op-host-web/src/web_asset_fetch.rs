@@ -23,6 +23,12 @@ use wasm_bindgen::prelude::JsValue;
 use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::JsFuture;
 
+#[cfg(target_arch = "wasm32")]
+#[path = "web_shader_posters.rs"]
+mod shader_posters;
+#[cfg(target_arch = "wasm32")]
+pub(crate) use shader_posters::fetch_shader_posters;
+
 /// How many assets may be in flight from one drain.
 ///
 /// The Prompt Center opens with dozens of cards visible; firing every request
@@ -290,7 +296,16 @@ fn fetch_asset_with_timeout(
     timeout_ms: u32,
     on_settled: impl FnOnce(bool) + 'static,
 ) {
-    let url = crate::daemon_base::daemon_url(&route);
+    let is_style_catalogue = route == op_editor_ui::web_style_guides::STYLE_GUIDES_ROUTE;
+    let is_catalogue = is_style_catalogue
+        || route == op_editor_core::pen_shader_catalog::ROUTE
+        || route == op_editor_ui::widgets::brand_icons::PROVIDER_LOGO_ROUTE;
+    // Static catalogue assets use the page origin, even with a remote daemon.
+    let url = if is_catalogue {
+        route.clone()
+    } else {
+        crate::daemon_base::daemon_url(&route)
+    };
     let route_for_result = route.clone();
     let xhr = fetch_bytes_with_timeout(&url, timeout_ms, move |result| {
         forget_in_flight(&route_for_result);
@@ -304,11 +319,10 @@ fn fetch_asset_with_timeout(
                 false
             }
         };
-        // Locale success promotes pending state on the next paint; locale
-        // failure clears it without changing the painted language. Both edges
-        // therefore need a repaint. Other assets keep the existing success-only
-        // wakeup because their failed placeholder is already on screen.
-        if ready || is_locale {
+        // Both catalogue outcomes need a repaint: the locale updates its
+        // pending state, and the Styles panel can paint a retry notice.
+        // Other assets keep their existing success-only wakeup.
+        if ready || is_locale || is_catalogue {
             crate::repaint_coalescer::request();
         }
         resolve_waiters(&route_for_result, ready);
@@ -320,6 +334,13 @@ fn fetch_asset_with_timeout(
 }
 
 fn install_fetched_asset(route: &str, bytes: Vec<u8>) -> bool {
+    if route == op_editor_ui::web_style_guides::STYLE_GUIDES_ROUTE {
+        if !op_editor_ui::web_style_guides::install(&bytes) {
+            op_editor_core::web_assets::mark_failed(route);
+            return false;
+        }
+        return op_editor_core::web_assets::mark_decoded_ready(route);
+    }
     if let Some(locale) = locale_for_catalog_route(route) {
         let Ok(entries) = serde_json::from_slice::<HashMap<String, String>>(&bytes) else {
             op_editor_core::web_assets::mark_failed(route);
@@ -506,6 +527,14 @@ mod tests {
     #[test]
     fn locale_routes_accept_only_exact_staged_bcp47_names() {
         assert_eq!(
+            locale_for_catalog_route("/pkg/assets/i18n/zh-CN.json"),
+            Some(op_i18n::Locale::ZhCn)
+        );
+        assert_eq!(
+            locale_for_catalog_route("/pkg/assets/i18n/zh-cn.json"),
+            None
+        );
+        assert_eq!(
             locale_for_catalog_route("/pkg/assets/i18n/zh-TW.json"),
             Some(op_i18n::Locale::ZhTw)
         );
@@ -518,6 +547,11 @@ mod tests {
             None
         );
         assert_eq!(locale_for_catalog_route("/assets/i18n/ja.json"), None);
+    }
+
+    #[test]
+    fn initial_english_has_no_catalog_request() {
+        assert!(prefetch_initial_catalog(op_i18n::Locale::EnUs).is_none());
     }
 
     #[test]

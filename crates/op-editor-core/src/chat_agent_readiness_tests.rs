@@ -150,10 +150,8 @@ fn launch_route_defaults_to_auto_and_only_orchestrator_bypasses_the_loop() {
     assert!(!crate::LaunchRoute::Auto.bypasses_design_agent_loop());
     assert!(crate::LaunchRoute::Orchestrator.bypasses_design_agent_loop());
     // The pending-family reset also re-arms the route.
-    let mut chat = crate::ChatState {
-        launch_route: crate::LaunchRoute::Orchestrator,
-        ..crate::ChatState::default()
-    };
+    let mut chat = crate::ChatState::default();
+    chat.launch_route = crate::LaunchRoute::Orchestrator;
     chat.new_chat();
     assert_eq!(chat.launch_route, crate::LaunchRoute::Auto);
 }

@@ -1,0 +1,45 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Scrolling catalog</title>
+<style>
+  * { box-sizing: border-box }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #162129 }
+  #port { height: 100vh; overflow: auto; }
+  #catalog { margin-left: 22px; width: calc(100% - 44px); padding-top: 37px; }
+  header { height: 270px; background: #30495d; color: white; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  article { height: 216px; border: 1px solid #5f879b; color: #fff; }
+  article p { margin: 12px; }
+  .poster { height: 110px; background: #35858b; }
+  #crop { overflow: hidden; position: relative; width: 95px; height: 20px; }
+  #crop span { position: absolute; top: 70px; white-space: nowrap; }
+  #small { width: 2px; height: 2px; position: relative; margin: 22px 0; background: red }
+  #small div { position: absolute; left: -11px; top: -5px; width: 92px; height: 18px; background: #2c8858 }
+  footer { height: 110px; color: white }
+</style>
+<div id="port"><main id="catalog">
+  <header>Catalog start</header>
+  <div class="grid"></div>
+  <div id="crop"><span>Clipped caption</span></div>
+  <div id="small"><div>Badge</div></div>
+  <footer>Catalog end</footer>
+</main></div>
+<script>
+  const grid = document.querySelector('.grid');
+  const observer = new IntersectionObserver(entries => {
+    for (const {target, isIntersecting} of entries) {
+      if (!isIntersecting || target.firstChild) continue;
+      const poster = document.createElement('div');
+      poster.className = 'poster';
+      const caption = document.createElement('p');
+      caption.textContent = 'Poster ' + target.dataset.index;
+      target.append(poster, caption);
+    }
+  }, {root: document.getElementById('port')});
+  for (let index = 0; index < 26; index++) {
+    const card = document.createElement('article');
+    card.dataset.index = index;
+    grid.append(card);
+    observer.observe(card);
+  }
+</script>

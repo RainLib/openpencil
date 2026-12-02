@@ -61,11 +61,8 @@ impl EditorUiState {
     /// tooltip dwell clock in step. Returns whether anything changed —
     /// hosts use that as their repaint signal.
     ///
-    /// The clock starts only when the cursor ENTERS the button row
-    /// (`None` → `Some`). Sliding from one button to the next inside a
-    /// single visit keeps the original stamp, so the tooltip follows
-    /// the cursor immediately instead of making the user wait again at
-    /// every button.
+    /// Cold buttons start their own dwell. Once a tooltip is showing,
+    /// a short migration across the row can reveal its neighbour at once.
     pub fn set_topbar_button_hover(
         &mut self,
         next: Option<crate::topbar_state::TopBarButton>,
@@ -74,11 +71,23 @@ impl EditorUiState {
         if self.topbar_button_hover == next {
             return false;
         }
-        if self.topbar_button_hover.is_none() {
-            self.topbar_hover_since_ms = Some(now_ms);
-        }
+        self.editor_chrome_motion.top_bar_tip.retarget(
+            self.topbar_button_hover,
+            self.topbar_hover_since_ms,
+            next,
+            now_ms,
+            self.reduced_motion,
+        );
+        self.topbar_hover_since_ms = next.map(|_| now_ms);
         self.topbar_button_hover = next;
         true
+    }
+
+    /// Dismiss both tooltip envelopes, e.g. when a menu or Play takes
+    /// ownership. Keep the button's own hover wash and hit test separate.
+    pub fn dismiss_top_bar_tip(&mut self) {
+        self.topbar_hover_since_ms = None;
+        self.editor_chrome_motion.top_bar_tip = Default::default();
     }
 
     /// Record whether the cursor rests on the pinned-style chip, starting or
@@ -128,6 +137,7 @@ impl EditorUiState {
     /// only flips the flag + clears any stale warnings so the host
     /// knows to build a fresh runtime. Idempotent.
     pub fn enter_preview(&mut self) {
+        self.prototype_link.cancel();
         self.preview.mode = true;
         self.preview.warnings.clear();
     }
@@ -135,16 +145,7 @@ impl EditorUiState {
     /// Exit Preview mode. The host follows up by dropping the runtime.
     /// Clears the warning list. Idempotent.
     pub fn exit_preview(&mut self) {
-        self.preview.mode = false;
-        self.preview.warnings.clear();
-        self.preview.device = None;
-        self.preview.switcher_hover = None;
-        self.preview.switcher_pressed = None;
-        self.preview.screen_switcher_hover = None;
-        self.preview.screen_switcher_pressed = None;
-        self.preview.slideshow = None;
-        self.preview.toolbar_hover = None;
-        self.preview.toolbar_pressed = None;
+        self.preview = Default::default();
     }
 
     /// Flip Preview mode on/off. Returns the new state (`true` =
@@ -194,12 +195,21 @@ impl EditorUiState {
     /// leaving one open behind the other would stack two card grids the user
     /// cannot see past.
     pub fn open_scene_template_center(&mut self, now_ms: u64) {
+        self.close_overlays_for_asset_center();
+        self.scene_template_center
+            .open(now_ms, !self.touch_chrome());
+    }
+
+    pub fn open_goodies(&mut self, now_ms: u64) {
+        self.close_overlays_for_asset_center();
+        self.scene_template_center.begin_goodies(now_ms);
+    }
+
+    fn close_overlays_for_asset_center(&mut self) {
         self.close_prompt_center();
         self.close_icon_picker();
         self.close_chat_model_picker();
         self.close_parallel_agents_picker();
-        self.scene_template_center
-            .open(now_ms, !self.touch_chrome());
     }
 
     /// Close the Scene Template Center and clear its transient state.
@@ -347,6 +357,7 @@ impl EditorUiState {
         self.interaction_menu_open = true;
         self.interaction_menu_target = Some(target);
         self.interaction_menu_hover = None;
+        self.interaction_menu_scroll = Default::default();
     }
 
     /// Close the Interactions popover. Returns true when it was open.
@@ -355,6 +366,7 @@ impl EditorUiState {
         self.interaction_menu_open = false;
         self.interaction_menu_target = None;
         self.interaction_menu_hover = None;
+        self.interaction_menu_scroll = Default::default();
         was
     }
 
@@ -371,7 +383,8 @@ impl EditorUiState {
     }
 
     pub fn close_instance_component_picker(&mut self) -> bool {
-        let was_open = self.instance_component_picker_open;
+        let was_open =
+            self.instance_component_picker_open | self.component_variant_menu.take().is_some();
         self.instance_component_picker_open = false;
         self.instance_component_picker_anchor.clear();
         was_open
@@ -387,6 +400,7 @@ impl EditorUiState {
     pub fn toggle_fill_type_picker_for(&mut self, index: usize) {
         let opening = !(self.fill_type_picker.open && self.fill_type_picker_index == index);
         self.fill_type_picker.open = opening;
+        self.fill_type_picker_shader_sources = false;
         self.fill_type_picker_index = index;
         self.fill_type_picker.hover = None;
         self.fill_type_picker.pressed = None;
@@ -395,12 +409,20 @@ impl EditorUiState {
         }
     }
 
+    pub fn open_shader_source_picker_for(&mut self, index: usize) {
+        self.close_fill_type_picker();
+        self.fill_type_picker.open = true;
+        self.fill_type_picker_index = index;
+        self.fill_type_picker_shader_sources = true;
+    }
+
     pub fn close_fill_type_picker(&mut self) -> bool {
         let changed = self.fill_type_picker.open
             || self.fill_type_picker.hover.is_some()
             || self.fill_type_picker.pressed.is_some()
             || self.fill_type_picker.scroll.offset != 0.0;
         self.fill_type_picker.open = false;
+        self.fill_type_picker_shader_sources = false;
         self.fill_type_picker.hover = None;
         self.fill_type_picker.pressed = None;
         self.fill_type_picker.scroll.offset = 0.0;
@@ -488,7 +510,8 @@ impl EditorUiState {
     }
 
     pub fn close_chat_model_picker(&mut self) -> bool {
-        let changed = self.chat_model_picker.open
+        let changed = self.composer_model_focus.take().is_some()
+            || self.chat_model_picker.open
             || self.chat_model_picker.hover.is_some()
             || self.chat_model_picker.pressed.is_some()
             || self.chat_model_picker.scroll.offset != 0.0
@@ -501,25 +524,12 @@ impl EditorUiState {
         changed
     }
 
-    /// Toggle the Parallel Agents picker open/closed. Returns `true` if it is
-    /// now open (i.e. was previously closed and just opened).
-    pub fn toggle_parallel_agents_picker(&mut self) -> bool {
-        let opening = !self.parallel_agents_picker_open;
-        self.parallel_agents_picker_open = opening;
-        if !opening {
-            self.parallel_agents_picker_hover = None;
-        }
-        opening
-    }
-
-    /// Close the Parallel Agents picker and clear all interaction state.
-    /// Returns `true` when something changed (so the host can skip a repaint
-    /// when the picker was already closed).
+    /// Immediately retire Run Settings when another surface takes over.
     pub fn close_parallel_agents_picker(&mut self) -> bool {
-        let changed =
-            self.parallel_agents_picker_open || self.parallel_agents_picker_hover.is_some();
+        let changed = self.run_settings.visible(self.parallel_agents_picker_open)
+            || self.run_settings.hover.is_some();
         self.parallel_agents_picker_open = false;
-        self.parallel_agents_picker_hover = None;
+        self.run_settings = Default::default();
         changed
     }
 
@@ -612,6 +622,13 @@ impl EditorUiState {
     /// Settings, theme/locale, panel sizes, recent files, the Git panel, and
     /// agent/MCP config are PRESERVED — they are not document-derived.
     pub fn clear_document_derived(&mut self) {
+        self.editor_navigation.browser_presentation.clear_request();
+        self.left_assets.cancel_component_placement();
+        self.prototype_link.cancel();
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.document_tab_presentation = None;
+        }
         self.hovered_layer_id = None;
         self.hovered_page_index = None;
         self.layer_context_menu = None;
@@ -651,6 +668,7 @@ impl EditorUiState {
         self.design_md_panel.scroll.offset = 0.0;
         self.design_md_panel.generating = false;
         self.effect_param_focus = None;
+        self.inspector_alignment_focus = None;
         // Document-derived: set true only by a Figma import to keep that
         // document's authored absolute geometry. A replacement document must
         // not inherit it (it would force the new tree through the
@@ -735,6 +753,9 @@ impl EditorUiState {
         };
         let changed = self.property_tab != next;
         self.property_tab = next;
+        if changed {
+            self.inspector_alignment_focus = None;
+        }
         if !self.code_property_tab_available()
             && matches!(self.property_tab_hover, Some(crate::PropertyTab::Code))
         {

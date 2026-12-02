@@ -83,6 +83,25 @@ pub struct ConfiguredBuiltinProvider {
 }
 
 impl ConfiguredBuiltinProvider {
+    /// Use only the catalog-authorized loopback endpoint for serial exploration.
+    /// A machine's proxy rules must not redirect this local traffic.
+    pub fn for_sequential_exploration(config: &BuiltinAgentConfig, model: &str) -> Option<Self> {
+        if !config.supports_sequential_exploration() {
+            return None;
+        }
+        let mut provider = Self::from_builtin_agent_with_model(config, model)?;
+        if provider.construction_error.is_some() {
+            return None;
+        }
+        provider.http_client = Some(
+            op_chat_agent::backoff::builtin_http_client_builder()
+                .no_proxy()
+                .build()
+                .ok()?,
+        );
+        Some(provider)
+    }
+
     /// Build a provider from operator-owned (trusted) configuration.
     pub fn from_builtin_agent(config: &BuiltinAgentConfig) -> Option<Self> {
         let model = config.first_model()?;
@@ -272,7 +291,7 @@ impl ChatProvider for ConfiguredBuiltinProvider {
 impl ConfiguredBuiltinProvider {
     fn send_inner(
         &self,
-        request: ChatRequest,
+        mut request: ChatRequest,
         cancel: Option<Arc<AtomicBool>>,
         joined: bool,
     ) -> Box<dyn Iterator<Item = ChatDelta> + Send> {
@@ -305,10 +324,17 @@ impl ConfiguredBuiltinProvider {
             // model cannot inspect a local file path written into text.
             (request.user_message.clone(), None)
         } else {
-            match crate::chat_attachment::prompt_with_attachments(
-                &request.user_message,
-                &request.attachments,
-            ) {
+            let mut prompt = request.user_message.clone();
+            let (images, files): (Vec<_>, Vec<_>) = std::mem::take(&mut request.attachments)
+                .into_iter()
+                .partition(op_ai::chat_provider::ChatAttachment::is_image);
+            if files
+                .iter()
+                .any(|file| !crate::chat_attachment::append_text_file(&mut prompt, file))
+            {
+                return Box::new([ChatDelta::Error("This model transport cannot read binary file attachments. Choose a UTF-8 text file or a file-capable local agent.".into())].into_iter());
+            }
+            match crate::chat_attachment::prompt_with_attachments(&prompt, &images) {
                 Ok(pair) => pair,
                 Err(e) => return crate::chat_attachment::attachment_error_turn(e),
             }

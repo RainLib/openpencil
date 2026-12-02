@@ -1,0 +1,10 @@
+{
+  "scope": "Direct JS transport in disposable Chrome, not the staged editor",
+  "chrome": "Chrome/158.0.8127.37",
+  "view": [820, 760, 2],
+  "poster": "ASCII Echo — Shader only",
+  "reviewedGets": 1,
+  "bytes": 61606,
+  "raster": [512, 288],
+  "sha256": "87e9bb52d3d9d199ddf44af9e31ff6293ba4b94aa8ad6e37f30abef920eb520c"
+}

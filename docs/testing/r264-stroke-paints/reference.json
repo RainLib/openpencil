@@ -1,0 +1,377 @@
+{
+  "fixture": "complex-paint.svg",
+  "sourceSha256": "e624d0b945254b708f64e0b2328a156851061922d7a1df5f24b623c2cbafe25f",
+  "geometry": [
+    574,
+    378,
+    45,
+    29
+  ],
+  "crop": [
+    564,
+    368,
+    65,
+    49
+  ],
+  "dpr": 2,
+  "network": {
+    "admitted": 47,
+    "blocked": 15,
+    "methods": [
+      "GET"
+    ],
+    "afterFreeze": 0
+  },
+  "probe": {
+    "button": [
+      1054,
+      272,
+      24,
+      24
+    ],
+    "newPaint": {
+      "rowFromTop": 1,
+      "initial": "000000",
+      "opacity": "20",
+      "edited": "2FE39C"
+    },
+    "rows": [
+      {
+        "stage": "before-plus",
+        "rows": [
+          [
+            "6419E6",
+            "100"
+          ]
+        ],
+        "geometry": {
+          "Position": 1,
+          "Weight": 1,
+          "Join": 1,
+          "Cap": 1,
+          "Style": 1,
+          "Dash": 0,
+          "Gap": 0
+        },
+        "weight": "4",
+        "position": "Center",
+        "style": "Solid",
+        "paintPixelCount": [
+          "6419e6",
+          2368
+        ],
+        "rgbSha256": "62b4377f81f9652fd5b2264936bed873cd14a41317784db1b4a9b66a8d8be727"
+      },
+      {
+        "stage": "after-plus",
+        "rows": [
+          [
+            "000000",
+            "20"
+          ],
+          [
+            "6419E6",
+            "100"
+          ]
+        ],
+        "geometry": {
+          "Position": 1,
+          "Weight": 1,
+          "Join": 1,
+          "Cap": 1,
+          "Style": 1,
+          "Dash": 0,
+          "Gap": 0
+        },
+        "weight": "4",
+        "position": "Center",
+        "style": "Solid",
+        "paintPixelCount": [
+          "5014b8",
+          2368
+        ],
+        "rgbSha256": "68866b63a3f4dd6916a3f7627f203cf6ce9ad1f346321bf46333219f1ea61663"
+      },
+      {
+        "stage": "added-color",
+        "rows": [
+          [
+            "2FE39C",
+            "20"
+          ],
+          [
+            "6419E6",
+            "100"
+          ]
+        ],
+        "geometry": {
+          "Position": 1,
+          "Weight": 1,
+          "Join": 1,
+          "Cap": 1,
+          "Style": 1,
+          "Dash": 0,
+          "Gap": 0
+        },
+        "weight": "4",
+        "position": "Center",
+        "style": "Solid",
+        "paintPixelCount": [
+          "5941d7",
+          2368
+        ],
+        "rgbSha256": "e173d81b4ca151f059ae77a4946742423a1eb0909cf5fe9bc528268b802477a4"
+      },
+      {
+        "stage": "undo-color",
+        "rows": [
+          [
+            "000000",
+            "20"
+          ],
+          [
+            "6419E6",
+            "100"
+          ]
+        ],
+        "geometry": {
+          "Position": 1,
+          "Weight": 1,
+          "Join": 1,
+          "Cap": 1,
+          "Style": 1,
+          "Dash": 0,
+          "Gap": 0
+        },
+        "weight": "4",
+        "position": "Center",
+        "style": "Solid",
+        "paintPixelCount": [
+          "5014b8",
+          2368
+        ],
+        "rgbSha256": "68866b63a3f4dd6916a3f7627f203cf6ce9ad1f346321bf46333219f1ea61663"
+      },
+      {
+        "stage": "undo-plus",
+        "rows": [
+          [
+            "6419E6",
+            "100"
+          ]
+        ],
+        "geometry": {
+          "Position": 1,
+          "Weight": 1,
+          "Join": 1,
+          "Cap": 1,
+          "Style": 1,
+          "Dash": 0,
+          "Gap": 0
+        },
+        "weight": "4",
+        "position": "Center",
+        "style": "Solid",
+        "paintPixelCount": [
+          "6419e6",
+          2368
+        ],
+        "rgbSha256": "62b4377f81f9652fd5b2264936bed873cd14a41317784db1b4a9b66a8d8be727"
+      }
+    ],
+    "samePaintCoverage": true
+  },
+  "rows": [
+    {
+      "id": "before-plus",
+      "paint": [
+        {
+          "hex": "6419E6",
+          "opacity": "100",
+          "hexRect": [
+            887,
+            301,
+            90,
+            24
+          ],
+          "opacityRect": [
+            978,
+            301,
+            48,
+            24
+          ]
+        }
+      ],
+      "fields": {
+        "Position": [
+          887,
+          347,
+          78.5,
+          24
+        ],
+        "Weight": [
+          971.5,
+          347,
+          78.5,
+          24
+        ],
+        "Join": [
+          887,
+          393,
+          78.5,
+          24
+        ],
+        "Cap": [
+          971.5,
+          393,
+          78.5,
+          24
+        ],
+        "Style": [
+          887,
+          439,
+          163,
+          24
+        ]
+      }
+    },
+    {
+      "id": "after-plus",
+      "paint": [
+        {
+          "hex": "000000",
+          "opacity": "20",
+          "hexRect": [
+            887,
+            301,
+            90,
+            24
+          ],
+          "opacityRect": [
+            978,
+            301,
+            48,
+            24
+          ]
+        },
+        {
+          "hex": "6419E6",
+          "opacity": "100",
+          "hexRect": [
+            887,
+            329,
+            90,
+            24
+          ],
+          "opacityRect": [
+            978,
+            329,
+            48,
+            24
+          ]
+        }
+      ],
+      "fields": {
+        "Position": [
+          887,
+          375,
+          78.5,
+          24
+        ],
+        "Weight": [
+          971.5,
+          375,
+          78.5,
+          24
+        ],
+        "Join": [
+          887,
+          421,
+          78.5,
+          24
+        ],
+        "Cap": [
+          971.5,
+          421,
+          78.5,
+          24
+        ],
+        "Style": [
+          887,
+          467,
+          163,
+          24
+        ]
+      }
+    },
+    {
+      "id": "added-color",
+      "paint": [
+        {
+          "hex": "2FE39C",
+          "opacity": "20",
+          "hexRect": [
+            887,
+            301,
+            90,
+            24
+          ],
+          "opacityRect": [
+            978,
+            301,
+            48,
+            24
+          ]
+        },
+        {
+          "hex": "6419E6",
+          "opacity": "100",
+          "hexRect": [
+            887,
+            329,
+            90,
+            24
+          ],
+          "opacityRect": [
+            978,
+            329,
+            48,
+            24
+          ]
+        }
+      ],
+      "fields": {
+        "Position": [
+          887,
+          375,
+          78.5,
+          24
+        ],
+        "Weight": [
+          971.5,
+          375,
+          78.5,
+          24
+        ],
+        "Join": [
+          887,
+          421,
+          78.5,
+          24
+        ],
+        "Cap": [
+          971.5,
+          421,
+          78.5,
+          24
+        ],
+        "Style": [
+          887,
+          467,
+          163,
+          24
+        ]
+      }
+    }
+  ]
+}

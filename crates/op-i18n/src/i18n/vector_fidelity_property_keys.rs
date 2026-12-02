@@ -2,12 +2,14 @@
 
 #[test]
 fn task9_keys_exist_in_every_locale_table() {
-    const KEYS: [&str; 7] = [
+    const KEYS: &[&str] = &[
         "property.cornerPerCorner",
         "property.mixed",
         "fill.ruleNonzero",
         "fill.ruleEvenodd",
         "effects.addShadow",
+        "effects.addInnerShadow",
+        "effects.offset",
         "effects.addLayerBlur",
         "effects.addBackgroundBlur",
     ];
@@ -30,7 +32,7 @@ fn task9_keys_exist_in_every_locale_table() {
         ("id", super::id::lookup),
     ];
     for (name, lookup) in tables {
-        for key in KEYS {
+        for &key in KEYS {
             assert!(
                 lookup(key).is_some(),
                 "locale table `{name}` is missing `{key}`"

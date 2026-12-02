@@ -12,6 +12,7 @@ use super::press_ctx::PressCtx;
 use super::WidgetHostNative;
 use op_editor_core::host_press_transitions as core_press;
 use op_editor_ui::widgets::press_flow::{self, LocalePickerPress, OpenLayerMenuPress};
+use op_editor_ui::widgets::{editor_menus::Effect, editor_navigation_host::NavigationHost};
 use op_editor_ui::widgets::{CollabPanel, ImportMenu, ImportMenuChoice};
 use op_editor_ui::{Point2D, Rect};
 
@@ -44,6 +45,14 @@ impl WidgetHostNative {
                 self.close_image_popovers_for_higher_overlay();
                 return Some(true);
             }
+        }
+        if op_editor_ui::widgets::layer_copy_feedback::contains(
+            &self.editor_state,
+            (viewport_width, viewport_height),
+            Point2D::new(x, y),
+            self.now_ms,
+        ) {
+            return Some(true);
         }
         // Transient notice banner — painted just under the missing-font modal
         // and above the diagnostics notice, so it hit-tests between the two
@@ -153,24 +162,38 @@ impl WidgetHostNative {
             return Some(true);
         }
 
-        if let Some(press) =
-            press_flow::press_open_layer_context_menu(&self.editor_state, Point2D::new(x, y))
-        {
+        if self.dispatch_copy_as_press(x, y, viewport_width, viewport_height) {
+            return Some(true);
+        }
+
+        if let Some(press) = press_flow::press_open_layer_context_menu_at(
+            &self.editor_state,
+            Point2D::new(x, y),
+            Some(self.now_ms),
+        ) {
             match press {
                 OpenLayerMenuPress::Action { action, target } => {
-                    self.dispatch_layer_context_action(action, target);
-                    self.editor_state.editor_ui.layer_context_menu = None;
-                    self.mark_dirty();
+                    self.navigation_menu_effect(Effect::Layer(action, target));
                 }
                 OpenLayerMenuPress::Swallow => {}
                 OpenLayerMenuPress::Outside => {
                     // Dismissing the menu on a miss is a blank press — blur
                     // every text input along with it.
                     self.blur_text_inputs_on_blank_press();
-                    self.editor_state.editor_ui.layer_context_menu = None;
+                    op_editor_ui::widgets::editor_menus::outside_layer_press(
+                        &mut self.editor_state.editor_ui,
+                        self.now_ms,
+                    );
                     self.mark_dirty();
                 }
             }
+            return Some(true);
+        }
+        if op_editor_ui::widgets::comment_sidebar::press(
+            self,
+            Point2D::new(x, y),
+            (viewport_width, viewport_height),
+        ) {
             return Some(true);
         }
         None
@@ -205,18 +228,7 @@ impl WidgetHostNative {
                     );
                 let point = Point2D::new(x, y);
                 if let Some(hit) = panel.hit_test(panel_rect, point) {
-                    match hit {
-                        op_editor_ui::widgets::CollabPanelHit::CopyInvite(invite)
-                        | op_editor_ui::widgets::CollabPanelHit::CopyShareEndpoint(invite) => {
-                            self.editor_state.chat.queue_copy_text(invite);
-                        }
-                        hit => {
-                            let _ = op_editor_ui::widgets::collab_ui::apply_panel_hit(
-                                &mut self.editor_state.editor_ui,
-                                hit,
-                            );
-                        }
-                    }
+                    self.apply_workspace_collab_hit(hit);
                 } else {
                     self.editor_state.editor_ui.collab.panel.open = false;
                     self.editor_state
@@ -232,7 +244,9 @@ impl WidgetHostNative {
             }
         }
         // 0ab. Shape picker overlay.
-        if self.dispatch_shape_picker_press(x, y, viewport_width, viewport_height) {
+        if self.dispatch_move_tools_press(x, y, viewport_width, viewport_height)
+            || self.dispatch_shape_picker_press(x, y, viewport_width, viewport_height)
+        {
             return Some(true);
         }
 
@@ -291,9 +305,7 @@ impl WidgetHostNative {
         // 0a'. Account dropdown — anchored under the TopBar avatar
         // button; must hit-test before the TopBar's own block so a
         // re-click on the avatar closes rather than re-toggling.
-        if self.editor_state.editor_ui.account_ui_available
-            && self.editor_state.editor_ui.account_menu_open
-        {
+        if op_editor_ui::widgets::account_menu::AccountMenu::is_open(&self.editor_state.editor_ui) {
             self.close_image_popovers_for_higher_overlay();
             self.dispatch_account_menu_press(x, y, viewport_width, viewport_height);
             return Some(true);

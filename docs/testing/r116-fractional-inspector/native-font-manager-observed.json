@@ -1,0 +1,93 @@
+{
+  "source": "2828e5e36",
+  "font": "0be2399ea925f1f83ff974764761da9860ec50742ed29a5d4c1ffd0c5c7ac3a8",
+  "rows": [
+    {
+      "stage": "r116-face",
+      "advance": 74.03125,
+      "segments": [
+        {
+          "family": "Inter",
+          "normal": true,
+          "style": "FontStyle { weight: Weight(400), width: Width(5), slant: Upright }",
+          "synthetic": [
+            false,
+            false
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "r116-native-paragraph",
+      "asset": false,
+      "budget": 68,
+      "ranges": []
+    },
+    {
+      "stage": "r116-native-paragraph",
+      "asset": false,
+      "budget": 69,
+      "ranges": []
+    },
+    {
+      "stage": "r116-native-paragraph",
+      "asset": true,
+      "budget": 68,
+      "ranges": [
+        [
+          0,
+          7
+        ],
+        [
+          7,
+          9
+        ]
+      ]
+    },
+    {
+      "stage": "r116-native-paragraph",
+      "asset": true,
+      "budget": 69,
+      "ranges": [
+        [
+          0,
+          8
+        ],
+        [
+          8,
+          9
+        ]
+      ]
+    },
+    {
+      "stage": "r116-native-width",
+      "authoredWidth": 68,
+      "label": "68",
+      "scene": [
+        68,
+        19
+      ],
+      "preparedRanges": null
+    },
+    {
+      "stage": "r116-native-width",
+      "authoredWidth": 67.99,
+      "label": "67.99",
+      "scene": [
+        68,
+        38
+      ],
+      "preparedRanges": null
+    },
+    {
+      "stage": "r116-native-width",
+      "authoredWidth": 68.000001,
+      "label": "68",
+      "scene": [
+        68,
+        38
+      ],
+      "preparedRanges": null
+    }
+  ]
+}

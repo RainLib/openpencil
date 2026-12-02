@@ -10,6 +10,12 @@ impl WidgetHost {
         property_rect: Rect,
         point: Point2D,
     ) -> bool {
+        if self.editor_state.is_bundled_library() {
+            self.editor_state
+                .notify_document_rejection(op_editor_core::CollabGateReason::ReadOnly, self.now_ms);
+            self.mark_dirty();
+            return true;
+        }
         self.commit_property_focus_if_any();
         // The previous property commit may have changed the selected node's
         // resolved Fill/Hug size. Refresh before taking the next input seed.
@@ -25,17 +31,16 @@ impl WidgetHost {
         } else {
             (focus, String::new())
         };
-        self.editor_state.ui.property_focus = Some(focus);
-        self.editor_state
-            .ui
-            .property_input
-            .set_text(initial.clone());
-        self.editor_state.ui.property_input.touch(self.now_ms);
-        self.editor_state.ui.property_input_draft = initial;
-        self.editor_state.ui.property_caret_pos = self.editor_state.ui.property_input.caret();
-        self.editor_state.ui.property_caret_anchor_ms = self.now_ms;
-        self.editor_state.ui.property_draft_select_all = false;
-        self.editor_state.chat.focused = false;
+        #[cfg(target_arch = "wasm32")]
+        if matches!(focus, PropertyFocus::ShaderSource(_)) {
+            self.prepare_shader_source_compiler();
+        }
+        op_editor_ui::widgets::property_panel_commit::seed_workspace_input(
+            &mut self.editor_state,
+            focus,
+            initial,
+            self.now_ms,
+        );
         self.mark_dirty();
         true
     }

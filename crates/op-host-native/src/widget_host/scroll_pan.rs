@@ -5,6 +5,7 @@ use crate::widget_host::WidgetHostNative;
 use op_editor_ui::widgets::motion_timeline_flow;
 use op_editor_ui::widgets::GitPanel;
 use op_editor_ui::Point2D;
+use op_preview_core::presentation_host::PresentationHost;
 
 impl WidgetHostNative {
     /// 2-finger trackpad pan — translate viewport by (dx, dy).
@@ -17,6 +18,30 @@ impl WidgetHostNative {
         viewport_width: f32,
         viewport_height: f32,
     ) -> bool {
+        if self.scroll_prototype_link(Point2D::new(x, y), -dy, (viewport_width, viewport_height))
+            || self.linked_library_locate_owns_input()
+        {
+            return true;
+        }
+        if self.preview_active() {
+            if !self.preview_slideshow_active()
+                && !self.preview_dispatch_wheel(x, y, dx, dy, viewport_width, viewport_height)
+            {
+                if self.device_mode_active() {
+                    self.apply_device_scroll(dy);
+                } else {
+                    let mut camera = self.preview_canvas_camera();
+                    camera.pan(dx, dy);
+                    self.editor_state.editor_ui.preview.canvas_camera = Some(camera);
+                }
+            }
+            return true;
+        }
+        if let Some(changed) =
+            self.scroll_rail_menu(Point2D::new(x, y), dy, (viewport_width, viewport_height))
+        {
+            return changed;
+        }
         let cancelled = self.cancel_native_touch_gestures();
         if let Some(scrolled) = self.scroll_home_surface(x, y, dy, viewport_width, viewport_height)
         {
@@ -49,6 +74,23 @@ impl WidgetHostNative {
         // Trackpad pans arrive here rather than through `apply_wheel_inner`;
         // a panel wired into only one of the two ladders still lets the
         // canvas move under a two-finger scroll (reported 2026-08-02).
+        if dx.abs() > dy.abs() {
+            if let Some(rect) = self.scene_template_panel_rect(viewport_width, viewport_height) {
+                if let Some(changed) =
+                    op_editor_ui::widgets::scene_template_panel::scroll_featured_row(
+                        &mut self.editor_state,
+                        rect,
+                        op_editor_ui::Point2D::new(x, y),
+                        dx,
+                    )
+                {
+                    if changed {
+                        self.mark_dirty();
+                    }
+                    return true;
+                }
+            }
+        }
         if self.try_scroll_scene_template_center(x, y, dy, viewport_width, viewport_height) {
             return true;
         }
@@ -112,6 +154,14 @@ impl WidgetHostNative {
             }
         }
         // Route inspector pan before the canvas.
+        if op_editor_ui::widgets::comment_sidebar::host_scroll(
+            self,
+            Point2D::new(x, y),
+            -dy,
+            (viewport_width, viewport_height),
+        ) {
+            return true;
+        }
         if self.try_scroll_property_panel_2d(x, y, dx, dy, viewport_width, viewport_height) {
             return true;
         }
@@ -149,6 +199,7 @@ impl WidgetHostNative {
         if dx == 0.0 && dy == 0.0 {
             return cancelled;
         }
+        self.editor_state.editor_ui.slide_camera = None;
         self.editor_state.viewport.pan(dx, dy);
         self.note_viewport_gesture();
         // No `mark_dirty()`: a pan only translates the viewport, not

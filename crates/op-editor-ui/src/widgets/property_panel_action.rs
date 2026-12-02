@@ -3,6 +3,57 @@
 //! keep that file under the 800-line ceiling; re-exported from
 //! `property_panel` so `widgets::PropertyPanelAction` is unchanged.
 
+use op_editor_core::{inner_shadow, EditorState, NodeId};
+
+pub const SHADER_EFFECT_FILE_ACCEPT: &str = ".glsl,.frag,.fs,.vert,text/plain";
+pub const SHADER_EFFECT_FILE_EXTENSIONS: &[&str] = &["glsl", "frag", "fs", "vert"];
+
+/// Snapshot of the still-open Shader row. A resolver must revalidate this
+/// scope before applying success or an error after a chooser or fetch.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ShaderEffectTarget {
+    node: NodeId,
+    page: usize,
+    generation: u64,
+    revision: u64,
+    effect: usize,
+}
+
+impl ShaderEffectTarget {
+    pub fn capture(state: &EditorState) -> Option<Self> {
+        if inner_shadow::kind(state) != Some(inner_shadow::EffectInspectorKind::Shader) {
+            return None;
+        }
+        Some(Self {
+            node: state.selection.anchor.clone(),
+            page: state.ui.active_page_index,
+            generation: state.document_generation(),
+            revision: state.document_revision(),
+            effect: inner_shadow::index(state)?,
+        })
+    }
+
+    pub fn is_current(&self, state: &EditorState) -> bool {
+        Self::capture(state).as_ref() == Some(self)
+    }
+
+    /// Blur before a new click/Tab may commit a draft and advance the
+    /// revision. Carry the interaction forward only on the same live row;
+    /// the new write will still carry a freshly captured revision stamp.
+    pub(crate) fn is_same_row(&self, state: &EditorState) -> bool {
+        Self::capture(state).is_some_and(|current| {
+            self.node == current.node
+                && self.page == current.page
+                && self.generation == current.generation
+                && self.effect == current.effect
+        })
+    }
+
+    pub fn effect(&self) -> usize {
+        self.effect
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TextAlignValue {
     Left,
@@ -139,6 +190,10 @@ pub type CompositingTarget = op_editor_core::CompositingPickerTarget;
 /// codegen session (P3) drains; Download/ExportBundle are host file IO.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum CodegenAction {
+    ToggleDesignMarkup,
+    SelectDesignMarkup(bool),
+    CopyDesignMarkup,
+    ExportDesignMarkup,
     SelectFramework(op_editor_core::codegen::Framework),
     Generate,
     Regenerate,
@@ -161,9 +216,12 @@ pub enum CodegenAction {
 /// parameter strings.
 #[derive(Debug, Clone, PartialEq)]
 pub enum PropertyPanelAction {
+    Shape(super::property_panel::ShapeAction),
+    Scale(super::property_panel::scale::ScaleAction),
     /// User clicked a tab in the pinned Design / Code strip — the host
     /// switches `editor_ui.property_tab`.
     SetPropertyTab(op_editor_core::PropertyTab),
+    OpenBrowserImport,
     SetFlexLayout(op_editor_core::FlexLayout),
     ToggleCornerExpand,
     SetFillRule(jian_ops_schema::node::path::PathFillRule),
@@ -193,6 +251,7 @@ pub enum PropertyPanelAction {
     },
     /// User clicked the header "Create Component" affordance.
     CreateComponent,
+    ComponentVariant(super::property_panel_variants::VariantAction),
     /// User clicked "Detach component" on a reusable component —
     /// host sheds the `reusable` flag (TS `detachComponent` case 1).
     DetachComponent,
@@ -217,6 +276,13 @@ pub enum PropertyPanelAction {
         index: usize,
         fill_type: op_editor_core::FillType,
     },
+    /// Open the Shader Gallery for one fill layer without changing it.
+    OpenShaderSourcePicker(usize),
+    /// Apply the selected preset or switch this fill to embedded SkSL.
+    SetShaderSource {
+        index: usize,
+        source: super::property_panel_shader_model::ShaderSourceChoice,
+    },
     /// User clicked the Fill section header "+" — appends a new fill.
     AddFill,
     /// User clicked fill `index`'s row remove button — removes that
@@ -229,6 +295,7 @@ pub enum PropertyPanelAction {
     },
     /// User clicked the gradient-stops header "+".
     AddGradientStop,
+    TogglePrimaryLinearGradient,
     /// User clicked a gradient stop row remove button.
     RemoveGradientStop(usize),
     /// User clicked a colour swatch (Fill or Stroke section). Host
@@ -269,11 +336,54 @@ pub enum PropertyPanelAction {
     /// `FileAction::ExportImageConfirm` so the document exports at
     /// the chosen scale + format (pops the native Save dialog).
     ExportImageNow,
-    /// User clicked the Effects section's "+" — host toggles the
-    /// three-kind add-menu.
+    /// User clicked the Effects section's "+".
     ToggleEffectAddPicker,
+    OpenAsciiMotionPane(usize),
+    CloseAsciiMotionPane,
+    SetAsciiMotionSource(jian_ops_schema::style::ShaderTexture),
     /// User picked an effect kind in the add-menu.
     AddEffect(crate::widgets::property_panel_snapshot::EffectKind),
+    /// Focus the shared text draft for this still-open Shader row.
+    FocusShaderEffectSource(ShaderEffectTarget),
+    /// Seed the real free-text draft of an indexed reflected parameter.
+    FocusShaderEffectParameter {
+        target: ShaderEffectTarget,
+        parameter: usize,
+    },
+    /// Change only the authoritative sampler mode of one reflected texture.
+    SetShaderEffectTextureMode {
+        target: ShaderEffectTarget,
+        parameter: usize,
+        mode: op_editor_core::inner_shadow::ShaderTextureMode,
+    },
+    /// Open the local image chooser for one still-live Image-mode sampler.
+    ImportShaderEffectImage {
+        target: ShaderEffectTarget,
+        parameter: usize,
+    },
+    /// Commit a typed path or URL. The host owns resolution and applies
+    /// the result to this exact row, or ignores a stale target.
+    SetShaderEffectSource {
+        target: ShaderEffectTarget,
+        source: String,
+    },
+    /// Open a real source file chooser, retaining its captured target.
+    ImportShaderEffectFile(ShaderEffectTarget),
+    /// Resolve an available catalogue entry and replace this exact row's source.
+    SelectShaderEffectSample {
+        target: ShaderEffectTarget,
+        id: &'static str,
+    },
+    /// Open Goodies on Shaders with a captured effect target. The ordinary
+    /// gallery's fill/append actions are not valid for this entry route.
+    OpenShaderEffectGallery(ShaderEffectTarget),
+    /// Open the floating effect settings. The historic action name is kept
+    /// because both widget hosts already route it through the same dispatcher.
+    OpenInnerShadow(usize),
+    MoveEffect {
+        from: usize,
+        to: usize,
+    },
     /// User clicked an effect row's eye affordance.
     SetEffectVisible(usize, bool),
     /// User clicked the "✕" on an effect row — host removes the
@@ -407,6 +517,7 @@ pub enum PropertyPanelAction {
     /// User picked a stroke edit mode in the gear popover — host pins
     /// `editor_ui.stroke_edit_mode` + reshapes side widths.
     SetStrokeMode(op_editor_core::PaddingEditMode),
+    PathStroke(super::property_panel::PathStrokeButton),
     /// User clicked the Widget section's `checked` toggle on a Switch
     /// / Checkbox node — host flips the literal `checked` bool to
     /// `new_value`.
@@ -415,9 +526,11 @@ pub enum PropertyPanelAction {
     /// parameter row, or "+ Add interaction") — toggles that popover
     /// (`editor_ui.interaction_menu_{open,target}`).
     ToggleInteractionMenu(op_editor_core::interaction_edit_apply::InteractionMenuTarget),
-    /// An inert informational menu row ("No screens on this page") —
+    /// An inert informational menu row ("No screens in this document") —
     /// just closes the popover.
     CloseInteractionMenu,
+    /// Register the selected top-level frame as a Play screen.
+    MarkPrototypeScreen,
     /// Apply one structured edit to the selected node's `events` block
     /// (see `op_editor_core::interaction_edit_apply`), one undo step.
     EditInteraction(op_editor_core::interaction_edit_apply::InteractionEdit),

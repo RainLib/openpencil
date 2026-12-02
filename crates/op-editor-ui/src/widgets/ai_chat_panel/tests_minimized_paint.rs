@@ -19,6 +19,7 @@ fn paint_minimized_bar_reads_as_a_compact_input() {
         // no longer produces one.
         let mut panel = AIChatPlaceholder::from_editor(&s);
         panel.composer_only = false;
+        panel.workbench = false;
         panel
     };
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_MINIMIZED_HEIGHT);
@@ -75,6 +76,7 @@ fn the_model_name_sits_a_step_below_the_placeholder() {
         // no longer produces one.
         let mut panel = AIChatPlaceholder::from_editor(&s);
         panel.composer_only = false;
+        panel.workbench = false;
         panel
     };
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_MINIMIZED_HEIGHT);
@@ -114,6 +116,7 @@ fn paint_minimized_bar_prefers_the_unsent_draft_over_the_placeholder() {
         // no longer produces one.
         let mut panel = AIChatPlaceholder::from_editor(&s);
         panel.composer_only = false;
+        panel.workbench = false;
         panel
     };
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_MINIMIZED_HEIGHT);
@@ -153,6 +156,7 @@ fn paint_minimized_bar_hover_adds_visible_feedback_across_the_bar() {
         // no longer produces one.
         let mut panel = AIChatPlaceholder::from_editor(&s);
         panel.composer_only = false;
+        panel.workbench = false;
         panel
     };
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_MINIMIZED_HEIGHT);

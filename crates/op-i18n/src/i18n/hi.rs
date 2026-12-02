@@ -2,6 +2,13 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "editorRail.note" => "नोट",
+        "canvasChat.new" => "नई चैट",
+        "canvasChat.inspectFrame" => "{{frame}} फ़्रेम की जाँच करें।",
+        "canvasChat.inspectFrameVariables" => "{{frame}} फ़्रेम और वेरिएबल की जाँच करें।",
+        "canvasChat.activity" => "एजेंट की गतिविधि दिखाएँ या छिपाएँ",
+        "canvasChat.history" => "चैट इतिहास",
+        "canvasNote.sendToAgent" => "एजेंट को भेजें",
         "common.rename" => "नाम बदलें",
         "common.duplicate" => "डुप्लिकेट",
         "common.delete" => "हटाएँ",
@@ -308,6 +315,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "ai.loadingModels" => "मॉडल लोड हो रहे हैं...",
         "ai.noModelsConnected" => "कोई मॉडल कनेक्ट नहीं है",
         "ai.searchModels" => "मॉडल खोजें...",
+        "ai.chooseModel" => "मॉडल चुनें",
+        "ai.models" => "मॉडल",
         "ai.noModelsFound" => "कोई मॉडल नहीं मिला",
         "ai.quickAction.loginScreen" => "मोबाइल लॉगिन स्क्रीन डिज़ाइन करें",
         "ai.quickAction.loginScreenPrompt" => "ईमेल इनपुट, पासवर्ड इनपुट, लॉगिन बटन और सोशल लॉगिन विकल्पों के साथ एक आधुनिक मोबाइल लॉगिन स्क्रीन डिज़ाइन करें",

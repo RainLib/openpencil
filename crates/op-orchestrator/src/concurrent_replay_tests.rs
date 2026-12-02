@@ -107,6 +107,7 @@ fn rejected_atomic_batch_rolls_back_and_becomes_a_failed_outcome() {
             name: "Nova".into(),
             color: "#5B8DEF".into(),
         }],
+        &ScreenTeam::default(),
         &plan,
         &mut sink,
         None,

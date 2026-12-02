@@ -1,31 +1,65 @@
-//! Cursor-move dispatch for the web `WidgetHost` — canvas pan-drag,
-//! marquee / layer / chat drags, and every hover wash (agent
-//! settings, toolbar, top bar, status bar, chat, property panel,
-//! code panel, align toolbar). Split out of `widget_host.rs` to keep
-//! the spine under the repo's 800-line cap (mirrors the native
-//! host's `widget_host/input.rs` split).
-
+//! Web pointer dispatch for captured drags and chrome/canvas hover.
 use op_editor_ui::widgets::cursor_hover_flow as hover_flow;
-use op_editor_ui::widgets::{PropertyPanel, TOP_BAR_HEIGHT};
+use op_editor_ui::widgets::PropertyPanel;
 use op_editor_ui::{Point2D, Rect};
+#[cfg(feature = "canvaskit")]
+use op_preview_core::presentation_host::PresentationHost;
 
 use super::WidgetHost;
+use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 
 impl WidgetHost {
-    /// Cursor-move handler — drives canvas pan-drag, marquee /
-    /// layer / chat / overlay drags, and the chrome hover washes.
-    pub fn apply_cursor_move(&mut self, x: f32, y: f32) -> bool {
-        self.last_cursor_x = x;
-        self.last_cursor_y = y;
-        // Session-switch owner rotation before the cursor_probe resolve stores
-        // the canonical build (mirrors native).
+    pub(super) fn route_cursor_move(
+        &mut self,
+        x: f32,
+        y: f32,
+        node_drag_point: Option<(f32, f32)>,
+        gradient_hover: Option<(f32, f32)>,
+    ) -> bool {
+        (self.last_cursor_x, self.last_cursor_y) = (x, y);
+        let (precise_x, precise_y) = node_drag_point.unwrap_or((x, y));
+        if let Some(changed) = self
+            .update_prototype_link(x, y)
+            .or_else(|| self.move_shader_or_component_placement(x, y))
+            .or_else(|| self.update_canvas_gradient_drag(precise_x, precise_y))
+            .or_else(|| self.drag_primary_gradient(x, y))
+        {
+            return changed;
+        }
+        if self.update_move_selection(precise_x, precise_y)
+            || self.update_scale_gesture(precise_x, precise_y)
+            || self.update_rotation_drag(precise_x, precise_y)
+        {
+            return true;
+        }
+        #[cfg(feature = "canvaskit")]
+        if self.is_preview_active() {
+            let (w, h) = (self.last_viewport_w, self.last_viewport_h);
+            let changed = self.slideshow_toolbar_hover(x, y, w, h);
+            if self.preview_slideshow_active()
+                || self
+                    .editor_state
+                    .editor_ui
+                    .preview
+                    .toolbar_pressed
+                    .is_some()
+            {
+                return changed;
+            }
+            self.preview_switcher_hover(x, y, w, h);
+            return self.preview_dispatch_move(x, y, w, h) || changed;
+        }
+        if let Some(changed) = self.hover_editor_navigation(Point2D::new(x, y)) {
+            return changed;
+        }
+        if let Some(changed) = self.hover_move_tools(x, y) {
+            return changed;
+        }
+        // Rotate session owners before resolving the cursor probe.
         self.rotate_chat_owner_if_session_changed();
-        // Refresh the derived paint doc once up front so every hit-test
-        // below (layer context menu, layer drag, align toolbar) reads
-        // current geometry, never a stale snapshot.
+        // Every hit-test below needs the current derived geometry.
         self.refresh_layout_scene();
-        // Studio Home owns the cursor while it is up; the overlays it opens
-        // hover first.
+        // Home owns the cursor after its overlays have handled hover.
         if let Some(consumed) = self.cursor_move_home_overlays(x, y) {
             return consumed;
         }
@@ -34,18 +68,7 @@ impl WidgetHost {
         {
             return consumed;
         }
-        // Comment popover button wash — non-consuming (native parity).
         self.hover_comment_popover(x, y);
-        // Route canvas moves to preview when preview mode is active
-        #[cfg(feature = "canvaskit")]
-        if self.editor_state.editor_ui.preview.mode && self.preview.is_some() {
-            // Chrome hover first: both switchers maintain their own hover so
-            // release can confirm the pointer never left the armed segment.
-            let (vw, vh) = (self.last_viewport_w, self.last_viewport_h);
-            self.preview_switcher_hover(x, y, vw, vh);
-            self.screen_switcher_hover(x, y, vw, vh);
-            return self.preview_dispatch_move(x, y, vw, vh);
-        }
         // Pointer-capture drags + the modal surfaces, in `cursor_input_modals`.
         // They run FIRST — a modal that does not claim the cursor lets the
         // hover washes underneath it light up through its own scrim.
@@ -60,6 +83,11 @@ impl WidgetHost {
         }
         let picker_open = self.editor_state.editor_ui.chat_model_picker.open;
         let point = Point2D::new(x, y);
+        if let Some(changed) =
+            self.hover_numeric_scale_popup(point, self.last_viewport_w, self.last_viewport_h)
+        {
+            return changed;
+        }
         // Cheap transcript-free ownership probe used only to keep lower
         // floating panels and stale higher-hover exits from returning before
         // the exact combined Chat probe below. The exact ownership decision
@@ -75,6 +103,25 @@ impl WidgetHost {
                 });
         let chat_or_picker_surface_owns_point = picker_open || chat_surface_owns_point;
         let mut upper_hover_changed = false;
+        let size = (self.last_viewport_w, self.last_viewport_h);
+        let feedback = op_editor_ui::widgets::layer_copy_feedback::hover(
+            &mut self.editor_state,
+            size,
+            point,
+            self.now_ms,
+        );
+        if feedback {
+            self.mark_dirty();
+            upper_hover_changed = true;
+        }
+        if op_editor_ui::widgets::layer_copy_feedback::contains(
+            &self.editor_state,
+            size,
+            point,
+            self.now_ms,
+        ) {
+            return feedback | self.clear_chat_and_lower_hover();
+        }
         // Property dropdowns are handled by the overlay dispatcher before the
         // base right-rail hover pass. Cache the construction attempt (including
         // a `None` result) so this cursor event never rebuilds the same panel.
@@ -126,15 +173,13 @@ impl WidgetHost {
                 return true;
             }
         }
-        if let Some(state) = self.editor_state.editor_ui.layer_context_menu.clone() {
-            use op_editor_ui::widgets::layer_context_menu::LayerContextMenu;
-            let menu = LayerContextMenu::for_state(&self.editor_state, state.clone());
-            let over_menu = menu.rect().contains(Point2D::new(x, y));
-            let new_hover = menu.hovered_row_at(Point2D::new(x, y));
-            if new_hover != state.menu.hover {
-                let mut next = state;
-                next.menu.hover = new_hover;
-                self.editor_state.editor_ui.layer_context_menu = Some(next);
+        if let Some((over_menu, changed)) = op_editor_ui::widgets::editor_menus::hover_layer_menu(
+            &mut self.editor_state,
+            Point2D::new(x, y),
+            (self.last_viewport_w, self.last_viewport_h),
+            self.now_ms,
+        ) {
+            if changed {
                 self.mark_dirty();
                 if over_menu {
                     self.clear_chat_and_lower_hover();
@@ -167,16 +212,7 @@ impl WidgetHost {
                 property_panel_probe = Some(PropertyPanel::for_selection(&self.editor_state));
             }
             if let Some(panel) = property_panel_probe.as_ref().and_then(Option::as_ref) {
-                let property_rect = Rect {
-                    origin: Point2D::new(
-                        self.last_viewport_w - self.editor_state.editor_ui.property_panel_width,
-                        op_editor_ui::widgets::TOP_BAR_HEIGHT,
-                    ),
-                    size: Point2D::new(
-                        self.editor_state.editor_ui.property_panel_width,
-                        (self.last_viewport_h - op_editor_ui::widgets::TOP_BAR_HEIGHT).max(0.0),
-                    ),
-                };
+                let property_rect = self.property_rect(self.last_viewport_w, self.last_viewport_h);
                 let point = Point2D::new(x, y);
                 let over_popup = panel.export_picker_contains(property_rect, point);
                 let new_hover = panel.export_picker_row_at(property_rect, point);
@@ -199,16 +235,7 @@ impl WidgetHost {
             }
         }
         if let Some(panel) = property_panel_probe.as_ref().and_then(Option::as_ref) {
-            let property_rect = Rect {
-                origin: Point2D::new(
-                    self.last_viewport_w - self.editor_state.editor_ui.property_panel_width,
-                    TOP_BAR_HEIGHT,
-                ),
-                size: Point2D::new(
-                    self.editor_state.editor_ui.property_panel_width,
-                    (self.last_viewport_h - TOP_BAR_HEIGHT).max(0.0),
-                ),
-            };
+            let property_rect = self.property_rect(self.last_viewport_w, self.last_viewport_h);
             let point = Point2D::new(x, y);
             if self.editor_state.editor_ui.interaction_menu_open {
                 let new_hover = panel.interaction_menu_row_at(property_rect, point);
@@ -355,7 +382,8 @@ impl WidgetHost {
         if let Some(consumed) = self.apply_image_crop_drag_cursor_move(x, y) {
             return consumed;
         }
-        if let Some(consumed) = self.apply_node_drag_cursor_move(x, y) {
+        let (drag_x, drag_y) = node_drag_point.unwrap_or((x, y));
+        if let Some(consumed) = self.apply_node_drag_cursor_move(drag_x, drag_y) {
             return consumed;
         }
         if self.apply_selection_handle_drag_move(x, y) {
@@ -403,16 +431,7 @@ impl WidgetHost {
                 property_panel_probe = Some(PropertyPanel::for_selection(&self.editor_state));
             }
             if let Some(panel) = property_panel_probe.as_ref().and_then(Option::as_ref) {
-                let property_rect = Rect {
-                    origin: Point2D::new(
-                        self.last_viewport_w - self.editor_state.editor_ui.property_panel_width,
-                        op_editor_ui::widgets::TOP_BAR_HEIGHT,
-                    ),
-                    size: Point2D::new(
-                        self.editor_state.editor_ui.property_panel_width,
-                        (self.last_viewport_h - op_editor_ui::widgets::TOP_BAR_HEIGHT).max(0.0),
-                    ),
-                };
+                let property_rect = self.property_rect(self.last_viewport_w, self.last_viewport_h);
                 if let Some(action) = panel.image_adjustment_drag_action(property_rect, field, x) {
                     self.apply_property_action(action);
                     return true;
@@ -424,16 +443,7 @@ impl WidgetHost {
                 property_panel_probe = Some(PropertyPanel::for_selection(&self.editor_state));
             }
             if let Some(panel) = property_panel_probe.as_ref().and_then(Option::as_ref) {
-                let property_rect = Rect {
-                    origin: Point2D::new(
-                        self.last_viewport_w - self.editor_state.editor_ui.property_panel_width,
-                        TOP_BAR_HEIGHT,
-                    ),
-                    size: Point2D::new(
-                        self.editor_state.editor_ui.property_panel_width,
-                        (self.last_viewport_h - TOP_BAR_HEIGHT).max(0.0),
-                    ),
-                };
+                let property_rect = self.property_rect(self.last_viewport_w, self.last_viewport_h);
                 if let Some(action) = panel.effect_radius_drag_action(property_rect, effect, x) {
                     self.apply_property_action(action);
                     return true;
@@ -461,20 +471,22 @@ impl WidgetHost {
             && self.over_true_topmost_panel(point, self.last_viewport_w, self.last_viewport_h);
         // The left rail's slides tab (body in `slides_panel.rs`), which
         // yields to the open model picker painted above it.
-        if let Some(dirty) = self.slides_panel_cursor_tier(point, over_topmost || picker_open) {
-            return dirty;
+        let (rail_owns_point, rail_changed) =
+            self.slides_panel_cursor_tier(point, over_topmost || picker_open);
+        upper_hover_changed |= rail_changed;
+        if rail_owns_point {
+            return upper_hover_changed;
         }
-        // StatusBar paints and presses above Chat. Preserve its ownership
-        // before the model picker truncates LayerPanel / toolbar / base UI.
+        // Match the paint tier. The floating composer can cover these controls.
         if let Some(status_rect) = self.status_bar_rect(self.last_viewport_w, self.last_viewport_h)
         {
-            let over_status = !over_topmost && status_rect.contains(point);
-            let new_hover = if over_topmost {
-                None
-            } else {
-                op_editor_ui::widgets::StatusBar::for_editor(&self.editor_state)
-                    .control_at(status_rect, point)
-            };
+            let (over_status, new_hover) = op_editor_ui::widgets::StatusBar::editor_pointer(
+                &self.editor_state,
+                status_rect,
+                point,
+                (self.last_viewport_w, self.last_viewport_h),
+                over_topmost,
+            );
             if new_hover != self.editor_state.editor_ui.statusbar_hover {
                 self.editor_state.editor_ui.statusbar_hover = new_hover;
                 self.mark_dirty();
@@ -490,19 +502,19 @@ impl WidgetHost {
             }
             if over_status {
                 let lower_cleared = self.clear_chat_and_lower_hover();
-                return lower_cleared;
+                return upper_hover_changed || lower_cleared;
             }
         }
         // AlignToolbar paints above both the regular Chat card and its model
         // picker. Its whole opaque pill (including padding and group gutters)
         // receives first refusal, not only the action buttons.
         let (new_align_hover, align_owns_point) = if self.editor_state.selection_count() >= 2 {
-            use op_editor_ui::widgets::{AlignToolbar, TOP_BAR_HEIGHT};
-            let (cx, _, cw, ch) = self.canvas_region(self.last_viewport_w, self.last_viewport_h);
-            let canvas_region = op_editor_ui::Rect {
-                origin: Point2D::new(cx, TOP_BAR_HEIGHT),
-                size: Point2D::new(cw, ch),
-            };
+            use op_editor_ui::widgets::AlignToolbar;
+            let canvas_region = op_editor_ui::widgets::host_canvas_geometry::usable_canvas_rect(
+                &self.editor_state,
+                self.last_viewport_w,
+                self.last_viewport_h,
+            );
             AlignToolbar::for_canvas_region(canvas_region, &self.editor_state)
                 .map(|toolbar| (toolbar.hit_test(point), toolbar.rect().contains(point)))
                 .unwrap_or((None, false))
@@ -561,22 +573,24 @@ impl WidgetHost {
         // transcript once, this avoids rebuilding translated labels and tabs
         // for each sub-control.
         let mut style_chip_hover = false;
-        let (chat_probe, chat_tab_hover, chat_footer_hover, parallel_hover, example_hover) =
-            if let Some(chat_rect) = self.ai_chat_rect(self.last_viewport_w, self.last_viewport_h) {
-                use op_editor_ui::widgets::AIChatPlaceholder;
-                let panel = AIChatPlaceholder::from_editor_at(&self.editor_state, self.now_ms)
-                    .owned_by(self.chat_panel_owner);
-                style_chip_hover = panel.style_chip_hover_at(chat_rect, point);
-                (
-                    Some(panel.cursor_probe(chat_rect, point)),
-                    panel.tab_hover_at(chat_rect, point),
-                    panel.footer_hover_at(chat_rect, point),
-                    panel.parallel_agents_picker_hover_at(chat_rect, point),
-                    panel.example_hover_at(chat_rect, point),
-                )
-            } else {
-                (None, None, None, None, None)
-            };
+        let (chat_probe, chat_tab_hover, chat_footer_hover, example_hover) = if let Some(
+            chat_rect,
+        ) =
+            self.ai_chat_rect(self.last_viewport_w, self.last_viewport_h)
+        {
+            use op_editor_ui::widgets::AIChatPlaceholder;
+            let panel = AIChatPlaceholder::from_editor_at(&self.editor_state, self.now_ms)
+                .owned_by(self.chat_panel_owner);
+            style_chip_hover = panel.style_chip_hover_at(chat_rect, point);
+            (
+                Some(panel.cursor_probe(chat_rect, point)),
+                panel.tab_hover_at(chat_rect, point),
+                panel.footer_hover_at(chat_rect, point),
+                panel.example_hover_at(chat_rect, point),
+            )
+        } else {
+            (None, None, None, None)
+        };
         let chat_owns_point = !over_topmost
             && !align_owns_point
             && chat_probe.as_ref().is_some_and(|probe| probe.hit.is_some());
@@ -588,16 +602,11 @@ impl WidgetHost {
         } else {
             None
         };
-        let (chat_tab_hover, chat_footer_hover, parallel_hover, example_hover) =
+        let (chat_tab_hover, chat_footer_hover, example_hover) =
             if !over_topmost && !align_owns_point {
-                (
-                    chat_tab_hover,
-                    chat_footer_hover,
-                    parallel_hover,
-                    example_hover,
-                )
+                (chat_tab_hover, chat_footer_hover, example_hover)
             } else {
-                (None, None, None, None)
+                (None, None, None)
             };
         // Same gate: a clock started under a higher surface would time out into
         // a card floating over it.
@@ -616,6 +625,8 @@ impl WidgetHost {
         let now_ms = self.now_ms;
         {
             let ui = &mut self.editor_state.editor_ui;
+            // A visible Run Settings popup owns hover before the base tiers.
+            chat_hover_changed |= ui.run_settings.hover.take().is_some();
             if chat_header_hover != ui.chat_header_hover {
                 ui.chat_header_hover = chat_header_hover;
                 chat_hover_changed = true;
@@ -628,10 +639,6 @@ impl WidgetHost {
                 ui.chat_footer_hover = chat_footer_hover;
                 chat_hover_changed = true;
             }
-            if parallel_hover != ui.parallel_agents_picker_hover {
-                ui.parallel_agents_picker_hover = parallel_hover;
-                chat_hover_changed = true;
-            }
             if example_hover != ui.chat_example_hover {
                 ui.chat_example_hover = example_hover;
                 chat_hover_changed = true;
@@ -640,6 +647,15 @@ impl WidgetHost {
             // through the setter that owns the clock's start / stop rule.
             chat_hover_changed |= ui.set_chat_style_chip_hover(style_chip_hover, now_ms);
         }
+        let result_link = if !over_topmost && !align_owns_point {
+            chat_probe.as_ref().and_then(|probe| probe.hit.as_ref())
+        } else {
+            None
+        };
+        chat_hover_changed |= op_editor_ui::widgets::chat_click_flow::set_team_result_hover(
+            &mut self.editor_state,
+            result_link,
+        );
         if chat_hover_changed {
             self.mark_dirty();
         }
@@ -651,7 +667,7 @@ impl WidgetHost {
 
         // Chat sits above these base surfaces. They are dispatched only after
         // the combined Chat ownership probe has missed.
-        if self.update_layer_hover(x, y, self.last_viewport_h) {
+        if self.update_layer_hover(x, y, self.last_viewport_w, self.last_viewport_h) {
             return true;
         }
         if self.update_toolbar_hover(x, y) {
@@ -695,16 +711,7 @@ impl WidgetHost {
         }
         // PropertyPanel tab/action hover wash. Shown with a selection.
         let mut property_hover_changed = false;
-        let property_rect = Rect {
-            origin: Point2D::new(
-                self.last_viewport_w - self.editor_state.editor_ui.property_panel_width,
-                TOP_BAR_HEIGHT,
-            ),
-            size: Point2D::new(
-                self.editor_state.editor_ui.property_panel_width,
-                (self.last_viewport_h - TOP_BAR_HEIGHT).max(0.0),
-            ),
-        };
+        let property_rect = self.property_rect(self.last_viewport_w, self.last_viewport_h);
         let point = Point2D::new(x, y);
         let over_property_panel = self.editor_state.property_panel_visible()
             && !over_topmost
@@ -744,17 +751,18 @@ impl WidgetHost {
             }
             return true;
         }
+        let hover_eligible = !over_topmost
+            && self.editor_state.tool.is_selection()
+            && self.over_canvas(x, y, self.last_viewport_w, self.last_viewport_h);
+        // The gradient gets the pointer before an Inspector-hover clear returns.
+        if hover_eligible {
+            let (gx, gy) = gradient_hover.unwrap_or((x, y));
+            self.hover_canvas_gradient(gx, gy);
+        }
         if property_hover_changed {
             self.mark_dirty();
             return true;
         }
-        // Canvas hierarchy hover. The scene hit path is resolved to
-        // the current level's primary target; shared canvas paint then
-        // draws that node solid plus all of its direct children dashed.
-        // Frame labels participate as explicit root targets.
-        let hover_eligible = !over_topmost
-            && matches!(self.editor_state.tool, op_editor_core::Tool::Select)
-            && self.over_canvas(x, y, self.last_viewport_w, self.last_viewport_h);
         let new_canvas_hover = if hover_eligible {
             let (cx0, cy0, cw, ch) = self.canvas_region(self.last_viewport_w, self.last_viewport_h);
             let canvas_rect = Rect {

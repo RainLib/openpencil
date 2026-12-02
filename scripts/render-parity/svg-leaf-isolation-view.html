@@ -1,0 +1,118 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>R42 · Original SVG downloads after reopening</title>
+<style>
+  body { background: #222630; color: #eaf0fa; font: 15px system-ui, sans-serif; margin: 24px; }
+  main { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  figure { margin: 0; padding: 12px; background: #303641; border-radius: 8px; }
+  a { color: #b7d6ff; }
+  img { max-width: 100%; display: block; margin-top: 8px; background: conic-gradient(#ddd 25%, #fff 0 50%, #ddd 0 75%, #fff 0) 0 0 / 16px 16px; }
+  output { display: block; margin-top: 8px; font: 12px ui-monospace, monospace; }
+</style>
+<h1>R42 · Standalone leaves and Frame clips</h1>
+<p>Unmodified SVG files opened as images in this browser. Alpha probes use document coordinates at 1× and 2×. The checkerboard is for display only.</p>
+<main></main>
+<script type="module">
+  const records = {};
+  const full = a => a === 255;
+  const clear = a => a === 0;
+  const partial = a => a > 0 && a < 255;
+  const ownFrame = {
+    plainWithin: [332.5, 126.5, full], plainPast: [365.5, 126.5, clear],
+    glowWithin: [335.5, 217.5, full], haloPast: [371.5, 217.5, clear],
+  };
+  const penFrameClipped = {
+    plainWithin: [490.5, 94.5, full], plainPast: [525.5, 94.5, clear],
+    glowWithin: [489.5, 211.5, full], haloPast: [547.5, 211.5, clear],
+  };
+  const points = {
+    'pen-plain-cross': {plainWithin: [36.5, 34.5, full], plainPast: [71.5, 34.5, full], corner: [0.5, 0.5, clear]},
+    'pen-ellipse-cross': {glowWithin: [64.5, 57.5, full], haloPast: [122.5, 57.5, partial]},
+    'pen-frame-clipped': penFrameClipped,
+    'pen-frame-open': {...penFrameClipped, plainPast: [525.5, 94.5, full], haloPast: [547.5, 211.5, partial]},
+    'pen-plain-inside': {center: [50.5, 34.5, full], corner: [0.5, 0.5, clear]},
+    'pen-ellipse-inside': {center: [67.5, 57.5, full], halo: [122.5, 57.5, partial]},
+    'pen-plain-rot': {},
+    'pen-ellipse-rot': {},
+    'pen-frame-rot': {},
+  };
+  for (const scope of ['plain-cross', 'glow-cross', 'frame', 'page', 'plain-inside', 'glow-inside']) {
+    const probes = {
+      'plain-cross': {plainWithin: ownFrame.plainWithin, plainPast: [365.5, 126.5, full], corner: [315.5, 101.5, clear]},
+      'glow-cross': {glowWithin: ownFrame.glowWithin, haloPast: [371.5, 217.5, partial]},
+      'plain-inside': {center: [150.5, 120.5, full]},
+      'glow-inside': {center: [225.5, 196.5, full]},
+      frame: ownFrame,
+      page: ownFrame,
+    }[scope];
+    points[`web-${scope}`] = probes;
+    points[`desktop-${scope}`] = probes;
+  }
+  points['desktop-plain-rot'] = {};
+  points['desktop-glow-rot'] = {};
+
+  function sample(img, [x, y, w, h], probes, factor) {
+    // The transparent padding permits observations beyond a clipped SVG's own viewport
+    // without adding to or changing the source SVG.
+    const pad = 72 * factor;
+    const width = Math.round(w * factor);
+    const height = Math.round(h * factor);
+    const canvas = document.createElement('canvas');
+    canvas.width = width + pad * 2;
+    canvas.height = height + pad * 2;
+    const ctx = canvas.getContext('2d', {willReadFrequently: true});
+    ctx.drawImage(img, pad, pad, width, height);
+    const k = Math.min(width / w, height / h);
+    const dx = pad + (width - w * k) / 2;
+    const dy = pad + (height - h * k) / 2;
+    const measured = {};
+    for (const [key, [qx, qy]] of Object.entries(probes)) {
+      const sx = Math.floor((qx - x) * k + dx);
+      const sy = Math.floor((qy - y) * k + dy);
+      if (sx < 0 || sy < 0 || sx >= canvas.width || sy >= canvas.height) throw Error(`Probe outside padding: ${key}`);
+      measured[key] = {svgXY: [qx, qy], rgba: [...ctx.getImageData(sx, sy, 1, 1).data]};
+    }
+    const pixels = ctx.getImageData(pad, pad, width, height).data;
+    const coverage = {clear: 0, partial: 0, opaque: 0};
+    for (let i = 3; i < pixels.length; i += 4) coverage[pixels[i] === 0 ? 'clear' : pixels[i] === 255 ? 'opaque' : 'partial']++;
+    return {size: [width, height], measured, coverage};
+  }
+
+  let status = 'failed';
+  try {
+    for (const [name, probes] of Object.entries(points)) {
+      const file = `${name}.svg`;
+      const fig = document.querySelector('main').appendChild(document.createElement('figure'));
+      const link = fig.appendChild(document.createElement('figcaption')).appendChild(document.createElement('a'));
+      link.href = file;
+      link.textContent = file;
+      const img = fig.appendChild(new Image());
+      img.alt = file;
+      img.src = file;
+      await img.decode();
+      const reply = await fetch(file);
+      if (!reply.ok) throw Error(`${file} unavailable`);
+      const root = new DOMParser().parseFromString(await reply.text(), 'image/svg+xml').documentElement;
+      const view = root.getAttribute('viewBox').split(/\s+/).map(Number);
+      const one = sample(img, view, probes, 1);
+      const two = sample(img, view, probes, 2);
+      records[name] = {view, one, two};
+      const numbers = fig.appendChild(document.createElement('output'));
+      numbers.textContent = Object.keys(probes).map(key => `${key} α${one.measured[key].rgba[3]}/${two.measured[key].rgba[3]}`).join(' · ');
+      for (const [index, run] of [one, two].entries()) {
+        if (!run.coverage.opaque && !run.coverage.partial) throw Error(`No visible SVG in ${file}`);
+        for (const [key, [, , test]] of Object.entries(probes)) {
+          if (!test(run.measured[key].rgba[3])) throw Error(`${file}: ${key} at ${index + 1}× was ${run.measured[key].rgba}`);
+        }
+        if (Object.keys(probes).length === 0 && run.coverage.partial === 0) throw Error(`Rotated SVG has no AA: ${file}`);
+      }
+    }
+    window.r42Evidence = {records, userAgent: navigator.userAgent};
+    status = 'ok';
+  } catch (error) {
+    window.r42Evidence = {error: String(error), records, userAgent: navigator.userAgent};
+    document.body.append(String(error));
+    console.error(error);
+  }
+  document.documentElement.dataset.r42 = status;
+</script>

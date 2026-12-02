@@ -101,7 +101,7 @@ fn point_for_hit(host: &WidgetHost, want: &VariablesPanelHit) -> (f32, f32) {
 
 fn point_for_layer_row(host: &WidgetHost, id: &str) -> Point2D {
     let panel = LayerPanel::from_editor(&host.editor_state);
-    let rect = host.layer_panel_rect(H);
+    let rect = host.layer_panel_rect(W, H);
     let regions = panel.regions(rect);
     let mut y = regions.layers_rows_top + 2.0;
     while y < regions.layers_rows_top + regions.layers_view_h {

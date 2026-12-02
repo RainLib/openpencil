@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+  <title id="title">OpenPencil app icon</title>
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#263151"/>
+      <stop offset="1" stop-color="#141d33"/>
+    </linearGradient>
+  </defs>
+  <rect x="4.75" y="4.75" width="54.5" height="54.5" rx="13.5" fill="url(#tile)"
+        stroke="#b7c5ff" stroke-opacity=".17" stroke-width=".65"/>
+  <g transform="translate(6.45 5.61) scale(.78)">
+    <path fill="#7d91ff" d="M29.2 9.8H41.4C50.2 9.8 56.4 16.4 56.4 24.4C56.4 33.5 49.7 40.9 39.8 40.9H31.6L36.9 31.8H39.8C44 31.8 47.1 28.6 47.1 24.7C47.1 21.1 44.5 18.9 40.8 18.9H24Z"/>
+    <path fill="#44dfd0" d="M26.6 23.3H37.3L21.2 51.9L9.1 57.1L11.4 44.8Z"/>
+  </g>
+</svg>

@@ -126,7 +126,7 @@ fn fill_and_hug_inputs_paint_snapshot_size_and_numeric_commit_makes_fixed() {
     );
     state.set_single_selection(NodeId::new("ff"));
     let panel = PropertyPanel::for_selection(&state).expect("fill/hug frame panel");
-    assert_eq!((panel.snapshot.width, panel.snapshot.height), (180, 90));
+    assert_eq!((panel.snapshot.width, panel.snapshot.height), (180.0, 90.0));
     assert!(panel.snapshot.size_fill_width && panel.snapshot.size_hug_height);
 
     let mut backend = CountingBackend::default();
@@ -145,8 +145,79 @@ fn fill_and_hug_inputs_paint_snapshot_size_and_numeric_commit_makes_fixed() {
     assert!(state.commit_property_edit(PropertyFocus::SizeW, 220.0));
     assert!(state.commit_property_edit(PropertyFocus::SizeH, 130.0));
     let fixed = PropertyPanel::for_selection(&state).expect("fixed frame panel");
-    assert_eq!((fixed.snapshot.width, fixed.snapshot.height), (220, 130));
+    assert_eq!(
+        (fixed.snapshot.width, fixed.snapshot.height),
+        (220.0, 130.0)
+    );
     assert!(!fixed.snapshot.size_fill_width && !fixed.snapshot.size_hug_height);
+}
+
+#[test]
+fn fractional_canvas_geometry_keeps_display_separate_from_authored_values() {
+    use crate::widgets::property_panel_commit::{
+        commit_property_focus, property_focus_initial, seed_workspace_input,
+    };
+    use op_editor_core::{host_keyboard_transitions, own_bounds, PropertyFocus as F};
+
+    let mut state = state_from(
+        r#"{"version":"1.0.0","children":[{"type":"rectangle","id":"r",
+            "x":40,"y":70,"width":68.000001,"height":42}]}"#,
+    );
+    state.set_single_selection(NodeId::new("r"));
+    let before = state.history.past.len();
+    let seed = |state: &mut op_editor_core::EditorState, field, label: &str| {
+        let panel = PropertyPanel::for_selection(state).unwrap();
+        let initial = property_focus_initial(field, &panel);
+        assert_eq!(initial, label);
+        seed_workspace_input(state, field, initial, 10);
+    };
+    let width = |state: &op_editor_core::EditorState| own_bounds(state.selected_node().unwrap()).w;
+    let enter = |state: &mut op_editor_core::EditorState, value: &str| {
+        state.ui.property_input.select_all();
+        for c in value.chars() {
+            assert_eq!(
+                host_keyboard_transitions::property_input_text(state, c, 11),
+                Some(true)
+            );
+        }
+        assert!(commit_property_focus(state, |_| Ok(())));
+    };
+
+    seed(&mut state, F::SizeW, "68");
+    assert!(commit_property_focus(&mut state, |_| Ok(())));
+    assert_eq!(width(&state), 68.000_001);
+    assert_eq!(state.history.past.len(), before);
+
+    // Pen keeps the hidden precision when the same label is entered again.
+    seed(&mut state, F::SizeW, "68");
+    enter(&mut state, "68");
+    assert_eq!(width(&state), 68.000_001);
+    assert_eq!(state.history.past.len(), before);
+
+    seed(&mut state, F::SizeW, "68");
+    enter(&mut state, "69");
+    assert_eq!(width(&state), 69.0);
+    assert_eq!(state.history.past.len(), before + 1);
+    assert!(state.undo());
+    assert_eq!(width(&state), 68.000_001);
+
+    for (field, old, next, display) in [
+        (F::PositionX, "40", "130.25", "130.25"),
+        (F::PositionY, "70", "-12.125", "-12.13"),
+        (F::SizeW, "68", "67.99", "67.99"),
+        (F::SizeH, "42", "42.125", "42.13"),
+    ] {
+        seed(&mut state, field, old);
+        enter(&mut state, next);
+        seed(&mut state, field, display);
+        assert!(commit_property_focus(&mut state, |_| Ok(())));
+    }
+    let bounds = own_bounds(state.selected_node().unwrap());
+    assert_eq!(
+        [bounds.x, bounds.y, bounds.w, bounds.h],
+        [130.25, -12.125, 67.99, 42.125]
+    );
+    assert_eq!(state.history.past.len(), before + 4);
 }
 
 #[test]

@@ -3,78 +3,36 @@
 //! Mirrors the native host's dispatchers in
 //! `widget_host/property_dispatch.rs`. File / export actions raise
 //! the same `pending_file_action` flags the native host does; their
-//! consumers are host-level services (file pickers, image encoders)
-//! the web host doesn't ship yet.
+//! consumers are the browser's existing file and export bridges.
 
 use super::WidgetHost;
 
 impl WidgetHost {
-    /// File-menu press dispatcher.
-    pub(in crate::widget_host) fn dispatch_file_menu_press(
+    pub(in crate::widget_host) fn activate_editor_file_choice(
         &mut self,
-        x: f32,
-        y: f32,
-        viewport_width: f32,
+        choice: op_editor_ui::widgets::file_menu::FileMenuChoice,
     ) {
-        use op_editor_core::editor_ui_state::FileAction;
-        use op_editor_ui::widgets::file_menu::{FileMenu, FileMenuChoice, MenuHit};
-        self.refresh_layout_scene();
-        let top_bar_rect = self.top_bar_rect(viewport_width);
-        let anchor = self.top_bar().file_menu_rect_for(top_bar_rect);
-        let menu = FileMenu::from_editor_ui(&self.editor_state.editor_ui, self.wall_now_secs);
-        let menu_rect = menu.rect_at(anchor);
-        let point = op_editor_ui::Point2D::new(x, y);
-        match menu.hit(menu_rect, point) {
-            MenuHit::Row(row) => {
-                let Some(choice) = menu.choice_for_row(row) else {
-                    return;
-                };
-                // Opening the centre is not a file action: it shows a panel,
-                // and the document is replaced later by whichever card the
-                // user picks.
-                if choice == FileMenuChoice::NewFromTemplate {
-                    self.editor_state
-                        .editor_ui
-                        .open_scene_template_center(self.now_ms);
-                    self.editor_state.editor_ui.file_menu_open = false;
-                    self.editor_state.editor_ui.file_menu.hover = None;
-                    self.mark_dirty();
-                    return;
+        use op_editor_ui::widgets::file_menu::FileMenuChoice as Choice;
+        if self.editor_state.is_bundled_library() && choice != Choice::SaveAs {
+            self.editor_state
+                .notify_document_rejection(op_editor_core::CollabGateReason::ReadOnly, self.now_ms);
+            self.mark_dirty();
+            return;
+        }
+        let ui = &mut self.editor_state.editor_ui;
+        match choice {
+            Choice::Product(action) => {
+                if let (Some(url), Some(window)) = (action.activate(ui), web_sys::window()) {
+                    let _ = window.open_with_url_and_target_and_features(
+                        url,
+                        "_blank",
+                        "noopener,noreferrer",
+                    );
                 }
-                if choice == FileMenuChoice::SaveAsTemplate {
-                    self.editor_state.editor_ui.file_menu_open = false;
-                    self.editor_state.editor_ui.file_menu.hover = None;
-                    self.mark_dirty();
-                    return;
-                }
-                self.editor_state.editor_ui.pending_file_action = Some(match choice {
-                    FileMenuChoice::Home => FileAction::Home,
-                    FileMenuChoice::NewFile => FileAction::New,
-                    FileMenuChoice::OpenFile => FileAction::Open,
-                    FileMenuChoice::Save => FileAction::Save,
-                    FileMenuChoice::SaveAs => FileAction::SaveAs,
-                    FileMenuChoice::ExportImage => FileAction::ExportImage,
-                    FileMenuChoice::ExportAllFrames => FileAction::ExportAllFrames,
-                    FileMenuChoice::ExportSlideshowHtml => FileAction::ExportSlideshowHtml,
-                    FileMenuChoice::ExportPptx => FileAction::ExportPptx,
-                    FileMenuChoice::Share => FileAction::Share,
-                    FileMenuChoice::OpenRecent(i) => FileAction::OpenRecent(i),
-                    FileMenuChoice::ClearRecent => FileAction::ClearRecent,
-                    // Handled above — it opens a panel, not a file action.
-                    FileMenuChoice::NewFromTemplate | FileMenuChoice::SaveAsTemplate => return,
-                });
-                self.editor_state.editor_ui.file_menu_open = false;
-                self.editor_state.editor_ui.file_menu.hover = None;
-                self.mark_dirty();
             }
-            MenuHit::Inside => {}
-            MenuHit::Outside => {
-                // Miss — the dismissing click is a blank press.
-                self.blur_text_inputs_on_blank_press();
-                self.editor_state.editor_ui.file_menu_open = false;
-                self.editor_state.editor_ui.file_menu.hover = None;
-                self.mark_dirty();
-            }
+            Choice::NewFromTemplate => ui.open_scene_template_center(self.now_ms),
+            Choice::SaveAsTemplate => {}
+            _ => ui.pending_file_action = choice.file_action(),
         }
     }
 

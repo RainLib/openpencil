@@ -21,6 +21,8 @@ pub use jian_widgets::components::select::SelectHit;
 use jian_widgets::components::select::SelectState;
 use op_editor_core::chat::{AgentProvider, ModelEntry};
 
+#[path = "composer_model_picker.rs"]
+pub mod composer;
 #[path = "ai_chat_model_picker_paint.rs"]
 mod paint;
 
@@ -46,6 +48,77 @@ pub const MODEL_FOOTER_H: f32 = 36.0;
 pub const MODEL_PICKER_MAX_H: f32 = 288.0;
 const MODEL_EMPTY_H: f32 = 44.0;
 
+#[derive(Clone, Copy)]
+struct ModelRows {
+    group: f32,
+    row: f32,
+    edge: f32,
+    hosted_first: bool,
+}
+
+const STANDARD_ROWS: ModelRows = ModelRows {
+    group: MODEL_GROUP_H,
+    row: MODEL_ROW_H,
+    edge: MODEL_PICKER_PAD_Y,
+    hosted_first: false,
+};
+const COMPOSER_ROWS: ModelRows = ModelRows {
+    group: 28.0,
+    row: 28.0,
+    edge: 5.0,
+    hosted_first: true,
+};
+
+/// The catalog consumes the same bands for painting, hits and scroll, even
+/// when the floating composer reserves different space for its footer.
+#[derive(Clone, Copy)]
+struct PickerLayout {
+    card: Rect,
+    search: Rect,
+    list: Rect,
+    footer: Rect,
+    floating: bool,
+}
+
+impl PickerLayout {
+    fn standard(card: Rect) -> Self {
+        Self {
+            card,
+            search: search_field_rect(card),
+            list: model_list_rect(card),
+            footer: footer_rect(card),
+            floating: false,
+        }
+    }
+
+    fn search_text_x(self) -> f32 {
+        self.search.origin.x + if self.floating { 26.0 } else { 32.0 }
+    }
+
+    fn scroll_max(self, models: &[ModelEntry], query: &str) -> f32 {
+        let content = picker_list_height(models, query, self.rows());
+        if self.floating && content == MODEL_EMPTY_H {
+            0.0
+        } else {
+            (content - self.list.size.y).max(0.0)
+        }
+    }
+
+    fn rows(self) -> ModelRows {
+        if self.floating {
+            COMPOSER_ROWS
+        } else {
+            STANDARD_ROWS
+        }
+    }
+
+    fn clear_hit(self, point: Point2D, query: &str) -> bool {
+        !query.is_empty()
+            && self.card.contains(point)
+            && clear_rect_in_search(self.search).contains(point)
+    }
+}
+
 /// Painted height of the dropdown for `models` — the content height
 /// clamped to [`MODEL_PICKER_MAX_H`].
 pub fn picker_view_height(models: &[ModelEntry], search: &str) -> f32 {
@@ -66,7 +139,7 @@ pub fn max_picker_scroll(models: &[ModelEntry], search: &str) -> f32 {
 
 /// Scroll range for the actual card, including keyboard-constrained cards.
 pub fn max_picker_scroll_in_rect(models: &[ModelEntry], search: &str, rect: Rect) -> f32 {
-    (picker_list_height(models, search) - model_list_rect(rect).size.y).max(0.0)
+    PickerLayout::standard(rect).scroll_max(models, search)
 }
 
 /// Keep fixed search/footer chrome and the scrolling list inside the visible
@@ -181,12 +254,19 @@ fn grouped_visible_model_indices(models: &[ModelEntry], search: &str) -> Vec<Vec
 /// Walk the dropdown row layout, invoking `f(row, y, height)` for
 /// each row top-to-bottom starting at `top`. Paint and hit-test
 /// both drive off this so they never drift apart.
-fn walk_rows(models: &[ModelEntry], search: &str, top: f32, mut f: impl FnMut(&Row, f32, f32)) {
-    let mut y = top + MODEL_PICKER_PAD_Y;
-    for (group_idx, group) in grouped_visible_model_indices(models, search)
-        .into_iter()
-        .enumerate()
-    {
+fn walk_rows(
+    models: &[ModelEntry],
+    search: &str,
+    top: f32,
+    metrics: ModelRows,
+    mut f: impl FnMut(&Row, f32, f32),
+) {
+    let mut y = top + metrics.edge;
+    let mut groups = grouped_visible_model_indices(models, search);
+    if metrics.hosted_first {
+        groups.sort_by_key(|ids| models[ids[0]].hosted_route_id().is_none());
+    }
+    for (group_idx, group) in groups.into_iter().enumerate() {
         let first_idx = group[0];
         let entry = &models[first_idx];
         f(
@@ -195,9 +275,9 @@ fn walk_rows(models: &[ModelEntry], search: &str, top: f32, mut f: impl FnMut(&R
                 label: group_label_for_entry(entry),
             },
             y,
-            MODEL_GROUP_H,
+            metrics.group,
         );
-        y += MODEL_GROUP_H;
+        y += metrics.group;
         for (group_row, idx) in group.into_iter().enumerate() {
             f(
                 &Row::Model {
@@ -205,9 +285,9 @@ fn walk_rows(models: &[ModelEntry], search: &str, top: f32, mut f: impl FnMut(&R
                     first_in_group: group_row == 0,
                 },
                 y,
-                MODEL_ROW_H,
+                metrics.row,
             );
-            y += MODEL_ROW_H;
+            y += metrics.row;
         }
     }
 }
@@ -215,18 +295,16 @@ fn walk_rows(models: &[ModelEntry], search: &str, top: f32, mut f: impl FnMut(&R
 /// Total dropdown height for `models` (search strip + group headers
 /// + rows + the top/bottom list padding + the footer action row).
 pub fn picker_content_height(models: &[ModelEntry], search: &str) -> f32 {
-    MODEL_SEARCH_H + picker_list_height(models, search) + MODEL_FOOTER_H
+    MODEL_SEARCH_H + picker_list_height(models, search, STANDARD_ROWS) + MODEL_FOOTER_H
 }
 
-fn picker_list_height(models: &[ModelEntry], search: &str) -> f32 {
+fn picker_list_height(models: &[ModelEntry], search: &str, metrics: ModelRows) -> f32 {
     let groups = grouped_visible_model_indices(models, search);
     if groups.is_empty() {
         return MODEL_EMPTY_H;
     }
     let model_count: usize = groups.iter().map(Vec::len).sum();
-    groups.len() as f32 * MODEL_GROUP_H
-        + model_count as f32 * MODEL_ROW_H
-        + MODEL_PICKER_PAD_Y * 2.0
+    groups.len() as f32 * metrics.group + model_count as f32 * metrics.row + metrics.edge * 2.0
 }
 
 /// Map a click inside the dropdown `rect` to the index of the
@@ -262,9 +340,20 @@ pub fn model_picker_hit(
     models: &[ModelEntry],
     search: &str,
 ) -> SelectHit {
+    hit_in_layout(state, PickerLayout::standard(rect), point, models, search)
+}
+
+fn hit_in_layout(
+    state: &SelectState,
+    layout: PickerLayout,
+    point: Point2D,
+    models: &[ModelEntry],
+    search: &str,
+) -> SelectHit {
     if !state.open {
         return SelectHit::Outside;
     }
+    let rect = layout.card;
     if point.x < rect.origin.x
         || point.x > rect.origin.x + rect.size.x
         || point.y < rect.origin.y
@@ -272,7 +361,7 @@ pub fn model_picker_hit(
     {
         return SelectHit::Outside;
     }
-    let list_rect = model_list_rect(rect);
+    let list_rect = layout.list;
     if point.y < list_rect.origin.y {
         return SelectHit::Inside;
     }
@@ -289,7 +378,8 @@ pub fn model_picker_hit(
             - state
                 .scroll
                 .offset
-                .clamp(0.0, max_picker_scroll_in_rect(models, search, rect)),
+                .clamp(0.0, layout.scroll_max(models, search)),
+        layout.rows(),
         |row, y, h| {
             if point.y >= y
                 && point.y < y + h
@@ -333,7 +423,7 @@ pub fn footer_action_hit(rect: Rect, point: Point2D) -> bool {
 }
 
 pub fn search_clear_hit(rect: Rect, point: Point2D, search: &str) -> bool {
-    !search.is_empty() && rect.contains(point) && search_clear_rect(rect).contains(point)
+    PickerLayout::standard(rect).clear_hit(point, search)
 }
 
 /// The scrollable list band between the fixed search strip and the
@@ -356,8 +446,7 @@ fn search_field_rect(rect: Rect) -> Rect {
     }
 }
 
-fn search_clear_rect(rect: Rect) -> Rect {
-    let search = search_field_rect(rect);
+fn clear_rect_in_search(search: Rect) -> Rect {
     Rect {
         origin: Point2D::new(search.origin.x + search.size.x - 28.0, search.origin.y),
         size: Point2D::new(28.0, search.size.y),

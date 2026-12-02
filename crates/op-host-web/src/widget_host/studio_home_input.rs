@@ -201,7 +201,7 @@ impl WidgetHost {
             home.more_open = false;
         } else if home.replace_pending {
             home.keep_draft();
-        } else if !self.editor_state.editor_ui.escape_chat_model_picker() {
+        } else if !self.editor_state.editor_ui.escape_chat_pickers() {
             return false;
         }
         self.mark_dirty();

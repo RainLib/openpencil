@@ -5,11 +5,20 @@
 //! openpencil 800-line cap.
 
 use super::{EffectAddMenuHit, PropertyPanel, PropertyPanelAction};
-use crate::widgets::property_panel_interactions::InteractionMenuHit;
+use crate::widgets::property_panel_interactions::{InteractionMenuHit, InteractionMenuLayout};
 use crate::widgets::property_panel_sections as sections;
 use crate::{Point2D, Rect};
 
 impl PropertyPanel {
+    pub(crate) fn effect_add_options(
+        &self,
+    ) -> crate::widgets::property_panel_effects::EffectAddOptions {
+        crate::widgets::property_panel_effects::EffectAddOptions {
+            inner_shadow: self.can_add_inner_shadow,
+            shader: self.can_add_effect_shader && self.density_scale <= 1.0,
+        }
+    }
+
     /// Hit-test the Effects "+" add-menu against `point` (panel space).
     /// `Row` = a choice was clicked, `Inside` = swallow (keep open),
     /// `Outside` = dismiss. Only meaningful while the menu is open.
@@ -28,8 +37,7 @@ impl PropertyPanel {
         let Some(menu) = self.effect_add_menu_rect_logical(panel_rect) else {
             return EffectAddMenuHit::Outside;
         };
-        for (action, row) in crate::widgets::property_panel_effects::effect_add_menu_row_rects(menu)
-        {
+        for (action, row) in self.effect_add_menu_rows(menu) {
             if row.contains(point) {
                 return EffectAddMenuHit::Row(action);
             }
@@ -50,12 +58,31 @@ impl PropertyPanel {
             .map(|rect| self.physical_rect(logical, rect))
     }
 
-    fn effect_add_menu_rect_logical(&self, panel_rect: Rect) -> Option<Rect> {
-        if !self.effect_add_picker_open {
+    pub(crate) fn effect_add_menu_rect_logical(&self, panel_rect: Rect) -> Option<Rect> {
+        if !self.effect_add_picker_open || self.ascii_motion.is_some() {
             return None;
         }
-        self.effect_add_button_rect(self.scrolled_rect(panel_rect))
-            .map(crate::widgets::property_panel_effects::effect_add_menu_rect)
+        let trigger = self.effect_add_button_rect(self.scrolled_rect(panel_rect))?;
+        let mut menu = crate::widgets::property_panel_effects::effect_add_menu_rect(
+            trigger,
+            self.effect_add_options(),
+        );
+        if self.content_sized() {
+            let viewport = self.scrolling_viewport(panel_rect);
+            let bottom = viewport.origin.y + viewport.size.y;
+            if trigger.origin.y >= bottom || trigger.origin.y + trigger.size.y <= viewport.origin.y
+            {
+                return None;
+            }
+            if menu.origin.y + menu.size.y > bottom {
+                menu.origin.y = (trigger.origin.y - menu.size.y)
+                    .min(bottom - menu.size.y)
+                    .max(viewport.origin.y);
+            }
+            menu.size.x = menu.size.x.min(viewport.size.x);
+            menu.origin.x = menu.origin.x.max(viewport.origin.x);
+        }
+        Some(menu)
     }
 
     /// Whether `point` lies anywhere inside the open Effects add-menu chrome.
@@ -70,9 +97,16 @@ impl PropertyPanel {
         let point = self.logical_point(panel_rect, point);
         let panel_rect = self.logical_rect(panel_rect);
         let menu = self.effect_add_menu_rect_logical(panel_rect)?;
-        crate::widgets::property_panel_effects::effect_add_menu_row_rects(menu)
+        self.effect_add_menu_rows(menu)
             .into_iter()
             .position(|(_, row)| row.contains(point))
+    }
+
+    pub(crate) fn effect_add_menu_rows(&self, menu: Rect) -> Vec<(PropertyPanelAction, Rect)> {
+        crate::widgets::property_panel_effects::effect_add_menu_row_rects(
+            menu,
+            self.effect_add_options(),
+        )
     }
 
     /// The scroll offset that brings Motion row `index` to the top of the
@@ -97,7 +131,7 @@ impl PropertyPanel {
         .into_iter()
         .find(|(action, _)| *action == PropertyPanelAction::ToggleMotionRow(index))?
         .1;
-        let top = crate::widgets::property_panel_inputs::TAB_HEIGHT + 8.0;
+        let top = self.pinned_height() + 8.0;
         let max = (self.logical_content_height(logical) - logical.size.y).max(0.0);
         let offset = (row.origin.y - logical.origin.y - top).clamp(0.0, max);
         Some(self.physical_length(offset))
@@ -141,13 +175,19 @@ impl PropertyPanel {
         }
     }
 
-    /// The open Interactions menu's rect (logical, scrolled panel
-    /// space) plus its rows, or `None` when closed / unanchored.
+    /// Paint and hit-testing share the clipped menu viewport and scroll.
     pub(crate) fn interaction_menu_layout(
         &self,
         panel_rect: Rect,
-    ) -> Option<(Rect, Vec<(PropertyPanelAction, String)>)> {
+    ) -> Option<InteractionMenuLayout> {
         let anchor = self.interaction_menu_anchor_rect(self.scrolled_rect(panel_rect))?;
+        let viewport = self.scrolling_viewport(panel_rect);
+        if viewport.size.y <= 0.0
+            || anchor.origin.y >= viewport.origin.y + viewport.size.y
+            || anchor.origin.y + anchor.size.y <= viewport.origin.y
+        {
+            return None;
+        }
         let rows = self.interaction_menu_rows();
         if rows.is_empty() {
             return None;
@@ -155,9 +195,24 @@ impl PropertyPanel {
         let menu = crate::widgets::property_panel_interactions::interaction_menu_rect(
             anchor,
             rows.len(),
-            panel_rect,
+            viewport,
         );
-        Some((menu, rows))
+        let offset = self.logical_length(self.interaction_menu_scroll);
+        Some(InteractionMenuLayout::new(menu, rows, offset))
+    }
+
+    /// Wheel events over the popup stay with it, even at the scroll limits.
+    pub(crate) fn interaction_menu_scroll_limit(
+        &self,
+        panel_rect: Rect,
+        point: Point2D,
+    ) -> Option<f32> {
+        let point = self.logical_point(panel_rect, point);
+        let layout = self.interaction_menu_layout(self.logical_rect(panel_rect))?;
+        layout
+            .rect
+            .contains(point)
+            .then(|| self.physical_length(layout.max_scroll()))
     }
 
     /// Hit-test the open Interactions menu against `point` (panel space).
@@ -173,17 +228,13 @@ impl PropertyPanel {
         panel_rect: Rect,
         point: Point2D,
     ) -> InteractionMenuHit {
-        let Some((menu, rows)) = self.interaction_menu_layout(panel_rect) else {
+        let Some(layout) = self.interaction_menu_layout(panel_rect) else {
             return InteractionMenuHit::Outside;
         };
-        for (action, row) in
-            crate::widgets::property_panel_interactions::interaction_menu_row_rects(menu, &rows)
-        {
-            if row.contains(point) {
-                return InteractionMenuHit::Row(action);
-            }
+        if let Some(index) = layout.row_at(point) {
+            return InteractionMenuHit::Row(layout.rows[index].0.clone());
         }
-        if menu.contains(point) {
+        if layout.rect.contains(point) {
             InteractionMenuHit::Inside
         } else {
             InteractionMenuHit::Outside
@@ -195,10 +246,7 @@ impl PropertyPanel {
     pub fn interaction_menu_row_at(&self, panel_rect: Rect, point: Point2D) -> Option<usize> {
         let point = self.logical_point(panel_rect, point);
         let panel_rect = self.logical_rect(panel_rect);
-        let (menu, rows) = self.interaction_menu_layout(panel_rect)?;
-        crate::widgets::property_panel_interactions::interaction_menu_row_rects(menu, &rows)
-            .into_iter()
-            .position(|(_, row)| row.contains(point))
+        self.interaction_menu_layout(panel_rect)?.row_at(point)
     }
 
     /// The rect of the dropdown row that opened the current menu.

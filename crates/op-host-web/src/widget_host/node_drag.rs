@@ -9,7 +9,9 @@
 use super::WidgetHost;
 use op_editor_core::host_drag_transitions as core_drag;
 use op_editor_core::NodeId;
+use op_editor_ui::widgets::canvas_snapping;
 use op_editor_ui::widgets::drag_flow;
+use op_editor_ui::widgets::svg_path_point_controls as vector_edit;
 use op_editor_ui::widgets::CanvasNodeDragOverlay;
 use op_editor_ui::Rect;
 
@@ -56,7 +58,20 @@ impl WidgetHost {
             }
             self.exit_image_crop_edit();
         }
+        if vector_edit::double_click(&resolved, text_edit_was_active || self.alt_held, self) {
+            return true;
+        }
         if resolved.is_double && !text_edit_was_active {
+            #[cfg(feature = "canvaskit")]
+            if !self.alt_held
+                && op_editor_core::browser_layer::request_inline_for_canvas_hit(
+                    &mut self.editor_state,
+                    &resolved.primary,
+                )
+            {
+                self.mark_dirty();
+                return true;
+            }
             if resolved.selected_crop_is_deepest && self.enter_selected_image_crop_edit() {
                 return true;
             }
@@ -99,10 +114,12 @@ impl WidgetHost {
         true
     }
 
-    /// Open a fresh node-drag gesture, snapshotting history so the whole
-    /// drag undoes as one step.
+    /// Arm a possible drag. A canvas click only selects; the first drag
+    /// movement past the threshold owns the undo snapshot.
     pub(in crate::widget_host) fn start_node_drag(&mut self, x: f32, y: f32) {
-        self.editor_state.commit_history();
+        if self.editor_state.is_bundled_library() {
+            return;
+        }
         self.option_drag_source_ids.clear();
         self.node_drag = Some(NodeDragState {
             last_screen_x: x,
@@ -132,6 +149,9 @@ impl WidgetHost {
         let total_dx = ((x - drag.press_screen_x) / zoom) as f64;
         let total_dy = ((y - drag.press_screen_y) / zoom) as f64;
         if !drag.moved {
+            self.canvas_snap =
+                canvas_snapping::CanvasSnap::capture(&self.editor_state, &self.layout_scene);
+            let before = self.editor_state.snapshot_for_history();
             let result = if let Some(allocator) = self.collab_id_allocator.as_mut() {
                 core_drag::activate_node_drag_with_allocator(
                     &mut self.editor_state,
@@ -155,14 +175,15 @@ impl WidgetHost {
                     // Abandon the gesture: the alt-clone never landed, so
                     // there is nothing to translate on the following moves.
                     self.node_drag = None;
+                    self.canvas_snap = None;
                     self.show_collab_id_error(error);
                     return Some(true);
                 }
             };
+            self.editor_state.history_push_past(before);
             if activation.duplicated {
                 self.option_drag_source_ids = activation.option_drag_source_ids;
-                // The drag snapshot already advanced the revision before the
-                // clone and any flex reorder were authored.
+                // Advance the live scene from the just-snapshotted clone.
                 self.scene_cache.invalidate();
                 self.mark_dirty();
             }
@@ -185,7 +206,14 @@ impl WidgetHost {
             drag.last_screen_x = x;
             drag.last_screen_y = y;
         }
-        if self.editor_state.translate_selected(dx as f64, dy as f64) {
+        let step = (dx.into(), dy.into());
+        let (dx, dy) = canvas_snapping::move_delta(
+            &mut self.editor_state,
+            self.canvas_snap.as_ref(),
+            (total_dx, total_dy),
+            step,
+        );
+        if self.editor_state.translate_selected(dx, dy) {
             // Incremental scene patch instead of a full serde reconversion per
             // moved pixel (mirrors the native host). A plain node drag only
             // moves absolute-positioned nodes, so translate just those scene
@@ -194,7 +222,9 @@ impl WidgetHost {
             // (`editor_state_dirty`).
             if !self.editor_state_dirty {
                 let ids = drag_flow::drag_scene_translate_ids(&self.editor_state);
-                let _ = self.layout_scene.translate_nodes(&ids, dx, dy);
+                let _ = self
+                    .layout_scene
+                    .translate_nodes(&ids, dx as f32, dy as f32);
                 // The scene is now patched away from the last cached build while
                 // `scene_cache.last` still holds the pre-drag inputs. Invalidate
                 // so a later refresh always rebuilds — otherwise a doc returning
@@ -204,11 +234,11 @@ impl WidgetHost {
             } else {
                 self.mark_dirty();
             }
-        } else {
+        } else if dx != 0.0 || dy != 0.0 {
             self.editor_state.editor_ui.active_guides.clear();
         }
         if let Some(drag) = self.node_drag {
-            self.apply_live_node_drag_preview(&drag);
+            self.apply_live_node_drag_preview(&drag, step);
         }
         Some(true)
     }
@@ -217,6 +247,7 @@ impl WidgetHost {
         let Some(drag) = self.node_drag.take() else {
             return false;
         };
+        self.canvas_snap = None;
         self.refresh_layout_scene();
         let before_scene = self.layout_scene.clone();
         let release_overlay = (self.editor_state.selection_count() == 1)
@@ -263,11 +294,18 @@ impl WidgetHost {
             return false;
         }
         self.refresh_layout_scene();
+        let (dx, dy) = drag_flow::drop_delta(
+            &self.layout_scene,
+            &self.editor_state.selection.anchor,
+            drag.overlay_bounds,
+            (0.0, 0.0),
+            (drag.total_dx, drag.total_dy),
+        );
         let mutated = drag_flow::commit_node_drag(
             &mut self.editor_state,
             &self.layout_scene,
-            drag.total_dx,
-            drag.total_dy,
+            dx,
+            dy,
             &self.option_drag_source_ids,
         );
         if mutated {
@@ -290,19 +328,26 @@ impl WidgetHost {
         );
     }
 
-    fn apply_live_node_drag_preview(&mut self, drag: &NodeDragState) {
+    fn apply_live_node_drag_preview(&mut self, drag: &NodeDragState, step: (f64, f64)) {
         if self.editor_state.selection_count() != 1 {
             self.update_node_drag_preview(drag);
             return;
         }
         self.refresh_layout_scene();
         let id = self.editor_state.selection.anchor.clone();
+        let (dx, dy) = drag_flow::drop_delta(
+            &self.layout_scene,
+            &id,
+            drag.overlay_bounds,
+            step,
+            (drag.total_dx, drag.total_dy),
+        );
         let Some(preview) = drag_flow::apply_live_drag_preview(
             &mut self.editor_state,
             &self.layout_scene,
             &id,
-            drag.total_dx,
-            drag.total_dy,
+            dx,
+            dy,
             &self.option_drag_source_ids,
         ) else {
             return;

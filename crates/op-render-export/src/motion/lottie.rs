@@ -112,6 +112,7 @@ impl Builder<'_> {
         // subtree, preserving visuals without a Lottie equivalent.
         let flatten = frames.iter().any(|node| {
             !node.effects.is_empty()
+                || node.uses_shader_textures
                 || node.shader.is_some()
                 || node.widget.is_some()
                 || node.children.iter().any(|n| {
@@ -322,7 +323,9 @@ impl Builder<'_> {
                     let mut gradient = gradient.clone();
                     match &mut gradient {
                         SceneGradient::Linear { opacity, .. }
+                        | SceneGradient::BoxLinear { opacity, .. }
                         | SceneGradient::Radial { opacity, .. }
+                        | SceneGradient::BoxRadial { opacity, .. }
                         | SceneGradient::Mesh { opacity, .. } => *opacity *= node.opacity,
                     }
                     paint.gradient = Some(gradient);
@@ -426,5 +429,5 @@ impl Builder<'_> {
 }
 
 fn has_shader(node: &SceneNode) -> bool {
-    node.shader.is_some() || node.children.iter().any(has_shader)
+    node.uses_shader_textures || node.shader.is_some() || node.children.iter().any(has_shader)
 }

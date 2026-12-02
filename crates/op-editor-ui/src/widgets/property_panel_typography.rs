@@ -139,6 +139,8 @@ fn build_font_picker_entries(
 /// `ACME`. Follow the same quote and escape boundaries as the canonical
 /// stack parser while keeping the borrowed return value used by paint code.
 pub fn display_font_family(value: &str) -> &str {
+    #[cfg(target_os = "macos")]
+    let value = op_editor_core::browser_fonts::reference(value).map_or(value, |(_, stack)| stack);
     let mut quote = None;
     let mut escaped = false;
     let mut end = value.len();
@@ -225,6 +227,11 @@ pub enum FontPickerAction {
 /// Anchor y of the family trigger row inside the Typography section
 /// (mirrors the trigger rect in `text_action_rects`).
 fn family_trigger_rect(panel_rect: Rect, visible: VisibleSections) -> Option<Rect> {
+    if let Some(typography) = super::property_panel::shape::ShapeLayout::new(panel_rect, visible)
+        .and_then(|layout| layout.typography())
+    {
+        return Some(typography.family);
+    }
     let text_y = crate::widgets::property_panel_text::text_section_top(panel_rect, visible)?;
     let y = text_y
         + crate::widgets::property_panel_text::text_layout_block_height(visible.touch_controls)

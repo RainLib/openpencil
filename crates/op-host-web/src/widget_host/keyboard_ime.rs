@@ -1,8 +1,9 @@
 //! IME and paste text routing for the web widget host.
 
 use super::WidgetHost;
-use op_editor_ui::widgets::{AIChatPlaceholder, PropertyPanel, TOP_BAR_HEIGHT};
-use op_editor_ui::{Point2D, Rect};
+use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
+use op_editor_ui::widgets::{AIChatPlaceholder, PropertyPanel};
+use op_editor_ui::Rect;
 
 impl WidgetHost {
     /// Whether the browser's hidden IME capture input should own DOM focus.
@@ -14,6 +15,17 @@ impl WidgetHost {
     /// owns the keyboard, while a touch shell's software keyboard follows
     /// the composer's own focus or it could never be dismissed.
     pub(crate) fn text_input_focus_active(&self) -> bool {
+        if self.editor_state.editor_ui.composer_context_focus.open() {
+            return false;
+        }
+        use op_editor_ui::widgets::ai_chat_model_picker::composer;
+        if composer::owns_keyboard(&self.editor_state) {
+            return composer::search_focused(&self.editor_state);
+        }
+        use op_editor_ui::widgets::ai_chat_run_settings as run_settings;
+        if run_settings::visible(&self.editor_state) {
+            return run_settings::search_active(&self.editor_state);
+        }
         if self.editor_state.editor_ui.home.visible {
             if !self.editor_state.editor_ui.home_composer_owns_keyboard() {
                 return self.editor_state.active_text_input().is_some()
@@ -41,6 +53,23 @@ impl WidgetHost {
     /// and chat expose exact geometry; older fields fall back to the last
     /// pointer position so browser candidates never anchor at viewport (0, 0).
     pub(crate) fn ime_anchor_rect(&self) -> Option<Rect> {
+        if let Some(rect) = self.run_settings_ime_anchor(self.last_viewport_w, self.last_viewport_h)
+        {
+            return Some(rect);
+        }
+        use op_editor_ui::widgets::ai_chat_model_picker::composer;
+        if composer::search_focused(&self.editor_state) {
+            let dock = self.ai_chat_rect(self.last_viewport_w, self.last_viewport_h)?;
+            return composer::ime_anchor(&self.editor_state, dock);
+        }
+        if let Some(rect) = op_editor_ui::widgets::editor_navigation::ime_anchor(
+            &self.editor_state,
+            self.last_viewport_w,
+            self.last_viewport_h,
+            self.now_ms,
+        ) {
+            return Some(rect);
+        }
         if self.home_composer_owns_keyboard() {
             return self.home_ime_anchor_rect();
         }
@@ -72,17 +101,17 @@ impl WidgetHost {
                 return Some(rect);
             }
             let panel = PropertyPanel::for_selection(&self.editor_state)?;
-            let property_rect = Rect {
-                origin: Point2D::new(
-                    self.last_viewport_w - self.editor_state.editor_ui.property_panel_width,
-                    TOP_BAR_HEIGHT,
-                ),
-                size: Point2D::new(
-                    self.editor_state.editor_ui.property_panel_width,
-                    (self.last_viewport_h - TOP_BAR_HEIGHT).max(0.0),
-                ),
-            };
+            let property_rect = self.property_rect(self.last_viewport_w, self.last_viewport_h);
             return panel.image_popover_input_caret_rect(property_rect);
+        }
+        if let Some(rect) =
+            op_editor_ui::widgets::property_panel_commit::workspace_text_inspector_ime_rect(
+                &self.editor_state,
+                self.last_viewport_w,
+                self.last_viewport_h,
+            )
+        {
+            return Some(rect);
         }
         if self.editor_state.chat.focused && !self.non_chat_input_owns_keyboard() {
             let chat_rect = self.ai_chat_rect(self.last_viewport_w, self.last_viewport_h)?;
@@ -93,13 +122,8 @@ impl WidgetHost {
             .then(|| Rect::xywh(self.last_cursor_x, self.last_cursor_y, 1.5, 18.0))
     }
 
-    /// IME composition forwarding. Only the final COMMIT lands in the
-    /// focused input — preedit text is not painted (matches the native
-    /// host, which routes winit `Ime::Commit` through `apply_text`
-    /// char-by-char in `app_handler.rs` and ignores `Ime::Preedit`).
-    /// Routing therefore covers every `apply_text` focus branch.
-    /// Wired in `canvaskit.rs` to the hidden IME input's `compositionend`
-    /// (the `canvaskit` build); unused under the `web` compile stub.
+    /// In the browser, the hidden DOM input owns preedit. Only its final
+    /// committed text enters the focused Rust draft.
     #[cfg_attr(not(feature = "canvaskit"), allow(dead_code))]
     pub fn apply_ime(&mut self, event: &op_editor_ui::ImeEvent) -> bool {
         if !matches!(event.kind, op_editor_ui::ImeKind::CompositionEnd) {
@@ -109,10 +133,12 @@ impl WidgetHost {
     }
 
     /// Route a multi-character text payload (IME commit, clipboard paste)
-    /// into whichever input owns the keyboard. The built-in provider Model
-    /// list preserves normalized newlines; all other fields retain their
-    /// existing single-line and per-character filters.
+    /// into whichever input owns the keyboard. Multiline controls accept
+    /// normalized newlines, while single-line inputs retain their filters.
     pub fn apply_paste_text(&mut self, text: &str) -> bool {
+        if self.insert_editor_navigation_text(text) {
+            return true;
+        }
         if self.editor_state.editor_ui.agent_settings.focus.is_some() {
             return self.apply_settings_text_payload(text);
         }
@@ -122,6 +148,29 @@ impl WidgetHost {
                 .editor_ui
                 .home
                 .paste_text(text, self.now_ms);
+            if changed {
+                self.mark_dirty();
+            }
+            return changed;
+        }
+        if let Some(changed) =
+            op_editor_ui::widgets::property_panel_commit::paste_property_multiline(
+                &mut self.editor_state,
+                text,
+                self.now_ms,
+            )
+        {
+            if changed {
+                self.mark_dirty();
+            }
+            return true;
+        }
+        if self.editor_state.chat.focused && !self.non_chat_input_owns_keyboard() {
+            let changed = op_editor_core::host_keyboard_transitions::chat_input_paste(
+                &mut self.editor_state,
+                text,
+                self.now_ms,
+            );
             if changed {
                 self.mark_dirty();
             }

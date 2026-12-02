@@ -731,6 +731,7 @@ fn build_icon_path_node(
             cap: Some(StrokeCap::Round),
             dash_pattern: None,
             dash_offset: None,
+            dash_placement: None,
             fill: Some(vec![PenFill::Solid(SolidFillBody {
                 color: fig_fill_color(figma).unwrap_or_else(|| "#000000".to_string()),
                 explain: None,

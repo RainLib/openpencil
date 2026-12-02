@@ -71,7 +71,7 @@ fn selection_changing_right_press_closes_image_search() {
 
     // The rail carries a tab row now (Agent / Layers / Slides), so the
     // tree starts below it; ask the host rather than rebuilding the rect.
-    let rect = host.layers_content_rect(VIEWPORT_H);
+    let rect = host.layers_content_rect(VIEWPORT_W, VIEWPORT_H);
     let panel = LayerPanel::from_editor(&host.editor_state);
     let mut point = None;
     let mut y = rect.origin.y;

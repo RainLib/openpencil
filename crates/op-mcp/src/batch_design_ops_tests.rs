@@ -31,7 +31,7 @@ title=I(card, {"type":"text","name":"Title","content":"Ready","width":100,"heigh
     let before = s.active_children().len();
     assert!(s.apply(cmd));
     assert_eq!(s.active_children().len(), before + 1);
-    let inserted = s.active_children().last().expect("inserted root");
+    let inserted = s.active_children().first().expect("inserted root");
     assert_eq!(inserted.base().name.as_deref(), Some("Card"));
     assert_eq!(inserted.children().expect("nested children").len(), 1);
 }
@@ -66,7 +66,7 @@ title=I(card, {"type":"text","name":"Title","content":"Ready","width":100,"heigh
 
     // Apply against the SAME doc the snapshot was taken from.
     assert!(state.apply(cmd));
-    let root = state.active_children().last().expect("inserted card");
+    let root = state.active_children().first().expect("inserted card");
     assert_eq!(root.base().name.as_deref(), Some("Card"));
     assert_eq!(
         root.base().id,
@@ -583,4 +583,60 @@ fn batch_design_accepts_bound_single_move_operation() {
         }
         other => panic!("expected bound MoveNode command, got {other:?}"),
     }
+}
+
+#[test]
+fn insert_results_follow_each_source_line_across_stacked_roots_and_ancestors() {
+    let mut state = sample();
+    let tool = batch_design_snapshot(&state);
+    let program = r#"alpha=I(null, {"type":"frame","name":"Alpha","children":[{"id":"leaf","type":"frame","role":"input","name":"Inline original"},{"id":"@leaf","type":"frame","role":"input","name":"Literal prefix"}]})
+beta=I(null, {"type":"frame","name":"Beta"})
+leaf=I(branch, {"type":"rectangle","name":"Bound leaf"})
+branch=I(alpha, {"type":"frame","name":"Branch"})
+cover=I(alpha, {"type":"frame","name":"Top card"})
+footer=I(beta, {"type":"frame","name":"Footer"})"#;
+    let args = BTreeMap::from([("operations".to_string(), program.to_string())]);
+    let ToolOutcome::OkJsonWithCommand(json, cmd) = tool.call(&args) else {
+        panic!("expected a transactional insert");
+    };
+    let report: serde_json::Value = serde_json::from_str(&json).unwrap();
+    assert!(state.apply(cmd));
+    let promoted: Vec<_> = report["promoted"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| entry["nodeId"].as_str().unwrap())
+        .collect();
+    assert_eq!(promoted, ["leaf", "@leaf"]);
+    let results = report["results"].as_array().unwrap();
+    let expected = [
+        ("alpha", "Alpha"),
+        ("beta", "Beta"),
+        ("leaf", "Bound leaf"),
+        ("branch", "Branch"),
+        ("cover", "Top card"),
+        ("footer", "Footer"),
+    ];
+    assert_eq!(results.len(), expected.len());
+    for (result, (binding, name)) in results.iter().zip(expected) {
+        assert_eq!(result["binding"], binding);
+        let id = op_editor_core::NodeId::new(result["nodeId"].as_str().unwrap());
+        let node = op_editor_core::walkers::find_node(state.active_children(), &id).unwrap();
+        assert_eq!(node.base().name.as_deref(), Some(name));
+    }
+    let roots = state.active_children();
+    assert_eq!(roots[0].base().name.as_deref(), Some("Beta"));
+    assert_eq!(roots[1].base().name.as_deref(), Some("Alpha"));
+    let children = roots[1].children().unwrap();
+    assert_eq!(
+        children
+            .iter()
+            .map(|n| n.base().name.as_deref().unwrap())
+            .collect::<Vec<_>>(),
+        ["Top card", "Branch", "Inline original", "Literal prefix"]
+    );
+    assert_eq!(
+        children[1].children().unwrap()[0].base().name.as_deref(),
+        Some("Bound leaf")
+    );
 }

@@ -1,0 +1,32 @@
+{
+  "acceptedBeforeAReleased": 202,
+  "memberIndex": 1,
+  "terminal": [
+    {
+      "index": 0,
+      "outcome": "completed"
+    },
+    {
+      "index": 1,
+      "outcome": "stopped"
+    },
+    {
+      "index": 2,
+      "outcome": "completed"
+    }
+  ],
+  "committedIndices": [
+    0,
+    2
+  ],
+  "stoppedIndices": [
+    1
+  ],
+  "liveDesigns": [
+    "Azure Library queued A",
+    "Azure Library queued C",
+    "Azure Library serial A",
+    "Ember Library serial B"
+  ],
+  "usesManagedLoopbackFixture": true
+}

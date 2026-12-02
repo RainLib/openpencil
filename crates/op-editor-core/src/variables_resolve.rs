@@ -49,10 +49,7 @@ use crate::pen_node_ext::PenNodeExt;
 type Vars = BTreeMap<String, VariableDefinition>;
 type Theme = BTreeMap<String, String>;
 
-/// True when `value` is a `$variable` reference string.
-pub fn is_variable_ref(value: &str) -> bool {
-    value.starts_with('$') && value.len() > 1
-}
+pub use op_util::is_variable_ref;
 
 /// Default theme map: first value per axis (TS `getDefaultTheme`).
 pub fn default_theme(themes: Option<&BTreeMap<String, Vec<String>>>) -> Theme {
@@ -297,6 +294,10 @@ fn resolve_corner_radius(
 /// in place — the TS `resolveNodeForCanvas` walk. Returns whether
 /// anything changed.
 pub fn resolve_node_for_canvas(node: &mut PenNode, vars: Option<&Vars>, theme: &Theme) -> bool {
+    resolve_node(node, vars, theme, false)
+}
+
+fn resolve_node(node: &mut PenNode, vars: Option<&Vars>, theme: &Theme, for_scene: bool) -> bool {
     let mut changed = false;
 
     // Opacity — `NumberOrExpression` on the shared base.
@@ -332,11 +333,24 @@ pub fn resolve_node_for_canvas(node: &mut PenNode, vars: Option<&Vars>, theme: &
     // Stroke fill colours (thickness stays — the schema carries it
     // as concrete numbers only; a `$ref` thickness cannot round-trip
     // through `jian_ops_schema` today).
+    let retain_stroke_fallback = for_scene && matches!(node, PenNode::Path(_));
     if let Some(stroke_slot) = node_stroke_mut(node) {
         if let Some(stroke) = stroke_slot.as_mut() {
             if let Some(fills) = stroke.fill.as_mut() {
+                let mut stroke_resolved = false;
                 for fill in fills {
-                    changed |= resolve_fill(fill, vars, theme);
+                    stroke_resolved |= resolve_fill(fill, vars, theme);
+                }
+                changed |= stroke_resolved;
+                if retain_stroke_fallback
+                    && stroke_resolved
+                    && crate::path_stroke::literal_normal_paints(stroke)
+                        .is_some_and(|fills| fills.len() > 1)
+                {
+                    // Token-resolved colours are not authored literals. If
+                    // all paints now parse as Normal solids, keep the first
+                    // (the legacy projection) on the render copy only.
+                    stroke.fill.as_mut().unwrap().truncate(1);
                 }
             }
         }
@@ -409,7 +423,7 @@ pub fn resolve_node_for_canvas(node: &mut PenNode, vars: Option<&Vars>, theme: &
     // Recurse.
     if let Some(children) = node.children_mut() {
         for child in children {
-            changed |= resolve_node_for_canvas(child, vars, theme);
+            changed |= resolve_node(child, vars, theme, for_scene);
         }
     }
     changed
@@ -517,10 +531,20 @@ pub fn document_has_tokens(doc: &PenDocument) -> bool {
 /// metadata in the whole document. Unlike [`resolve_document_for_canvas`],
 /// this does not clone or walk inactive pages.
 pub fn resolve_roots_for_canvas(nodes: &mut [PenNode], doc: &PenDocument, active: &Theme) {
+    resolve_roots(nodes, doc, active, false);
+}
+
+/// Prepare render-only roots while retaining the legacy projection for
+/// strokes whose paints are authored as variable references.
+pub fn resolve_roots_for_scene(nodes: &mut [PenNode], doc: &PenDocument, active: &Theme) {
+    resolve_roots(nodes, doc, active, true);
+}
+
+fn resolve_roots(nodes: &mut [PenNode], doc: &PenDocument, active: &Theme, for_scene: bool) {
     let theme = effective_theme(doc, active);
     let vars = doc.variables.as_ref();
     for node in nodes {
-        resolve_node_for_canvas(node, vars, &theme);
+        resolve_node(node, vars, &theme, for_scene);
     }
 }
 
@@ -530,18 +554,27 @@ pub fn resolve_roots_for_canvas(nodes: &mut [PenNode], doc: &PenDocument, active
 /// paint pipeline so loaded documents render their `$refs` without
 /// any transient editor cache.
 pub fn resolve_document_for_canvas(doc: &PenDocument, active: &Theme) -> PenDocument {
+    resolve_document(doc, active, false)
+}
+
+/// Like the ordinary token resolver, but the result is for paint only.
+pub fn resolve_document_for_scene(doc: &PenDocument, active: &Theme) -> PenDocument {
+    resolve_document(doc, active, true)
+}
+
+fn resolve_document(doc: &PenDocument, active: &Theme, for_scene: bool) -> PenDocument {
     let theme = effective_theme(doc, active);
     let mut resolved = doc.clone();
     let vars = doc.variables.as_ref();
     if let Some(pages) = resolved.pages.as_mut() {
         for page in pages {
             for node in &mut page.children {
-                resolve_node_for_canvas(node, vars, &theme);
+                resolve_node(node, vars, &theme, for_scene);
             }
         }
     }
     for node in &mut resolved.children {
-        resolve_node_for_canvas(node, vars, &theme);
+        resolve_node(node, vars, &theme, for_scene);
     }
     resolved
 }

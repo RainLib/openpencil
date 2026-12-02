@@ -1,0 +1,194 @@
+{
+  "package": {
+    "sha256": "a124b72f4be8335161fb1bfbd62beb90a4ebd2b6e1e0deeb4cc7bac55b5be459",
+    "bytes": 17188714,
+    "gzipBytes": 6284729,
+    "gzipLimit": 6291456,
+    "headroomBytes": 6727,
+    "envImports": 0,
+    "binaryenVersion": 132
+  },
+  "webReplay": {
+    "openerEditedX": 26,
+    "archiveSha256": "8952c20404ea680680b3c3e09118e0612ec0d67d82dcbf85a01f042f589a02e6",
+    "editorSha256": "a124b72f4be8335161fb1bfbd62beb90a4ebd2b6e1e0deeb4cc7bac55b5be459",
+    "libraryViewport": {
+      "size": [
+        1280,
+        1130,
+        1
+      ],
+      "zoom": "40%"
+    },
+    "reviewLayout": {
+      "chat": [
+        8,
+        99,
+        386,
+        1122
+      ],
+      "comments": [
+        992,
+        56,
+        1272,
+        1122
+      ],
+      "zoom": "40%",
+      "empty": {
+        "dpr": 2,
+        "circle": {
+          "bounds": [
+            1114,
+            168.5,
+            1150,
+            204.5
+          ],
+          "solidPixels": 3699,
+          "color": [
+            45,
+            45,
+            48
+          ]
+        },
+        "reference": [
+          1114,
+          168.5,
+          1150,
+          204.5
+        ],
+        "dock": [
+          992,
+          56,
+          1272,
+          1122
+        ],
+        "title": [
+          1006,
+          210,
+          1258,
+          232
+        ],
+        "scope": [
+          1006,
+          134,
+          1258,
+          156
+        ]
+      },
+      "compactEmpty": {
+        "dpr": 2,
+        "circle": {
+          "bounds": [
+            654,
+            168.5,
+            690,
+            204.5
+          ],
+          "solidPixels": 3699,
+          "color": [
+            45,
+            45,
+            48
+          ]
+        },
+        "reference": [
+          654,
+          168.5,
+          690,
+          204.5
+        ],
+        "dock": [
+          532,
+          56,
+          812,
+          752
+        ],
+        "title": [
+          546,
+          210,
+          798,
+          232
+        ],
+        "scope": [
+          546,
+          134,
+          798,
+          156
+        ]
+      }
+    },
+    "commentsAfterReload": true,
+    "libraryDaemonRequests": 0,
+    "boundSave": true,
+    "malformedRejected": true,
+    "editableReopen": true
+  },
+  "glyphThresholdBoundsCss": {
+    "reference": {
+      "title": [
+        1082.5,
+        216.5,
+        1182,
+        227
+      ],
+      "hint": [
+        1020,
+        240,
+        1243.5,
+        250
+      ]
+    },
+    "web": {
+      "title": [
+        1082.5,
+        216.5,
+        1182.5,
+        227.5
+      ],
+      "hint": [
+        1020,
+        239.5,
+        1244,
+        250
+      ]
+    },
+    "skia": {
+      "title": [
+        1085.5,
+        216.5,
+        1179,
+        227.5
+      ],
+      "hint": [
+        1022.5,
+        239.5,
+        1241.5,
+        250.5
+      ]
+    }
+  },
+  "nativeSkia": {
+    "viewport": [
+      1280,
+      1130
+    ],
+    "dpr": 2,
+    "color": [
+      45,
+      45,
+      48
+    ],
+    "circleSolidColorBoundsCss": [
+      1114.5,
+      169,
+      1149.5,
+      204
+    ],
+    "tests": {
+      "sharedUi": 13,
+      "nativeHost": 4,
+      "desktopStorage": 6
+    },
+    "physicalWindow": "not captured while Mac was locked"
+  }
+}

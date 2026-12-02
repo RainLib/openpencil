@@ -83,6 +83,14 @@ impl Default for CollabTopBarModel {
 
 impl CollabTopBarModel {
     pub fn for_editor_ui(ui: &EditorUiState) -> Self {
+        Self::from_editor_ui(ui, false)
+    }
+
+    pub(super) fn for_account_control(ui: &EditorUiState) -> Self {
+        Self::from_editor_ui(ui, true)
+    }
+
+    fn from_editor_ui(ui: &EditorUiState, peers_only: bool) -> Self {
         let collab = &ui.collab;
         let visible = collab.availability != CollabAvailability::Unavailable
             || collab.phase != CollabConnectionPhase::Idle;
@@ -117,9 +125,12 @@ impl CollabTopBarModel {
             }
             CollabConnectionPhase::Ended => ("collab.topbar.ended", CollabTopBarTone::Ended),
         };
-        let participants = collab.participants();
-        let avatars = participants
+        let participants = collab
+            .participants()
             .iter()
+            .filter(|participant| !peers_only || !participant.is_self);
+        let avatars = participants
+            .clone()
             .take(TOP_BAR_AVATAR_LIMIT)
             .map(CollabAvatarModel::from)
             .collect();
@@ -129,7 +140,7 @@ impl CollabTopBarModel {
             label: op_i18n::translate(ui.effective_locale(), label_key).to_string(),
             tone,
             avatars,
-            participant_overflow: participants.len().saturating_sub(TOP_BAR_AVATAR_LIMIT),
+            participant_overflow: participants.count().saturating_sub(TOP_BAR_AVATAR_LIMIT),
         }
     }
 }

@@ -4,11 +4,20 @@
 //! Interactive hosts use the active-page builder so inactive pages do not pay
 //! ref/token expansion, layout, payload, or scene-allocation costs.
 
-use jian_scene::layout_scene::{LayoutScene, ScenePage};
+use jian_ops_schema::style::ShaderTexture;
+use jian_scene::layout_scene::{
+    stable_image_source_id, LayoutScene, SceneFillLayer, SceneNode, ScenePage, SceneShader,
+};
+use op_editor_core::canvas_line_box::CanvasLineBoxes;
+use op_editor_core::project_images::ProjectImages;
 use op_editor_core::scene_vars::VariableTable;
 
 use crate::editor_state_var_table;
 use crate::payload::DocPayload;
+
+#[cfg(test)]
+#[path = "editor_scene_variants_tests.rs"]
+mod variants_tests;
 
 /// Build a paint-only [`LayoutScene`] from every page in an editor state.
 pub fn editor_state_to_layout_scene(state: &op_editor_core::EditorState) -> LayoutScene {
@@ -35,7 +44,7 @@ fn full_scene(state: &op_editor_core::EditorState, paged: bool, full_content: bo
     }
     if op_editor_core::variables_resolve::document_has_tokens(&prepared) {
         prepared = std::borrow::Cow::Owned(
-            op_editor_core::variables_resolve::resolve_document_for_canvas(
+            op_editor_core::variables_resolve::resolve_document_for_scene(
                 &prepared,
                 &state.ui.variables.active_theme,
             ),
@@ -81,7 +90,7 @@ fn full_scene(state: &op_editor_core::EditorState, paged: bool, full_content: bo
     };
     let var_table: VariableTable = editor_state_var_table(state);
 
-    LayoutScene {
+    let mut scene = LayoutScene {
         pages: payload
             .pages
             .iter()
@@ -99,7 +108,9 @@ fn full_scene(state: &op_editor_core::EditorState, paged: bool, full_content: bo
             .ui
             .active_page_index
             .min(payload.pages.len().saturating_sub(1)),
-    }
+    };
+    apply_project_images(&mut scene, &state.project_images);
+    scene
 }
 
 /// Build the interactive editor scene for only the active page.
@@ -109,10 +120,31 @@ fn full_scene(state: &op_editor_core::EditorState, paged: bool, full_content: bo
 pub fn editor_state_to_active_page_layout_scene(
     state: &op_editor_core::EditorState,
 ) -> LayoutScene {
+    active_canvas_scene(
+        state,
+        None,
+        &mut CanvasLineBoxes::new(),
+        None,
+        #[cfg(target_os = "macos")]
+        None,
+    )
+}
+
+pub(crate) fn active_canvas_scene(
+    state: &op_editor_core::EditorState,
+    canvas_text_measure: Option<&crate::CanvasTextMeasure>,
+    canvas_line_boxes: &mut CanvasLineBoxes,
+    draft_roots: Option<&[jian_ops_schema::node::PenNode]>,
+    #[cfg(target_os = "macos")] layout_measure: Option<&NativeLayoutMeasure>,
+) -> LayoutScene {
     active_scene(
         state,
         state.editor_ui.workspace.visible,
         normal_presentation(state),
+        canvas_text_measure.map(|measure| (measure, canvas_line_boxes)),
+        draft_roots,
+        #[cfg(target_os = "macos")]
+        layout_measure,
     )
 }
 pub fn editor_state_to_active_page_export_layout_scene(
@@ -132,7 +164,15 @@ pub fn editor_state_to_active_page_full_content_export_layout_scene(
 }
 
 fn active_export_scene(state: &op_editor_core::EditorState, full_content: bool) -> LayoutScene {
-    let scene = active_scene(state, true, full_content);
+    let scene = active_scene(
+        state,
+        true,
+        full_content,
+        None,
+        None,
+        #[cfg(target_os = "macos")]
+        None,
+    );
     if state.selection_count() == 1
         && state.selection.anchor.is_real()
         && scene
@@ -140,15 +180,30 @@ fn active_export_scene(state: &op_editor_core::EditorState, full_content: bool) 
             .is_some_and(|page| page.find(state.selection.anchor.as_str()).is_none())
     {
         // A specifically selected record remains exportable outside page one.
-        active_scene(state, false, full_content)
+        active_scene(
+            state,
+            false,
+            full_content,
+            None,
+            None,
+            #[cfg(target_os = "macos")]
+            None,
+        )
     } else {
         scene
     }
 }
+
+#[cfg(target_os = "macos")]
+type NativeLayoutMeasure = std::rc::Rc<dyn jian_core::layout::measure::MeasureBackend>;
+
 fn active_scene(
     state: &op_editor_core::EditorState,
     paged: bool,
     full_content: bool,
+    canvas_text_measure: Option<(&crate::CanvasTextMeasure, &mut CanvasLineBoxes)>,
+    draft_roots: Option<&[jian_ops_schema::node::PenNode]>,
+    #[cfg(target_os = "macos")] layout_measure: Option<&NativeLayoutMeasure>,
 ) -> LayoutScene {
     let (mut pages, active_page_index, roots): (
         Vec<ScenePage>,
@@ -195,6 +250,7 @@ fn active_scene(
         )
     };
 
+    let roots = draft_roots.unwrap_or(roots);
     let mut prepared = std::borrow::Cow::Borrowed(roots);
     if op_editor_core::ref_resolve::roots_have_refs(prepared.as_ref()) {
         prepared = std::borrow::Cow::Owned(if state.document_revision() == 0 {
@@ -217,7 +273,7 @@ fn active_scene(
     }
     if op_editor_core::variables_resolve::roots_have_tokens(prepared.as_ref()) {
         let mut owned = prepared.into_owned();
-        op_editor_core::variables_resolve::resolve_roots_for_canvas(
+        op_editor_core::variables_resolve::resolve_roots_for_scene(
             &mut owned,
             &state.doc,
             &state.ui.variables.active_theme,
@@ -240,13 +296,48 @@ fn active_scene(
         prepared = std::borrow::Cow::Owned(nodes);
     }
     let active_meta = &pages[active_page_index];
-    let payload = crate::adapter::pen_roots_to_page_payload(
-        &active_meta.id,
-        &active_meta.name,
-        prepared.as_ref(),
-        active_page_index,
-        state.editor_ui.preserve_authored_geometry,
-    );
+    // Measure the authored nodes, not Ref projections or resolved bindings.
+    let measurements = canvas_text_measure.map(|(measure, line_boxes)| {
+        let measurements = crate::canvas_text_metrics::collect(roots, measure);
+        line_boxes.extend(measurements.iter().filter_map(|(id, m)| {
+            m.line_box
+                .clone()
+                .map(|line_box| ((*id).to_owned(), line_box))
+        }));
+        measurements
+    });
+    let measurements = measurements.as_ref().filter(|sizes| !sizes.is_empty());
+    #[cfg(target_os = "macos")]
+    let payload = match layout_measure {
+        Some(measure) if !state.editor_ui.preserve_authored_geometry => {
+            Some(crate::adapter::build_page_with_canvas_text(
+                &active_meta.id,
+                &active_meta.name,
+                prepared.as_ref(),
+                measure.clone(),
+                measurements,
+            ))
+        }
+        _ => None,
+    };
+    #[cfg(not(target_os = "macos"))]
+    let payload: Option<crate::payload::PagePayload> = None;
+    let payload = payload.unwrap_or_else(|| match measurements {
+        Some(measurements) => crate::adapter::build_page_with_canvas_text(
+            &active_meta.id,
+            &active_meta.name,
+            prepared.as_ref(),
+            crate::adapter::layout_measure_backend(),
+            Some(measurements),
+        ),
+        None => crate::adapter::pen_roots_to_page_payload(
+            &active_meta.id,
+            &active_meta.name,
+            prepared.as_ref(),
+            active_page_index,
+            state.editor_ui.preserve_authored_geometry,
+        ),
+    });
     let var_table = editor_state_var_table(state);
     pages[active_page_index].children = payload
         .children
@@ -254,9 +345,68 @@ fn active_scene(
         .map(|node| crate::layout_scene::node_payload_to_scene(node, &var_table, 1.0))
         .collect();
 
-    LayoutScene {
+    let mut scene = LayoutScene {
         pages,
         active_page_index,
+    };
+    apply_project_images(&mut scene, &state.project_images);
+    scene
+}
+
+/// Bind only paint-ready sources, after Ref descendants have been projected.
+/// Keep the authored URL in the document, and use the content id of the
+/// bound bytes so two documents with the same path never share a stale raster.
+fn apply_project_images(scene: &mut LayoutScene, images: &ProjectImages) {
+    if images.is_empty() {
+        return;
+    }
+    let mut pending: Vec<&mut SceneNode> = scene
+        .pages
+        .iter_mut()
+        .flat_map(|page| &mut page.children)
+        .collect();
+    while let Some(node) = pending.pop() {
+        if let Some(image) = node
+            .image_src
+            .as_deref()
+            .and_then(|source| images.get(source))
+        {
+            node.image_src_id = stable_image_source_id(image.as_str());
+            node.image_src = Some(image.as_arc());
+        }
+        for fill in &mut node.fill_layers {
+            match fill {
+                SceneFillLayer::Image { src, src_id, .. } => {
+                    if let Some(image) = images.get(src) {
+                        *src_id = stable_image_source_id(image.as_str());
+                        *src = image.as_arc();
+                    }
+                }
+                SceneFillLayer::Shader { shader, .. } => bind_shader_images(shader, images),
+                _ => {}
+            }
+        }
+        if let Some(shader) = node.shader.as_mut() {
+            bind_shader_images(shader, images);
+        }
+        for stage in &mut node.effect_stack {
+            if let Some(shader) = stage.shader_mut() {
+                bind_shader_images(shader, images);
+            }
+        }
+        pending.extend(&mut node.children);
+    }
+}
+
+fn bind_shader_images(shader: &mut SceneShader, images: &ProjectImages) {
+    for texture in &mut shader.textures {
+        let ShaderTexture::Image { url } = &mut texture.input else {
+            continue;
+        };
+        if let Some(image) = images.get(url.as_str()) {
+            texture.image_id = stable_image_source_id(image.as_str());
+            *url = image.clone();
+        }
     }
 }
 

@@ -67,22 +67,74 @@ pub fn narrowed_snapshot(state: &mut EditorState) -> EditorState {
     let chat = std::mem::take(&mut state.chat);
     let codegen = std::mem::take(&mut state.codegen);
     let theme_presets = std::mem::take(&mut state.theme_presets);
+    let canvas_writes = std::mem::take(&mut state.canvas_writes);
     let collab = std::mem::take(&mut state.editor_ui.collab);
     let diagnostics = std::mem::take(&mut state.editor_ui.html_import_diagnostics);
+    // Neither posted local library comments nor an unposted draft are
+    // document context for an agent. Trusted bundle provenance still is.
+    let local_review = state.bundled_comments_slot().and_then(Option::take);
+    let local_comment_ui = state
+        .is_bundled_library()
+        .then(|| std::mem::take(&mut state.editor_ui.comments));
 
     let snapshot = state.clone();
 
+    if let Some(comments) = local_comment_ui {
+        state.editor_ui.comments = comments;
+        *state
+            .bundled_comments_slot()
+            .expect("bundle provenance unchanged") = local_review;
+    }
     state.editor_ui.html_import_diagnostics = diagnostics;
     state.editor_ui.collab = collab;
     state.chat = chat;
     state.codegen = codegen;
     state.theme_presets = theme_presets;
+    state.canvas_writes = canvas_writes;
+    snapshot
+}
+
+/// Snapshot for a design writer whose commands and undo boundaries are
+/// applied by the UI host. Its mirror reads the current document only.
+pub fn design_snapshot(state: &mut EditorState) -> EditorState {
+    let history = std::mem::take(&mut state.history);
+    let snapshot = narrowed_snapshot(state);
+    state.history = history;
+    snapshot
+}
+
+/// Build the AI planning view without changing the user's canvas selection.
+/// An empty staged set is a real override, not legacy canvas fallback.
+pub fn chat_turn_snapshot(
+    state: &mut EditorState,
+    layer_targets: Option<&[crate::NodeId]>,
+) -> EditorState {
+    let mut snapshot = narrowed_snapshot(state);
+    if let Some(ids) = layer_targets {
+        snapshot.selection = crate::SelectionState::from_ids(ids.to_vec());
+    }
     snapshot
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn design_mirror_preserves_live_undo_and_redo_without_copying_them() {
+        let mut state = EditorState::new();
+        state.commit_history();
+        state.commit_history();
+        assert!(state.undo());
+        let snapshot = design_snapshot(&mut state);
+        assert_eq!(state.history.past.len(), 1);
+        assert_eq!(state.history.future.len(), 1);
+        assert!(!snapshot.history.can_undo());
+        assert!(!snapshot.history.can_redo());
+        assert_eq!(snapshot.doc, state.doc);
+        assert!(narrowed_snapshot(&mut state).history.can_redo());
+        assert!(state.redo());
+    }
 
     #[test]
     fn narrowed_snapshot_restores_the_live_state() {

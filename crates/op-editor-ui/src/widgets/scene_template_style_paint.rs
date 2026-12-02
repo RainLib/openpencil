@@ -29,12 +29,31 @@ const INSET: f32 = 14.0;
 impl SceneTemplatePanel<'_> {
     pub(super) fn paint_style_cards(&self, cx: &mut PaintCx<'_>, panel: Rect) {
         self.paint_style_import_button(cx, panel);
+        let status = crate::web_style_guides::visible_catalogue();
         let viewport = self.cards_viewport(panel);
         let cards = self.style_cards();
         if cards.is_empty() {
+            use op_editor_core::web_assets::WebAssetState;
+            let notice;
+            let message = if status == WebAssetState::Ready {
+                self.t("assetCenter.style.empty", "没有匹配的风格")
+            } else {
+                let builtins = self.t("assetCenter.style.builtIn", "Built-in styles");
+                notice = if status == WebAssetState::Failed {
+                    format!(
+                        "{} · {} ({})",
+                        builtins,
+                        self.t("common.retry", "Retry"),
+                        self.tab_label(op_editor_core::AssetCenterTab::Styles)
+                    )
+                } else {
+                    format!("{builtins} …")
+                };
+                &notice
+            };
             self.paint_text(
                 cx,
-                self.t("assetCenter.style.empty", "没有匹配的风格"),
+                message,
                 Point2D::new(viewport.origin.x + 4.0, viewport.origin.y + 28.0),
                 12.0,
                 self.theme.muted_foreground,

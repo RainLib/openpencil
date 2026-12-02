@@ -387,6 +387,32 @@ fn a_vector_path_rasters_while_its_siblings_stay_editable() {
 }
 
 #[test]
+fn a_placed_gradient_rasters_without_wrapping_its_siblings() {
+    let state = deck_state(
+        r##"{"version":"1.0.0","children":[
+            {"type":"frame","id":"f1","name":"cover","width":300,"height":200,"children":[
+               {"type":"text","id":"t1","x":10,"y":10,"width":160,"height":30,
+                "content":"Still text","fontSize":24,"fill":[{"type":"solid","color":"#000000"}]},
+               {"type":"rectangle","id":"r","x":40,"y":70,"width":68,"height":22,
+                "fill":[{"type":"linear_gradient","angle":118.61,
+                         "boxGeometry":{"center":[0.375,-0.34],"length":1.42},
+                         "stops":[{"offset":0,"color":"#ff0000"},{"offset":1,"color":"#0000ff"}]}]}
+             ]}
+        ]}"##,
+    );
+    let (bytes, summary) = export(&state);
+    let slide = part(&bytes, "ppt/slides/slide1.xml");
+    assert_eq!(summary.raster_fallbacks, 1);
+    assert!(
+        slide.contains("<a:t>Still text</a:t>") && slide.contains("<p:pic>"),
+        "{slide}"
+    );
+    assert!(part_names(&bytes)
+        .iter()
+        .any(|name| name == "ppt/media/image1.png"));
+}
+
+#[test]
 fn a_gradient_board_states_its_angle_in_drawingml_units() {
     let state = deck_state(
         r##"{"version":"1.0.0","children":[

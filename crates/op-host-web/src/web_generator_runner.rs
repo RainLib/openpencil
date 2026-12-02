@@ -78,9 +78,26 @@ pub(crate) fn pump(host: &mut crate::widget_host::WidgetHost) -> bool {
         // The runner answers this re-run from the cache, so the write goes
         // through the same command + one-undo-step path a native run does.
         let state = host.editor_state_mut();
-        let _ =
+        let was_pending = state.generator_is_pending(&id);
+        let was_insert = state
+            .ui
+            .generator_pending
+            .as_ref()
+            .is_some_and(|pending| pending.node_id == id && pending.create.is_some());
+        let result =
             state.apply_remote_generator_result(&id, &job.wire.spec, installed_generator_runner());
-        changed = true;
+        if let Some(error) = result
+            .err()
+            .filter(|error| was_insert && *error != GeneratorError::Pending)
+        {
+            state.editor_ui.show_toast(
+                "generator.failed",
+                vec![("error".into(), error.to_string())],
+                op_editor_core::editor_toast::EditorToastLevel::Warn,
+                crate::listener::now_ms_perf(),
+            );
+        }
+        changed |= was_pending;
     }
     if changed {
         host.mark_editor_state_dirty();

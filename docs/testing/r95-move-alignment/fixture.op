@@ -1,0 +1,11 @@
+{
+  "version": "1.0.0",
+  "pages": [{"id":"r95-page","name":"Move alignment witnesses","children":[
+    {"type":"rectangle","id":"a","name":"R95 Box A","x":-230,"y":-80,"width":100,"height":60,"fill":[{"type":"solid","color":"#EA9950"}]},
+    {"type":"rectangle","id":"b","name":"R95 Box B","x":-95,"y":10,"width":58,"height":40,"fill":[{"type":"solid","color":"#38AD79"}]},
+    {"type":"ellipse","id":"oval","name":"R95 Ellipse","x":-180,"y":100,"width":72,"height":50,"fill":[{"type":"solid","color":"#9281F7"}]},
+    {"type":"rectangle","id":"locked","name":"R95 Locked","x":-180,"y":175,"width":46,"height":32,"locked":true,"fill":[{"type":"solid","color":"#D16BA5"}]},
+    {"type":"path","id":"path","name":"R95 Diagonal","x":-80,"y":-165,"width":45,"height":30,"d":"M0 0 L45 30","stroke":{"thickness":3,"fill":[{"type":"solid","color":"#989AFF"}]}},
+    {"type":"text","id":"label","name":"R95 Fixed Text","x":-110,"y":171,"width":95,"height":26,"textGrowth":"fixed-width-height","content":"Notes","fontSize":14,"fill":[{"type":"solid","color":"#F9F9FD"}]}
+  ]}]
+}

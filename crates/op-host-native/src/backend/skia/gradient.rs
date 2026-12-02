@@ -9,9 +9,79 @@
 //! exercise them without re-exporting.
 
 use super::{to_sk_rect, NativeBackend};
-use op_editor_ui::{Color, Rect};
+use op_editor_ui::{Color, Point2D, Rect};
+
+fn make_linear_shader(
+    line: (skia_safe::Point, skia_safe::Point),
+    stops: &[(f32, Color)],
+    opacity: f32,
+) -> Option<skia_safe::Shader> {
+    let (colors, offsets) = gradient_color_arrays(stops, opacity);
+    let colors =
+        skia_safe::gradient::Colors::new(&colors, Some(&offsets), skia_safe::TileMode::Clamp, None);
+    let gradient = skia_safe::gradient::Gradient::new(colors, premul_interpolation());
+    skia_safe::gradient::shaders::linear_gradient(line, &gradient, None)
+}
 
 impl NativeBackend {
+    pub fn fill_linear_gradient_rect(
+        &self,
+        canvas: &skia_safe::Canvas,
+        rect: Rect,
+        [a, b]: [Point2D; 2],
+        stops: &[(f32, Color)],
+        opacity: f32,
+    ) {
+        let Some(&(_, first)) = stops.first() else {
+            return;
+        };
+        let line = (
+            skia_safe::Point::new(a.x, a.y),
+            skia_safe::Point::new(b.x, b.y),
+        );
+        let Some(shader) = make_linear_shader(line, stops, opacity) else {
+            self.fill_round_rect(canvas, rect, 0.0, fold_opacity(first, opacity));
+            return;
+        };
+        let mut paint = skia_safe::Paint::default();
+        paint.set_anti_alias(true);
+        paint.set_shader(shader);
+        canvas.draw_rect(to_sk_rect(rect), &paint);
+    }
+
+    pub fn fill_affine_radial_gradient_rect(
+        &self,
+        canvas: &skia_safe::Canvas,
+        rect: Rect,
+        [a, b, c, d, e, f]: [f32; 6],
+        stops: &[(f32, Color)],
+        opacity: f32,
+    ) {
+        let Some(&(_, first)) = stops.first() else {
+            return;
+        };
+        let matrix = skia_safe::Matrix::new_all(a, c, e, b, d, f, 0.0, 0.0, 1.0);
+        let (colors, offsets) = gradient_color_arrays(stops, opacity);
+        let colors = skia_safe::gradient::Colors::new(
+            &colors,
+            Some(&offsets),
+            skia_safe::TileMode::Clamp,
+            None,
+        );
+        let gradient = skia_safe::gradient::Gradient::new(colors, premul_interpolation());
+        let circle = (skia_safe::Point::new(0.0, 0.0), 1.0);
+        if let Some(shader) =
+            skia_safe::gradient::shaders::radial_gradient(circle, &gradient, &matrix)
+        {
+            let mut paint = skia_safe::Paint::default();
+            paint.set_anti_alias(true);
+            paint.set_shader(shader);
+            canvas.draw_rect(to_sk_rect(rect), &paint);
+        } else {
+            self.fill_round_rect(canvas, rect, 0.0, fold_opacity(first, opacity));
+        }
+    }
+
     /// Fill a (round-)rectangle with a linear gradient. `stops`
     /// carries `(offset, color)` pairs ordered by ascending offset;
     /// `angle_deg` is the canonical `.op` angle (0° = bottom→top,
@@ -32,18 +102,8 @@ impl NativeBackend {
         if stops.is_empty() {
             return;
         }
-        let (start, end) = linear_gradient_endpoints(rect, angle_deg);
-        let (colors, offsets) = gradient_color_arrays(stops, opacity);
-        let grad_colors = skia_safe::gradient::Colors::new(
-            &colors[..],
-            Some(offsets.as_slice()),
-            skia_safe::TileMode::Clamp,
-            None,
-        );
-        let gradient = skia_safe::gradient::Gradient::new(grad_colors, premul_interpolation());
-        let Some(shader) =
-            skia_safe::gradient::shaders::linear_gradient((start, end), &gradient, None)
-        else {
+        let line = linear_gradient_endpoints(rect, angle_deg);
+        let Some(shader) = make_linear_shader(line, stops, opacity) else {
             // Skia refused to build the shader (degenerate input);
             // degrade to first-stop solid so the node still paints.
             self.fill_round_rect(canvas, rect, radius, fold_opacity(stops[0].1, opacity));
@@ -268,6 +328,28 @@ impl NativeBackend {
     /// compile-cache proof (per-frame repaints must NOT grow this).
     pub fn shader_compile_count(&self) -> u64 {
         self.shader_cache.compile_count()
+    }
+
+    pub(in crate::backend) fn build_texture_shader(
+        &mut self,
+        source: &str,
+        uniforms: &[(&str, &[f32])],
+        children: Vec<(&str, skia_safe::runtime_effect::ChildPtr)>,
+        local: &skia_safe::Matrix,
+    ) -> Option<skia_safe::Shader> {
+        let effect = self.shader_cache.get_or_compile(source)?;
+        if effect.children().len() != children.len()
+            || effect
+                .children()
+                .iter()
+                .zip(&children)
+                .any(|(reflection, (name, _))| reflection.name() != *name)
+        {
+            return None;
+        }
+        let data = super::runtime_uniforms::pack(&effect, uniforms);
+        let children: Vec<_> = children.into_iter().map(|(_, child)| child).collect();
+        effect.make_shader(data, &children, local)
     }
 }
 

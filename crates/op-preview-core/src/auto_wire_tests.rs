@@ -60,6 +60,23 @@ fn any_authored_marker_skips_the_whole_pass() {
 }
 
 #[test]
+fn a_manual_route_on_another_page_prevents_a_preview_only_entry() {
+    let doc = parse(
+        r#"{"version":"1.1","children":[],"pages":[
+        {"id":"first","name":"First","children":[
+            {"type":"frame","id":"home","width":390,"height":844,"screen":"/"},
+            {"type":"frame","id":"details","width":390,"height":844,"screen":"/detail"}
+        ]},
+        {"id":"second","name":"Drafts","children":[
+            {"type":"frame","id":"draft","width":390,"height":844},
+            {"type":"frame","id":"spare","width":390,"height":844}
+        ]}
+    ]}"#,
+    );
+    assert!(auto_wire_for_preview(&doc, 1).is_none());
+}
+
+#[test]
 fn single_screen_doc_is_untouched() {
     // Only one screen-shaped top-level frame: Track A's own gate (<2
     // candidates) makes the pass a no-op, so auto_wire's `Some` (the pass

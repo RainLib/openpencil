@@ -1,0 +1,188 @@
+{
+  "version": "1.0.0",
+  "pages": [
+    {
+      "id": "r137-page",
+      "name": "Linear geometry proof",
+      "children": [
+        {
+          "type": "frame",
+          "id": "r137-board",
+          "name": "R137 Linear Geometry",
+          "x": 64,
+          "y": 96,
+          "width": 216,
+          "height": 170,
+          "layout": "none",
+          "children": [
+            {
+              "type": "rectangle",
+              "id": "r137-origin",
+              "name": "r137-origin",
+              "x": 0,
+              "y": 0,
+              "width": 6,
+              "height": 6,
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#159f88"
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "id": "r137-corner",
+              "name": "r137-corner",
+              "x": 210,
+              "y": 164,
+              "width": 6,
+              "height": 6,
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#ffc44e"
+                }
+              ]
+            },
+            {
+              "type": "path",
+              "id": "r137-baseline",
+              "name": "R137 baseline Path",
+              "x": 22,
+              "y": 28,
+              "width": 68,
+              "height": 22,
+              "d": "M 0 0 L 68 0 L 68 22 L 0 22 Z",
+              "closed": true,
+              "fill": [
+                {
+                  "type": "linear_gradient",
+                  "angle": 90,
+                  "stops": [
+                    {
+                      "color": "#08bb68",
+                      "offset": 0
+                    },
+                    {
+                      "color": "#d92bfc",
+                      "offset": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "path",
+              "id": "r137-start",
+              "name": "R137 start Path",
+              "x": 113,
+              "y": 28,
+              "width": 68,
+              "height": 22,
+              "d": "M 0 0 L 68 0 L 68 22 L 0 22 Z",
+              "closed": true,
+              "fill": [
+                {
+                  "type": "linear_gradient",
+                  "angle": 118.61045966596521,
+                  "stops": [
+                    {
+                      "color": "#08bb68",
+                      "offset": 0
+                    },
+                    {
+                      "color": "#d92bfc",
+                      "offset": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "path",
+              "id": "r137-end",
+              "name": "R137 end Path",
+              "x": 22,
+              "y": 70,
+              "width": 68,
+              "height": 22,
+              "d": "M 0 0 L 68 0 L 68 22 L 0 22 Z",
+              "closed": true,
+              "fill": [
+                {
+                  "type": "linear_gradient",
+                  "angle": 128.33334010909863,
+                  "stops": [
+                    {
+                      "color": "#08bb68",
+                      "offset": 0
+                    },
+                    {
+                      "color": "#d92bfc",
+                      "offset": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "path",
+              "id": "r137-endFree",
+              "name": "R137 endFree Path",
+              "x": 113,
+              "y": 70,
+              "width": 68,
+              "height": 22,
+              "d": "M 0 0 L 68 0 L 68 22 L 0 22 Z",
+              "closed": true,
+              "fill": [
+                {
+                  "type": "linear_gradient",
+                  "angle": 138.09097000354052,
+                  "stops": [
+                    {
+                      "color": "#08bb68",
+                      "offset": 0
+                    },
+                    {
+                      "color": "#d92bfc",
+                      "offset": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "path",
+              "id": "r137-resized",
+              "name": "R137 resized Path",
+              "x": 22,
+              "y": 112,
+              "width": 92,
+              "height": 44,
+              "d": "M 0 0 L 92 0 L 92 44 L 0 44 Z",
+              "closed": true,
+              "fill": [
+                {
+                  "type": "linear_gradient",
+                  "angle": 118.61045966596521,
+                  "stops": [
+                    {
+                      "color": "#08bb68",
+                      "offset": 0
+                    },
+                    {
+                      "color": "#d92bfc",
+                      "offset": 1
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -76,6 +76,7 @@ impl EditorState {
         if self.ui.active_page_index == idx {
             return true;
         }
+        self.editor_ui.left_assets.cancel_component_placement();
         self.ui.active_page_index = idx;
         self.clear_selection();
         true

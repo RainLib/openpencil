@@ -1,0 +1,157 @@
+{
+  "preview": "http://127.0.0.1:4310",
+  "expect": "d056a968d866f5c277158141571ca17125b755913b15bf2c44add209d6fca281",
+  "before": {
+    "at": "2026-11-28T14:51:13.191Z",
+    "daemon": "9f899b88efec32aa776fb139c4362a435f8a486c9dbddf4a3fa528a8e417af72",
+    "disk": {
+      "/pkg/op_host_web.js": "6d00a5236d0158ba1231b7543cec73099e5524c1aa1600f6342b00907bdcbd1d",
+      "/pkg/op_host_web_bg.wasm": "d056a968d866f5c277158141571ca17125b755913b15bf2c44add209d6fca281",
+      "/canvaskit/canvaskit.js": "b2556106b80c5ff3041f3888d55e602636e1812c98cf77a72e7c328c8036c838",
+      "/canvaskit/canvaskit.wasm": "2abfa191f92f0aee6e0c8e3ff9612294a7721a40761216867c1c059e7993c9d3",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/figma_temp_worker.js": "78c8efed959aec6fd545c39355f0ebe3f606057388a1a4709ae44faf0d17ac6c",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/live_browser_overlay.js": "7ca591f8c4be2da91a5b6f8339650b1427f00643675ce8c75575dbbe227358b6",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_adaptive_contrast.js": "95f961ad04837f291680dd56e810b1107f122f2f99790be480f33f0020b12381",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_bridge.js": "b7c7edfe14c91e79ae2b3ecac749f1b5354ebfbbb9edb5f1e80bde3afdca5c97",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_image_cache.js": "a93431ff40acd7947b6efc66ae45acf43175f1ab0f9f9b9386524c0fdadf02e6",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_texture_pipeline.js": "77b9a56a856db5bd1329c7f93dee3dde0249874c1895d8591a2a7100e4f7d00b",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/shader_source_authoring.js": "b3cf54739a1189ae9a9acb656e46bb02bbc6a4959a227fe885ae47ede389cca3"
+    },
+    "replay": {
+      "/": "a1d99c29ba58e987ae5283504756bc6b8c1f98d440ac24a44674ad2f9e79a923",
+      "/pkg/op_host_web.js": "6d00a5236d0158ba1231b7543cec73099e5524c1aa1600f6342b00907bdcbd1d",
+      "/pkg/op_host_web_bg.wasm": "d056a968d866f5c277158141571ca17125b755913b15bf2c44add209d6fca281",
+      "/canvaskit/canvaskit.js": "b2556106b80c5ff3041f3888d55e602636e1812c98cf77a72e7c328c8036c838",
+      "/canvaskit/canvaskit.wasm": "2abfa191f92f0aee6e0c8e3ff9612294a7721a40761216867c1c059e7993c9d3",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/figma_temp_worker.js": "78c8efed959aec6fd545c39355f0ebe3f606057388a1a4709ae44faf0d17ac6c",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/live_browser_overlay.js": "7ca591f8c4be2da91a5b6f8339650b1427f00643675ce8c75575dbbe227358b6",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_adaptive_contrast.js": "95f961ad04837f291680dd56e810b1107f122f2f99790be480f33f0020b12381",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_bridge.js": "b7c7edfe14c91e79ae2b3ecac749f1b5354ebfbbb9edb5f1e80bde3afdca5c97",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_image_cache.js": "a93431ff40acd7947b6efc66ae45acf43175f1ab0f9f9b9386524c0fdadf02e6",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_texture_pipeline.js": "77b9a56a856db5bd1329c7f93dee3dde0249874c1895d8591a2a7100e4f7d00b",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/shader_source_authoring.js": "b3cf54739a1189ae9a9acb656e46bb02bbc6a4959a227fe885ae47ede389cca3"
+    },
+    "preview": {
+      "/": "a1d99c29ba58e987ae5283504756bc6b8c1f98d440ac24a44674ad2f9e79a923",
+      "/pkg/op_host_web.js": "6d00a5236d0158ba1231b7543cec73099e5524c1aa1600f6342b00907bdcbd1d",
+      "/pkg/op_host_web_bg.wasm": "d056a968d866f5c277158141571ca17125b755913b15bf2c44add209d6fca281",
+      "/canvaskit/canvaskit.js": "b2556106b80c5ff3041f3888d55e602636e1812c98cf77a72e7c328c8036c838",
+      "/canvaskit/canvaskit.wasm": "2abfa191f92f0aee6e0c8e3ff9612294a7721a40761216867c1c059e7993c9d3",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/figma_temp_worker.js": "78c8efed959aec6fd545c39355f0ebe3f606057388a1a4709ae44faf0d17ac6c",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/live_browser_overlay.js": "7ca591f8c4be2da91a5b6f8339650b1427f00643675ce8c75575dbbe227358b6",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_adaptive_contrast.js": "95f961ad04837f291680dd56e810b1107f122f2f99790be480f33f0020b12381",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_bridge.js": "b7c7edfe14c91e79ae2b3ecac749f1b5354ebfbbb9edb5f1e80bde3afdca5c97",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_image_cache.js": "a93431ff40acd7947b6efc66ae45acf43175f1ab0f9f9b9386524c0fdadf02e6",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_texture_pipeline.js": "77b9a56a856db5bd1329c7f93dee3dde0249874c1895d8591a2a7100e4f7d00b",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/shader_source_authoring.js": "b3cf54739a1189ae9a9acb656e46bb02bbc6a4959a227fe885ae47ede389cca3"
+    }
+  },
+  "valid": true,
+  "browser": [
+    {
+      "path": "/",
+      "status": 200,
+      "cached": false
+    },
+    {
+      "path": "/pkg/op_host_web.js",
+      "status": 200,
+      "cached": false
+    },
+    {
+      "path": "/pkg/snippets/op-host-web-56f928f93d02d841/src/figma_temp_worker.js",
+      "status": 200,
+      "cached": false
+    },
+    {
+      "path": "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_adaptive_contrast.js",
+      "status": 200,
+      "cached": false
+    },
+    {
+      "path": "/pkg/snippets/op-host-web-56f928f93d02d841/src/live_browser_overlay.js",
+      "status": 200,
+      "cached": false
+    },
+    {
+      "path": "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_texture_pipeline.js",
+      "status": 200,
+      "cached": false
+    },
+    {
+      "path": "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_image_cache.js",
+      "status": 200,
+      "cached": false
+    },
+    {
+      "path": "/pkg/snippets/op-host-web-56f928f93d02d841/src/shader_source_authoring.js",
+      "status": 200,
+      "cached": false
+    },
+    {
+      "path": "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_bridge.js",
+      "status": 200,
+      "cached": false
+    },
+    {
+      "path": "/pkg/op_host_web_bg.wasm",
+      "status": 200,
+      "cached": false
+    },
+    {
+      "path": "/canvaskit/canvaskit.js",
+      "status": 200,
+      "cached": false
+    },
+    {
+      "path": "/canvaskit/canvaskit.wasm",
+      "status": 200,
+      "cached": false
+    }
+  ],
+  "after": {
+    "at": "2026-11-28T14:51:45.466Z",
+    "daemon": "9f899b88efec32aa776fb139c4362a435f8a486c9dbddf4a3fa528a8e417af72",
+    "disk": {
+      "/pkg/op_host_web.js": "6d00a5236d0158ba1231b7543cec73099e5524c1aa1600f6342b00907bdcbd1d",
+      "/pkg/op_host_web_bg.wasm": "d056a968d866f5c277158141571ca17125b755913b15bf2c44add209d6fca281",
+      "/canvaskit/canvaskit.js": "b2556106b80c5ff3041f3888d55e602636e1812c98cf77a72e7c328c8036c838",
+      "/canvaskit/canvaskit.wasm": "2abfa191f92f0aee6e0c8e3ff9612294a7721a40761216867c1c059e7993c9d3",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/figma_temp_worker.js": "78c8efed959aec6fd545c39355f0ebe3f606057388a1a4709ae44faf0d17ac6c",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/live_browser_overlay.js": "7ca591f8c4be2da91a5b6f8339650b1427f00643675ce8c75575dbbe227358b6",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_adaptive_contrast.js": "95f961ad04837f291680dd56e810b1107f122f2f99790be480f33f0020b12381",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_bridge.js": "b7c7edfe14c91e79ae2b3ecac749f1b5354ebfbbb9edb5f1e80bde3afdca5c97",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_image_cache.js": "a93431ff40acd7947b6efc66ae45acf43175f1ab0f9f9b9386524c0fdadf02e6",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_texture_pipeline.js": "77b9a56a856db5bd1329c7f93dee3dde0249874c1895d8591a2a7100e4f7d00b",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/shader_source_authoring.js": "b3cf54739a1189ae9a9acb656e46bb02bbc6a4959a227fe885ae47ede389cca3"
+    },
+    "replay": {
+      "/": "a1d99c29ba58e987ae5283504756bc6b8c1f98d440ac24a44674ad2f9e79a923",
+      "/pkg/op_host_web.js": "6d00a5236d0158ba1231b7543cec73099e5524c1aa1600f6342b00907bdcbd1d",
+      "/pkg/op_host_web_bg.wasm": "d056a968d866f5c277158141571ca17125b755913b15bf2c44add209d6fca281",
+      "/canvaskit/canvaskit.js": "b2556106b80c5ff3041f3888d55e602636e1812c98cf77a72e7c328c8036c838",
+      "/canvaskit/canvaskit.wasm": "2abfa191f92f0aee6e0c8e3ff9612294a7721a40761216867c1c059e7993c9d3",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/figma_temp_worker.js": "78c8efed959aec6fd545c39355f0ebe3f606057388a1a4709ae44faf0d17ac6c",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/live_browser_overlay.js": "7ca591f8c4be2da91a5b6f8339650b1427f00643675ce8c75575dbbe227358b6",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_adaptive_contrast.js": "95f961ad04837f291680dd56e810b1107f122f2f99790be480f33f0020b12381",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_bridge.js": "b7c7edfe14c91e79ae2b3ecac749f1b5354ebfbbb9edb5f1e80bde3afdca5c97",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_image_cache.js": "a93431ff40acd7947b6efc66ae45acf43175f1ab0f9f9b9386524c0fdadf02e6",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_texture_pipeline.js": "77b9a56a856db5bd1329c7f93dee3dde0249874c1895d8591a2a7100e4f7d00b",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/shader_source_authoring.js": "b3cf54739a1189ae9a9acb656e46bb02bbc6a4959a227fe885ae47ede389cca3"
+    },
+    "preview": {
+      "/": "a1d99c29ba58e987ae5283504756bc6b8c1f98d440ac24a44674ad2f9e79a923",
+      "/pkg/op_host_web.js": "6d00a5236d0158ba1231b7543cec73099e5524c1aa1600f6342b00907bdcbd1d",
+      "/pkg/op_host_web_bg.wasm": "d056a968d866f5c277158141571ca17125b755913b15bf2c44add209d6fca281",
+      "/canvaskit/canvaskit.js": "b2556106b80c5ff3041f3888d55e602636e1812c98cf77a72e7c328c8036c838",
+      "/canvaskit/canvaskit.wasm": "2abfa191f92f0aee6e0c8e3ff9612294a7721a40761216867c1c059e7993c9d3",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/figma_temp_worker.js": "78c8efed959aec6fd545c39355f0ebe3f606057388a1a4709ae44faf0d17ac6c",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/live_browser_overlay.js": "7ca591f8c4be2da91a5b6f8339650b1427f00643675ce8c75575dbbe227358b6",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_adaptive_contrast.js": "95f961ad04837f291680dd56e810b1107f122f2f99790be480f33f0020b12381",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_bridge.js": "b7c7edfe14c91e79ae2b3ecac749f1b5354ebfbbb9edb5f1e80bde3afdca5c97",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_image_cache.js": "a93431ff40acd7947b6efc66ae45acf43175f1ab0f9f9b9386524c0fdadf02e6",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_texture_pipeline.js": "77b9a56a856db5bd1329c7f93dee3dde0249874c1895d8591a2a7100e4f7d00b",
+      "/pkg/snippets/op-host-web-56f928f93d02d841/src/shader_source_authoring.js": "b3cf54739a1189ae9a9acb656e46bb02bbc6a4959a227fe885ae47ede389cca3"
+    }
+  }
+}

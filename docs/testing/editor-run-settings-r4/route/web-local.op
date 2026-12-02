@@ -1,0 +1,1227 @@
+{
+  "version": "0.8.6",
+  "themes": {
+    "Mode": [
+      "Light",
+      "Dark"
+    ]
+  },
+  "variables": {
+    "--accent": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#F3F4F6",
+          "theme": {
+            "Mode": "Light"
+          }
+        },
+        {
+          "value": "#475569",
+          "theme": {
+            "Mode": "Dark"
+          }
+        }
+      ]
+    },
+    "--accent-foreground": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#0F172A",
+          "theme": {
+            "Mode": "Light"
+          }
+        },
+        {
+          "value": "#F1F5F9",
+          "theme": {
+            "Mode": "Dark"
+          }
+        }
+      ]
+    },
+    "--background": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#FFFFFF",
+          "theme": {
+            "Mode": "Light"
+          }
+        },
+        {
+          "value": "#0F172A",
+          "theme": {
+            "Mode": "Dark"
+          }
+        }
+      ]
+    },
+    "--border": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#E5E7EB",
+          "theme": {
+            "Mode": "Light"
+          }
+        },
+        {
+          "value": "#334155",
+          "theme": {
+            "Mode": "Dark"
+          }
+        }
+      ]
+    },
+    "--card": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#FFFFFF",
+          "theme": {
+            "Mode": "Light"
+          }
+        },
+        {
+          "value": "#1E293B",
+          "theme": {
+            "Mode": "Dark"
+          }
+        }
+      ]
+    },
+    "--card-foreground": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#0F172A",
+          "theme": {
+            "Mode": "Light"
+          }
+        },
+        {
+          "value": "#F1F5F9",
+          "theme": {
+            "Mode": "Dark"
+          }
+        }
+      ]
+    },
+    "--chart-1": {
+      "type": "color",
+      "value": "#3B82F6"
+    },
+    "--chart-2": {
+      "type": "color",
+      "value": "#8B5CF6"
+    },
+    "--chart-3": {
+      "type": "color",
+      "value": "#EC4899"
+    },
+    "--chart-4": {
+      "type": "color",
+      "value": "#14B8A6"
+    },
+    "--chart-5": {
+      "type": "color",
+      "value": "#F59E0B"
+    },
+    "--chart-6": {
+      "type": "color",
+      "value": "#F97316"
+    },
+    "--color-error": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#EF4444",
+          "theme": {
+            "Mode": "Light"
+          }
+        },
+        {
+          "value": "#F87171",
+          "theme": {
+            "Mode": "Dark"
+          }
+        }
+      ]
+    },
+    "--color-error-foreground": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#0F172A",
+          "theme": {
+            "Mode": "Light"
+          }
+        },
+        {
+          "value": "#0F172A",
+          "theme": {
+            "Mode": "Dark"
+          }
+        }
+      ]
+    },
+    "--color-info": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#3B82F6",
+          "theme": {
+            "Mode": "Light"
+          }
+        },
+        {
+          "value": "#60A5FA",
+          "theme": {
+            "Mode": "Dark"
+          }
+        }
+      ]
+    },
+    "--color-info-foreground": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#0F172A",
+          "theme": {
+            "Mode": "Light"
+          }
+        },
+        {
+          "value": "#0F172A",
+          "theme": {
+            "Mode": "Dark"
+          }
+        }
+      ]
+    },
+    "--color-success": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#10B981",
+          "theme": {
+            "Mode": "Light"
+          }
+        },
+        {
+          "value": "#34D399",
+          "theme": {
+            "Mode": "Dark"
+          }
+        }
+      ]
+    },
+    "--color-success-foreground": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#0F172A",
+          "theme": {
+            "Mode": "Light"
+          }
+        },
+        {
+          "value": "#0F172A",
+          "theme": {
+            "Mode": "Dark"
+          }
+        }
+      ]
+    },
+    "--color-warning": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#F59E0B",
+          "theme": {
+            "Mode": "Light"
+          }
+        },
+        {
+          "value": "#FBBF24",
+          "theme": {
+            "Mode": "Dark"
+          }
+        }
+      ]
+    },
+    "--color-warning-foreground": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#0F172A",
+          "theme": {
+            "Mode": "Light"
+          }
+        },
+        {
+          "value": "#0F172A",
+          "theme": {
+            "Mode": "Dark"
+          }
+        }
+      ]
+    },
+    "--destructive": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#EF4444",
+          "theme": {
+            "Mode": "Light"
+          }
+        },
+        {
+          "value": "#F87171",
+          "theme": {
+            "Mode": "Dark"
+          }
+        }
+      ]
+    },
+    "--destructive-foreground": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#0F172A",
+          "theme": {
+            "Mode": "Light"
+          }
+        },
+        {
+          "value": "#0F172A",
+          "theme": {
+            "Mode": "Dark"
+          }
+        }
+      ]
+    },
+    "--font-primary": {
+      "type": "string",
+      "value": "Inter"
+    },
+    "--font-secondary": {
+      "type": "string",
+      "value": "Space Grotesk"
+    },
+    "--foreground": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#111827",
+          "theme": {
+            "Mode": "Light"
+          }
+        },
+        {
+          "value": "#F1F5F9",
+          "theme": {
+            "Mode": "Dark"
+          }
+        }
+      ]
+    },
+    "--input": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#E2E8F0",
+          "theme": {
+            "Mode": "Light"
+          }
+        },
+        {
+          "value": "#334155",
+          "theme": {
+            "Mode": "Dark"
+          }
+        }
+      ]
+    },
+    "--muted": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#F1F5F9",
+          "theme": {
+            "Mode": "Light"
+          }
+        },
+        {
+          "value": "#334155",
+          "theme": {
+            "Mode": "Dark"
+          }
+        }
+      ]
+    },
+    "--muted-foreground": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#9CA3AF",
+          "theme": {
+            "Mode": "Light"
+          }
+        },
+        {
+          "value": "#94A3B8",
+          "theme": {
+            "Mode": "Dark"
+          }
+        }
+      ]
+    },
+    "--popover": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#FFFFFF",
+          "theme": {
+            "Mode": "Light"
+          }
+        },
+        {
+          "value": "#1E293B",
+          "theme": {
+            "Mode": "Dark"
+          }
+        }
+      ]
+    },
+    "--popover-foreground": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#0F172A",
+          "theme": {
+            "Mode": "Light"
+          }
+        },
+        {
+          "value": "#F1F5F9",
+          "theme": {
+            "Mode": "Dark"
+          }
+        }
+      ]
+    },
+    "--primary": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#2563EB",
+          "theme": {
+            "Mode": "Light"
+          }
+        },
+        {
+          "value": "#60A5FA",
+          "theme": {
+            "Mode": "Dark"
+          }
+        }
+      ]
+    },
+    "--primary-foreground": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#0F172A",
+          "theme": {
+            "Mode": "Light"
+          }
+        },
+        {
+          "value": "#0F172A",
+          "theme": {
+            "Mode": "Dark"
+          }
+        }
+      ]
+    },
+    "--radius-l": {
+      "type": "number",
+      "value": 12.0
+    },
+    "--radius-m": {
+      "type": "number",
+      "value": 8.0
+    },
+    "--radius-none": {
+      "type": "number",
+      "value": 0.0
+    },
+    "--radius-pill": {
+      "type": "number",
+      "value": 999.0
+    },
+    "--radius-xs": {
+      "type": "number",
+      "value": 4.0
+    },
+    "--ring": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#2563EB",
+          "theme": {
+            "Mode": "Light"
+          }
+        },
+        {
+          "value": "#60A5FA",
+          "theme": {
+            "Mode": "Dark"
+          }
+        }
+      ]
+    },
+    "--scrim": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#00000080",
+          "theme": {
+            "Mode": "Light"
+          }
+        },
+        {
+          "value": "#00000099",
+          "theme": {
+            "Mode": "Dark"
+          }
+        }
+      ]
+    },
+    "--secondary": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#F1F5F9",
+          "theme": {
+            "Mode": "Light"
+          }
+        },
+        {
+          "value": "#334155",
+          "theme": {
+            "Mode": "Dark"
+          }
+        }
+      ]
+    },
+    "--secondary-foreground": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#6B7280",
+          "theme": {
+            "Mode": "Light"
+          }
+        },
+        {
+          "value": "#F1F5F9",
+          "theme": {
+            "Mode": "Dark"
+          }
+        }
+      ]
+    },
+    "--sidebar": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#FFFFFF",
+          "theme": {
+            "Mode": "Light"
+          }
+        },
+        {
+          "value": "#1E293B",
+          "theme": {
+            "Mode": "Dark"
+          }
+        }
+      ]
+    },
+    "--sidebar-accent": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#F1F5F9",
+          "theme": {
+            "Mode": "Light"
+          }
+        },
+        {
+          "value": "#334155",
+          "theme": {
+            "Mode": "Dark"
+          }
+        }
+      ]
+    },
+    "--sidebar-accent-foreground": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#0F172A",
+          "theme": {
+            "Mode": "Light"
+          }
+        },
+        {
+          "value": "#F1F5F9",
+          "theme": {
+            "Mode": "Dark"
+          }
+        }
+      ]
+    },
+    "--sidebar-border": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#E2E8F0",
+          "theme": {
+            "Mode": "Light"
+          }
+        },
+        {
+          "value": "#334155",
+          "theme": {
+            "Mode": "Dark"
+          }
+        }
+      ]
+    },
+    "--sidebar-foreground": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#0F172A",
+          "theme": {
+            "Mode": "Light"
+          }
+        },
+        {
+          "value": "#F1F5F9",
+          "theme": {
+            "Mode": "Dark"
+          }
+        }
+      ]
+    },
+    "--sidebar-primary": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#2563EB",
+          "theme": {
+            "Mode": "Light"
+          }
+        },
+        {
+          "value": "#60A5FA",
+          "theme": {
+            "Mode": "Dark"
+          }
+        }
+      ]
+    },
+    "--sidebar-primary-foreground": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#0F172A",
+          "theme": {
+            "Mode": "Light"
+          }
+        },
+        {
+          "value": "#0F172A",
+          "theme": {
+            "Mode": "Dark"
+          }
+        }
+      ]
+    },
+    "--sidebar-ring": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#2563EB",
+          "theme": {
+            "Mode": "Light"
+          }
+        },
+        {
+          "value": "#60A5FA",
+          "theme": {
+            "Mode": "Dark"
+          }
+        }
+      ]
+    },
+    "spacing-1": {
+      "type": "number",
+      "value": 4.0
+    },
+    "spacing-2": {
+      "type": "number",
+      "value": 8.0
+    },
+    "spacing-3": {
+      "type": "number",
+      "value": 12.0
+    },
+    "spacing-4": {
+      "type": "number",
+      "value": 16.0
+    },
+    "spacing-5": {
+      "type": "number",
+      "value": 24.0
+    },
+    "type-body-line-height": {
+      "type": "number",
+      "value": 1.5
+    },
+    "type-body-size": {
+      "type": "number",
+      "value": 14.0
+    },
+    "type-body-weight": {
+      "type": "number",
+      "value": 400.0
+    },
+    "type-caption-line-height": {
+      "type": "number",
+      "value": 1.4
+    },
+    "type-caption-size": {
+      "type": "number",
+      "value": 12.0
+    },
+    "type-caption-weight": {
+      "type": "number",
+      "value": 400.0
+    },
+    "type-display-letter-spacing": {
+      "type": "number",
+      "value": -0.5
+    },
+    "type-display-line-height": {
+      "type": "number",
+      "value": 1.0
+    },
+    "type-display-size": {
+      "type": "number",
+      "value": 64.0
+    },
+    "type-display-weight": {
+      "type": "number",
+      "value": 700.0
+    },
+    "type-h1-line-height": {
+      "type": "number",
+      "value": 1.2
+    },
+    "type-h1-size": {
+      "type": "number",
+      "value": 24.0
+    },
+    "type-h1-weight": {
+      "type": "number",
+      "value": 600.0
+    },
+    "type-h2-line-height": {
+      "type": "number",
+      "value": 1.25
+    },
+    "type-h2-size": {
+      "type": "number",
+      "value": 20.0
+    },
+    "type-h2-weight": {
+      "type": "number",
+      "value": 600.0
+    },
+    "type-h3-line-height": {
+      "type": "number",
+      "value": 1.3
+    },
+    "type-h3-size": {
+      "type": "number",
+      "value": 16.0
+    },
+    "type-h3-weight": {
+      "type": "number",
+      "value": 600.0
+    },
+    "type-uppercase-label-letter-spacing": {
+      "type": "number",
+      "value": 1.5
+    }
+  },
+  "children": [
+    {
+      "type": "frame",
+      "id": "n1",
+      "name": "Direction A · Clean Blue Mobile Light · Library",
+      "x": 0.0,
+      "y": 0.0,
+      "width": 390.0,
+      "height": 844.0,
+      "layout": "vertical",
+      "gap": 16.0,
+      "fill": [
+        {
+          "type": "solid",
+          "color": "#FFFFFF"
+        }
+      ],
+      "children": [
+        {
+          "type": "frame",
+          "id": "n2",
+          "name": "Status Bar",
+          "role": "status-bar",
+          "width": "fill_container",
+          "height": 62.0,
+          "layout": "none",
+          "children": [
+            {
+              "type": "frame",
+              "id": "n3",
+              "name": "Time",
+              "x": 34.0,
+              "y": 21.0,
+              "width": 54.0,
+              "height": 22.0,
+              "layout": "none",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "n4",
+                  "name": "Time",
+                  "x": 0.0,
+                  "y": 0.0,
+                  "width": 54.0,
+                  "height": "fit_content",
+                  "content": "9:41",
+                  "fontFamily": "Inter",
+                  "fontSize": 17.0,
+                  "fontWeight": 600,
+                  "lineHeight": 1.2941176470588236,
+                  "textAlign": "center",
+                  "fill": [
+                    {
+                      "type": "solid",
+                      "color": "#000000ff"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "n5",
+              "name": "Levels",
+              "x": 286.0,
+              "y": 24.0,
+              "width": 78.0,
+              "height": 14.0,
+              "layout": "none",
+              "children": [
+                {
+                  "type": "path",
+                  "id": "n6",
+                  "name": "Cellular Connection",
+                  "x": 0.0,
+                  "y": 0.85,
+                  "d": "M19.2 1.14623c0-0.63304-0.47756-1.14623-1.06667-1.14623l-1.06666 0c-0.5891 0-1.06667 0.51318-1.06667 1.14623l0 9.93396c0 0.63304 0.47756 1.14623 1.06667 1.14622l1.06666 0c0.5891 0 1.06667-0.51318 1.06667-1.14622l0-9.93396z m-7.43411 1.29905l1.06666 0c0.5891 0 1.06667 0.5255 1.06667 1.17374l0 7.43366c0 0.64824-0.47756 1.17374-1.06667 1.17373l-1.06666 0c-0.5891 0-1.06667-0.5255-1.06667-1.17373l0-7.43366c0-0.64824 0.47756-1.17374 1.06667-1.17374z m-4.33178 2.64905l-1.06666 0c-0.5891 0-1.06667 0.53219-1.06667 1.18868l0 4.75472c0 0.65649 0.47756 1.18868 1.06667 1.18867l1.06666 0.00001c0.5891 0 1.06667-0.53219 1.06667-1.18868l0-4.75472c0-0.65649-0.47756-1.18868-1.06667-1.18868z m-5.30078 2.44529l-1.06666 0c-0.5891 0-1.06667 0.52459-1.06667 1.1717l0 2.3434c0 0.64711 0.47756 1.1717 1.06667 1.1717l1.06666 0c0.5891 0 1.06667-0.52459 1.06667-1.1717l0-2.3434c0-0.64711-0.47756-1.1717-1.06667-1.1717z",
+                  "width": 19.2,
+                  "height": 12.226,
+                  "fill": [
+                    {
+                      "type": "solid",
+                      "color": "#000000ff"
+                    }
+                  ]
+                },
+                {
+                  "type": "path",
+                  "id": "n7",
+                  "name": "Wifi",
+                  "x": 26.2,
+                  "y": 0.75,
+                  "d": "M8.5713 2.46628c2.48711 0.00011 4.87912 0.92219 6.68163 2.57567 0.13573 0.12765 0.35269 0.12604 0.48637-0.00361l1.29749-1.26347c0.06769-0.06576 0.10543-0.15484 0.10487-0.24752-0.00056-0.09268-0.03938-0.18133-0.10786-0.24631-4.73101-4.37472-12.19473-4.37472-16.92574 0-0.06853 0.06494-0.10742 0.15356-0.10805 0.24624-0.00063 0.09268 0.03704 0.18178 0.10468 0.24759l1.29786 1.26347c0.1336 0.12985 0.35072 0.13146 0.48638 0.00361 1.80274-1.65359 4.19502-2.57567 6.68237-2.57567z m-0.00335 4.22028c1.35732-0.00008 2.6662 0.51165 3.67232 1.43578 0.13608 0.13116 0.35045 0.12831 0.4831-0.00641l1.28728-1.3193c0.06779-0.0692 0.1054-0.16308 0.10443-0.26063-0.00098-0.09755-0.04047-0.19063-0.10963-0.25843-3.06383-2.89085-7.80857-2.89085-10.8724 0-0.06921 0.06779-0.10869 0.16092-0.1096 0.2585-0.00091 0.09758 0.03684 0.19145 0.10477 0.26056l1.28691 1.3193c0.13265 0.13472 0.34702 0.13756 0.4831 0.00641 1.00545-0.92352 2.3133-1.43521 3.66972-1.43578z m2.52442 2.79355c0.00193 0.10535-0.03514 0.20692-0.10244 0.28073l-2.17666 2.45472c-0.06381 0.07214-0.1508 0.11274-0.24157 0.11275-0.09077 0-0.17776-0.0406-0.24157-0.11275l-2.17703-2.45472c-0.06725-0.07386-0.10425-0.17546-0.10225-0.28082 0.00199-0.10535 0.0428-0.20511 0.11279-0.27573 1.3901-1.31389 3.42602-1.31389 4.81612 0 0.06994 0.07067 0.11068 0.17047 0.11261 0.27582z",
+                  "width": 17.142,
+                  "height": 12.328,
+                  "fill": [
+                    {
+                      "type": "solid",
+                      "color": "#000000ff"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "n8",
+                  "name": "Battery",
+                  "x": 50.3,
+                  "y": 0.0,
+                  "width": 27.328,
+                  "height": 13.0,
+                  "layout": "none",
+                  "children": [
+                    {
+                      "type": "rectangle",
+                      "id": "n9",
+                      "name": "Border",
+                      "x": 0.0,
+                      "y": 0.0,
+                      "opacity": 0.35,
+                      "width": 25.0,
+                      "height": 13.0,
+                      "cornerRadius": 4.3,
+                      "stroke": {
+                        "thickness": 1.0,
+                        "align": "inside",
+                        "fill": [
+                          {
+                            "type": "solid",
+                            "color": "#000000ff"
+                          }
+                        ]
+                      },
+                      "children": []
+                    },
+                    {
+                      "type": "path",
+                      "id": "n10",
+                      "name": "Cap",
+                      "x": 26.0,
+                      "y": 4.5,
+                      "opacity": 0.4,
+                      "d": "M0 0l0 4c0.80473-0.33878 1.32804-1.12687 1.32804-2 0-0.87313-0.52331-1.66122-1.32804-2",
+                      "width": 1.328,
+                      "height": 4.075,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#000000ff"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "n11",
+                      "name": "Capacity",
+                      "x": 2.0,
+                      "y": 2.0,
+                      "width": 21.0,
+                      "height": 9.0,
+                      "cornerRadius": 2.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#000000ff"
+                        }
+                      ],
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "n12",
+          "name": "Library Overview",
+          "width": "fill_container",
+          "height": "fit_content",
+          "layout": "vertical",
+          "gap": 12.0,
+          "padding": 24.0,
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#37538C"
+            }
+          ],
+          "children": [
+            {
+              "type": "text",
+              "id": "n13",
+              "name": "Overview title",
+              "width": "fit_content",
+              "height": "fit_content",
+              "content": "Azure Library",
+              "fontSize": 24.0,
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#FFFFFF"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "n14",
+              "name": "Overview detail",
+              "width": "fit_content",
+              "height": "fit_content",
+              "content": "Browse books from your local library",
+              "fontSize": 16.0,
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#FFFFFF"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "n15",
+      "name": "Direction B · Dark Bold Mobile · Library",
+      "x": 630.0,
+      "y": 0.0,
+      "width": 390.0,
+      "height": 844.0,
+      "layout": "vertical",
+      "gap": 16.0,
+      "fill": [
+        {
+          "type": "solid",
+          "color": "#FFFFFF"
+        }
+      ],
+      "children": [
+        {
+          "type": "frame",
+          "id": "n16",
+          "name": "Status Bar",
+          "role": "status-bar",
+          "width": "fill_container",
+          "height": 62.0,
+          "layout": "none",
+          "children": [
+            {
+              "type": "frame",
+              "id": "n17",
+              "name": "Time",
+              "x": 34.0,
+              "y": 21.0,
+              "width": 54.0,
+              "height": 22.0,
+              "layout": "none",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "n18",
+                  "name": "Time",
+                  "x": 0.0,
+                  "y": 0.0,
+                  "width": 54.0,
+                  "height": "fit_content",
+                  "content": "9:41",
+                  "fontFamily": "Inter",
+                  "fontSize": 17.0,
+                  "fontWeight": 600,
+                  "lineHeight": 1.2941176470588236,
+                  "textAlign": "center",
+                  "fill": [
+                    {
+                      "type": "solid",
+                      "color": "#000000ff"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "n19",
+              "name": "Levels",
+              "x": 286.0,
+              "y": 24.0,
+              "width": 78.0,
+              "height": 14.0,
+              "layout": "none",
+              "children": [
+                {
+                  "type": "path",
+                  "id": "n20",
+                  "name": "Cellular Connection",
+                  "x": 0.0,
+                  "y": 0.85,
+                  "d": "M19.2 1.14623c0-0.63304-0.47756-1.14623-1.06667-1.14623l-1.06666 0c-0.5891 0-1.06667 0.51318-1.06667 1.14623l0 9.93396c0 0.63304 0.47756 1.14623 1.06667 1.14622l1.06666 0c0.5891 0 1.06667-0.51318 1.06667-1.14622l0-9.93396z m-7.43411 1.29905l1.06666 0c0.5891 0 1.06667 0.5255 1.06667 1.17374l0 7.43366c0 0.64824-0.47756 1.17374-1.06667 1.17373l-1.06666 0c-0.5891 0-1.06667-0.5255-1.06667-1.17373l0-7.43366c0-0.64824 0.47756-1.17374 1.06667-1.17374z m-4.33178 2.64905l-1.06666 0c-0.5891 0-1.06667 0.53219-1.06667 1.18868l0 4.75472c0 0.65649 0.47756 1.18868 1.06667 1.18867l1.06666 0.00001c0.5891 0 1.06667-0.53219 1.06667-1.18868l0-4.75472c0-0.65649-0.47756-1.18868-1.06667-1.18868z m-5.30078 2.44529l-1.06666 0c-0.5891 0-1.06667 0.52459-1.06667 1.1717l0 2.3434c0 0.64711 0.47756 1.1717 1.06667 1.1717l1.06666 0c0.5891 0 1.06667-0.52459 1.06667-1.1717l0-2.3434c0-0.64711-0.47756-1.1717-1.06667-1.1717z",
+                  "width": 19.2,
+                  "height": 12.226,
+                  "fill": [
+                    {
+                      "type": "solid",
+                      "color": "#000000ff"
+                    }
+                  ]
+                },
+                {
+                  "type": "path",
+                  "id": "n21",
+                  "name": "Wifi",
+                  "x": 26.2,
+                  "y": 0.75,
+                  "d": "M8.5713 2.46628c2.48711 0.00011 4.87912 0.92219 6.68163 2.57567 0.13573 0.12765 0.35269 0.12604 0.48637-0.00361l1.29749-1.26347c0.06769-0.06576 0.10543-0.15484 0.10487-0.24752-0.00056-0.09268-0.03938-0.18133-0.10786-0.24631-4.73101-4.37472-12.19473-4.37472-16.92574 0-0.06853 0.06494-0.10742 0.15356-0.10805 0.24624-0.00063 0.09268 0.03704 0.18178 0.10468 0.24759l1.29786 1.26347c0.1336 0.12985 0.35072 0.13146 0.48638 0.00361 1.80274-1.65359 4.19502-2.57567 6.68237-2.57567z m-0.00335 4.22028c1.35732-0.00008 2.6662 0.51165 3.67232 1.43578 0.13608 0.13116 0.35045 0.12831 0.4831-0.00641l1.28728-1.3193c0.06779-0.0692 0.1054-0.16308 0.10443-0.26063-0.00098-0.09755-0.04047-0.19063-0.10963-0.25843-3.06383-2.89085-7.80857-2.89085-10.8724 0-0.06921 0.06779-0.10869 0.16092-0.1096 0.2585-0.00091 0.09758 0.03684 0.19145 0.10477 0.26056l1.28691 1.3193c0.13265 0.13472 0.34702 0.13756 0.4831 0.00641 1.00545-0.92352 2.3133-1.43521 3.66972-1.43578z m2.52442 2.79355c0.00193 0.10535-0.03514 0.20692-0.10244 0.28073l-2.17666 2.45472c-0.06381 0.07214-0.1508 0.11274-0.24157 0.11275-0.09077 0-0.17776-0.0406-0.24157-0.11275l-2.17703-2.45472c-0.06725-0.07386-0.10425-0.17546-0.10225-0.28082 0.00199-0.10535 0.0428-0.20511 0.11279-0.27573 1.3901-1.31389 3.42602-1.31389 4.81612 0 0.06994 0.07067 0.11068 0.17047 0.11261 0.27582z",
+                  "width": 17.142,
+                  "height": 12.328,
+                  "fill": [
+                    {
+                      "type": "solid",
+                      "color": "#000000ff"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "n22",
+                  "name": "Battery",
+                  "x": 50.3,
+                  "y": 0.0,
+                  "width": 27.328,
+                  "height": 13.0,
+                  "layout": "none",
+                  "children": [
+                    {
+                      "type": "rectangle",
+                      "id": "n23",
+                      "name": "Border",
+                      "x": 0.0,
+                      "y": 0.0,
+                      "opacity": 0.35,
+                      "width": 25.0,
+                      "height": 13.0,
+                      "cornerRadius": 4.3,
+                      "stroke": {
+                        "thickness": 1.0,
+                        "align": "inside",
+                        "fill": [
+                          {
+                            "type": "solid",
+                            "color": "#000000ff"
+                          }
+                        ]
+                      },
+                      "children": []
+                    },
+                    {
+                      "type": "path",
+                      "id": "n24",
+                      "name": "Cap",
+                      "x": 26.0,
+                      "y": 4.5,
+                      "opacity": 0.4,
+                      "d": "M0 0l0 4c0.80473-0.33878 1.32804-1.12687 1.32804-2 0-0.87313-0.52331-1.66122-1.32804-2",
+                      "width": 1.328,
+                      "height": 4.075,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#000000ff"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "n25",
+                      "name": "Capacity",
+                      "x": 2.0,
+                      "y": 2.0,
+                      "width": 21.0,
+                      "height": 9.0,
+                      "cornerRadius": 2.5,
+                      "fill": [
+                        {
+                          "type": "solid",
+                          "color": "#000000ff"
+                        }
+                      ],
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "n26",
+          "name": "Library Overview",
+          "width": "fill_container",
+          "height": "fit_content",
+          "layout": "vertical",
+          "gap": 12.0,
+          "padding": 24.0,
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#8C4937"
+            }
+          ],
+          "children": [
+            {
+              "type": "text",
+              "id": "n27",
+              "name": "Overview title",
+              "width": "fit_content",
+              "height": "fit_content",
+              "content": "Ember Library",
+              "fontSize": 24.0,
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#FFFFFF"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "n28",
+              "name": "Overview detail",
+              "width": "fit_content",
+              "height": "fit_content",
+              "content": "Browse books from your local library",
+              "fontSize": 16.0,
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#FFFFFF"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "editorMeta": {
+    "activePageIndex": 0,
+    "preserveAuthoredGeometry": false
+  }
+}

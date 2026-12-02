@@ -3,6 +3,171 @@
 
 use super::*;
 
+impl crate::EditorState {
+    /// Set the selected Path's winding rule and record one undo step.
+    pub fn set_selected_fill_rule(
+        &mut self,
+        fill_rule: jian_ops_schema::node::path::PathFillRule,
+    ) -> bool {
+        let sel = self.selection.anchor.clone();
+        if !sel.is_real() || !self.is_editable(&sel) {
+            return false;
+        }
+        let before = self.snapshot_for_history();
+        let instance_scope = self.begin_instance_write_for_anchor();
+        let wrote = self.cmd_set_path_fill_rule(&sel, fill_rule);
+        if let Some(scope) = instance_scope {
+            self.finish_instance_write(scope);
+        }
+        if wrote && self.snapshot_for_history() != before {
+            self.history_push_past(before);
+        }
+        wrote
+    }
+
+    /// Change just one typed value of a real, local ASCII Motion effect.
+    /// Only a changed value gets an Undo step. No clipboard, texture,
+    /// source, selection, or effect-list change is implicit in this edit.
+    pub fn set_selected_ascii_motion_field(
+        &mut self,
+        index: usize,
+        field: crate::ascii_motion::Field,
+        value: f32,
+    ) -> bool {
+        use jian_ops_schema::style::ShaderUniformValue;
+
+        let Some(next) = field.clamp(value) else {
+            return false;
+        };
+        let Some(effect) = self.selected_ascii_motion_effect(index) else {
+            return false;
+        };
+        if field.value(effect) == next {
+            return false;
+        }
+        let value = (next != field.default_value()).then_some(ShaderUniformValue::Float(next));
+        self.write_ascii_motion_uniform(index, field.uniform(), value)
+    }
+
+    /// Switch just the reference sampler, keeping Object as the coverage input.
+    /// Asset references may only reuse an image already resolved for this document.
+    pub fn set_selected_ascii_motion_source(
+        &mut self,
+        index: usize,
+        source: jian_ops_schema::style::ShaderTexture,
+    ) -> bool {
+        use jian_ops_schema::style::{ShaderTexture, ShaderUniformValue};
+
+        let Some(effect) = self.selected_ascii_motion_effect(index) else {
+            return false;
+        };
+        let value = match &source {
+            ShaderTexture::Backdrop => None,
+            ShaderTexture::Object => Some(ShaderUniformValue::Texture(source.clone())),
+            ShaderTexture::Image { url } if self.project_images.get(url.as_str()).is_some() => {
+                Some(ShaderUniformValue::Texture(source.clone()))
+            }
+            _ => return false,
+        };
+        if crate::ascii_motion::source(effect) == source {
+            return false;
+        }
+        self.write_ascii_motion_uniform(index, crate::ascii_motion::SAMPLE_INPUT, value)
+    }
+
+    fn write_ascii_motion_uniform(
+        &mut self,
+        index: usize,
+        uniform: &str,
+        value: Option<jian_ops_schema::style::ShaderUniformValue>,
+    ) -> bool {
+        let before = self.snapshot_for_history();
+        let id = self.selection.anchor.clone();
+        let Some(PenEffect::Shader(effect)) =
+            crate::walkers::find_node_mut(self.active_children_mut(), &id)
+                .and_then(node_effects_mut)
+                .and_then(|effects| effects.get_mut(index))
+        else {
+            return false;
+        };
+        if let Some(value) = value {
+            effect
+                .uniforms
+                .get_or_insert_with(Default::default)
+                .insert(uniform.into(), value);
+        } else if let Some(uniforms) = &mut effect.uniforms {
+            uniforms.remove(uniform);
+            if uniforms.is_empty() {
+                effect.uniforms = None;
+            }
+        }
+        self.history_push_past(before);
+        true
+    }
+
+    fn selected_ascii_motion_effect(
+        &self,
+        index: usize,
+    ) -> Option<&jian_ops_schema::style::ShaderEffectBody> {
+        if !crate::ascii_motion::can_edit(self) {
+            return None;
+        }
+        let effect = crate::ascii_motion::body(node_effects(self.selected_node()?).get(index)?)?;
+        (effect.visible != Some(false)).then_some(effect)
+    }
+
+    pub fn focused_ascii_motion_effect(
+        &self,
+    ) -> Option<(usize, &jian_ops_schema::style::ShaderEffectBody)> {
+        let index = self
+            .editor_ui
+            .focused_ascii_effect(&self.selection.anchor)?;
+        Some((index, self.selected_ascii_motion_effect(index)?))
+    }
+
+    /// Update one authored effect child without replacing or reordering the
+    /// stage. The property draft transaction owns undo and instance writeback.
+    pub fn set_selected_effect_texture(
+        &mut self,
+        index: usize,
+        name: &str,
+        texture: Option<jian_ops_schema::style::ShaderTexture>,
+    ) -> bool {
+        use jian_ops_schema::style::ShaderUniformValue;
+        let id = self.selection.anchor.clone();
+        if !self.is_editable(&id) {
+            return false;
+        }
+        let Some(node) = crate::walkers::find_node_mut(self.active_children_mut(), &id) else {
+            return false;
+        };
+        if !matches!(node_effects(node).get(index), Some(PenEffect::Shader(_))) {
+            return false;
+        }
+        let Some(PenEffect::Shader(effect)) = node_effects_mut(node).and_then(|e| e.get_mut(index))
+        else {
+            return false;
+        };
+        let next = texture.map(ShaderUniformValue::Texture);
+        if effect.uniforms.as_ref().and_then(|u| u.get(name)) == next.as_ref() {
+            return true;
+        }
+        if let Some(value) = next {
+            effect
+                .uniforms
+                .get_or_insert_with(Default::default)
+                .insert(name.to_owned(), value);
+        } else if let Some(uniforms) = &mut effect.uniforms {
+            uniforms.remove(name);
+            if uniforms.is_empty() {
+                effect.uniforms = None;
+            }
+        }
+        self.mark_document_changed();
+        true
+    }
+}
+
 /// Set the node's primary fill kind to `kind`. The canonical model
 /// encodes fill type as the first `PenFill` variant, so this converts
 /// the first fill to the requested variant via [`convert_fill`] —
@@ -150,6 +315,7 @@ pub fn set_primary_stroke_hex(node: &mut PenNode, hex: &str) -> bool {
         cap: None,
         dash_pattern: None,
         dash_offset: None,
+        dash_placement: None,
         fill: None,
     });
     let fills = stroke.fill.get_or_insert_with(Vec::new);
@@ -168,15 +334,47 @@ pub fn set_primary_stroke_hex(node: &mut PenNode, hex: &str) -> bool {
 /// shadow (`0 4px 8px rgba(0,0,0,0.25)`). `false` for variants that
 /// carry no `effects` field.
 pub fn push_drop_shadow(node: &mut PenNode) -> bool {
+    push_shadow(node, false)
+}
+
+/// Inner shadows are authored only where the canvas has a filled silhouette.
+/// Keep the gate shared by the Inspector menu and the mutator.
+pub fn node_supports_inner_shadow(node: &PenNode) -> bool {
+    match node {
+        PenNode::Frame(_) | PenNode::Rectangle(_) | PenNode::Polygon(_) => true,
+        PenNode::Ellipse(shape) => {
+            shape.inner_radius.unwrap_or(0.0) <= 0.001
+                && shape.sweep_angle.unwrap_or(360.0).abs() >= 359.9
+        }
+        PenNode::Path(path) => {
+            path.d
+                .as_deref()
+                .is_some_and(|d| d.bytes().any(|byte| matches!(byte, b'z' | b'Z')))
+                || (path.closed == Some(true)
+                    && path
+                        .anchors
+                        .as_ref()
+                        .is_some_and(|anchors| anchors.len() >= 3))
+        }
+        _ => false,
+    }
+}
+
+pub(crate) fn push_inner_shadow(node: &mut PenNode) -> bool {
+    push_shadow(node, true)
+}
+
+fn push_shadow(node: &mut PenNode, inner: bool) -> bool {
     let Some(effects) = node_effects_mut(node) else {
         return false;
     };
     effects.push(PenEffect::Shadow(ShadowBody {
-        inner: None,
+        inner: inner.then_some(true),
         visible: None,
+        blend_mode: None,
         offset_x: 0.0,
         offset_y: 4.0,
-        blur: 8.0,
+        blur: if inner { 4.0 } else { 8.0 },
         spread: 0.0,
         color: "#00000040".to_string(),
     }));

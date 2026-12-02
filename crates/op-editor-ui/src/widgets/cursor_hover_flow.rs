@@ -102,11 +102,10 @@ pub fn login_modal_hover(
     changed
 }
 
-/// Signed-in account dropdown row hover, anchored under the TopBar
-/// account button.
+/// Account dropdown row hover, anchored under the TopBar account button.
 pub fn account_menu_hover(state: &mut EditorState, viewport_w: f32, point: Point2D) -> bool {
     use crate::widgets::account_menu::AccountMenu;
-    let new_hover = AccountMenu::for_editor_ui(&state.editor_ui).and_then(|menu| {
+    let new_hover = AccountMenu::for_editor(state).and_then(|menu| {
         let panel =
             crate::widgets::touch_overlay_geometry::account_menu_rect(state, &menu, viewport_w);
         menu.row_at(panel, point)

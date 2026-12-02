@@ -20,6 +20,45 @@ fn temp_op_path(tag: &str) -> PathBuf {
     p
 }
 
+#[test]
+fn file_open_installs_relative_images_without_rewriting_the_document() {
+    let directory = temp_op_path("project");
+    std::fs::create_dir_all(directory.join("assets")).unwrap();
+    let path = directory.join("design.pen");
+    std::fs::write(
+        &path,
+        br#"{"version":"2.26","children":[{
+        "type":"image","id":"cover","width":24,"height":24,"src":"assets/card.png"
+    }]}"#,
+    )
+    .unwrap();
+    let mut surface = skia_safe::surfaces::raster_n32_premul((2, 2)).unwrap();
+    surface.canvas().clear(skia_safe::Color::RED);
+    let bytes = surface
+        .image_snapshot()
+        .encode(None, skia_safe::EncodedImageFormat::PNG, 100)
+        .unwrap();
+    std::fs::write(directory.join("assets/card.png"), bytes.as_bytes()).unwrap();
+
+    let mut host = WidgetHostNative::new();
+    assert_eq!(load_into_host(&mut host, &path).unwrap(), Some(path));
+    let authored = serde_json::to_string(&host.editor_state().doc).unwrap();
+    assert!(authored.contains("assets/card.png"));
+    assert!(!authored.contains("data:image/"));
+    let cover = host
+        .layout_scene()
+        .active_page()
+        .unwrap()
+        .find("cover")
+        .unwrap();
+    assert!(cover
+        .image_src
+        .as_deref()
+        .unwrap()
+        .starts_with("data:image/png;base64,"));
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
 fn bind_collaboration_for_save_as(
     host: &mut WidgetHostNative,
     phase: op_editor_core::CollabConnectionPhase,
@@ -260,10 +299,13 @@ fn new_file_action_resets_to_starter_frame() {
         frame.container.height,
         Some(jian_ops_schema::sizing::SizingBehavior::Number(800.0))
     ));
-    let v = host.editor_state().viewport;
-    assert!((v.zoom - 0.8933333).abs() < 1e-3, "zoom {}", v.zoom);
-    assert!((v.pan_x - 64.0).abs() < 1e-2, "pan_x {}", v.pan_x);
-    assert!((v.pan_y - 72.66669).abs() < 1e-2, "pan_y {}", v.pan_y);
+    let canvas = open_fit_rect(&host);
+    let viewport = host.editor_state().viewport;
+    let center = viewport.to_document(canvas.origin + canvas.size * 0.5);
+    let scale = ((canvas.size.x - 128.0) / 1200.0).min((canvas.size.y - 128.0) / 800.0);
+    assert!((viewport.zoom - scale).abs() < 0.01);
+    assert!((center.x - 600.0).abs() < 0.01);
+    assert!((center.y - 400.0).abs() < 0.01);
 }
 
 #[test]
@@ -418,6 +460,84 @@ fn opening_document_leaves_nothing_selected() {
     let _ = std::fs::remove_file(sidecar_path(&path));
 }
 
+#[cfg(not(target_os = "windows"))]
+#[test]
+fn desktop_file_page_keeps_join_pixels_vector_and_editable_source() {
+    use op_editor_core::ExportFormat;
+    use serde_json::{json, Value};
+    use skia_safe::{image::CachingHint, AlphaType, ColorType, Data, Image, ImageInfo};
+    use std::fs;
+
+    let fixture = include_str!("../../../docs/testing/fixtures/editor-stroke-join-geometry.op");
+    let folder = std::env::var_os("OPENPENCIL_R52_DESKTOP_DIR")
+        .map_or_else(|| temp_op_path("r52-files"), PathBuf::from);
+    fs::create_dir_all(&folder).unwrap();
+    for (join, corners) in [
+        ("miter", [255, 255]),
+        ("round", [0, 255]),
+        ("bevel", [0, 0]),
+    ] {
+        let mut doc: Value = serde_json::from_str(fixture).unwrap();
+        doc["pages"][0]["children"][0]["children"][1]["stroke"]["join"] = json!(join);
+        let state = op_host_services::doc_io::load_editor_state_from_source(
+            &doc.to_string(),
+            op_editor_core::Locale::EnUs,
+        )
+        .unwrap();
+        let path = folder.join(format!("{join}.op"));
+        save_to_path(&state, &path).unwrap();
+        let mut host = WidgetHostNative::new();
+        load_into_host(&mut host, &path).unwrap();
+        assert_eq!(host.editor_state().doc, state.doc);
+        assert!(!host.editor_state().history.can_undo());
+        assert!(host.editor_state().selection.is_empty());
+        let state = host.editor_state_mut();
+        state.editor_ui.export_format = ExportFormat::Png;
+        for scale in [1, 2] {
+            state.editor_ui.export_scale = scale as f32;
+            let path = folder.join(format!("file-{join}-{scale}x.png"));
+            export_editor_state_to_path(state, &path).unwrap();
+            let png = Image::from_encoded(Data::new_copy(&fs::read(path).unwrap())).unwrap();
+            assert_eq!((png.width(), png.height()), (252 * scale, 240 * scale));
+            let pixel = |(x, y)| {
+                let info = ImageInfo::new((1, 1), ColorType::RGBA8888, AlphaType::Unpremul, None);
+                let mut rgba = [0_u8; 4];
+                assert!(png.read_pixels(&info, &mut rgba, 4, (x, y), CachingHint::Disallow));
+                rgba
+            };
+            let corner = [11.5, 7.5].map(|v| {
+                let s = scale as f32;
+                255 - pixel((
+                    ((42.0 - v) * s).floor() as i32,
+                    ((58.0 - v) * s).floor() as i32,
+                ))[0]
+            });
+            assert_eq!(corner, corners);
+            assert_eq!(pixel((100 * scale, 103 * scale)), [204, 204, 204, 255]);
+            assert_eq!(pixel((40 * scale, 56 * scale)), [0, 0, 0, 255]);
+            println!("desktop file {join} {scale}x, corner coverage {corner:?}");
+        }
+        state.editor_ui.export_format = ExportFormat::Svg;
+        let path = folder.join(format!("file-{join}.svg"));
+        export_editor_state_to_path(state, &path).unwrap();
+        let svg = fs::read_to_string(path).unwrap();
+        assert_eq!(svg.matches("fill-rule=\"evenodd\"").count(), 1);
+        assert!(!svg.contains("<image"));
+        let scene = op_pen_loader::editor_state_to_active_page_export_layout_scene(state);
+        let page = scene.active_page().unwrap();
+        let contours = op_pen_loader::CanvasStrokeGeometry::for_whole_page_output(
+            &state.doc,
+            state.ui.active_page_index,
+            page,
+        );
+        let outline = contours.outline(page.find("r50-join").unwrap()).unwrap();
+        assert!(svg.contains(&format!("d=\"{outline}\"")));
+    }
+    if std::env::var_os("OPENPENCIL_R52_DESKTOP_DIR").is_none() {
+        fs::remove_dir_all(folder).unwrap();
+    }
+}
+
 #[test]
 fn selected_node_svg_export_routes_through_desktop_dispatch() {
     let doc = jian_ops_schema::load_str(
@@ -486,27 +606,32 @@ fn opening_document_fits_and_centers_multiple_root_nodes() {
         active_page_bbox(host.editor_state()).expect("opened content has bounds");
     let content_center_x = ((min_x + max_x) / 2.0) as f32;
     let content_center_y = ((min_y + max_y) / 2.0) as f32;
-    let (canvas_w, canvas_h) = op_host_services::design_session::design_canvas_size(
-        host.editor_state(),
-        super::super::INITIAL_VIEWPORT_W,
-        super::super::INITIAL_VIEWPORT_H,
-    );
+    let canvas = open_fit_rect(&host);
+    let (canvas_w, canvas_h) = (canvas.size.x, canvas.size.y);
     let screen_center_x =
         host.editor_state().viewport.pan_x + content_center_x * host.editor_state().viewport.zoom;
     let screen_center_y =
         host.editor_state().viewport.pan_y + content_center_y * host.editor_state().viewport.zoom;
 
     assert!(
-        (screen_center_x - canvas_w / 2.0).abs() < 0.5,
+        (screen_center_x - canvas.origin.x - canvas_w / 2.0).abs() < 0.5,
         "opened content should be horizontally centered: screen_center_x={screen_center_x}, canvas_w={canvas_w}"
     );
     assert!(
-        (screen_center_y - canvas_h / 2.0).abs() < 0.5,
+        (screen_center_y - canvas.origin.y - canvas_h / 2.0).abs() < 0.5,
         "opened content should be vertically centered: screen_center_y={screen_center_y}, canvas_h={canvas_h}"
     );
 
     let _ = std::fs::remove_file(&path);
     let _ = std::fs::remove_file(sidecar_path(&path));
+}
+
+fn open_fit_rect(host: &WidgetHostNative) -> op_editor_ui::Rect {
+    op_editor_ui::widgets::missing_fonts_notice::fit_canvas_rect(
+        host.editor_state(),
+        super::super::INITIAL_VIEWPORT_W,
+        super::super::INITIAL_VIEWPORT_H,
+    )
 }
 
 #[test]
@@ -541,18 +666,15 @@ fn opening_document_fits_and_centers_fit_content_root() {
     assert!((max_y - min_y - 750.0).abs() < 0.01);
     let content_center_x = ((min_x + max_x) / 2.0) as f32;
     let content_center_y = ((min_y + max_y) / 2.0) as f32;
-    let (canvas_w, canvas_h) = op_host_services::design_session::design_canvas_size(
-        host.editor_state(),
-        super::super::INITIAL_VIEWPORT_W,
-        super::super::INITIAL_VIEWPORT_H,
-    );
+    let canvas = open_fit_rect(&host);
+    let (canvas_w, canvas_h) = (canvas.size.x, canvas.size.y);
     let screen_center_x =
         host.editor_state().viewport.pan_x + content_center_x * host.editor_state().viewport.zoom;
     let screen_center_y =
         host.editor_state().viewport.pan_y + content_center_y * host.editor_state().viewport.zoom;
 
-    assert!((screen_center_x - canvas_w / 2.0).abs() < 0.5);
-    assert!((screen_center_y - canvas_h / 2.0).abs() < 0.5);
+    assert!((screen_center_x - canvas.origin.x - canvas_w / 2.0).abs() < 0.5);
+    assert!((screen_center_y - canvas.origin.y - canvas_h / 2.0).abs() < 0.5);
 
     let _ = std::fs::remove_file(&path);
     let _ = std::fs::remove_file(sidecar_path(&path));

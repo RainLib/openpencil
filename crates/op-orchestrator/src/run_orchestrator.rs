@@ -233,7 +233,6 @@ impl Orchestrator {
                     sink,
                     &scaffold_root_ids_before,
                     self.agent_indicator_epoch,
-                    &group_identities,
                 ) {
                     Ok((ids, baselines)) => {
                         on_progress(Progress::ScaffoldDone);
@@ -387,6 +386,7 @@ impl Orchestrator {
         // scaffold step, so `group_identities` could see it too) — reused
         // here unchanged, not recomputed.
 
+        let team = crate::screen_team::ScreenTeam::new(&group_identities, abort);
         let (
             mut outcomes,
             mut aborted_mid,
@@ -403,6 +403,7 @@ impl Orchestrator {
             let result = crate::concurrent::run_screen_groups_concurrent(
                 &groups,
                 &group_identities,
+                &team,
                 &plan,
                 &request,
                 llm,
@@ -579,6 +580,7 @@ impl Orchestrator {
                 abort,
                 &groups,
                 &group_identities,
+                &team,
                 self.agent_indicator_epoch,
                 salvage,
                 &mut outcomes,
@@ -588,6 +590,7 @@ impl Orchestrator {
                 on_progress,
             )
             .await;
+        team.finish_after_salvage(&groups, &plan, &outcomes, abort, on_progress);
 
         tracing::debug!(
             incomplete_subtask_failure,
@@ -648,6 +651,7 @@ impl Orchestrator {
             &request,
             llm,
             abort,
+            |index| team.subtask_stopped(&groups, index),
             &mut outcomes,
             on_progress,
         )

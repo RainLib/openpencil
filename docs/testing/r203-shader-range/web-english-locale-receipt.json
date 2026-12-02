@@ -1,0 +1,52 @@
+{
+  "wasm": "4511f21a0bccfa344a68c7918af24c1374be82689ca5a6d9f6af40b09b518965",
+  "catalog": "6be278d677836808f5740e99d27f9192432fe181de7a0876d7f1b0a6051f59d4",
+  "catalogKeys": 2373,
+  "lanes": [
+    {
+      "lane": "en-US",
+      "override": "en-US",
+      "first": {
+        "labels": [
+          "Components",
+          "Libraries"
+        ],
+        "at": 392,
+        "responseEnd": null
+      },
+      "catalogResponses": 0,
+      "openedComponents": true,
+      "outboundDelivered": 0
+    },
+    {
+      "lane": "zh-CN",
+      "override": "zh-CN",
+      "first": {
+        "labels": [
+          "组件",
+          "组件库"
+        ],
+        "at": 237.69999998807907,
+        "responseEnd": 82.09999999403954
+      },
+      "catalogResponses": 1,
+      "openedComponents": true,
+      "outboundDelivered": 0
+    },
+    {
+      "lane": "default",
+      "override": null,
+      "first": {
+        "labels": [
+          "组件",
+          "组件库"
+        ],
+        "at": 246.90000000596046,
+        "responseEnd": 96.5
+      },
+      "catalogResponses": 1,
+      "openedComponents": true,
+      "outboundDelivered": 0
+    }
+  ]
+}

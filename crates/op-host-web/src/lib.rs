@@ -1,9 +1,10 @@
 //! OpenPencil web host — web bundle entry.
 //!
-//! Two build configurations:
+//! Three build configurations:
 //! * `canvaskit` — the production web shell: renders the full editor through
 //!   the official CanvasKit skia WASM (GPU) via `mount_ck` (`canvaskit.rs`).
 //!   All widget / chat / codegen / file-IO / live-sync logic is shared Rust.
+//! * `canvaskit-backend` — the shared renderer without the editor shell.
 //! * `web` (default) — a wasm32-unknown-unknown-clean stub (no skia, no
 //!   CanvasKit) that only compile-checks the public surface for CI; `mount`
 //!   below returns a fields-less `WebShell` and never paints.
@@ -18,13 +19,13 @@
 // `canvaskit` build (where the mount wires it) and the wasm32-clean `web`
 // stub baseline (compile coverage only).
 mod a11y_dom;
-#[cfg(feature = "canvaskit")]
+#[cfg(feature = "canvaskit-backend")]
 pub mod canvaskit;
 pub mod event;
 // Hidden IME-capture input (#54). Pure web_sys — compiles under BOTH the
 // production `canvaskit` build (where the mount wires composition→apply_ime)
 // and the `web` stub baseline (compile coverage only).
-#[cfg(any(feature = "canvaskit", test))]
+#[cfg(any(feature = "canvaskit-backend", test))]
 mod image_decode_queue;
 mod ime_input;
 #[cfg(feature = "canvaskit")]
@@ -41,9 +42,9 @@ mod live_sync;
 // Daemon → browser agent-indicator relay (poll + local mirror + rAF pump).
 #[cfg(feature = "canvaskit")]
 mod agent_indicator_sync;
-mod preview_pump;
-// Top-bar hover-tooltip dwell → rAF repaint (the web host has no
-// animation-deadline scheduler of its own).
+#[cfg(feature = "canvaskit")]
+mod bundled_library;
+// Top-bar hover-tooltip dwell → one wake of the editor frame coalescer.
 #[cfg(feature = "canvaskit")]
 mod tooltip_pump;
 #[cfg(feature = "canvaskit")]
@@ -85,13 +86,7 @@ mod file_actions;
 pub mod identity_epoch;
 #[cfg(all(test, feature = "canvaskit"))]
 mod prompt_center_file_actions_tests;
-// Short-lived Worker-side Figma converter. The exported class is instantiated
-// only in a module Worker by `figma_temp_worker.js`; the main editor never
-// retains it.
-#[cfg(feature = "canvaskit")]
-mod figma_temp_writer;
-#[cfg(feature = "canvaskit")]
-pub use figma_temp_writer::FigmaTempWriter;
+// Browser-local transport to the independently packaged Figma codec.
 #[cfg(feature = "canvaskit")]
 mod figma_temp_bridge;
 #[cfg(feature = "canvaskit")]
@@ -140,6 +135,14 @@ mod web_image_panel;
 mod web_model_catalog;
 #[cfg(feature = "canvaskit")]
 mod web_settings;
+#[cfg(all(feature = "canvaskit", target_arch = "wasm32"))]
+mod web_shader_catalog;
+#[cfg(all(feature = "canvaskit", target_arch = "wasm32"))]
+mod web_shader_effect_image;
+#[cfg(all(feature = "canvaskit", target_arch = "wasm32"))]
+mod web_shader_effect_source;
+#[cfg(feature = "canvaskit")]
+mod web_svg_generation;
 // The Styles tab's DESIGN.md file pick — the browser half of the import the
 // paste box shares (desktop `style_import_host` counterpart).
 #[cfg(feature = "canvaskit")]
@@ -159,6 +162,10 @@ mod vscode_bridge;
 mod web_storage;
 // Pure web_sys clipboard/download — Ctrl+C/X in inputs + Figma/file paste.
 #[cfg(feature = "canvaskit")]
+mod layer_copy_feedback;
+#[cfg(feature = "canvaskit")]
+mod layer_png_clipboard;
+#[cfg(feature = "canvaskit")]
 mod web_clipboard;
 #[cfg(feature = "canvaskit")]
 mod web_fonts;
@@ -167,11 +174,11 @@ mod web_fonts;
 mod font_store_idb;
 // Pure-Rust font-family extraction for imported fonts (the vendored CanvasKit
 // build has no family-name introspection).
-#[cfg(feature = "canvaskit")]
+#[cfg(feature = "canvaskit-backend")]
 mod font_meta;
 // Byte-level `fvar` default-weight fix — the web stand-in for the skia
 // variation instancing `jian_skia::bundled_fonts` does on native.
-#[cfg(feature = "canvaskit")]
+#[cfg(feature = "canvaskit-backend")]
 mod vf_normalize;
 // Mount-time fetch + registration of the app-shipped design fonts the desktop
 // binary embeds. The browser has none, so without this a document using a
@@ -187,12 +194,12 @@ mod bundled_fonts_web;
 #[cfg(feature = "canvaskit")]
 mod preview_host;
 
-#[cfg(not(feature = "canvaskit"))]
+#[cfg(not(feature = "canvaskit-backend"))]
 use wasm_bindgen::prelude::*;
 
 /// Fields-less stub shell for the `web` compile-guard build. The production
 /// CanvasKit build uses `canvaskit::mount_ck` instead and never constructs it.
-#[cfg(not(feature = "canvaskit"))]
+#[cfg(not(feature = "canvaskit-backend"))]
 #[wasm_bindgen]
 pub struct WebShell {}
 
@@ -200,7 +207,7 @@ pub struct WebShell {}
 /// Returns a fields-less `WebShell` after verifying the host has a canvas with
 /// the given id; never paints. The production renderer is `mount_ck`
 /// (`canvaskit` feature, `canvaskit.rs`).
-#[cfg(not(feature = "canvaskit"))]
+#[cfg(not(feature = "canvaskit-backend"))]
 #[wasm_bindgen]
 pub fn mount(canvas_id: &str) -> Result<WebShell, JsValue> {
     use wasm_bindgen::JsCast;

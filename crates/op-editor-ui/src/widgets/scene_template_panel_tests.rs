@@ -319,19 +319,20 @@ fn the_grid_fills_the_panel_while_a_single_control_stays_capped() {
         "one left edge, two widths"
     );
 
-    // Every row hangs off that shared edge, so none of them can drift out of
-    // alignment with the grid.
-    // The tab row contributes its *track*, not its first segment: the
-    // segment is inset by the track's own padding, which is the seam that
-    // makes it a segmented control.
+    // Content controls share the grid's left edge. Goodies navigation is
+    // centred independently in the heading.
     for origin_x in [
         SceneTemplatePanel::search_rect(wide).origin.x,
         panel.cards_viewport(wide).origin.x,
-        panel.tab_track_rect(wide).origin.x,
         panel.filter_chip_rects(wide)[0].0.origin.x,
     ] {
         assert_eq!(origin_x, content.origin.x);
     }
+    let tabs = panel.tab_track_rect(wide);
+    assert_eq!(
+        tabs.origin.x + tabs.size.x / 2.0,
+        wide.origin.x + wide.size.x / 2.0
+    );
     assert!(
         SceneTemplatePanel::search_rect(wide).size.x < panel.cards_viewport(wide).size.x,
         "the search field must not stretch with the grid"

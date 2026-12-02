@@ -1,0 +1,55 @@
+{
+  "view": [
+    820,
+    900,
+    2
+  ],
+  "version": 1,
+  "order": [
+    "r48-c",
+    "r48-a",
+    "r48-b"
+  ],
+  "selection": {
+    "selectedIds": [],
+    "activePageId": "deck"
+  },
+  "rows": [
+    {
+      "id": "1257309350302516",
+      "label": "R48 C",
+      "role": "treeitem",
+      "selected": "false",
+      "box": [
+        20,
+        155,
+        374,
+        315
+      ]
+    },
+    {
+      "id": "1171530523901464",
+      "label": "R48 A",
+      "role": "treeitem",
+      "selected": "false",
+      "box": [
+        20,
+        319,
+        374,
+        479
+      ]
+    },
+    {
+      "id": "1392631102962742",
+      "label": "R48 B",
+      "role": "treeitem",
+      "selected": "false",
+      "box": [
+        20,
+        483,
+        374,
+        643
+      ]
+    }
+  ]
+}

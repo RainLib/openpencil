@@ -1,0 +1,17 @@
+{
+  "url": "http://127.0.0.1:4310/",
+  "previous": "13d886e893fb6fc06bd06726ee3b954ae87ceb5cbac98d4f4e22cf45d13bbd6f",
+  "served": "82e4bab7147a5a01475c47b7bd7e64651bba68b850089c3632fa0982a921a9ce",
+  "gzipBytes": 6241293,
+  "gzipLimit": 6291456,
+  "sourceCommit": "94cb3ad22",
+  "fixtureBefore": "952c362a879e107a085bbb5672f7e86212381577984b5e3830a11ca245c7a9b9",
+  "fixtureAfter": "952c362a879e107a085bbb5672f7e86212381577984b5e3830a11ca245c7a9b9",
+  "browser": {
+    "width": 2596,
+    "height": 2058,
+    "tool": "Move",
+    "served": "http://127.0.0.1:4310/pkg/op_host_web_bg.wasm",
+    "actualFetch": true
+  }
+}

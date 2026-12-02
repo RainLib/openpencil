@@ -96,7 +96,8 @@ fn map_single_fill(paint: &FigValue) -> Option<PenFill> {
                 .map(|m| gradient_angle_from_transform(&m))
                 .unwrap_or(0);
             Some(PenFill::LinearGradient(LinearGradientBody {
-                angle: Some(angle as f32),
+                angle: Some(f64::from(angle)),
+                box_geometry: None,
                 stops: gradient_stops(paint),
                 explain: None,
                 opacity,
@@ -109,6 +110,7 @@ fn map_single_fill(paint: &FigValue) -> Option<PenFill> {
                 cx: Some(0.5),
                 cy: Some(0.5),
                 radius: Some(0.5),
+                box_geometry: None,
                 stops: gradient_stops(paint),
                 explain: None,
                 opacity,
@@ -200,6 +202,8 @@ pub(crate) fn map_blend_mode(value: Option<&str>) -> Option<BlendMode> {
         "COLOR_BURN" => Some(BlendMode::ColorBurn),
         "HARD_LIGHT" => Some(BlendMode::HardLight),
         "EXCLUSION" => Some(BlendMode::Exclusion),
+        "LINEAR_BURN" => Some(BlendMode::LinearBurn),
+        "LINEAR_DODGE" => Some(BlendMode::LinearDodge),
         _ => None,
     }
 }
@@ -310,6 +314,7 @@ pub fn map_figma_stroke(node: &FigValue) -> Option<PenStroke> {
         cap: map_stroke_cap(node.get_str("strokeCap")),
         dash_pattern,
         dash_offset: None,
+        dash_placement: None,
         // `mapFigmaFills` re-applies the visible filter — harmless.
         fill: map_figma_fills(Some(stroke_paints)),
     })
@@ -371,6 +376,7 @@ fn map_single_effect(effect: &FigValue) -> Option<PenEffect> {
             Some(PenEffect::Shadow(ShadowBody {
                 inner: Some(ty == "INNER_SHADOW"),
                 visible: None,
+                blend_mode: map_blend_mode(effect.get_str("blendMode")),
                 offset_x: offset.and_then(|o| o.get_f64("x")).unwrap_or(0.0) as f32,
                 offset_y: offset.and_then(|o| o.get_f64("y")).unwrap_or(0.0) as f32,
                 blur: radius,

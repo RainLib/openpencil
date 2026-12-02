@@ -1,0 +1,26 @@
+{
+  "version": "1.1",
+  "name": "R43 two independently framed slides",
+  "children": [],
+  "pages": [
+    {
+      "id": "deck",
+      "name": "Deck",
+      "backgroundColor": "#18181B",
+      "children": [
+        {
+          "type": "frame", "id": "r43-a", "name": "Frame 1",
+          "x": 0, "y": 0, "width": 640, "height": 420, "layout": "none", "clipContent": true,
+          "fill": [{"type": "solid", "color": "#FFFFFF"}], "children": []
+        },
+        {
+          "type": "frame", "id": "r43-b", "name": "Frame 2",
+          "x": 0, "y": 960, "width": 600, "height": 300, "layout": "none", "clipContent": true,
+          "fill": [{"type": "solid", "color": "#FFFFFF"}], "children": []
+        }
+      ]
+    },
+    {"id": "spare", "name": "Spare document page", "backgroundColor": "#18181B", "children": []}
+  ],
+  "editorMeta": {"activePageIndex": 0, "scenario": "slides"}
+}

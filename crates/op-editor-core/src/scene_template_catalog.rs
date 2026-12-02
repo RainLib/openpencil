@@ -1,4 +1,5 @@
-//! Compile-time embedded Scene Template Center catalogue.
+//! Built-in Scene Template Center catalogue. Desktop embeds the source;
+//! the Web editor loads the same ordered catalogue as a product asset.
 //!
 //! A scene template is a finished document a user opens and edits — unlike a
 //! Prompt Center entry, which is text handed to the model. That difference
@@ -18,12 +19,16 @@ use crate::catalog_toml::{
     non_empty, parse_string_array, parse_text, required, set_once, ValueError,
 };
 
+#[cfg(not(target_arch = "wasm32"))]
 const SCENE_TEMPLATES_TOML: &str = concat!(
     include_str!("../assets/scene_templates_prefix.toml"),
     include_str!("../assets/scene_templates.toml"),
     include_str!("../assets/scene_templates_app.toml"),
     include_str!("../assets/scene_templates_examples.toml")
 );
+
+#[cfg(any(test, target_arch = "wasm32"))]
+const SCENE_CATALOGUE_ROUTE: &str = "/pkg/assets/scene-templates-v1.toml";
 
 #[path = "scene_template_documents.rs"]
 mod documents;
@@ -303,6 +308,7 @@ impl std::error::Error for SceneTemplateCatalogError {}
 static SCENE_TEMPLATE_CATALOGUE: OnceLock<Vec<SceneTemplateDefinition>> = OnceLock::new();
 
 /// Return the built-in catalogue, parsed once from its compile-time asset.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn scene_template_catalogue() -> &'static [SceneTemplateDefinition] {
     SCENE_TEMPLATE_CATALOGUE
         .get_or_init(|| {
@@ -310,6 +316,37 @@ pub fn scene_template_catalogue() -> &'static [SceneTemplateDefinition] {
                 .unwrap_or_else(|error| panic!("embedded {error}"))
         })
         .as_slice()
+}
+
+/// The Web asset queue triggers a repaint once the full catalogue arrives.
+/// Never cache an empty result simply because the first read was early.
+#[cfg(target_arch = "wasm32")]
+pub fn scene_template_catalogue() -> &'static [SceneTemplateDefinition] {
+    if let Some(catalogue) = SCENE_TEMPLATE_CATALOGUE.get() {
+        return catalogue;
+    }
+    let Some(source) = crate::web_assets::installed_str(SCENE_CATALOGUE_ROUTE) else {
+        // A failed deployment must not make every repaint refetch the file.
+        if crate::web_assets::state(SCENE_CATALOGUE_ROUTE)
+            == crate::web_assets::WebAssetState::Absent
+        {
+            crate::web_assets::request(SCENE_CATALOGUE_ROUTE);
+        }
+        return &[];
+    };
+    SCENE_TEMPLATE_CATALOGUE
+        .get_or_init(|| parse_scene_template_catalogue(source).unwrap_or_default())
+}
+
+pub fn scene_template_catalogue_loading() -> bool {
+    #[cfg(target_arch = "wasm32")]
+    {
+        crate::web_assets::state(SCENE_CATALOGUE_ROUTE) == crate::web_assets::WebAssetState::Pending
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        false
+    }
 }
 
 /// Templates belonging to `scene`, in catalogue order.

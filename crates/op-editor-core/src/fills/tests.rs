@@ -28,6 +28,7 @@ fn seed_linear_gradient(node: &mut PenNode) {
     fills.clear();
     fills.push(PenFill::LinearGradient(LinearGradientBody {
         angle: Some(45.0),
+        box_geometry: None,
         stops: vec![
             GradientStop {
                 offset: 0.0,

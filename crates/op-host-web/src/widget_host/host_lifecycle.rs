@@ -19,6 +19,8 @@ impl WidgetHost {
         let layout_scene = op_pen_loader::editor_state_to_active_page_layout_scene(&editor_state);
         let last_chat_session_index = editor_state.chat.active_index();
         Self {
+            web_pen: None,
+            web_pen_picker_ticket: 0,
             editor_state,
             layout_scene,
             layout_transition: None,
@@ -50,7 +52,12 @@ impl WidgetHost {
             icon_picker_drag: None,
             variables_resize: None,
             handle_drag: None,
+            rotate_drag: None,
+            scale_gesture: None,
+            move_selection: None,
+            gradient_endpoint_pointer: None,
             node_drag: None,
+            canvas_snap: None,
             option_drag_source_ids: Vec::new(),
             next_node_id: 100,
             collab_id_allocator: None,
@@ -59,6 +66,10 @@ impl WidgetHost {
             now_ms: 0,
             wall_now_secs: 0,
             toast_rect: None,
+            #[cfg(feature = "canvaskit")]
+            layer_copy_receipt: None,
+            #[cfg(feature = "canvaskit")]
+            layer_copy_wake: Default::default(),
             last_viewport_w: 0.0,
             last_viewport_h: 0.0,
             last_cursor_x: 0.0,
@@ -150,20 +161,8 @@ impl WidgetHost {
         )
     }
 
-    /// Forward the latest shift-key state from the DOM listener
-    /// so apply_press can branch on shift+click. Web reads
-    /// `MouseEvent.shiftKey` / `KeyboardEvent.shiftKey` per event
-    /// and calls this just before dispatch.
-    pub fn set_modifier_shift(&mut self, held: bool) {
-        self.shift_held = held;
-    }
-
     pub fn set_modifier_alt(&mut self, held: bool) {
         self.alt_held = held;
-    }
-
-    pub fn set_space_pan(&mut self, held: bool) {
-        self.space_pan = held;
     }
 
     /// Refresh host-level theme tokens from the canonical editor UI
@@ -179,13 +178,30 @@ impl WidgetHost {
     /// when the scene is already current. The input hit-test + the
     /// paint pass both call this before reading `layout_scene`.
     pub(in crate::widget_host) fn refresh_layout_scene(&mut self) {
+        self.sync_primary_gradient();
+        let mut scene_rebuilt = false;
         if self.editor_state_dirty {
             // Only re-derive when the scene inputs (doc / theme / active page)
             // actually changed — most `editor_state_dirty` marks (hover, scroll,
             // selection, caret drafts, per-frame chat / codegen streaming) leave
             // them identical, and the scene carries no editor state.
-            if let Some(scene) = self.scene_cache.maybe_rebuild(&self.editor_state) {
+            let state = &self.editor_state;
+            let epoch = self.document_epoch;
+            let linked = self
+                .web_pen
+                .as_ref()
+                .filter(|bound| bound.is_current(epoch, state.document_generation()));
+            let mut unsupported_edit = None;
+            if let Some(scene) =
+                self.scene_cache
+                    .maybe_rebuild_with_linked_projection(state, || {
+                        let (projection, unsupported) = linked?.project(state);
+                        unsupported_edit = Some(unsupported);
+                        projection
+                    })
+            {
                 self.layout_scene = scene;
+                scene_rebuilt = true;
                 if let Some(preview) = self.preview.as_mut() {
                     preview.sync_image_assets(
                         &self.editor_state.doc,
@@ -194,8 +210,21 @@ impl WidgetHost {
                     );
                 }
             }
+            if let Some(unsupported) = unsupported_edit {
+                self.note_linked_pen_projection(unsupported);
+            }
             self.editor_state_dirty = false;
         }
+        op_editor_ui::widgets::PropertyPanel::sync_open_stroke_cap_layout(
+            &mut self.editor_state,
+            &self.layout_scene,
+            scene_rebuilt,
+        );
+        op_editor_ui::widgets::property_panel::scale::sync(
+            &mut self.editor_state,
+            &self.layout_scene,
+            scene_rebuilt,
+        );
     }
 
     pub(in crate::widget_host) fn start_layout_transition_from_scene(
@@ -251,6 +280,26 @@ impl WidgetHost {
     pub(crate) fn set_op_ck(&mut self, op_ck: &crate::canvaskit::OpCk) {
         self.op_ck = Some(op_ck.clone());
         self.editor_state.editor_ui.motion_export.mp4_available = cfg!(target_arch = "wasm32");
+    }
+
+    #[cfg(feature = "canvaskit")]
+    pub(crate) fn set_canvas_text_advance(
+        &mut self,
+        advance: impl Fn(&str, &str, f32, u16, bool) -> f32 + 'static,
+        line_metrics: impl Fn(&str, &str, f32) -> Option<op_editor_core::canvas_line_box::CanvasLineBox>
+            + 'static,
+        emergency_ranges: impl Fn(&str, &str, f32, f32) -> Option<Vec<std::ops::Range<usize>>> + 'static,
+    ) {
+        self.scene_cache
+            .set_canvas_text_measure(std::rc::Rc::new(move |request| {
+                op_editor_ui::widgets::canvas_text_edit::measure_canvas_text(
+                    request,
+                    &advance,
+                    &line_metrics,
+                    &emergency_ranges,
+                )
+            }));
+        self.editor_state_dirty = true;
     }
 }
 

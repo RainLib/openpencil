@@ -1,0 +1,33 @@
+{
+  "passed": true,
+  "wasmSha256": "c03864530a80d0558b6feb15ba246c8e6938576772a202344fc626f296832ede",
+  "envImports": 0,
+  "staged": {
+    "op_ck_bridge.js": "436e8e637f0cf506f8fecd97631aa81ba9c49f2ff98661be7267cda4c58f7075",
+    "op_ck_bridge_geometry.js": "0936a70704eaefd4d05c05ee4fe6da0cb88f51ccf9e04e2d68a16a209c877a95",
+    "op_ck_bridge_raster_text.js": "e509b1b0d7dcbc5c349c8ce076f1751f8018ca7b42e0f9370d685aa77355851e",
+    "op_ck_bridge_text.js": "631eb79acfc558b6edc90e30ade9a9e7f4e7949d3c5ab976768499da47715c7d"
+  },
+  "ready": {
+    "pages": 1
+  },
+  "matching": 4968,
+  "stride": 2,
+  "served": [
+    "/",
+    "/pkg/op_web_sdk.js",
+    "/pkg/snippets/op-host-web-56f928f93d02d841/src/figma_temp_worker.js",
+    "/pkg/snippets/op-host-web-56f928f93d02d841/src/live_browser_overlay.js",
+    "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_adaptive_contrast.js",
+    "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_bridge.js",
+    "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_image_cache.js",
+    "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_texture_pipeline.js",
+    "/pkg/snippets/op-host-web-56f928f93d02d841/src/shader_source_authoring.js",
+    "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_bridge_geometry.js",
+    "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_bridge_raster_text.js",
+    "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_bridge_text.js",
+    "/pkg/op_web_sdk_bg.wasm",
+    "/canvaskit/canvaskit.js",
+    "/canvaskit/canvaskit.wasm"
+  ]
+}

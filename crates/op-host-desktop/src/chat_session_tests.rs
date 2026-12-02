@@ -545,21 +545,29 @@ fn pump_executes_scripted_tool_call_against_live_state() {
     let (ack_tx, ack_rx) = std::sync::mpsc::sync_channel(1);
     let mut current = Some(ChatSession::from_channels(delta_rx, Some(tool_rx)));
     let args = r##"{"kind":"rect","name":"Card","x":"5","y":"5","width":"50","height":"50","fill_hex":"#00ff00"}"##;
-    pump_with_channel_interleave(&mut host, &mut current, None, None, (1200.0, 800.0), || {
-        delta_tx
-            .send(ChatDelta::ToolUse {
-                name: "insert_node".into(),
-                args: op_host_services::chat_agent_loop::tool_card_envelope("create", args),
-            })
-            .unwrap();
-        tool_tx
-            .send(op_editor_host_core::chat::ChatToolRequest {
-                name: "insert_node".into(),
-                args_json: args.into(),
-                ack: ack_tx,
-            })
-            .unwrap();
-    });
+    pump_with_channel_interleave(
+        &mut host,
+        &mut current,
+        None,
+        None,
+        (1200.0, 800.0),
+        None,
+        || {
+            delta_tx
+                .send(ChatDelta::ToolUse {
+                    name: "insert_node".into(),
+                    args: op_host_services::chat_agent_loop::tool_card_envelope("create", args),
+                })
+                .unwrap();
+            tool_tx
+                .send(op_editor_host_core::chat::ChatToolRequest {
+                    name: "insert_node".into(),
+                    args_json: args.into(),
+                    ack: ack_tx,
+                })
+                .unwrap();
+        },
+    );
     pump(&mut host, &mut current, None, None, (1200.0, 800.0));
 
     ack_rx

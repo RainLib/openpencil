@@ -20,8 +20,15 @@ use crate::{Point2D, Rect};
 /// Screen rect of the left-hand layer rail — the canonical walk lives
 /// in [`crate::widgets::host_canvas_geometry`]; re-exported here so the
 /// scroll callers need only one import.
-pub fn layer_panel_rect(state: &EditorState, viewport_height: f32) -> Rect {
-    crate::widgets::host_canvas_geometry::layer_panel_rect(state, viewport_height)
+pub use crate::widgets::host_canvas_geometry::layer_panel_rect_at as layer_panel_rect;
+
+pub fn scroll_chat_history(
+    state: &mut EditorState,
+    rect: Rect,
+    point: Point2D,
+    delta: f32,
+) -> Option<bool> {
+    super::ai_chat_workspace_header::scroll(state, rect, point, delta)
 }
 
 /// Scroll the floating VariablesPanel row list (TS `overflow-y-auto`
@@ -205,6 +212,14 @@ pub fn scroll_property_panel_body_2d(
     delta_y: f32,
 ) -> Option<bool> {
     use crate::widgets::property_panel_code;
+    if let Some(max) = panel.interaction_menu_scroll_limit(property_rect, point) {
+        let ui = &mut state.editor_ui;
+        let moved = scroll_by_max(&mut ui.interaction_menu_scroll, -delta_y, max);
+        if moved {
+            ui.interaction_menu_hover = None;
+        }
+        return Some(moved);
+    }
     if !property_rect.contains(point) {
         return None;
     }
@@ -259,8 +274,8 @@ pub fn scroll_property_panel_body_2d(
     ))
 }
 
-/// Scroll the layer rail: the Layers region below `layers_rows_top`,
-/// the Pages region above it, each on both axes.
+/// Scroll the Layers and Pages viewports independently, including the
+/// pinned Pages footer in the workbench.
 pub fn scroll_layer_panel(
     state: &mut EditorState,
     panel: &LayerPanel,
@@ -277,7 +292,20 @@ pub fn scroll_layer_panel(
     }
     let r = panel.regions(rect);
     let mut changed = false;
-    let (vertical, horizontal, max_v, max_h) = if point.y >= r.layers_rows_top {
+    let layers = if panel.metrics.workbench {
+        if point.y >= r.pages_header_y {
+            false
+        } else if point.y >= r.layers_rows_top && point.y < r.layers_rows_top + r.layers_view_h {
+            true
+        } else {
+            // The fixed title and separating gutter are not scrollers,
+            // but a wheel still must not reach the canvas behind them.
+            return Some(false);
+        }
+    } else {
+        point.y >= r.layers_rows_top
+    };
+    let (vertical, horizontal, max_v, max_h) = if layers {
         (
             &mut state.editor_ui.layer_layers_scroll,
             &mut state.editor_ui.layer_layers_h_scroll,
@@ -327,12 +355,14 @@ pub fn reveal_layer_panel_selection(
 
     // If ancestors were expanded, rebuild the items list to reflect the new
     // collapsed state, then compute the row index against the fresh items.
+    let rebuilt;
     let items = if expanded {
         // Rebuild items against the post-expansion collapsed set.
-        rebuild_layer_items_for_reveal(state, panel)
+        rebuilt = rebuild_layer_items_for_reveal(state, panel);
+        rebuilt.as_slice()
     } else {
         // Ancestors were already expanded; use the existing cached items.
-        (*panel.items).clone()
+        panel.items.as_slice()
     };
 
     // Find the row index of the selected node in the (possibly rebuilt) items.

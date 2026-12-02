@@ -6,12 +6,26 @@
 //! 800-line cap.
 
 use super::frame_backend::*;
+use super::frame_resources::FrameRenderer;
 use super::NativeBackend;
 use op_editor_ui::{Point2D, Rect};
 
 impl<'a> NativeFrameBackend<'a> {
+    #[cfg(all(target_os = "macos", feature = "widget-host"))]
+    pub(crate) fn set_browser_fonts(
+        &mut self,
+        fonts: &op_editor_core::browser_fonts::BrowserFonts,
+    ) {
+        self.be.rw().set_browser_fonts(fonts);
+    }
+
     pub fn new(inner: &'a mut NativeBackend, canvas: &'a skia_safe::Canvas) -> Self {
-        Self { inner, canvas }
+        Self {
+            be: FrameRenderer::Borrowed(inner),
+            canvas,
+            texture: None,
+            generated_fill: None,
+        }
     }
 
     /// Generation of the backend's installed-raster set. A cached
@@ -19,7 +33,14 @@ impl<'a> NativeFrameBackend<'a> {
     /// (blur-up placeholder → full-resolution image) is not served
     /// stale forever.
     pub fn raster_generation(&self) -> u64 {
-        self.inner.raster_generation()
+        self.be.read(NativeBackend::raster_generation)
+    }
+
+    /// Discard prior speculative pixels in an exact device-aligned patch
+    /// before repainting it. The result remains transparent outside draws.
+    #[cfg(feature = "widget-host")]
+    pub(crate) fn clear_offscreen_clip(&self) {
+        self.canvas.clear(skia_safe::Color::TRANSPARENT);
     }
 
     /// Render `f` into an offscreen surface covering `rect` grown by
@@ -34,7 +55,7 @@ impl<'a> NativeFrameBackend<'a> {
         margin: f32,
         f: impl FnOnce(&mut NativeFrameBackend<'_>),
     ) -> Option<skia_safe::Surface> {
-        let dpi = self.inner.dpi_scale();
+        let dpi = self.be.read(NativeBackend::dpi_scale);
         let w = ((rect.size.x + margin * 2.0) * dpi).ceil() as i32;
         let h = ((rect.size.y + margin * 2.0) * dpi).ceil() as i32;
         if w <= 0 || h <= 0 {
@@ -59,7 +80,7 @@ impl<'a> NativeFrameBackend<'a> {
         clip: Option<Rect>,
         f: impl FnOnce(&mut NativeFrameBackend<'_>),
     ) {
-        let dpi = self.inner.dpi_scale();
+        let dpi = self.be.read(NativeBackend::dpi_scale);
         let offscreen = surface.canvas();
         let save = offscreen.save();
         offscreen.reset_matrix();
@@ -72,11 +93,11 @@ impl<'a> NativeFrameBackend<'a> {
                 Some(true),
             );
         }
-        {
-            let mut sub = NativeFrameBackend::new(self.inner, offscreen);
-            f(&mut sub);
-        }
-        offscreen.restore_to_count(save);
+        // Only editor pan captures run while the parent scene port is
+        // entered. Thumbnail and other bare-canvas callers stay unbound.
+        let mut sub = self.on_compatible_surface(surface, None, true);
+        sub.with_inherited_scene_painters(f);
+        sub.canvas.restore_to_count(save);
     }
 
     /// Blit an offscreen layer produced by
@@ -108,6 +129,28 @@ impl<'a> NativeFrameBackend<'a> {
     /// ends and the sharp repaint lands.
     pub fn draw_offscreen_layer_to(&mut self, image: &skia_safe::Image, clip: Rect, dst: Rect) {
         self.draw_offscreen_layer_to_with_alpha(image, clip, dst, 1.0);
+    }
+
+    /// Blit an integer-pixel crop without sampling its padded neighbors.
+    /// The device frame owns the outer clip; adjacent bands share exact
+    /// pixel boundaries and must not each introduce an antialiased clip.
+    #[cfg(feature = "widget-host")]
+    pub(crate) fn draw_offscreen_band(
+        &mut self,
+        image: &skia_safe::Image,
+        src_y: i32,
+        src_height: i32,
+        dst: Rect,
+    ) {
+        let src =
+            skia_safe::Rect::from_xywh(0.0, src_y as f32, image.width() as f32, src_height as f32);
+        self.canvas.draw_image_rect_with_sampling_options(
+            image,
+            Some((&src, skia_safe::canvas::SrcRectConstraint::Strict)),
+            skia_safe::Rect::from_xywh(dst.origin.x, dst.origin.y, dst.size.x, dst.size.y),
+            skia_safe::SamplingOptions::default(),
+            &skia_safe::Paint::default(),
+        );
     }
 
     /// Alpha-blit variant — the result view's boards fade in over their

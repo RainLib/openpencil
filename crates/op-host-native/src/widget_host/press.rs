@@ -15,7 +15,7 @@ use super::WidgetHostNative;
 use op_editor_ui::widgets::press_flow::{
     self, LayerContextMenuPress, LayerContextStep, PropertyOverlayPress,
 };
-use op_editor_ui::Point2D;
+use op_editor_ui::{widgets::editor_navigation_host::NavigationHost, Point2D};
 
 impl WidgetHostNative {
     // `pub(in crate::widget_host)` so the instance-panel tests can
@@ -32,27 +32,41 @@ impl WidgetHostNative {
         use op_editor_ui::widgets::layer_context_menu::LayerContextAction as Action;
 
         let mutation = match action {
-            Action::RenameLayer => Mutation::NodeProperty(Field::Name),
-            Action::Duplicate => Mutation::Unsupported(Unsupported::Duplicate),
-            Action::Delete => Mutation::NodeDelete,
-            Action::GroupSelection => Mutation::Group,
-            Action::BooleanUnion
+            Action::CopyAs | Action::LayerTools | Action::Settings => return, // Shared disclosure routing.
+            Action::Copy => None, // Local document clipboard, not a mutation.
+            Action::Paste | Action::PasteHere | Action::PasteToReplace => {
+                Some(Mutation::Unsupported(Unsupported::ClipboardPaste))
+            }
+            Action::RenameLayer => Some(Mutation::NodeProperty(Field::Name)),
+            Action::BringToFront | Action::SendToBack => Some(Mutation::NodeMove),
+            Action::DistributeHorizontal | Action::DistributeVertical => {
+                Some(Mutation::NodePropertyBatch)
+            }
+            Action::FlipHorizontal | Action::FlipVertical => {
+                Some(Mutation::Unsupported(Unsupported::UnsupportedNodeProperty))
+            }
+            Action::Duplicate => Some(Mutation::Unsupported(Unsupported::Duplicate)),
+            Action::Delete => Some(Mutation::NodeDelete),
+            Action::GroupSelection => Some(Mutation::Group),
+            Action::FrameSelection
+            | Action::AddFlexLayout
+            | Action::BooleanUnion
             | Action::BooleanSubtract
             | Action::BooleanIntersect
-            | Action::BooleanExclude => Mutation::Unsupported(Unsupported::NodeReplacement),
+            | Action::BooleanExclude => Some(Mutation::Unsupported(Unsupported::NodeReplacement)),
             Action::CreateComponent | Action::DetachComponent | Action::DetachInstance => {
-                Mutation::Unsupported(Unsupported::Components)
+                Some(Mutation::Unsupported(Unsupported::Components))
             }
             Action::ToggleLock | Action::ToggleVisibility => {
-                Mutation::Unsupported(Unsupported::VisibilityAndLocking)
+                Some(Mutation::Unsupported(Unsupported::VisibilityAndLocking))
             }
             Action::RenamePage
             | Action::DuplicatePage
             | Action::MovePageUp
             | Action::MovePageDown
-            | Action::DeletePage => Mutation::Unsupported(Unsupported::PageStructure),
+            | Action::DeletePage => Some(Mutation::Unsupported(Unsupported::PageStructure)),
         };
-        if !self.collab_allows_document_mutation(mutation) {
+        if mutation.is_some_and(|mutation| !self.collab_allows_document_mutation(mutation)) {
             return;
         }
         match press_flow::apply_layer_context_action(
@@ -61,6 +75,7 @@ impl WidgetHostNative {
             action,
             target,
             self.now_ms,
+            (self.last_viewport_w, self.last_viewport_h),
         ) {
             LayerContextStep::Done => {}
             LayerContextStep::Group => {
@@ -71,6 +86,9 @@ impl WidgetHostNative {
                 let _ = self.apply_boolean_op(op);
                 #[cfg(not(feature = "gl-host"))]
                 let _ = op;
+            }
+            LayerContextStep::AlignSelection(action) => {
+                self.apply_editor_selection_alignment(action)
             }
             LayerContextStep::Refit => {
                 self.fit_active_page_after_switch(self.last_viewport_w, self.last_viewport_h);
@@ -97,6 +115,15 @@ impl WidgetHostNative {
     /// Right-click handler — opens the LayerPanel context menu on
     /// a layer row OR page row.
     pub fn apply_right_press(&mut self, x: f32, y: f32, viewport_w: f32, viewport_h: f32) -> bool {
+        if self.prototype_link_captured()
+            || self.linked_library_locate_owns_input()
+            || self.preview_active()
+        {
+            return true;
+        }
+        if self.dismiss_editor_navigation() {
+            return true;
+        }
         let cancelled = self.cancel_native_touch_gestures();
         if self.editor_state.editor_ui.agent_settings_open {
             return true;
@@ -113,10 +140,15 @@ impl WidgetHostNative {
         // The model picker can extend across the LayerPanel. A secondary
         // press on its visible card belongs to that floating surface and must
         // never open a context menu for the covered layer/page underneath.
-        if self
-            .chat_model_picker_rect(viewport_w, viewport_h)
-            .is_some_and(|rect| rect.contains(Point2D::new(x, y)))
-        {
+        if self.model_picker_overlay_contains(x, y, viewport_w, viewport_h) {
+            return true;
+        }
+        if op_editor_ui::widgets::left_assets_panel::owns_point(
+            &self.editor_state,
+            Point2D::new(x, y),
+            viewport_w,
+            viewport_h,
+        ) {
             return true;
         }
         // Select-tool right-click on a path anchor / handle opens the
@@ -124,15 +156,14 @@ impl WidgetHostNative {
         if self.try_open_path_anchor_menu(x, y, viewport_w, viewport_h) {
             return true;
         }
-        if !self.layers_panel_visible() {
-            // No layer panel to hit — the right press is blank chrome;
-            // blur inputs like the sidebar-open fall-through below.
-            return self.blur_text_inputs_on_blank_press() || cancelled;
-        }
-        let layer_rect = self.layers_content_rect(viewport_w, viewport_h);
-        let panel = self.layer_panel();
-        let hit = panel.hit_test(layer_rect, Point2D::new(x, y));
-        match press_flow::open_layer_context_menu(&mut self.editor_state, hit, x, y) {
+        let point = Point2D::new(x, y);
+        let hit = if self.layers_panel_visible() {
+            let rect = self.layers_content_rect(viewport_w, viewport_h);
+            self.layer_panel().hit_test(rect, point)
+        } else {
+            None
+        };
+        match self.open_editor_context_menu(hit, point, viewport_w, viewport_h) {
             LayerContextMenuPress::Opened | LayerContextMenuPress::Dismissed => true,
             // Right-press on blank chrome — blur inputs like a left press.
             LayerContextMenuPress::Missed => self.blur_text_inputs_on_blank_press() || cancelled,
@@ -206,8 +237,28 @@ impl WidgetHostNative {
         viewport_height: f32,
         allow_touch_panel_defer: bool,
     ) -> bool {
+        self.lose_prototype_link_capture();
         self.last_viewport_w = viewport_width;
         self.last_viewport_h = viewport_height;
+        if self.press_welcome(x, y, viewport_width, viewport_height) {
+            return true;
+        }
+        if self.locate_dialog_press(Point2D::new(x, y)) {
+            return true;
+        }
+        self.editor_state.sync_inspector_viewport(viewport_width);
+        self.blur_numeric_scale_button();
+        if self.preview_active() {
+            return self.press_play_surface(x, y, viewport_width, viewport_height);
+        }
+        self.editor_state
+            .editor_ui
+            .editor_chrome_motion
+            .keyboard_focus = None;
+        if op_editor_ui::widgets::slides_panel_accessibility::blur(&mut self.editor_state) {
+            self.mark_dirty();
+        }
+
         // Home is a full-surface first-launch entry and owns every pointer
         // event before document chrome or canvas tiers can see it — but the
         // overlays Home itself opens (agent settings, sign-in modal, the
@@ -252,24 +303,37 @@ impl WidgetHostNative {
         {
             return true;
         }
+        // A cancelled native library chooser must not commit any draft.
+        let pick_link = op_editor_ui::widgets::left_assets_panel::link_picker_at(
+            &self.editor_state,
+            self.document_epoch(),
+            Point2D::new(x, y),
+            viewport_width,
+            viewport_height,
+            self.now_ms,
+        );
+        let canvas_prototype =
+            op_editor_ui::widgets::prototype_link::available(&self.editor_state, self.now_ms);
         // Blur-commit rename + text-edit; track to repaint on click.
-        let rename_mutation =
-            self.editor_state
-                .ui
-                .layer_rename
-                .as_ref()
-                .map(|rename| match &rename.target {
-                    op_editor_core::ui_draft::LayerContextTarget::Layer(_) => {
-                        op_editor_core::CollabDocumentMutation::NodeProperty(
-                            op_editor_core::CollabNodeField::Name,
-                        )
-                    }
-                    op_editor_core::ui_draft::LayerContextTarget::Page(_) => {
-                        op_editor_core::CollabDocumentMutation::Unsupported(
-                            op_editor_core::CollabUnsupportedFeature::PageStructure,
-                        )
-                    }
-                });
+        let rename_mutation = self
+            .editor_state
+            .ui
+            .layer_rename
+            .as_ref()
+            .filter(|_| !pick_link)
+            .map(|rename| match &rename.target {
+                op_editor_core::ui_draft::LayerContextTarget::Layer(_)
+                | op_editor_core::ui_draft::LayerContextTarget::Canvas => {
+                    op_editor_core::CollabDocumentMutation::NodeProperty(
+                        op_editor_core::CollabNodeField::Name,
+                    )
+                }
+                op_editor_core::ui_draft::LayerContextTarget::Page(_) => {
+                    op_editor_core::CollabDocumentMutation::Unsupported(
+                        op_editor_core::CollabUnsupportedFeature::PageStructure,
+                    )
+                }
+            });
         let rename_committed = match rename_mutation {
             Some(mutation) if !self.collab_allows_document_mutation(mutation) => {
                 self.editor_state.rename_cancel()
@@ -277,17 +341,20 @@ impl WidgetHostNative {
             Some(_) => self.editor_state.rename_commit(),
             None => false,
         };
-        let text_edit_was_active = self.editor_state.ui.text_editing.is_some();
+        let text_edit_was_active = !pick_link && self.editor_state.ui.text_editing.is_some();
         // EXCEPTION to commit-on-press: a press INSIDE the edited
         // text node places the caret instead of committing (TS
         // textarea parity — a click inside the overlay moves the
         // caret; only an outside click blurs + commits). The probe
         // returns `None` whenever any overlay / modal owns the point,
         // so those presses still commit + route normally.
-        let text_edit_caret_press =
-            self.text_edit_press_offset(x, y, viewport_width, viewport_height);
+        let text_edit_caret_press = if pick_link {
+            None
+        } else {
+            self.text_edit_press_offset(x, y, viewport_width, viewport_height)
+        };
         let text_edit_committed =
-            text_edit_caret_press.is_none() && self.editor_state.text_edit_commit();
+            !pick_link && text_edit_caret_press.is_none() && self.editor_state.text_edit_commit();
         if rename_committed || text_edit_committed {
             self.mark_dirty();
         }
@@ -295,7 +362,12 @@ impl WidgetHostNative {
             self.place_text_edit_caret(offset);
             return true;
         }
+        if self.press_editor_navigation(Point2D::new(x, y), viewport_width, viewport_height) {
+            return true;
+        }
         let mut ctx = PressCtx {
+            canvas_gradient: self.canvas_gradient_press_allowed(),
+            canvas_prototype,
             x,
             y,
             viewport_width,
@@ -311,17 +383,22 @@ impl WidgetHostNative {
         if let Some(consumed) = self.press_topmost_overlay_tiers(&ctx) {
             return consumed;
         }
+        if self.press_mixed_stroke_edge(Point2D::new(x, y), viewport_width, viewport_height) {
+            return true;
+        }
         // 0aa. Commit-on-blur for property-panel inputs +
         // variable-row inline editor.
-        self.commit_variable_row_focus_if_any();
-        if self.editor_state.ui.property_focus.is_some() {
-            let property_left = if self.editor_state.property_panel_visible() {
-                self.property_rect(viewport_width, viewport_height).origin.x
-            } else {
-                viewport_width
-            };
-            if x < property_left {
-                self.commit_property_focus_if_any();
+        if !pick_link {
+            self.commit_variable_row_focus_if_any();
+            if self.editor_state.ui.property_focus.is_some() {
+                let property_left = if self.editor_state.property_panel_visible() {
+                    self.property_rect(viewport_width, viewport_height).origin.x
+                } else {
+                    viewport_width
+                };
+                if x < property_left {
+                    self.commit_property_focus_if_any();
+                }
             }
         }
 
@@ -343,6 +420,17 @@ impl WidgetHostNative {
         // modals, import + locale dropdowns.
         if let Some(consumed) = self.press_menu_modal_tiers(&ctx) {
             return consumed;
+        }
+        if self.editor_state.editor_ui.product_menu.canvas_only
+            && self.editor_state.editor_ui.professional_canvas_visible()
+        {
+            return self.press_canvas_tier(&ctx).unwrap_or(false);
+        }
+        if y >= op_editor_ui::widgets::TOP_BAR_HEIGHT
+            && op_editor_ui::widgets::editor_workspace::chat_expanded(&self.editor_state)
+            && !self.editor_state.editor_ui.chat_model_picker.open
+        {
+            return self.press_git_and_chat_tiers(&ctx, false).unwrap_or(true);
         }
         // Tier 3 — image-fill popover, StatusBar, resize gutter, and the
         // model-picker slice that lifts above the TopBar.
@@ -386,10 +474,6 @@ impl WidgetHostNative {
                 return consumed;
             }
         }
-        // Tier 5 — Preview (Play) mode swallows everything else.
-        if let Some(consumed) = self.press_preview_tier(&ctx) {
-            return consumed;
-        }
         // Tier 6 — property-panel popovers.
         if let Some(consumed) = self.press_property_overlay_tiers(&ctx, allow_touch_panel_defer) {
             return consumed;
@@ -397,6 +481,10 @@ impl WidgetHostNative {
         // Tier 7 — model picker, theme presets, VariablesPanel.
         if let Some(consumed) = self.press_panel_dispatch_tiers(&ctx, allow_touch_panel_defer) {
             return consumed;
+        }
+        if !ctx.in_git_panel && self.press_inspector_disclosure(Point2D::new(x, y), viewport_width)
+        {
+            return true;
         }
         // Tier 8 — PropertyPanel input row.
         if let Some(consumed) = self.press_property_panel_tier(&ctx, allow_touch_panel_defer) {

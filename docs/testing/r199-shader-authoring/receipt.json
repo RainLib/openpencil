@@ -1,0 +1,256 @@
+{
+  "wasm": "7321ed2c1a581def95430d60a2acc35238272ce4144b5bae1b59f39f1e2803d6",
+  "lanes": [
+    {
+      "viewport": [
+        1298,
+        900
+      ],
+      "steps": [
+        "one empty Shader",
+        {
+          "label": "empty Shader preserves the canvas",
+          "measure": [
+            204,
+            54,
+            104
+          ]
+        },
+        "file chooser installed the raw fragment into the active row",
+        {
+          "label": "real Web shader compilation and changed pixels",
+          "measure": [
+            38,
+            184,
+            107
+          ]
+        },
+        "cancelling the chooser preserves the working source",
+        "compiler rejection did not replace the working effect",
+        "one Undo goes straight back to the empty card",
+        {
+          "label": "file import undone exactly",
+          "measure": [
+            204,
+            54,
+            104
+          ]
+        },
+        "relative path loaded actual .frag from the bound project",
+        {
+          "label": "local path drives real canvas",
+          "measure": [
+            61,
+            115,
+            212
+          ]
+        },
+        "typed Gain changes only the live uniform",
+        {
+          "label": "typed Gain drives the tested rendered pixel",
+          "measure": [
+            140,
+            115,
+            212
+          ]
+        },
+        "one Undo resets the typed Gain to the authored default",
+        {
+          "label": "Gain Undo also restores the exact pixel",
+          "measure": [
+            61,
+            115,
+            212
+          ]
+        },
+        "one Undo returns to empty after the path change",
+        "the official inline effect replaced the empty row",
+        {
+          "label": "original ASCII Echo paper visible",
+          "measure": [
+            0,
+            74,
+            37
+          ]
+        },
+        "inline sample Undo reverts the current row",
+        "Redo restores the exact inline sample",
+        "the re-opened card can undo the restored inline sample",
+        "Gallery uses other variant and replaces the same active row",
+        "exact authored Rows value",
+        "Rows Undo preserves source and variant",
+        "Object sampler overrides only its declared texture",
+        "Object sampler Undo restores its declared backdrop default"
+      ],
+      "marker": [
+        70,
+        156
+      ],
+      "empty": [
+        801,
+        420.25,
+        1065,
+        839
+      ],
+      "pathInput": {
+        "before": {
+          "id": "op-ime-input",
+          "value": ""
+        },
+        "after": {
+          "id": "op-ime-input",
+          "value": "./linked.frag"
+        }
+      },
+      "loaded": [
+        801,
+        97,
+        1065,
+        839
+      ],
+      "sourceRequests": 2
+    },
+    {
+      "viewport": [
+        820,
+        760
+      ],
+      "steps": [
+        "one empty Shader",
+        {
+          "label": "empty Shader preserves the canvas",
+          "measure": [
+            204,
+            54,
+            104
+          ]
+        },
+        "file chooser installed the raw fragment into the active row",
+        {
+          "label": "real Web shader compilation and changed pixels",
+          "measure": [
+            38,
+            184,
+            107
+          ]
+        },
+        "cancelling the chooser preserves the working source",
+        "compiler rejection did not replace the working effect",
+        "one Undo goes straight back to the empty card",
+        {
+          "label": "file import undone exactly",
+          "measure": [
+            204,
+            54,
+            104
+          ]
+        },
+        "relative path loaded actual .frag from the bound project",
+        {
+          "label": "local path drives real canvas",
+          "measure": [
+            61,
+            115,
+            212
+          ]
+        },
+        "typed Gain changes only the live uniform",
+        {
+          "label": "typed Gain drives the tested rendered pixel",
+          "measure": [
+            140,
+            115,
+            212
+          ]
+        },
+        "one Undo resets the typed Gain to the authored default",
+        {
+          "label": "Gain Undo also restores the exact pixel",
+          "measure": [
+            61,
+            115,
+            212
+          ]
+        },
+        "one Undo returns to empty after the path change",
+        "the official inline effect replaced the empty row",
+        {
+          "label": "original ASCII Echo paper visible",
+          "measure": [
+            0,
+            74,
+            37
+          ]
+        },
+        "inline sample Undo reverts the current row",
+        "Redo restores the exact inline sample",
+        "the re-opened card can undo the restored inline sample",
+        "Gallery uses other variant and replaces the same active row",
+        "exact authored Rows value",
+        "Rows Undo preserves source and variant",
+        "Object sampler overrides only its declared texture",
+        "Object sampler Undo restores its declared backdrop default"
+      ],
+      "marker": [
+        70,
+        156
+      ],
+      "empty": [
+        323,
+        280.25,
+        587,
+        699
+      ],
+      "pathInput": {
+        "before": {
+          "id": "op-ime-input",
+          "value": ""
+        },
+        "after": {
+          "id": "op-ime-input",
+          "value": "./linked.frag"
+        }
+      },
+      "loaded": [
+        323,
+        60,
+        587,
+        699
+      ],
+      "sourceRequests": 2
+    }
+  ],
+  "saveStatus": 200,
+  "save": "a02a1db0b9c5f2f8762ba4d40a1e7552292a678a1c3666e600706b5ff14fd3c8",
+  "cold": {
+    "viewport": [
+      820,
+      760
+    ],
+    "steps": [
+      "saved exact embedded program reopened",
+      {
+        "label": "cold-open exact program renders without any shader source request",
+        "measure": [
+          0,
+          74,
+          37
+        ]
+      }
+    ],
+    "marker": [
+      70,
+      156
+    ],
+    "sourceRequests": 0
+  },
+  "native": {
+    "measured": [
+      0,
+      74,
+      37
+    ],
+    "image": "3c631489e01bd661cce80a07ddacc1ad77d526b7f185cbceb37bfc488dd74f42",
+    "desktop": "e412e7ccd32d91e1216d70e268e42f69c16321c68d50473f0fea45e12cafaaa4"
+  }
+}

@@ -1,0 +1,345 @@
+{
+  "font": {
+    "url": "https://fonts.gstatic.com/s/inter/v20/UcCo3FwrK3iLTfvlaQc78lA2.ttf",
+    "bytes": 874708,
+    "sha256": "0be2399ea925f1f83ff974764761da9860ec50742ed29a5d4c1ffd0c5c7ac3a8"
+  },
+  "environment": {
+    "dpr": 2,
+    "offline": true,
+    "denied": 0,
+    "viewport": [
+      1298,
+      1029
+    ]
+  },
+  "steps": [
+    {
+      "field": "W",
+      "token": "67.99",
+      "before": "75",
+      "draft": "67.99",
+      "finish": "Enter",
+      "painted": "67.99",
+      "reopened": "67.99",
+      "editing": {
+        "text": "alignment",
+        "cssWidth": 68,
+        "lines": [
+          "alignme",
+          "nt"
+        ]
+      },
+      "afterUnchangedEnter": null
+    },
+    {
+      "field": "W",
+      "token": "68",
+      "before": "67.99",
+      "draft": "68",
+      "finish": "Enter",
+      "painted": "68",
+      "reopened": "68",
+      "editing": {
+        "text": "alignment",
+        "cssWidth": 68,
+        "lines": [
+          "alignme",
+          "nt"
+        ]
+      },
+      "afterUnchangedEnter": null
+    },
+    {
+      "field": "W",
+      "token": "68.000001",
+      "before": "68",
+      "draft": "68.000001",
+      "finish": "Enter",
+      "painted": "68",
+      "reopened": "68",
+      "editing": {
+        "text": "alignment",
+        "cssWidth": 69,
+        "lines": [
+          "alignmen",
+          "t"
+        ]
+      },
+      "afterUnchangedEnter": {
+        "text": "alignment",
+        "cssWidth": 69,
+        "lines": [
+          "alignmen",
+          "t"
+        ]
+      }
+    },
+    {
+      "field": "W",
+      "token": "68.01",
+      "before": "68",
+      "draft": "68.01",
+      "finish": "Enter",
+      "painted": "68.01",
+      "reopened": "68.01",
+      "editing": {
+        "text": "alignment",
+        "cssWidth": 69,
+        "lines": [
+          "alignmen",
+          "t"
+        ]
+      },
+      "afterUnchangedEnter": null
+    },
+    {
+      "field": "W",
+      "token": "68.125",
+      "before": "68.01",
+      "draft": "68.125",
+      "finish": "Enter",
+      "painted": "68.13",
+      "reopened": "68.13",
+      "editing": null,
+      "afterUnchangedEnter": null
+    },
+    {
+      "field": "W",
+      "token": "68.123456",
+      "before": "68.13",
+      "draft": "68.123456",
+      "finish": "Enter",
+      "painted": "68.12",
+      "reopened": "68.12",
+      "editing": null,
+      "afterUnchangedEnter": null
+    },
+    {
+      "field": "W",
+      "token": "73.75",
+      "before": "68.12",
+      "draft": "73.75",
+      "finish": "Escape",
+      "painted": "68.12"
+    },
+    {
+      "field": "W",
+      "token": "68.000001",
+      "before": "68.12",
+      "draft": "68.000001",
+      "finish": "Enter",
+      "painted": "68",
+      "editing": {
+        "text": "alignment",
+        "cssWidth": 69,
+        "lines": [
+          "alignmen",
+          "t"
+        ]
+      }
+    },
+    {
+      "field": "W",
+      "token": "68",
+      "before": "68",
+      "draft": "68",
+      "finish": "Enter",
+      "painted": "68",
+      "editing": {
+        "text": "alignment",
+        "cssWidth": 69,
+        "lines": [
+          "alignmen",
+          "t"
+        ]
+      }
+    },
+    {
+      "field": "H",
+      "token": "42.25",
+      "before": "38",
+      "draft": "42.25",
+      "finish": "Enter",
+      "painted": "42.25"
+    },
+    {
+      "field": "X",
+      "token": "130.25",
+      "before": "-235",
+      "draft": "130.25",
+      "finish": "Enter",
+      "painted": "130.25"
+    },
+    {
+      "field": "X",
+      "token": "2.675",
+      "before": "130.25",
+      "draft": "2.675",
+      "finish": "Enter",
+      "painted": "2.67"
+    },
+    {
+      "field": "X",
+      "token": "1.005",
+      "before": "2.67",
+      "draft": "1.005",
+      "finish": "Enter",
+      "painted": "1"
+    },
+    {
+      "field": "Y",
+      "token": "-12.75",
+      "before": "-94",
+      "draft": "-12.75",
+      "finish": "Enter",
+      "painted": "-12.75"
+    },
+    {
+      "field": "Y",
+      "token": "-12.125",
+      "before": "-12.75",
+      "draft": "-12.125",
+      "finish": "Enter",
+      "painted": "-12.13"
+    },
+    {
+      "field": "Y",
+      "token": "-0.005",
+      "before": "-12.13",
+      "draft": "-0.005",
+      "finish": "Enter",
+      "painted": "-0.01"
+    }
+  ],
+  "trusted": [
+    {
+      "type": "beforeinput",
+      "key": null,
+      "data": "67.99",
+      "meta": null,
+      "at": null,
+      "tag": "INPUT"
+    },
+    {
+      "type": "beforeinput",
+      "key": null,
+      "data": "68",
+      "meta": null,
+      "at": null,
+      "tag": "INPUT"
+    },
+    {
+      "type": "beforeinput",
+      "key": null,
+      "data": "68.000001",
+      "meta": null,
+      "at": null,
+      "tag": "INPUT"
+    },
+    {
+      "type": "beforeinput",
+      "key": null,
+      "data": "68.01",
+      "meta": null,
+      "at": null,
+      "tag": "INPUT"
+    },
+    {
+      "type": "beforeinput",
+      "key": null,
+      "data": "68.125",
+      "meta": null,
+      "at": null,
+      "tag": "INPUT"
+    },
+    {
+      "type": "beforeinput",
+      "key": null,
+      "data": "68.123456",
+      "meta": null,
+      "at": null,
+      "tag": "INPUT"
+    },
+    {
+      "type": "beforeinput",
+      "key": null,
+      "data": "73.75",
+      "meta": null,
+      "at": null,
+      "tag": "INPUT"
+    },
+    {
+      "type": "beforeinput",
+      "key": null,
+      "data": "68.000001",
+      "meta": null,
+      "at": null,
+      "tag": "INPUT"
+    },
+    {
+      "type": "beforeinput",
+      "key": null,
+      "data": "68",
+      "meta": null,
+      "at": null,
+      "tag": "INPUT"
+    },
+    {
+      "type": "beforeinput",
+      "key": null,
+      "data": "42.25",
+      "meta": null,
+      "at": null,
+      "tag": "INPUT"
+    },
+    {
+      "type": "beforeinput",
+      "key": null,
+      "data": "130.25",
+      "meta": null,
+      "at": null,
+      "tag": "INPUT"
+    },
+    {
+      "type": "beforeinput",
+      "key": null,
+      "data": "2.675",
+      "meta": null,
+      "at": null,
+      "tag": "INPUT"
+    },
+    {
+      "type": "beforeinput",
+      "key": null,
+      "data": "1.005",
+      "meta": null,
+      "at": null,
+      "tag": "INPUT"
+    },
+    {
+      "type": "beforeinput",
+      "key": null,
+      "data": "-12.75",
+      "meta": null,
+      "at": null,
+      "tag": "INPUT"
+    },
+    {
+      "type": "beforeinput",
+      "key": null,
+      "data": "-12.125",
+      "meta": null,
+      "at": null,
+      "tag": "INPUT"
+    },
+    {
+      "type": "beforeinput",
+      "key": null,
+      "data": "-0.005",
+      "meta": null,
+      "at": null,
+      "tag": "INPUT"
+    }
+  ]
+}

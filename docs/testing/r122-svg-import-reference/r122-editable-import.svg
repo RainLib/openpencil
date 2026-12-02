@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="150" viewBox="100 50 260 150">
+  <defs>
+    <linearGradient id="r122-ink" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0" stop-color="#08bb68"/>
+      <stop offset="1" stop-color="#d92bfc"/>
+    </linearGradient>
+    <clipPath id="r122-window" clipPathUnits="userSpaceOnUse">
+      <path d="M239 151H269V171H239Z"/>
+    </clipPath>
+  </defs>
+  <!-- Mark the first and last eight pixels of the authored viewport. -->
+  <path id="origin-marker" d="M100 50H108V58H100Z" fill="#159f88"/>
+  <path id="end-marker" d="M352 192H360V200H352Z" fill="#159f88"/>
+  <path id="overlap-under" d="M117 67H163V102H117Z" fill="#2060e0"/>
+  <path id="overlap-over" d="M139 83H180V117H139Z" fill="#ff8630"/>
+  <g id="rotated-group" transform="translate(214 72) rotate(30)">
+    <path id="group-hook" d="M0 0H40V10H16V26H0Z" fill="#7040c8"/>
+    <path id="group-inset" d="M4 6H11V18H4Z" fill="#a7da38"/>
+  </g>
+  <path id="gradient-target" d="M122 148H190V170H122Z" fill="url(#r122-ink)"/>
+  <path id="clip-target" d="M224 143H286V179H224Z" fill="#ed20b6" clip-path="url(#r122-window)"/>
+</svg>

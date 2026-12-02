@@ -1,0 +1,59 @@
+{
+  "platform": "macOS",
+  "testApp": "dev.openpencil.library-preview",
+  "desktopSha256": "c2d3953e32630b2eb7fb26c96369f53f297688b9aa126675061d76d9a5b08179",
+  "input": "Background accessibility actions in a disposable app",
+  "observedWindow": [
+    133,
+    154
+  ],
+  "fullSizePixelEvidence": false,
+  "libraries": [
+    "kits/alt.lib.pen (alt)",
+    "./v.lib.pen (v)"
+  ],
+  "components": [
+    "Card / Brand Swatches",
+    "Card / Editorial"
+  ],
+  "actions": [
+    "openLibraries",
+    "openComponents",
+    "insertBrand",
+    "insertEditorial",
+    "openFileMenu",
+    "save"
+  ],
+  "consumerBefore": "76cfd1168efd68b97ba9b42d7c862354440a41aad04da7ae7fbc544eb7f1d9a8",
+  "consumerAfter": "374172fc376873156bb656bda8d7631ae41b995e8d9b219d3ec8fda0892b545c",
+  "persistedReferences": [
+    {
+      "type": "ref",
+      "id": "n1",
+      "ref": "v:card",
+      "name": "Card / Brand Swatches",
+      "x": 154.0,
+      "y": 69.0
+    },
+    {
+      "type": "ref",
+      "id": "n2",
+      "ref": "alt:card",
+      "name": "Card / Editorial",
+      "x": 33.5,
+      "y": 69.0
+    }
+  ],
+  "sourceHashesBeforeAndAfter": {
+    "v.lib.pen": "873376258c295cd406389a8bf296a768c2a74820b71a9a14f298f7c917318813",
+    "kits/alt.lib.pen": "c45becaa690b4aac6c90f4f9877963afa02e54f93238a3e48b336f9fdb288d8b"
+  },
+  "coldReopen": {
+    "documentTab": "consumer.pen",
+    "layerNames": [
+      "Card / Brand Swatches",
+      "Card / Editorial"
+    ],
+    "consumerBytesUnchanged": true
+  }
+}

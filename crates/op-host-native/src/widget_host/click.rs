@@ -14,7 +14,6 @@
 //! rotation, viewport fits, chat transport) stays here.
 
 use super::WidgetHostNative;
-use op_editor_core::host_press_transitions as core_press;
 use op_editor_ui::widgets::chat_click_flow::{self, ChatClickStep, ChatHostAction};
 use op_editor_ui::widgets::press_flow::{self, LayerPanelClick};
 use op_editor_ui::widgets::{AIChatPlaceholder, Toolbar};
@@ -80,15 +79,15 @@ impl WidgetHostNative {
         }
         use op_editor_ui::widgets::{DropPosition, LayerPanel};
         let layer_rect = self.layers_content_rect(viewport_w, viewport_h);
-        // Build with source excluded so indicator y matches post-commit.
-        let panel = LayerPanel::from_editor_with_drag_source(&self.editor_state, &d.source);
+        let panel = if self.editor_state.editor_ui.touch_chrome() {
+            LayerPanel::from_editor_with_drag_source(&self.editor_state, &d.source)
+        } else {
+            self.layer_panel()
+        };
         let cursor = Point2D::new(d.current_x, d.current_y);
-        let Some(drop) = panel.drop_target_at(layer_rect, cursor) else {
+        let Some(drop) = panel.reorder_drop_target(layer_rect, cursor, &d.source) else {
             return true;
         };
-        if drop.anchor == d.source {
-            return true; // self-drop no-op
-        }
         let source = d.source.clone();
         let anchor = drop.anchor.clone();
         // TS moveNode wraps the reorder/reparent in mutateWithHistory
@@ -111,7 +110,7 @@ impl WidgetHostNative {
         _viewport_h: f32,
     ) {
         use op_editor_ui::widgets::marquee_flow;
-        if !marquee_flow::marquee_dragged(&m) {
+        if !m.direct && !marquee_flow::marquee_dragged(&m) {
             return;
         }
         self.refresh_layout_scene();
@@ -158,8 +157,12 @@ impl WidgetHostNative {
                     op_editor_ui::widgets::ToolbarHit::Action(action) => {
                         return self.dispatch_toolbar_action(action);
                     }
-                    op_editor_ui::widgets::ToolbarHit::ToggleShapePicker => {
-                        core_press::toggle_shape_picker(&mut self.editor_state.editor_ui);
+                    disclosure => {
+                        op_editor_ui::widgets::editor_menus::toggle_disclosure(
+                            &mut self.editor_state,
+                            disclosure,
+                            self.now_ms,
+                        );
                         self.mark_dirty();
                         return true;
                     }
@@ -195,6 +198,7 @@ impl WidgetHostNative {
             }
             return match press_flow::apply_layer_panel_click(
                 &mut self.editor_state,
+                &panel,
                 hit,
                 self.now_ms,
                 self.shift_held,
@@ -218,7 +222,7 @@ impl WidgetHostNative {
     }
 
     /// Platform tail for the shared chat-panel click dispatch.
-    fn dispatch_chat_click(&mut self, hit: op_editor_ui::widgets::AIChatHit) -> bool {
+    pub(super) fn dispatch_chat_click(&mut self, hit: op_editor_ui::widgets::AIChatHit) -> bool {
         match chat_click_flow::apply_chat_hit(&mut self.editor_state, hit, self.now_ms) {
             // Drag handle / resize handles are press-drag only; the
             // press path claimed them before reaching apply_click.
@@ -256,9 +260,7 @@ impl WidgetHostNative {
                 // conversation, and a conversation lives in the rail's
                 // Agent tab — hand the user there so the reply is not
                 // streaming somewhere they cannot see.
-                if self.editor_state.editor_ui.chat_composer_only() {
-                    self.editor_state.editor_ui.enter_chat_tab();
-                }
+                self.editor_state.prepare_chat_composer_send(self.now_ms);
                 self.editor_state.chat.begin_send();
                 self.mark_dirty();
                 true
@@ -267,6 +269,9 @@ impl WidgetHostNative {
                 message_index,
                 text,
             }) => self.apply_chat_design_block(message_index, &text),
+            ChatClickStep::Host(ChatHostAction::RevealTeamResult(id)) => {
+                chat_click_flow::reveal_team_result(self, id)
+            }
             ChatClickStep::Host(ChatHostAction::RetrySubtask {
                 message_index,
                 source_index,

@@ -1,0 +1,231 @@
+{
+  "package": {
+    "sha256": "a124b72f4be8335161fb1bfbd62beb90a4ebd2b6e1e0deeb4cc7bac55b5be459",
+    "bytes": 17188714,
+    "gzipBytes": 6284729,
+    "gzipLimit": 6291456,
+    "headroomBytes": 6727,
+    "envImports": 0,
+    "binaryenVersion": 132
+  },
+  "viewport": [
+    1280,
+    1000
+  ],
+  "dpr": 2,
+  "zoom": 0.45625,
+  "start": {
+    "base": [
+      16,
+      21,
+      35
+    ],
+    "stage": [
+      24,
+      24,
+      27
+    ],
+    "a6": [
+      255,
+      0,
+      255
+    ],
+    "a21": [
+      16,
+      21,
+      35
+    ],
+    "a36": [
+      16,
+      21,
+      35
+    ],
+    "a44": [
+      16,
+      21,
+      35
+    ],
+    "backdrop": [
+      16,
+      21,
+      35
+    ],
+    "clip": [
+      24,
+      24,
+      27
+    ],
+    "clear": [
+      16,
+      21,
+      35
+    ],
+    "button": [
+      218,
+      228,
+      250
+    ]
+  },
+  "end": {
+    "base": [
+      32,
+      40,
+      64
+    ],
+    "stage": [
+      24,
+      24,
+      27
+    ],
+    "a6": [
+      32,
+      40,
+      64
+    ],
+    "a21": [
+      0,
+      255,
+      255
+    ],
+    "a36": [
+      0,
+      255,
+      255
+    ],
+    "a44": [
+      0,
+      255,
+      255
+    ],
+    "backdrop": [
+      255,
+      128,
+      0
+    ],
+    "clip": [
+      24,
+      24,
+      27
+    ],
+    "clear": [
+      32,
+      40,
+      64
+    ],
+    "button": [
+      32,
+      40,
+      64
+    ]
+  },
+  "checks": {
+    "midCount": 6,
+    "midOverlapCount": 4,
+    "midWithCuts": 4,
+    "midWithBackdrop": 6,
+    "midWithClear": 6,
+    "midWithClip": 6,
+    "exitedPlay": true,
+    "network": {
+      "admitted": 79,
+      "blocked": 3
+    }
+  },
+  "midpoint": {
+    "millis": 392,
+    "p": 0.45,
+    "pixels": {
+      "base": [
+        26,
+        30,
+        46
+      ],
+      "stage": [
+        24,
+        24,
+        27
+      ],
+      "a6": [
+        82,
+        122,
+        198
+      ],
+      "a21": [
+        11,
+        128,
+        133
+      ],
+      "a36": [
+        11,
+        128,
+        133
+      ],
+      "a44": [
+        26,
+        30,
+        46
+      ],
+      "backdrop": [
+        127,
+        70,
+        17
+      ],
+      "clip": [
+        24,
+        24,
+        27
+      ],
+      "clear": [
+        26,
+        30,
+        46
+      ],
+      "button": [
+        86,
+        92,
+        110
+      ]
+    },
+    "wantCut": [
+      83,
+      121,
+      199
+    ],
+    "wantBackdrop": [
+      126,
+      70,
+      17
+    ]
+  },
+  "capture": "fade-392.png",
+  "regressions": {
+    "nativeRoutedFadeCases": 1,
+    "sharedClockCases": 3,
+    "sharedTransitionCases": 21,
+    "CanvasKitWebGLFixtures": 2,
+    "settledCanvasPlayDpr": [
+      1,
+      2
+    ],
+    "strokeCanvasKitMasks": 36,
+    "strokeSvgMasks": 34,
+    "browserMounts": [
+      "smoke/step-1b.html",
+      "/"
+    ],
+    "chatViewports": [
+      [
+        1280,
+        1130
+      ],
+      [
+        820,
+        760
+      ]
+    ],
+    "twoRealAgentCommits": [
+      "Azure Library serial A",
+      "Ember Library serial B"
+    ]
+  }
+}

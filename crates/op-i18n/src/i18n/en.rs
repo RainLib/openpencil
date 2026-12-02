@@ -1,7 +1,6 @@
 //! Canonical hand-maintained OpenPencil locale catalog.
-
-pub fn lookup(key: &str) -> Option<&'static str> {
-    Some(match key {
+english_shard! {
+    match key {
         "common.rename" => "Rename",
         "common.duplicate" => "Duplicate",
         "common.delete" => "Delete",
@@ -316,6 +315,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "ai.loadingModels" => "Loading models...",
         "ai.noModelsConnected" => "No models connected",
         "ai.searchModels" => "Search models...",
+        "ai.chooseModel" => "Choose model",
+        "ai.models" => "Models",
         "ai.noModelsFound" => "No models found",
         "ai.modificationApplied" => "Modified",
         "ai.designElement" => "element",
@@ -795,5 +796,5 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "providerProbe.connectedProvidersMore" => "Connected ({{providers}} +{{count}})",
         "providerProbe.connectedViaOpenCodeServer" => "Connected via OpenCode server",
         _ => return super::en_git::lookup(key),
-    })
+    }
 }

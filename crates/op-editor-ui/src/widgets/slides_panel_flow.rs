@@ -1,31 +1,24 @@
-//! Shared tab / press / hover / release flow for the left rail's slides
-//! tab.
-//!
-//! Both hosts hit-test the same rects and run the same state machine, so
-//! all of it lives here and each host keeps only its platform tail (frame
-//! the board, apply the reorder, start the presentation, repaint). The
-//! native↔web `widget_host` pair has drifted apart every time a flow was
-//! written twice; this one is written once.
-//!
-//! The gesture: press marks a row pressed, movement past the drag
-//! threshold turns the press into a reorder, release either frames the
-//! row's board (a click) or moves the board in the child order (a
-//! drag). Deciding on release is what lets a click with a shaky hand
-//! still navigate.
+//! Shared left-rail tab routing and Slides gestures. A slide press is a
+//! click until movement crosses the reorder threshold; commit on release.
 
+use op_editor_core::editor_ui_state::{SlidesLanding, SlidesReorderScope};
 use op_editor_core::scene_template_catalog::TemplateScene;
 use op_editor_core::{EditorState, LeftPanelTab, NodeId, SlidesDrag, SlidesPanelTarget};
 
 use crate::layout_scene::LayoutScene;
-use crate::widgets::deck_boards::{board_chips, reorder_target_index, BoardChip};
+use crate::widgets::deck_boards::{apply_reorder, board_chips, BoardChip};
 use crate::widgets::slides_panel::{
-    drag_is_live, SlidesPanel, SlidesPanelLayout, SlidesPanelTabs, SlidesTabRow,
-    DEFAULT_BOARD_ASPECT,
+    SlidesPanel, SlidesPanelLayout, SlidesPanelTabs, SlidesTabRow, DEFAULT_BOARD_ASPECT,
+    DRAG_THRESHOLD_PX,
 };
 use crate::widgets::slides_panel_actions::{
     selected_slides_export_supported, SlidesActionLabels, SlidesActionState,
 };
-use crate::{Point2D, Rect};
+use crate::{Point2D, Rect, Theme};
+
+#[path = "slides_panel_tab_select.rs"]
+mod tab_select;
+pub use tab_select::{select_chat_history, select_tab, select_tab_at};
 
 /// What a press on the panel amounted to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,9 +42,11 @@ pub enum SlidesRelease {
     Cancelled,
     /// Show this tab.
     SelectTab(LeftPanelTab),
+    /// Show Chat history in the rail instead of the current transcript.
+    ShowChatHistory,
     /// Frame this slide's board.
-    Activate(usize),
-    /// Move the board at `from` to child index `to`.
+    Activate { index: usize, framing: SlideFraming },
+    /// Move the board at `from` to slide index `to`.
     Reorder { from: usize, to: usize },
     /// Start presenting.
     Present,
@@ -65,6 +60,16 @@ pub enum SlidesRelease {
     /// [`selected_slides_export_supported`] is true**, which no host
     /// enables today — see that function for what has to land first.
     ExportSelectedSlides,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SlideFraming {
+    /// Semantic activation, Enter/Space, touch or a modified pointer gesture.
+    Navigate,
+    /// Plain arrow navigation in the focused desktop Slides list.
+    KeyboardSelection,
+    /// A completed plain desktop click that also selected the board.
+    PointerSelection { reselect: bool },
 }
 
 /// What the navigator tab is called for this document.
@@ -127,6 +132,8 @@ pub fn tab_row_desc(state: &EditorState) -> SlidesTabRow<'static> {
         chat_label: translate(ui, "leftPanel.tab.chat"),
         layers_label: translate(ui, "layers.title"),
         slides_label: translate(ui, slides_tab_label_key(state)),
+        components_label: translate(ui, "leftPanel.tab.components"),
+        libraries_label: translate(ui, "leftPanel.tab.libraries"),
         chat_available: ui.chat_tab_available(),
         slides_available: slides_tab_available(state),
     }
@@ -138,7 +145,8 @@ pub fn tab_row_desc(state: &EditorState) -> SlidesTabRow<'static> {
 /// The single place either host or the layout reads them from: the tab
 /// row's rects are sized from the labels, so a caller resolving its own
 /// copy could paint a pill that does not match the one it hit-tests.
-pub fn tab_labels(state: &EditorState) -> (&'static str, &'static str, &'static str) {
+#[cfg(test)]
+fn tab_labels(state: &EditorState) -> (&'static str, &'static str, &'static str) {
     let desc = tab_row_desc(state);
     (desc.chat_label, desc.layers_label, desc.slides_label)
 }
@@ -153,10 +161,18 @@ fn tabs_for_state(state: &EditorState, panel: Rect) -> SlidesPanelTabs {
     let desc = tab_row_desc(state);
     let active = match state.editor_ui.slides_panel.tab {
         LeftPanelTab::Chat if !desc.chat_available => LeftPanelTab::Layers,
+        LeftPanelTab::Slides if !desc.slides_available => LeftPanelTab::Layers,
+        tab if tab.is_assets() && !super::editor_workspace::active(state) => LeftPanelTab::Layers,
         tab => tab,
     };
     if state.editor_ui.touch_chrome() {
         SlidesPanelTabs::new_touch(panel, active, &desc)
+    } else if super::editor_workspace::active(state) {
+        SlidesPanelTabs::new_editor(panel, active, &desc)
+            .with_history_open(
+                active == LeftPanelTab::Chat && state.editor_ui.pinned_chat_header.menu_open,
+            )
+            .with_hover_motion(state.editor_ui.editor_chrome_motion.tabs())
     } else {
         SlidesPanelTabs::new(panel, active, &desc)
     }
@@ -182,6 +198,12 @@ pub fn layers_content_rect(state: &EditorState, panel: Rect) -> Rect {
 /// always available on the chrome that can select it.)
 pub fn slides_tab_active(state: &EditorState) -> bool {
     slides_tab_available(state) && state.editor_ui.slides_panel.tab == LeftPanelTab::Slides
+}
+
+pub fn layers_tab_active(state: &EditorState) -> bool {
+    !chat_tab_active(state)
+        && !slides_tab_active(state)
+        && !super::left_assets_panel::tab_active(state)
 }
 
 /// The slides listed in the panel, in page order.
@@ -244,6 +266,7 @@ pub fn layout(
     chips: &[BoardChip],
     scene: &LayoutScene,
     panel: Rect,
+    viewport_bottom: f32,
 ) -> Option<SlidesPanelLayout> {
     if !slides_tab_active(state) {
         return None;
@@ -254,6 +277,7 @@ pub fn layout(
         &board_aspects(chips, scene),
         state.editor_ui.slides_panel.scroll.offset,
         action_state(state, chips),
+        viewport_bottom,
     )
 }
 
@@ -261,9 +285,8 @@ pub fn layout(
 ///
 /// Owned rather than `&'static str` because one of them carries a count
 /// and has to be formatted. Resolved here so both hosts get the same
-/// four strings from one place — the labels decide nothing about
-/// geometry (the bar splits its width evenly and the menu takes the
-/// rail's), so this is presentation only.
+/// four strings from one place. The geometry also leaves room for the
+/// disclosure and truncates long localized labels without shrinking the hit target.
 pub struct SlidesActionText {
     pub present: &'static str,
     pub export: &'static str,
@@ -299,26 +322,94 @@ pub fn action_labels(state: &EditorState, selected: usize) -> SlidesActionText {
     }
 }
 
+/// Paint the export menu above the dock clip without building a row preview.
+pub fn paint_export_menu(
+    cx: &mut super::PaintCx<'_>,
+    state: &EditorState,
+    layout: &SlidesPanelLayout,
+    theme: &Theme,
+) {
+    let panel = state.editor_ui.slides_panel;
+    let labels = action_labels(state, layout.actions.selected_slides);
+    super::slides_panel_actions::paint_menu(
+        cx,
+        theme,
+        &layout.actions,
+        labels.labels(),
+        panel.hover,
+        panel.focus.filter(|_| panel.focus_visible),
+    );
+}
+
 /// The widget for the current state, ready to paint.
 pub fn widget<'a>(
     active: Option<usize>,
     state: &EditorState,
     tabs: &'a SlidesTabRow<'a>,
     actions: SlidesActionLabels<'a>,
+    layout: &SlidesPanelLayout,
+    now_ms: u64,
 ) -> SlidesPanel<'a> {
     let panel = state.editor_ui.slides_panel;
-    let dragging = panel.drag.is_some_and(|drag| drag_is_live(&drag));
+    let drag = panel
+        .drag
+        .filter(|d| d.started && d.scope == SlidesReorderScope::current(state));
+    let projection = drag.and_then(|d| layout.drop_index(d).map(|to| (d.from, to)));
     SlidesPanel {
-        active,
-        // A hover wash under the drop bar reads as a second answer to
-        // "where does this land", so the carried row owns the list
-        // alone. Hover is still TRACKED during the drag — the release
-        // checks it to tell a drop from a click.
-        hover: panel.hover.filter(|_| !dragging),
-        drag: panel.drag,
+        legacy_camera: active,
+        document_selection_colors: super::editor_workspace::active(state)
+            && !state.editor_ui.touch_chrome()
+            && state.editor_ui.scenario != Some(TemplateScene::Card),
+        hover: panel.hover.filter(|_| drag.is_none()),
+        focus: panel
+            .focus
+            .filter(|_| panel.focus_visible && drag.is_none()),
+        projection,
+        ghost_slot: drag
+            .filter(|d| layout.owns_drop(*d))
+            .map(|d| projection.map_or(d.from, |(_, to)| to)),
+        landing: landing_at(state, now_ms),
         thumbnails_supported: state.editor_ui.slide_thumbnails_supported,
         tabs,
         actions,
+    }
+}
+
+const LANDING_MS: u64 = 120;
+
+fn landing_at(state: &EditorState, now_ms: u64) -> Option<(usize, f32)> {
+    let ui = &state.editor_ui;
+    let landing = ui.slides_panel.landing?;
+    let age = now_ms.saturating_sub(landing.started_ms);
+    if ui.reduced_motion
+        || ui.preview.mode
+        || !ui.sidebar_open
+        || ui.slides_panel.tab != LeftPanelTab::Slides
+        || landing.scope != SlidesReorderScope::current(state)
+        || age >= LANDING_MS
+    {
+        return None;
+    }
+    let remainder = 1.0 - age as f32 / LANDING_MS as f32;
+    Some((landing.row, 1.0 - remainder * remainder))
+}
+
+pub(super) fn sample_reorder(state: &mut EditorState, now_ms: u64) {
+    if landing_at(state, now_ms).is_none() {
+        state.editor_ui.slides_panel.landing = None;
+    }
+}
+
+/// Commit once, after any host-level mutation guard. The visual cue never
+/// creates its own history entry and is unnecessary under reduced motion.
+pub fn commit_reorder(state: &mut EditorState, id: &str, to: usize, now_ms: u64) {
+    if apply_reorder(state, id, to) {
+        state.editor_ui.slides_panel.landing =
+            (!state.editor_ui.reduced_motion).then(|| SlidesLanding {
+                row: to,
+                started_ms: now_ms,
+                scope: SlidesReorderScope::current(state),
+            });
     }
 }
 
@@ -346,14 +437,35 @@ pub fn press(state: &mut EditorState, layout: &SlidesPanelLayout, point: Point2D
         panel.pressed = None;
         panel.hover = None;
         panel.drag = None;
+        panel.focus = None;
+        panel.focus_visible = false;
         return SlidesPress::Claimed(None);
     }
     if !layout.contains_point(point) {
         return SlidesPress::Missed;
     }
     let hit = layout.hit(point);
+    let scope = SlidesReorderScope::current(state);
     let panel = &mut state.editor_ui.slides_panel;
     panel.pressed = hit;
+    panel.landing = None;
+    panel.focus = None;
+    panel.focus_visible = false;
+    if !layout.actions.over_menu(point)
+        && layout
+            .scrollbar_track()
+            .is_some_and(|track| track.contains(point))
+    {
+        if let Some(thumb) = layout.scrollbar_thumb() {
+            let grab = if point.y >= thumb.origin.y && point.y <= thumb.origin.y + thumb.size.y {
+                point.y - thumb.origin.y
+            } else {
+                thumb.size.y * 0.5
+            };
+            panel.scrollbar_grab = Some(grab);
+            layout.scroll_to_thumb(&mut panel.scroll, point.y - grab);
+        }
+    }
     // Seed hover from the press so a pointer that never sent a move
     // (touch, a synthesized click) can still activate on release.
     panel.hover = hit;
@@ -361,7 +473,10 @@ pub fn press(state: &mut EditorState, layout: &SlidesPanelLayout, point: Point2D
         Some(SlidesPanelTarget::Slide(from)) => Some(SlidesDrag {
             from,
             press_y: point.y,
+            pointer_x: point.x,
             pointer_y: point.y,
+            started: false,
+            scope,
         }),
         _ => None,
     };
@@ -371,17 +486,23 @@ pub fn press(state: &mut EditorState, layout: &SlidesPanelLayout, point: Point2D
 /// Track the cursor: the hover wash outside a gesture, the carried row
 /// during one. Returns whether anything visible changed.
 ///
-/// A drag keeps following the pointer past the list's own edges — a
-/// reorder that cancelled the moment the cursor strayed a few pixels
-/// below the rail would be unusable.
+/// Pointer capture survives leaving the list, so the preview can return
+/// on re-entry. Only an actual release within the list can move a slide.
 pub fn cursor_move(state: &mut EditorState, layout: &SlidesPanelLayout, point: Point2D) -> bool {
     let hover = layout.hit(point);
     let panel = &mut state.editor_ui.slides_panel;
+    if let Some(grab) = panel.scrollbar_grab {
+        let before = panel.scroll.offset;
+        layout.scroll_to_thumb(&mut panel.scroll, point.y - grab);
+        return before != panel.scroll.offset;
+    }
     let mut changed = panel.hover != hover;
     panel.hover = hover;
     if let Some(drag) = panel.drag.as_mut() {
-        changed |= drag.pointer_y != point.y;
+        changed |= drag.pointer_y != point.y || drag.pointer_x != point.x;
+        drag.pointer_x = point.x;
         drag.pointer_y = point.y;
+        drag.started |= (drag.pointer_y - drag.press_y).abs() > DRAG_THRESHOLD_PX;
     }
     changed
 }
@@ -397,41 +518,154 @@ pub fn tab_cursor_move(state: &mut EditorState, tabs: &SlidesPanelTabs, point: P
     changed
 }
 
-/// Close the gesture. The host applies whatever comes back.
-pub fn release(state: &mut EditorState, layout: &SlidesPanelLayout) -> SlidesRelease {
+/// The already resolved rail surface. The platform may render different
+/// thumbnails, but event ownership and mutations do not depend on them.
+pub enum SidebarPointerSurface<'a> {
+    Slides(&'a SlidesPanelLayout),
+    Tabs(&'a SlidesPanelTabs),
+    Hidden,
+}
+
+impl SidebarPointerSurface<'_> {
+    pub fn press(self, state: &mut EditorState, point: Point2D) -> bool {
+        match self {
+            Self::Slides(layout) => matches!(press(state, layout, point), SlidesPress::Claimed(_)),
+            Self::Tabs(tabs) => {
+                let target = tabs.hit(point);
+                if target.is_none() && !tabs.owns_workbench_chrome(point) {
+                    return false;
+                }
+                // Even blank space in the strip owns the press.
+                let panel = &mut state.editor_ui.slides_panel;
+                panel.pressed = target;
+                panel.hover = target;
+                true
+            }
+            Self::Hidden => false,
+        }
+    }
+
+    /// Whether the rail owns the point and whether it needs a repaint.
+    pub fn hover(self, state: &mut EditorState, point: Point2D) -> (bool, bool) {
+        match self {
+            Self::Slides(layout) => {
+                let changed = cursor_move(state, layout, point);
+                let panel = &state.editor_ui.slides_panel;
+                let owns = layout.contains_point(point)
+                    || panel.drag.is_some()
+                    || panel.scrollbar_grab.is_some();
+                (owns, changed)
+            }
+            Self::Tabs(tabs) => (
+                tabs.hit(point).is_some() || tabs.owns_workbench_chrome(point),
+                tab_cursor_move(state, tabs, point),
+            ),
+            Self::Hidden => (false, state.editor_ui.slides_panel.clear_pointer()),
+        }
+    }
+}
+
+/// Commit a completed pointer gesture. Only a plain desktop click on the
+/// same slide row makes a document selection. The host still frames the board.
+pub fn release(
+    state: &mut EditorState,
+    layout: &SlidesPanelLayout,
+    chips: &[BoardChip],
+    shift_or_alt: bool,
+) -> SlidesRelease {
+    let scope = SlidesReorderScope::current(state);
+    let on_stage = state.editor_ui.preview.mode;
     let hover = state.editor_ui.slides_panel.hover;
     let panel = &mut state.editor_ui.slides_panel;
     let pressed = panel.pressed.take();
     let drag = panel.drag.take();
+    if panel.scrollbar_grab.take().is_some() {
+        return SlidesRelease::Cancelled;
+    }
     // A press on bare panel chrome armed nothing, so its release has
     // nothing to close.
     let Some(pressed) = pressed else {
         return SlidesRelease::Idle;
     };
-    if let Some(drag) = drag.filter(drag_is_live) {
-        let slot = layout.insertion_slot(drag.pointer_y);
-        return match reorder_target_index(drag.from, slot) {
-            Some(to) => SlidesRelease::Reorder {
-                from: drag.from,
-                to,
-            },
-            None => SlidesRelease::Cancelled,
-        };
+    if let Some(drag) = drag {
+        if on_stage || drag.scope != scope {
+            return SlidesRelease::Cancelled;
+        }
+        if drag.started {
+            return match layout.drop_index(drag) {
+                Some(to) => SlidesRelease::Reorder {
+                    from: drag.from,
+                    to,
+                },
+                None => SlidesRelease::Cancelled,
+            };
+        }
     }
     // A click activates only while the cursor is still on what it
     // pressed, the same contract the presenting toolbar uses.
     if hover != Some(pressed) {
         return SlidesRelease::Cancelled;
     }
-    match pressed {
-        SlidesPanelTarget::ChatTab => SlidesRelease::SelectTab(LeftPanelTab::Chat),
-        SlidesPanelTarget::LayersTab => SlidesRelease::SelectTab(LeftPanelTab::Layers),
-        SlidesPanelTarget::SlidesTab => SlidesRelease::SelectTab(LeftPanelTab::Slides),
-        SlidesPanelTarget::Slide(index) => SlidesRelease::Activate(index),
+    let mut framing = SlideFraming::Navigate;
+    if let SlidesPanelTarget::Slide(index) = pressed {
+        let Some(chip) = chips.get(index) else {
+            return SlidesRelease::Cancelled;
+        };
+        if !shift_or_alt
+            && !state.editor_ui.canvas_direct_select_held
+            && !state.editor_ui.touch_chrome()
+        {
+            let id = NodeId::new(chip.id.clone());
+            let reselect = state.selection.set.as_slice() == std::slice::from_ref(&id);
+            state.set_single_selection(id);
+            framing = SlideFraming::PointerSelection { reselect };
+        }
+    }
+    activate_with_framing(state, pressed, false, framing)
+}
+
+/// Resolve semantic activation without changing the document selection.
+/// Keyboard selection is a separate route from Enter/Space activation.
+pub fn activate(
+    state: &mut EditorState,
+    target: SlidesPanelTarget,
+    keyboard: bool,
+) -> SlidesRelease {
+    activate_with_framing(state, target, keyboard, SlideFraming::Navigate)
+}
+
+fn activate_with_framing(
+    state: &mut EditorState,
+    target: SlidesPanelTarget,
+    keyboard: bool,
+    framing: SlideFraming,
+) -> SlidesRelease {
+    use SlidesPanelTarget::*;
+    if let Some(tab) = target.tab() {
+        return SlidesRelease::SelectTab(tab);
+    }
+    let panel = &mut state.editor_ui.slides_panel;
+    if matches!(
+        target,
+        Slide(_) | Present | ExportMenu | ExportAllSlides | ExportSelectedSlides
+    ) {
+        panel.focus = Some(target);
+        panel.focus_visible = keyboard;
+    }
+    match target {
+        ChatHistory => SlidesRelease::ShowChatHistory,
+        SlidesPanelTarget::Slide(index) => SlidesRelease::Activate { index, framing },
         SlidesPanelTarget::Present => SlidesRelease::Present,
         SlidesPanelTarget::ExportMenu => {
             let ui = &mut state.editor_ui.slides_panel;
-            ui.export_menu_open = !ui.export_menu_open;
+            if ui.export_menu_open {
+                ui.close_export_menu();
+            } else {
+                ui.export_menu_open = true;
+                if keyboard {
+                    ui.focus = Some(ExportAllSlides);
+                }
+            }
             SlidesRelease::ToggleExportMenu
         }
         SlidesPanelTarget::ExportAllSlides => {
@@ -444,6 +678,7 @@ pub fn release(state: &mut EditorState, layout: &SlidesPanelLayout) -> SlidesRel
             queue_selected_slides_pdf_export(state);
             SlidesRelease::ExportSelectedSlides
         }
+        _ => SlidesRelease::Cancelled,
     }
 }
 
@@ -492,34 +727,12 @@ pub fn tab_release(state: &mut EditorState) -> SlidesRelease {
     if hover != Some(pressed) {
         return SlidesRelease::Cancelled;
     }
-    match pressed {
-        SlidesPanelTarget::ChatTab => SlidesRelease::SelectTab(LeftPanelTab::Chat),
-        SlidesPanelTarget::LayersTab => SlidesRelease::SelectTab(LeftPanelTab::Layers),
-        SlidesPanelTarget::SlidesTab => SlidesRelease::SelectTab(LeftPanelTab::Slides),
-        // Nothing else on the panel exists while the Layers tab owns the
-        // rail — the action bar is the slides tab's, and so is its menu.
-        _ => SlidesRelease::Cancelled,
+    if pressed == SlidesPanelTarget::ChatHistory {
+        return SlidesRelease::ShowChatHistory;
     }
-}
-
-/// Switch tabs. Returns whether the rail changed what it shows.
-///
-/// Leaving the slides tab drops the pointer bookkeeping with it: a
-/// hover or a half-finished drag belonging to a list that is no longer
-/// on screen would otherwise wake up when the user came back. Taking
-/// the CHAT tab goes through the state-layer entry that owns the
-/// one-time width bump.
-pub fn select_tab(state: &mut EditorState, tab: LeftPanelTab) -> bool {
-    if tab == LeftPanelTab::Chat {
-        return state.editor_ui.enter_chat_tab();
-    }
-    let panel = &mut state.editor_ui.slides_panel;
-    if panel.tab == tab {
-        return false;
-    }
-    panel.tab = tab;
-    panel.clear_pointer();
-    true
+    pressed
+        .tab()
+        .map_or(SlidesRelease::Cancelled, SlidesRelease::SelectTab)
 }
 
 /// Scroll the slide list. `None` when the pointer is not over the
@@ -534,12 +747,17 @@ pub fn scroll(
     if !layout.contains_point(point) {
         return None;
     }
-    let max = layout.max_scroll();
-    Some(crate::util::scroll_by_max(
-        &mut state.editor_ui.slides_panel.scroll,
-        -delta_y,
-        max,
-    ))
+    if layout.actions.menu.is_some() || !layout.list.contains(point) {
+        // The title, menu and pinned footer are not part of the scroller,
+        // but a wheel over chrome must not zoom the canvas behind it.
+        return Some(false);
+    }
+    let panel = &mut state.editor_ui.slides_panel;
+    let changed = crate::util::scroll_by_max(&mut panel.scroll, -delta_y, layout.max_scroll());
+    if changed {
+        panel.hover = None;
+    }
+    Some(changed)
 }
 
 #[cfg(test)]

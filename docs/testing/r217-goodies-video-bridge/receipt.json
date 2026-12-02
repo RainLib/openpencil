@@ -1,0 +1,444 @@
+{
+  "states": {
+    "initial": {
+      "ready": true,
+      "frames": 1,
+      "drawn": false,
+      "players": []
+    },
+    "first": {
+      "ready": true,
+      "frames": 6,
+      "drawn": true,
+      "players": [
+        {
+          "src": "https://hctfc8iexhqk0x3o.public.blob.vercel-storage.com/goodies/shader-library/videos/ed8b7b4603f0c9fcc2ea.webm",
+          "paused": false,
+          "currentTime": 0.0788,
+          "loaded": 4,
+          "crossOrigin": "anonymous",
+          "muted": true,
+          "loop": true,
+          "inline": true
+        }
+      ]
+    },
+    "second": {
+      "ready": true,
+      "frames": 20,
+      "drawn": true,
+      "players": [
+        {
+          "src": "https://hctfc8iexhqk0x3o.public.blob.vercel-storage.com/goodies/shader-library/videos/ed8b7b4603f0c9fcc2ea.webm",
+          "paused": false,
+          "currentTime": 0.552,
+          "loaded": 4,
+          "crossOrigin": "anonymous",
+          "muted": true,
+          "loop": true,
+          "inline": true
+        }
+      ]
+    },
+    "resized": {
+      "ready": true,
+      "frames": 22,
+      "drawn": true,
+      "players": [
+        {
+          "src": "https://hctfc8iexhqk0x3o.public.blob.vercel-storage.com/goodies/shader-library/videos/ed8b7b4603f0c9fcc2ea.webm",
+          "paused": false,
+          "currentTime": 0.6095,
+          "loaded": 4,
+          "crossOrigin": "anonymous",
+          "muted": true,
+          "loop": true,
+          "inline": true
+        }
+      ]
+    },
+    "offscreen": {
+      "ready": true,
+      "frames": 23,
+      "drawn": false,
+      "players": [
+        {
+          "src": null,
+          "paused": true,
+          "currentTime": 0,
+          "loaded": 0,
+          "crossOrigin": "anonymous",
+          "muted": true,
+          "loop": true,
+          "inline": true
+        }
+      ]
+    },
+    "returned": {
+      "ready": true,
+      "frames": 27,
+      "drawn": true,
+      "players": [
+        {
+          "src": null,
+          "paused": true,
+          "currentTime": 0,
+          "loaded": 0,
+          "crossOrigin": "anonymous",
+          "muted": true,
+          "loop": true,
+          "inline": true
+        },
+        {
+          "src": "https://hctfc8iexhqk0x3o.public.blob.vercel-storage.com/goodies/shader-library/videos/ed8b7b4603f0c9fcc2ea.webm",
+          "paused": false,
+          "currentTime": 0.0805,
+          "loaded": 3,
+          "crossOrigin": "anonymous",
+          "muted": true,
+          "loop": true,
+          "inline": true
+        }
+      ]
+    },
+    "reduced": {
+      "ready": true,
+      "frames": 28,
+      "drawn": false,
+      "players": [
+        {
+          "src": null,
+          "paused": true,
+          "currentTime": 0,
+          "loaded": 0,
+          "crossOrigin": "anonymous",
+          "muted": true,
+          "loop": true,
+          "inline": true
+        },
+        {
+          "src": null,
+          "paused": true,
+          "currentTime": 0,
+          "loaded": 0,
+          "crossOrigin": "anonymous",
+          "muted": true,
+          "loop": true,
+          "inline": true
+        }
+      ]
+    },
+    "failed": {
+      "ready": true,
+      "frames": 32,
+      "drawn": false,
+      "players": [
+        {
+          "src": null,
+          "paused": true,
+          "currentTime": 0,
+          "loaded": 0,
+          "crossOrigin": "anonymous",
+          "muted": true,
+          "loop": true,
+          "inline": true
+        },
+        {
+          "src": null,
+          "paused": true,
+          "currentTime": 0,
+          "loaded": 0,
+          "crossOrigin": "anonymous",
+          "muted": true,
+          "loop": true,
+          "inline": true
+        },
+        {
+          "src": null,
+          "paused": true,
+          "currentTime": 0,
+          "loaded": 0,
+          "crossOrigin": "anonymous",
+          "muted": true,
+          "loop": true,
+          "inline": true
+        },
+        {
+          "src": null,
+          "paused": true,
+          "currentTime": 0,
+          "loaded": 0,
+          "crossOrigin": "anonymous",
+          "muted": true,
+          "loop": true,
+          "inline": true
+        }
+      ]
+    },
+    "paired": {
+      "ready": true,
+      "frames": 37,
+      "drawn": true,
+      "players": [
+        {
+          "src": null,
+          "paused": true,
+          "currentTime": 0,
+          "loaded": 0,
+          "crossOrigin": "anonymous",
+          "muted": true,
+          "loop": true,
+          "inline": true
+        },
+        {
+          "src": null,
+          "paused": true,
+          "currentTime": 0,
+          "loaded": 0,
+          "crossOrigin": "anonymous",
+          "muted": true,
+          "loop": true,
+          "inline": true
+        },
+        {
+          "src": null,
+          "paused": true,
+          "currentTime": 0,
+          "loaded": 0,
+          "crossOrigin": "anonymous",
+          "muted": true,
+          "loop": true,
+          "inline": true
+        },
+        {
+          "src": null,
+          "paused": true,
+          "currentTime": 0,
+          "loaded": 0,
+          "crossOrigin": "anonymous",
+          "muted": true,
+          "loop": true,
+          "inline": true
+        },
+        {
+          "src": "https://hctfc8iexhqk0x3o.public.blob.vercel-storage.com/goodies/shader-library/videos/ed8b7b4603f0c9fcc2ea.webm",
+          "paused": false,
+          "currentTime": 0.0635,
+          "loaded": 3,
+          "crossOrigin": "anonymous",
+          "muted": true,
+          "loop": true,
+          "inline": true
+        },
+        {
+          "src": "https://hctfc8iexhqk0x3o.public.blob.vercel-storage.com/goodies/shader-library/videos/ed8b7b4603f0c9fcc2ea.webm",
+          "paused": false,
+          "currentTime": 0.0656,
+          "loaded": 3,
+          "crossOrigin": "anonymous",
+          "muted": true,
+          "loop": true,
+          "inline": true
+        }
+      ]
+    },
+    "onlyFirst": {
+      "ready": true,
+      "frames": 38,
+      "drawn": true,
+      "players": [
+        {
+          "src": null,
+          "paused": true,
+          "currentTime": 0,
+          "loaded": 0,
+          "crossOrigin": "anonymous",
+          "muted": true,
+          "loop": true,
+          "inline": true
+        },
+        {
+          "src": null,
+          "paused": true,
+          "currentTime": 0,
+          "loaded": 0,
+          "crossOrigin": "anonymous",
+          "muted": true,
+          "loop": true,
+          "inline": true
+        },
+        {
+          "src": null,
+          "paused": true,
+          "currentTime": 0,
+          "loaded": 0,
+          "crossOrigin": "anonymous",
+          "muted": true,
+          "loop": true,
+          "inline": true
+        },
+        {
+          "src": null,
+          "paused": true,
+          "currentTime": 0,
+          "loaded": 0,
+          "crossOrigin": "anonymous",
+          "muted": true,
+          "loop": true,
+          "inline": true
+        },
+        {
+          "src": "https://hctfc8iexhqk0x3o.public.blob.vercel-storage.com/goodies/shader-library/videos/ed8b7b4603f0c9fcc2ea.webm",
+          "paused": false,
+          "currentTime": 0.0876,
+          "loaded": 3,
+          "crossOrigin": "anonymous",
+          "muted": true,
+          "loop": true,
+          "inline": true
+        },
+        {
+          "src": null,
+          "paused": true,
+          "currentTime": 0,
+          "loaded": 0,
+          "crossOrigin": "anonymous",
+          "muted": true,
+          "loop": true,
+          "inline": true
+        }
+      ]
+    },
+    "closed": {
+      "ready": true,
+      "frames": 39,
+      "drawn": false,
+      "players": [
+        {
+          "src": null,
+          "paused": true,
+          "currentTime": 0,
+          "loaded": 0,
+          "crossOrigin": "anonymous",
+          "muted": true,
+          "loop": true,
+          "inline": true
+        },
+        {
+          "src": null,
+          "paused": true,
+          "currentTime": 0,
+          "loaded": 0,
+          "crossOrigin": "anonymous",
+          "muted": true,
+          "loop": true,
+          "inline": true
+        },
+        {
+          "src": null,
+          "paused": true,
+          "currentTime": 0,
+          "loaded": 0,
+          "crossOrigin": "anonymous",
+          "muted": true,
+          "loop": true,
+          "inline": true
+        },
+        {
+          "src": null,
+          "paused": true,
+          "currentTime": 0,
+          "loaded": 0,
+          "crossOrigin": "anonymous",
+          "muted": true,
+          "loop": true,
+          "inline": true
+        },
+        {
+          "src": null,
+          "paused": true,
+          "currentTime": 0,
+          "loaded": 0,
+          "crossOrigin": "anonymous",
+          "muted": true,
+          "loop": true,
+          "inline": true
+        },
+        {
+          "src": null,
+          "paused": true,
+          "currentTime": 0,
+          "loaded": 0,
+          "crossOrigin": "anonymous",
+          "muted": true,
+          "loop": true,
+          "inline": true
+        }
+      ]
+    }
+  },
+  "pixels": {
+    "changed": 154,
+    "clip": [
+      18,
+      23,
+      37
+    ],
+    "foreground": [
+      0,
+      255,
+      173
+    ],
+    "still": [
+      179,
+      43,
+      110
+    ]
+  },
+  "network": {
+    "attempted": [
+      [
+        "movie",
+        "Media"
+      ],
+      [
+        "movie",
+        "Media"
+      ],
+      [
+        "movie",
+        "Media"
+      ],
+      [
+        "withheld clip",
+        "Media"
+      ],
+      [
+        "movie",
+        "Media"
+      ]
+    ],
+    "responses": [
+      {
+        "type": "Media",
+        "status": 206,
+        "mime": "video/webm"
+      },
+      {
+        "type": "Media",
+        "status": 206,
+        "mime": "video/webm"
+      },
+      {
+        "type": "Media",
+        "status": 206,
+        "mime": "video/webm"
+      },
+      {
+        "type": "Media",
+        "status": 206,
+        "mime": "video/webm"
+      }
+    ]
+  }
+}

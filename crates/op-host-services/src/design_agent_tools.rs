@@ -22,9 +22,7 @@ pub use op_chat_agent::design_agent_tools::{
     scan_duplicate_root_issues, scan_empty_shells, scan_header_icon_row_issues, scan_ring_issues,
     HostToolRegistrar, RootSeedGuard, RootSeedTarget, DESIGN_TOOLS,
 };
-pub(crate) use op_editor_core::agent_reveals::{
-    collect_active_node_ids, register_new_node_reveals,
-};
+pub(crate) use op_editor_core::agent_reveals::collect_active_node_ids;
 
 /// This host's screenshot/export registry arms — the render/export half the
 /// shared crate parameterizes out. Returns true when it registered.

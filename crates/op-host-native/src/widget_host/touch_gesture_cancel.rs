@@ -31,6 +31,9 @@ impl WidgetHostNative {
     fn cancel_native_touch_gestures_inner(&mut self) -> bool {
         let mut cancelled = self.agent_settings_touch_gesture.take().is_some();
         cancelled |= self.cancel_touch_panel_gesture();
+        cancelled |= self.cancel_component_placement();
+        cancelled |=
+            op_editor_ui::widgets::property_panel_inner_shadow::cancel_shader_gesture(self);
 
         cancelled |= self.editor_state.editor_ui.pressed_button.take().is_some();
         cancelled |= self
@@ -60,13 +63,6 @@ impl WidgetHostNative {
             .editor_ui
             .preview
             .switcher_pressed
-            .take()
-            .is_some();
-        cancelled |= self
-            .editor_state
-            .editor_ui
-            .preview
-            .screen_switcher_pressed
             .take()
             .is_some();
         cancelled |= self
@@ -144,11 +140,15 @@ impl WidgetHostNative {
         cancelled |= self.variables_resize.take().is_some();
         cancelled |= self.node_drag.take().is_some();
         cancelled |= self.handle_drag.take().is_some();
+        self.canvas_snap = None;
+        cancelled |= self.cancel_move_selection();
+        cancelled |= self.cancel_scale_gesture();
         cancelled |= self.rotate_drag.take().is_some();
         cancelled |= self.create_drag.take().is_some();
         cancelled |= self.marquee_drag.take().is_some();
         cancelled |= self.layer_drag.take().is_some();
         cancelled |= self.path_anchor_drag.take().is_some();
+        cancelled |= self.editor_state.release_svg_path_control();
         cancelled |= self.arc_handle_drag.take().is_some();
 
         if !self.option_drag_source_ids.is_empty() {

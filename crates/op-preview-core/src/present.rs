@@ -4,11 +4,13 @@
 //! Sibling of `input.rs` / `app_mode.rs` so `preview/mod.rs` stays under
 //! the 800-line cap.
 
+use std::rc::Rc;
+
 use super::PreviewSession;
 use crate::device_frame::{compute_frame_geometry, scroll_max, DeviceFrame};
 
 use op_editor_core::{PenNodeExt, PreviewDeviceKind};
-use op_editor_ui::layout_scene::SceneNode;
+use op_editor_ui::layout_scene::{SceneNode, ScenePage};
 use op_editor_ui::widgets::{
     paint_scene_page_with, paint_scene_subtree, PaintCx, PaintSceneOptions,
 };
@@ -27,7 +29,47 @@ pub struct PinnedPaint {
     pub nav_scene_origin: Point2D,
 }
 
+/// Borrowed paint layers whose pixels may be retained between host page
+/// scrolls. The host still owns geometry, dynamic paint eligibility (e.g.
+/// shaders) and the raster lifetime.
+pub struct StaticFramedScene<'a> {
+    pub page: &'a ScenePage,
+    /// Compare with `Rc::ptr_eq`, not the unit value.
+    pub revision: &'a Rc<()>,
+}
+
+impl StaticFramedScene<'_> {
+    pub fn paint_content(
+        &self,
+        backend: &mut dyn RenderBackend,
+        only_root: &str,
+        clip: Rect,
+        origin: Point2D,
+        fit: f32,
+        skip_node: Option<&str>,
+    ) {
+        paint_framed_content(backend, self.page, only_root, clip, origin, fit, skip_node);
+    }
+
+    pub fn paint_pin(&self, backend: &mut dyn RenderBackend, pin: &PinnedPaint, fit: f32) {
+        paint_framed_pin(backend, self.page, pin, fit);
+    }
+}
+
 impl PreviewSession {
+    pub fn static_framed_scene(&self) -> Option<StaticFramedScene<'_>> {
+        if self.active_screen_transition().is_some()
+            || self.needs_scene_overlay()
+            || self.focused_schema_id().is_some()
+        {
+            return None;
+        }
+        Some(StaticFramedScene {
+            page: self.scene.active_page()?,
+            revision: &self.framed_scene_revision,
+        })
+    }
+
     /// The root the device frame presents: schema id + scene-space rect.
     pub fn framed_root(&self) -> Option<(String, Rect)> {
         let page = self.scene.active_page()?;
@@ -140,15 +182,9 @@ impl PreviewSession {
     /// routinely put the pin on the nav frame inside a fit-content
     /// section shell), or the root lists it in `stickyChildren`.
     fn root_pins_child(&self, root_id: &str, id: &str) -> bool {
-        let pinned = |node: &jian_ops_schema::node::PenNode| {
-            serde_json::to_value(node)
-                .ok()
-                .and_then(|json| json.get("pin").and_then(serde_json::Value::as_bool))
-                == Some(true)
-        };
         let mut cursor = self.schema_node(id);
         while let Some(node) = cursor {
-            if pinned(node) {
+            if node.base().pin == Some(true) {
                 return true;
             }
             cursor = match node.children().map(Vec::as_slice) {
@@ -156,16 +192,10 @@ impl PreviewSession {
                 _ => None,
             };
         }
-        self.schema_node(root_id).is_some_and(|root| {
-            serde_json::to_value(root)
-                .ok()
-                .and_then(|json| {
-                    json.get("stickyChildren")
-                        .and_then(serde_json::Value::as_array)
-                        .map(|list| list.iter().any(|item| item.as_str() == Some(id)))
-                })
-                .unwrap_or(false)
-        })
+        self.schema_node(root_id)
+            .and_then(PenNodeExt::container_props)
+            .and_then(|props| props.sticky_children.as_ref())
+            .is_some_and(|list| list.iter().any(|item| item == id))
     }
 
     /// The authored pin nearest the given edge of the framed root, if
@@ -322,77 +352,24 @@ impl PreviewSession {
         pinned_top: Option<&PinnedPaint>,
         now_ms: u64,
     ) {
-        let overlaid;
-        let scene = if self.runtime.widget_states.iter().next().is_none()
-            && !self.has_preview_widget_visuals()
-            && self.binding_sites.is_empty()
-            && !self.ui_actions.has_visual_state()
-            && !self.binding_overlay.has_visual_state()
-            && !self.scene_motion_needs_overlay()
-        {
-            &self.scene
-        } else {
-            overlaid = self.overlay_runtime_state(&self.scene);
-            &overlaid
-        };
+        let now_ms = self.logical_frame_time(now_ms);
+        let _sample = self.begin_shader_sample();
+        let scene = self.live_paint_scene();
         let Some(page) = scene.active_page() else {
             return;
         };
 
-        const CULL_MARGIN: f32 = 64.0;
-        let cull = Rect {
-            origin: Point2D::new(
-                content_clip.origin.x - CULL_MARGIN,
-                content_clip.origin.y - CULL_MARGIN,
-            ),
-            size: Point2D::new(
-                content_clip.size.x + CULL_MARGIN * 2.0,
-                content_clip.size.y + CULL_MARGIN * 2.0,
-            ),
-        };
-
-        backend.save();
-        backend.clip_rect(content_clip);
-        {
-            let mut cx = PaintCx {
-                backend: &mut *backend,
-            };
-            paint_scene_page_with(
-                &mut cx,
-                page,
-                content_origin,
-                fit,
-                cull,
-                PaintSceneOptions {
-                    only_root: Some(only_root),
-                    skip_node: pinned.map(|paint| paint.node_id.as_str()),
-                },
-            );
-        }
-        backend.restore();
-
-        if let Some(paint) = pinned {
-            backend.save();
-            backend.clip_rect(paint.strip_clip);
-            {
-                let mut cx = PaintCx {
-                    backend: &mut *backend,
-                };
-                paint_scene_subtree(&mut cx, page, &paint.node_id, paint.paint_origin, fit);
-            }
-            backend.restore();
-        }
-
-        if let Some(paint) = pinned_top {
-            backend.save();
-            backend.clip_rect(paint.strip_clip);
-            {
-                let mut cx = PaintCx {
-                    backend: &mut *backend,
-                };
-                paint_scene_subtree(&mut cx, page, &paint.node_id, paint.paint_origin, fit);
-            }
-            backend.restore();
+        paint_framed_content(
+            backend,
+            page,
+            only_root,
+            content_clip,
+            content_origin,
+            fit,
+            pinned.map(|paint| paint.node_id.as_str()),
+        );
+        for paint in [pinned, pinned_top].into_iter().flatten() {
+            paint_framed_pin(backend, page, paint, fit);
         }
 
         let focused = self.focused_schema_id();
@@ -420,13 +397,63 @@ impl PreviewSession {
                 paint.paint_origin.x - paint.nav_scene_origin.x * fit,
                 paint.paint_origin.y - paint.nav_scene_origin.y * fit,
             );
-            self.paint_focus_caret(backend, scene, origin, fit, now_ms);
+            self.paint_focus_caret(backend, &scene, origin, fit, now_ms);
         } else {
             backend.clip_rect(content_clip);
-            self.paint_focus_caret(backend, scene, content_origin, fit, now_ms);
+            self.paint_focus_caret(backend, &scene, content_origin, fit, now_ms);
         }
         backend.restore();
     }
+}
+
+fn paint_framed_content(
+    backend: &mut dyn RenderBackend,
+    page: &ScenePage,
+    only_root: &str,
+    clip: Rect,
+    origin: Point2D,
+    fit: f32,
+    skip_node: Option<&str>,
+) {
+    const CULL_MARGIN: f32 = 64.0;
+    let cull = Rect::xywh(
+        clip.origin.x - CULL_MARGIN,
+        clip.origin.y - CULL_MARGIN,
+        clip.size.x + CULL_MARGIN * 2.0,
+        clip.size.y + CULL_MARGIN * 2.0,
+    );
+    backend.save();
+    backend.clip_rect(clip);
+    paint_scene_page_with(
+        &mut PaintCx { backend },
+        page,
+        origin,
+        fit,
+        cull,
+        PaintSceneOptions {
+            only_root: Some(only_root),
+            skip_node,
+        },
+    );
+    backend.restore();
+}
+
+fn paint_framed_pin(
+    backend: &mut dyn RenderBackend,
+    page: &ScenePage,
+    pin: &PinnedPaint,
+    fit: f32,
+) {
+    backend.save();
+    backend.clip_rect(pin.strip_clip);
+    paint_scene_subtree(
+        &mut PaintCx { backend },
+        page,
+        &pin.node_id,
+        pin.paint_origin,
+        fit,
+    );
+    backend.restore();
 }
 
 fn subtree_contains(node: &SceneNode, id: &str) -> bool {

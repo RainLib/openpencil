@@ -6,6 +6,9 @@
 //! re-exports every name so `crate::payload::StrokePayload` and friends keep
 //! resolving.
 
+use jian_ops_schema::style::{
+    LinearBoxGeometry, RadialBoxGeometry, ShaderTexture, StrokeCap, StrokeDashPlacement, StrokeJoin,
+};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -26,6 +29,20 @@ pub struct StrokePayload {
     /// Stroke placement: -1 inside, 0 center (default), +1 outside.
     #[serde(default, skip_serializing_if = "is_zero_i8")]
     pub align: i8,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pattern: Option<StrokePatternPayload>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct StrokePatternPayload {
+    pub intervals: Vec<f32>,
+    /// Authored phase, before normalization. Explicit zero is not absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub phase: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub placement: Option<StrokeDashPlacement>,
+    pub cap: Option<StrokeCap>,
+    pub join: Option<StrokeJoin>,
 }
 
 fn is_zero_i8(v: &i8) -> bool {
@@ -99,6 +116,12 @@ pub enum GradientPayload {
         opacity: f32,
         stops: Vec<GradientStopPayload>,
     },
+    BoxLinear {
+        angle_deg: f64,
+        geometry: LinearBoxGeometry,
+        opacity: f32,
+        stops: Vec<GradientStopPayload>,
+    },
     Radial {
         /// Centre x as a 0.0..=1.0 fraction of bounds width.
         cx: f32,
@@ -108,6 +131,11 @@ pub enum GradientPayload {
         /// matches the TS renderer, so the same `.op` file paints at
         /// the same radial size on native + web + export.
         radius: f32,
+        opacity: f32,
+        stops: Vec<GradientStopPayload>,
+    },
+    BoxRadial {
+        geometry: RadialBoxGeometry,
         opacity: f32,
         stops: Vec<GradientStopPayload>,
     },
@@ -134,6 +162,22 @@ pub struct ShaderUniformPayload {
     pub values: Vec<f32>,
 }
 
+/// In the resolved payload only. Each ordinary input keeps its existing
+/// `ShaderTexture` wire shape; generated inputs have no `source` or `url`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum ShaderChildPayload {
+    Authored(ShaderTexture),
+    Generated(GeneratedShaderChildPayload),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GeneratedShaderChildPayload {
+    GeometrySdf,
+    SubtreeSdf,
+}
+
 /// Layout-resolved native SkSL shader body for `NodePayload.shader`.
 /// `sksl` is the RAW (untrusted) source; uniforms are pre-resolved.
 /// `fallback` is the `[r,g,b,a]` solid colour painted when a host can't
@@ -145,6 +189,9 @@ pub struct ShaderPayload {
     pub sksl: String,
     #[serde(default)]
     pub uniforms: Vec<ShaderUniformPayload>,
+    /// Child bindings in SkSL declaration order, not authored uniform-map order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub textures: Vec<(String, ShaderChildPayload)>,
     pub opacity: f32,
     pub fallback: [f32; 4],
 }

@@ -6,6 +6,88 @@
 
 use super::*;
 
+#[test]
+fn pixel_grid_preference_is_partitioned_and_never_leaks_into_an_empty_account() {
+    let mut state = EditorState::new();
+    let default = fingerprint(&state);
+    assert!(state.editor_ui.agent_settings.show_pixel_grid);
+    state.editor_ui.agent_settings.show_pixel_grid = false;
+    assert_ne!(fingerprint(&state), default);
+    let saved = serde_json::to_string(&to_payload(&state)).unwrap();
+    assert!(saved.contains(r#""show_pixel_grid":false"#));
+
+    reset_account_scoped_settings(&mut state);
+    assert!(state.editor_ui.agent_settings.show_pixel_grid);
+    apply_json(&mut state, &saved).unwrap();
+    assert!(!state.editor_ui.agent_settings.show_pixel_grid);
+    apply_json(&mut state, r#"{"version":1}"#).unwrap();
+    assert!(state.editor_ui.agent_settings.show_pixel_grid);
+}
+
+#[test]
+fn snapping_preferences_are_independent_and_partitioned() {
+    let mut state = EditorState::new();
+    let before = fingerprint(&state);
+    for (pixel, objects) in [(false, true), (true, false)] {
+        state.editor_ui.agent_settings.snap_to_pixel_grid = pixel;
+        state.editor_ui.agent_settings.snap_to_objects = objects;
+        assert_ne!(fingerprint(&state), before);
+        let saved = serde_json::to_string(&to_payload(&state)).unwrap();
+        reset_account_scoped_settings(&mut state);
+        assert!(state.editor_ui.agent_settings.snap_to_pixel_grid);
+        assert!(state.editor_ui.agent_settings.snap_to_objects);
+        apply_json(&mut state, &saved).unwrap();
+        assert_eq!(state.editor_ui.agent_settings.snap_to_pixel_grid, pixel);
+        assert_eq!(state.editor_ui.agent_settings.snap_to_objects, objects);
+        assert!(state.editor_ui.agent_settings.show_pixel_grid);
+    }
+    assert!(apply_json(&mut state, r#"{"version":1,"snap_to_objects":"true"}"#).is_err());
+    apply_json(&mut state, r#"{"version":1}"#).unwrap();
+    assert!(state.editor_ui.agent_settings.snap_to_pixel_grid);
+    assert!(state.editor_ui.agent_settings.snap_to_objects);
+}
+
+#[test]
+fn scroll_wheel_zoom_defaults_off_and_round_trips_in_its_own_partition() {
+    let mut state = EditorState::new();
+    let off = fingerprint(&state);
+    assert!(!state.editor_ui.agent_settings.scroll_wheel_zoom);
+    state.editor_ui.agent_settings.scroll_wheel_zoom = true;
+    assert_ne!(fingerprint(&state), off);
+    let saved = serde_json::to_value(to_payload(&state)).unwrap();
+    assert_eq!(saved["version"].as_u64(), Some(1));
+    assert_eq!(saved["scroll_wheel_zoom"].as_bool(), Some(true));
+    reset_account_scoped_settings(&mut state);
+    assert!(!state.editor_ui.agent_settings.scroll_wheel_zoom);
+    apply_json(&mut state, &saved.to_string()).unwrap();
+    assert!(state.editor_ui.agent_settings.scroll_wheel_zoom);
+    apply_json(&mut state, r#"{"version":1}"#).unwrap();
+    assert!(!state.editor_ui.agent_settings.scroll_wheel_zoom);
+    assert!(apply_json(&mut state, r#"{"version":1,"scroll_wheel_zoom":"true"}"#).is_err());
+}
+
+#[test]
+fn browser_camera_preference_round_trips_and_defaults_on_for_older_partitions() {
+    let mut state = EditorState::new();
+    let on = fingerprint(&state);
+    assert!(state.editor_ui.agent_settings.fit_browser_on_activate);
+    state.editor_ui.agent_settings.fit_browser_on_activate = false;
+    assert_ne!(fingerprint(&state), on);
+    let saved = serde_json::to_value(to_payload(&state)).unwrap();
+    assert_eq!(saved["fit_browser_on_activate"].as_bool(), Some(false));
+    reset_account_scoped_settings(&mut state);
+    assert_eq!(fingerprint(&state), on);
+    apply_json(&mut state, &saved.to_string()).unwrap();
+    assert!(!state.editor_ui.agent_settings.fit_browser_on_activate);
+    apply_json(&mut state, r#"{"version":1}"#).unwrap();
+    assert!(state.editor_ui.agent_settings.fit_browser_on_activate);
+    assert!(apply_json(
+        &mut state,
+        r#"{"version":1,"fit_browser_on_activate":"false"}"#
+    )
+    .is_err());
+}
+
 fn state_with_runtime_builtin_catalog() -> (EditorState, String) {
     let mut state = EditorState::new();
     let id = state.editor_ui.agent_settings.add_builtin_agent_config(

@@ -1,0 +1,200 @@
+{
+  "version": "2.26",
+  "children": [
+    {
+      "type": "frame",
+      "id": "r137-board",
+      "name": "R137 Linear Geometry",
+      "x": 64,
+      "y": 96,
+      "width": 216,
+      "height": 170,
+      "layout": "none",
+      "children": [
+        {
+          "type": "rectangle",
+          "id": "r137-origin",
+          "name": "r137-origin",
+          "x": 0,
+          "y": 0,
+          "width": 6,
+          "height": 6,
+          "fill": "#159f88"
+        },
+        {
+          "type": "rectangle",
+          "id": "r137-corner",
+          "name": "r137-corner",
+          "x": 210,
+          "y": 164,
+          "width": 6,
+          "height": 6,
+          "fill": "#ffc44e"
+        },
+        {
+          "type": "path",
+          "id": "r137-baseline",
+          "name": "R137 baseline Path",
+          "x": 22,
+          "y": 28,
+          "width": 68,
+          "height": 22,
+          "geometry": "M 0 0 L 68 0 L 68 22 L 0 22 Z",
+          "fill": {
+            "type": "gradient",
+            "gradientType": "linear",
+            "enabled": true,
+            "rotation": -90,
+            "size": {
+              "height": 1
+            },
+            "colors": [
+              {
+                "color": "#08bb68",
+                "position": 0
+              },
+              {
+                "color": "#d92bfc",
+                "position": 1
+              }
+            ],
+            "center": {
+              "y": 0
+            }
+          }
+        },
+        {
+          "type": "path",
+          "id": "r137-start",
+          "name": "R137 start Path",
+          "x": 113,
+          "y": 28,
+          "width": 68,
+          "height": 22,
+          "geometry": "M 0 0 L 68 0 L 68 22 L 0 22 Z",
+          "fill": {
+            "type": "gradient",
+            "gradientType": "linear",
+            "enabled": true,
+            "rotation": -118.61045966596521,
+            "size": {
+              "height": 1.4238595552433715
+            },
+            "colors": [
+              {
+                "color": "#08bb68",
+                "position": 0
+              },
+              {
+                "color": "#d92bfc",
+                "position": 1
+              }
+            ],
+            "center": {
+              "x": 0.375,
+              "y": -0.3409090909090909
+            }
+          }
+        },
+        {
+          "type": "path",
+          "id": "r137-end",
+          "name": "R137 end Path",
+          "x": 22,
+          "y": 70,
+          "width": 68,
+          "height": 22,
+          "geometry": "M 0 0 L 68 0 L 68 22 L 0 22 Z",
+          "fill": {
+            "type": "gradient",
+            "gradientType": "linear",
+            "enabled": true,
+            "rotation": -128.33334010909863,
+            "size": {
+              "height": 1.6122905969018524
+            },
+            "colors": [
+              {
+                "color": "#08bb68",
+                "position": 0
+              },
+              {
+                "color": "#d92bfc",
+                "position": 1
+              }
+            ],
+            "center": {
+              "x": 0.6323529411764706
+            }
+          }
+        },
+        {
+          "type": "path",
+          "id": "r137-endFree",
+          "name": "R137 endFree Path",
+          "x": 113,
+          "y": 70,
+          "width": 68,
+          "height": 22,
+          "geometry": "M 0 0 L 68 0 L 68 22 L 0 22 Z",
+          "fill": {
+            "type": "gradient",
+            "gradientType": "linear",
+            "enabled": true,
+            "rotation": -138.09097000354052,
+            "size": {
+              "height": 1.8934144181717791
+            },
+            "colors": [
+              {
+                "color": "#08bb68",
+                "position": 0
+              },
+              {
+                "color": "#d92bfc",
+                "position": 1
+              }
+            ],
+            "center": {
+              "x": 0.6323529411764706,
+              "y": 0.7045454545454546
+            }
+          }
+        },
+        {
+          "type": "path",
+          "id": "r137-resized",
+          "name": "R137 resized Path",
+          "x": 22,
+          "y": 112,
+          "width": 92,
+          "height": 44,
+          "geometry": "M 0 0 L 92 0 L 92 44 L 0 44 Z",
+          "fill": {
+            "type": "gradient",
+            "gradientType": "linear",
+            "enabled": true,
+            "rotation": -118.61045966596521,
+            "size": {
+              "height": 1.4238595552433715
+            },
+            "colors": [
+              {
+                "color": "#08bb68",
+                "position": 0
+              },
+              {
+                "color": "#d92bfc",
+                "position": 1
+              }
+            ],
+            "center": {
+              "x": 0.375,
+              "y": -0.3409090909090909
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

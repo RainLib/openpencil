@@ -37,6 +37,7 @@ thread_local! {
     static SITE_IMPORT: Cell<bool> = const { Cell::new(false) };
     /// The daemon's `variants` answer: it runs side-by-side directions.
     static VARIANTS: Cell<bool> = const { Cell::new(false) };
+    static SVG_QUIVER: Cell<bool> = const { Cell::new(false) };
     /// Applies a `fileBound` answer that lands after the first paint.
     static FILE_BOUND_HOOK: RefCell<Option<FileBoundHook>> = const { RefCell::new(None) };
 }
@@ -56,6 +57,7 @@ pub(crate) fn probe_bound_file(embed: EmbedHost) {
         Rc::new(|body: String| {
             SITE_IMPORT.with(|slot| slot.set(parse_site_import(&body)));
             VARIANTS.with(|slot| slot.set(parse_variants(&body)));
+            SVG_QUIVER.with(|slot| slot.set(parse_quiver(&body)));
             let Some(bound) = parse_file_bound(&body) else {
                 return;
             };
@@ -94,6 +96,13 @@ fn parse_variants(body: &str) -> bool {
         .unwrap_or(false)
 }
 
+fn parse_quiver(body: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(body)
+        .ok()
+        .and_then(|parsed| parsed.get("svgQuiver")?.as_bool())
+        .unwrap_or(false)
+}
+
 /// Show Studio Home on first paint when the persisted preference asks for
 /// it. Embedded hosts and a daemon holding an opened file open straight
 /// onto the canvas (desktop `should_show_home`). An answer still in flight
@@ -110,6 +119,7 @@ pub(crate) fn apply_entry_surface(state: &mut EditorState) {
     // runs them gets the toggle.
     state.editor_ui.home.variants_unavailable = !VARIANTS.with(Cell::get);
     state.editor_ui.home.site_import.available = SITE_IMPORT.with(Cell::get);
+    state.svg_generation.quiver_available = SVG_QUIVER.with(Cell::get);
 }
 
 /// The mounted shell takes over a `fileBound` answer that had not arrived
@@ -137,10 +147,13 @@ pub(crate) fn adopt_bound_file_answer<C: RepaintContext + 'static>(inner: &Rc<Re
                 .editor_ui
                 .home
                 .variants_unavailable = !VARIANTS.with(Cell::get);
-            if !bound {
-                return;
-            }
-            if b.host_mut().open_bound_file_on_canvas() {
+            let quiver = SVG_QUIVER.with(Cell::get);
+            b.host_mut()
+                .editor_state_mut()
+                .svg_generation
+                .quiver_available = quiver;
+            let opened = bound && b.host_mut().open_bound_file_on_canvas();
+            if quiver || opened {
                 b.host_mut().mark_editor_state_dirty();
                 crate::repaint_coalescer::request();
             }

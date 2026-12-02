@@ -90,9 +90,12 @@ pub fn style_guide_card(id: &str) -> Option<Arc<StyleGuideCard>> {
     if id.is_empty() {
         return None;
     }
-    if let Ok(memo) = memo().read() {
-        if let Some(hit) = memo.get(id) {
-            return hit.clone();
+    let cacheable = super::loader::can_memoize_lookup(id);
+    if cacheable {
+        if let Ok(memo) = memo().read() {
+            if let Some(hit) = memo.get(id) {
+                return hit.clone();
+            }
         }
     }
     let card = find_style_guide(id).map(|guide| {
@@ -107,8 +110,10 @@ pub fn style_guide_card(id: &str) -> Option<Arc<StyleGuideCard>> {
             description: description(&guide.content),
         })
     });
-    if let Ok(mut memo) = memo().write() {
-        memo.insert(id.to_string(), card.clone());
+    if cacheable {
+        if let Ok(mut memo) = memo().write() {
+            memo.insert(id.to_string(), card.clone());
+        }
     }
     card
 }

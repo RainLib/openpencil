@@ -3,6 +3,13 @@
 use std::io::Write;
 use std::process::{Command, Stdio};
 
+const BRIDGE_IMPORTS: &str = r#"
+import {
+  opCkCreateRuntimeEffectCache, opCkMakeRuntimeShader, opCkMakeRuntimeShaderForRect,
+  opCkRuntimeEffectLocalMatrix,
+} from "./src/op_ck_bridge.js";
+"#;
+
 fn source(path: &str) -> String {
     std::fs::read_to_string(format!("{}/src/{path}", env!("CARGO_MANIFEST_DIR")))
         .unwrap_or_else(|error| panic!("failed to read {path}: {error}"))
@@ -15,6 +22,7 @@ fn run_node_module(javascript: &str, context: &str) {
 fn run_node_module_output(javascript: &str, context: &str) -> Option<String> {
     let mut child = match Command::new("node")
         .args(["--input-type=module"])
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -46,7 +54,8 @@ fn canvaskit_backend_overrides_both_shader_fill_methods() {
     let backend = source("canvaskit/backend.rs");
     let bindings = source("canvaskit/bindings.rs");
     let ops = source("canvaskit/ops.rs");
-    let bridge = source("op_ck_bridge.js");
+    let entry = source("op_ck_bridge.js");
+    let bridge = source("op_ck_bridge_geometry.js");
 
     for (rust_name, js_name) in [
         ("fill_round_rect_shader", "fillRoundRectShader"),
@@ -73,7 +82,8 @@ fn canvaskit_backend_overrides_both_shader_fill_methods() {
         );
     }
     assert!(
-        bridge.matches("opCkMakeRuntimeShaderForRect(").count() >= 2,
+        entry.contains("opCkMakeRuntimeShaderForRect(runtimeEffects.get(sksl),")
+            && bridge.contains("const shader = makeRectShader("),
         "the exported rect-local helper must also be called by the production draw path"
     );
     assert!(
@@ -84,7 +94,7 @@ fn canvaskit_backend_overrides_both_shader_fill_methods() {
 
 #[test]
 fn runtime_effect_cache_compiles_each_source_once_and_caches_failures() {
-    let mut javascript = source("op_ck_bridge.js");
+    let mut javascript = BRIDGE_IMPORTS.to_owned();
     javascript.push_str(
         r#"
 const assert = (condition, message) => { if (!condition) throw new Error(message); };
@@ -188,7 +198,7 @@ fn turbulence_preset_compiles_and_binds_in_real_canvaskit() {
         "import { createRequire } from 'module';\nimport fs from 'fs';\n\
          const require = createRequire(import.meta.url);\n",
     );
-    javascript.push_str(&source("op_ck_bridge.js"));
+    javascript.push_str(BRIDGE_IMPORTS);
     javascript.push_str(&format!(
         r#"
 const CanvasKitInit = require({canvas_kit_js});
@@ -300,7 +310,7 @@ fn turbulence_cpu_rasters_match_statistics_and_web_translation_is_local() {
         "import { createRequire } from 'module';\nimport fs from 'fs';\n\
          const require = createRequire(import.meta.url);\n",
     );
-    javascript.push_str(&source("op_ck_bridge.js"));
+    javascript.push_str(BRIDGE_IMPORTS);
     javascript.push_str(&format!(
         r#"
 const CanvasKitInit = require({canvas_kit_js});

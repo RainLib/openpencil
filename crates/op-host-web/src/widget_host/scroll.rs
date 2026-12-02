@@ -3,9 +3,9 @@
 //! Mirrors the native host's `widget_host/scroll.rs`.
 
 use op_editor_ui::util::scroll_by_max;
-use op_editor_ui::widgets::scroll_flow;
-use op_editor_ui::widgets::{PropertyPanel, TOP_BAR_HEIGHT};
-use op_editor_ui::{Point2D, Rect};
+use op_editor_ui::widgets::PropertyPanel;
+use op_editor_ui::widgets::{scroll_flow, slides_panel_accessibility};
+use op_editor_ui::Point2D;
 
 use super::WidgetHost;
 
@@ -211,13 +211,12 @@ impl WidgetHost {
         viewport_width: f32,
         viewport_height: f32,
     ) -> bool {
+        let property_rect = self.property_rect(viewport_width, viewport_height);
+        if property_rect.contains(Point2D::new(x, y)) {
+            self.refresh_layout_scene();
+        }
         let Some(panel) = PropertyPanel::for_selection(&self.editor_state) else {
             return false;
-        };
-        let pw = self.editor_state.editor_ui.property_panel_width;
-        let property_rect = Rect {
-            origin: Point2D::new(viewport_width - pw, TOP_BAR_HEIGHT),
-            size: Point2D::new(pw, (viewport_height - TOP_BAR_HEIGHT).max(0.0)),
         };
         if self.editor_state.editor_ui.compositing_picker.open
             && panel.compositing_picker_contains(property_rect, Point2D::new(x, y))
@@ -279,15 +278,15 @@ impl WidgetHost {
         y: f32,
         delta_x: f32,
         delta_y: f32,
+        viewport_width: f32,
         viewport_height: f32,
     ) -> bool {
-        // The slides tab owns the rail's wheel while it is on show; the
-        // layer tree only sees the event when the tree is what the rail
-        // is showing.
-        if let Some(dirty) = self.slides_panel_scroll(
+        // The current navigation surface owns the wheel before Layers.
+        if let Some(dirty) = slides_panel_accessibility::host_scroll(
+            self,
             Point2D::new(x, y),
             delta_y,
-            self.last_viewport_w,
+            viewport_width,
             viewport_height,
         ) {
             if dirty {
@@ -295,7 +294,10 @@ impl WidgetHost {
             }
             return true;
         }
-        let rect = self.layer_panel_rect(viewport_height);
+        if !self.layer_tree_active() {
+            return false;
+        }
+        let rect = self.layer_panel_rect(viewport_width, viewport_height);
         let panel = self.layer_panel();
         let Some(dirty) = scroll_flow::scroll_layer_panel(
             &mut self.editor_state,
@@ -317,7 +319,7 @@ impl WidgetHost {
         &mut self,
         viewport_height: f32,
     ) -> bool {
-        let rect = self.layer_panel_rect(viewport_height);
+        let rect = self.layer_panel_rect(self.last_viewport_w, viewport_height);
         let panel = self.layer_panel();
         if !scroll_flow::reveal_layer_panel_selection(&mut self.editor_state, &panel, rect) {
             return false;

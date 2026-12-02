@@ -193,6 +193,10 @@ struct CodePanelLayout {
 
 pub fn codegen_hover_for_action(action: CodegenAction) -> Option<CodegenHover> {
     match action {
+        CodegenAction::ToggleDesignMarkup
+        | CodegenAction::SelectDesignMarkup(_)
+        | CodegenAction::CopyDesignMarkup
+        | CodegenAction::ExportDesignMarkup => None,
         CodegenAction::SelectFramework(_) => None,
         CodegenAction::Generate => Some(CodegenHover::Generate),
         CodegenAction::Regenerate => Some(CodegenHover::Regenerate),

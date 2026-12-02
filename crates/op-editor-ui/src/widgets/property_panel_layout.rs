@@ -6,17 +6,22 @@
 //! Pulled out of `property_panel_sections.rs` to keep that file
 //! under the 800-line ceiling.
 
-use crate::widgets::property_panel::{EffectSummary, FillSummary, PropertyPanelAction};
+use crate::widgets::property_panel::{
+    shape::{ShapeAction, ShapeLayout},
+    shape_style, EffectSummary, FillSummary, PropertyPanelAction,
+};
 use crate::widgets::property_panel_fill::fill_row_height;
 use crate::widgets::property_panel_inputs::{
-    COLOR_VARIABLE_BUTTON_W, COLOR_VARIABLE_GAP, HEADER_HEIGHT, INPUT_HEIGHT, PAD_X, SECTION_GAP,
-    SECTION_HEADER_HEIGHT, TAB_HEIGHT,
+    INPUT_HEIGHT, PAD_X, SECTION_GAP, SECTION_HEADER_HEIGHT,
 };
 use crate::widgets::property_panel_interactions::{
     interactions_section_height, push_interaction_action_rects, InteractionSummary,
 };
-use crate::widgets::property_panel_stroke::{push_stroke_action_rects, stroke_section_body_height};
+use crate::widgets::property_panel_stroke::{
+    push_stroke_action_rects, stroke_section_body_height, StrokeFieldsLayout,
+};
 use crate::{Point2D, Rect};
+use op_editor_core::property_panel_state::InspectorDisclosure;
 use op_editor_core::FillType;
 
 pub(crate) use crate::widgets::property_panel_visibility::SectionCapabilities;
@@ -40,7 +45,14 @@ pub fn effects_section_height(effects: &[EffectSummary]) -> f32 {
         + if effects.is_empty() {
             8.0
         } else {
-            effects.len() as f32 * (EFFECT_ROW_HEIGHT + EFFECT_ROW_GAP)
+            effects
+                .iter()
+                .map(|effect| {
+                    EFFECT_ROW_HEIGHT
+                        + EFFECT_ROW_GAP
+                        + super::property_panel_shader_body::effect_body_height(effect)
+                })
+                .sum::<f32>()
         }
 }
 
@@ -49,11 +61,15 @@ pub fn effects_section_height(effects: &[EffectSummary]) -> f32 {
 /// gap painted before the divider. `primary_stop_count` sizes the
 /// primary fill's gradient body (the gradient-stop editor keys off the
 /// primary fill). Mirrors the y-walk in `paint_fill_section`.
-pub fn fills_section_height(fills: &[FillSummary], primary_stop_count: usize) -> f32 {
+pub fn fills_section_height(
+    fills: &[FillSummary],
+    primary_stop_count: usize,
+    primary_linear_editor: bool,
+) -> f32 {
     let rows: f32 = fills
         .iter()
         .enumerate()
-        .map(|(i, f)| fill_row_height(f.fill_type, i == 0, primary_stop_count))
+        .map(|(i, f)| fill_row_height(f, i == 0, primary_stop_count, primary_linear_editor))
         .sum();
     SECTION_HEADER_HEIGHT + rows + 12.0
 }
@@ -89,9 +105,8 @@ pub fn fill_body_height_with_stops(fill_type: FillType, stop_count: usize) -> f3
         FillType::Solid => INPUT_HEIGHT + 6.0,
         FillType::LinearGradient => INPUT_HEIGHT + 6.0 + stops_block + 6.0,
         FillType::RadialGradient => stops_block + 6.0,
-        // Mesh + Shader show head-row only (per-vertex editing / shader
-        // authoring deferred — shader is render-only in v1) — no body
-        // block, so they contribute nothing past the head row.
+        // The shader body depends on its authored source and parameters,
+        // so only the per-fill summary can size it.
         FillType::MeshGradient | FillType::Shader => 0.0,
         FillType::Image => INPUT_HEIGHT + 6.0,
     }
@@ -152,16 +167,23 @@ pub fn fill_type_toggle_action_rect(
     effects: &[EffectSummary],
     fills: &[FillSummary],
     index: usize,
+    shader_gallery: bool,
 ) -> Option<Rect> {
-    action_button_rects(
+    let actions = action_button_rects(
         panel_rect,
         visible,
         effects,
         fills,
         &InteractionSummary::default(),
-    )
-    .into_iter()
-    .find_map(|(action, rect)| {
+    );
+    if shader_gallery {
+        if let Some((_, rect)) = actions.iter().find(|(action, _)| {
+            matches!(action, PropertyPanelAction::OpenShaderSourcePicker(i) if *i == index)
+        }) {
+            return Some(*rect);
+        }
+    }
+    actions.into_iter().find_map(|(action, rect)| {
         matches!(action, PropertyPanelAction::ToggleFillTypePicker(i) if i == index).then_some(rect)
     })
 }
@@ -197,10 +219,14 @@ pub fn property_panel_content_height(
     );
     let inputs =
         editable_input_rects_with_interactions(panel_rect, visible, fills, effects, interactions);
+    let summary_bottom = ShapeLayout::new(panel_rect, visible)
+        .and_then(|layout| layout.mixed_typography())
+        .map(|section| section.bottom());
     let bottom = actions
         .iter()
         .map(|(_, r)| r.origin.y + r.size.y)
         .chain(inputs.iter().map(|(_, r)| r.origin.y + r.size.y))
+        .chain(summary_bottom)
         .fold(panel_rect.origin.y, f32::max);
     (bottom - panel_rect.origin.y) + 16.0
 }
@@ -233,198 +259,307 @@ pub fn action_button_rects_with_fill_picker(
     let half_w = (usable_w - 8.0) / 2.0;
     let mut out: Vec<(PropertyPanelAction, Rect)> = Vec::new();
 
-    let mut y = panel_rect.origin.y;
-    y += TAB_HEIGHT;
-    y += HEADER_HEIGHT;
-    if visible.create_component {
-        out.extend(crate::widgets::property_panel_instance::action_rects(
-            x0,
-            y,
-            w,
-            visible.component_button,
-        ));
-        y += crate::widgets::property_panel_inputs::create_component_block_height(
-            visible.component_button,
-        );
-    }
-    // Position section.
-    y += SECTION_HEADER_HEIGHT;
-    y += INPUT_HEIGHT + 6.0;
-    if visible.corner_per_corner {
-        out.push((
-            PropertyPanelAction::ToggleCornerExpand,
-            crate::widgets::property_panel_corner::uniform_and_toggle_rects(x0, y, w).1,
-        ));
-    }
-    if visible.corner_radius && visible.corner_per_corner && visible.corner_expand {
-        y += INPUT_HEIGHT + crate::widgets::property_panel_corner::CORNER_GRID_EXTRA_HEIGHT + 12.0;
+    let shape_layout = ShapeLayout::new(panel_rect, visible);
+    let mut y;
+    if let Some(layout) = &shape_layout {
+        out.extend(layout.action_rects(visible, interactions, padding_mode_popover_open));
+        y = layout.styles;
     } else {
-        y += INPUT_HEIGHT + 12.0;
-    }
-    y += SECTION_GAP;
-
-    if visible.flex_layout {
+        let alignment =
+            super::property_panel::move_alignment::aggregate_section(panel_rect, visible);
+        if let Some(section) = alignment {
+            out.extend(section.actions());
+        }
+        y = super::property_panel::move_alignment::aggregate_body_y(panel_rect, alignment);
+        if visible.create_component {
+            out.extend(crate::widgets::property_panel_instance::action_rects(
+                x0,
+                y,
+                w,
+                visible.component_button,
+            ));
+            y += crate::widgets::property_panel_inputs::create_component_block_height(
+                visible.component_button,
+            );
+        }
+        super::property_panel_variants::push_action_rects(&mut out, visible.variant_rows, x0, y, w);
+        y += visible.variant_rows.height();
+        if let Some(section) = super::property_panel::path_context::section(panel_rect, visible) {
+            out.push(section.toggle());
+        }
+        if let Some(section) = super::property_panel::path_alignment::section(panel_rect, visible) {
+            if visible.path_alignment.is_some_and(|p| p.enabled) {
+                out.extend(section.actions());
+            }
+            y = section.bottom();
+        }
+        // Position section.
         y += SECTION_HEADER_HEIGHT;
-        crate::widgets::property_panel_flex::push_flex_action_rects(
-            &mut out,
-            x0,
-            y,
-            w,
-            visible.flex_layout_mode,
-            visible.layout_justify,
-            padding_mode_popover_open,
-            visible.touch_controls,
-        );
-        y += crate::widgets::property_panel_flex::flex_section_height(
-            visible.flex_layout_mode,
-            visible.padding_edit_mode,
-            visible.touch_controls,
-        ) - SECTION_HEADER_HEIGHT;
-    }
-
-    if visible.size_options {
-        y += SECTION_HEADER_HEIGHT;
-        // W/H remain editable in every sizing mode. Committing a number
-        // switches only that axis back to fixed sizing.
-        y += INPUT_HEIGHT + 10.0;
-        let row_h =
-            crate::widgets::property_panel_inputs::size_check_row_height(visible.touch_controls);
-        out.push((
-            PropertyPanelAction::ToggleSizeFillWidth,
-            Rect {
-                origin: Point2D::new(x0 + PAD_X, y),
-                size: Point2D::new(half_w, row_h),
-            },
-        ));
-        out.push((
-            PropertyPanelAction::ToggleSizeFillHeight,
-            Rect {
-                origin: Point2D::new(x0 + PAD_X + half_w + 8.0, y),
-                size: Point2D::new(half_w, row_h),
-            },
-        ));
-        y += row_h;
-        out.push((
-            PropertyPanelAction::ToggleSizeHugWidth,
-            Rect {
-                origin: Point2D::new(x0 + PAD_X, y),
-                size: Point2D::new(half_w, row_h),
-            },
-        ));
-        out.push((
-            PropertyPanelAction::ToggleSizeHugHeight,
-            Rect {
-                origin: Point2D::new(x0 + PAD_X + half_w + 8.0, y),
-                size: Point2D::new(half_w, row_h),
-            },
-        ));
-        y += row_h;
-        if visible.clip_content {
+        y += INPUT_HEIGHT + 6.0;
+        if visible.corner_per_corner {
             out.push((
-                PropertyPanelAction::ToggleSizeClipContent,
+                PropertyPanelAction::ToggleCornerExpand,
+                crate::widgets::property_panel_corner::uniform_and_toggle_rects(x0, y, w).1,
+            ));
+        }
+        if visible.corner_radius && visible.corner_per_corner && visible.corner_expand {
+            y += INPUT_HEIGHT
+                + crate::widgets::property_panel_corner::CORNER_GRID_EXTRA_HEIGHT
+                + 12.0;
+        } else {
+            y += INPUT_HEIGHT + 12.0;
+        }
+        y += SECTION_GAP;
+
+        if visible.flex_layout {
+            y += SECTION_HEADER_HEIGHT;
+            crate::widgets::property_panel_flex::push_flex_action_rects(
+                &mut out,
+                x0,
+                y,
+                w,
+                visible.flex_layout_mode,
+                visible.layout_justify,
+                padding_mode_popover_open,
+                visible.touch_controls,
+            );
+            y += crate::widgets::property_panel_flex::flex_section_height(
+                visible.flex_layout_mode,
+                visible.padding_edit_mode,
+                visible.touch_controls,
+            ) - SECTION_HEADER_HEIGHT;
+        }
+
+        if visible.size_options {
+            y += SECTION_HEADER_HEIGHT;
+            // W/H remain editable in every sizing mode. Committing a number
+            // switches only that axis back to fixed sizing.
+            y += INPUT_HEIGHT + 10.0;
+            let row_h = crate::widgets::property_panel_inputs::size_check_row_height(
+                visible.touch_controls,
+            );
+            out.push((
+                PropertyPanelAction::ToggleSizeFillWidth,
                 Rect {
                     origin: Point2D::new(x0 + PAD_X, y),
-                    size: Point2D::new(usable_w, row_h),
+                    size: Point2D::new(half_w, row_h),
+                },
+            ));
+            out.push((
+                PropertyPanelAction::ToggleSizeFillHeight,
+                Rect {
+                    origin: Point2D::new(x0 + PAD_X + half_w + 8.0, y),
+                    size: Point2D::new(half_w, row_h),
                 },
             ));
             y += row_h;
+            out.push((
+                PropertyPanelAction::ToggleSizeHugWidth,
+                Rect {
+                    origin: Point2D::new(x0 + PAD_X, y),
+                    size: Point2D::new(half_w, row_h),
+                },
+            ));
+            out.push((
+                PropertyPanelAction::ToggleSizeHugHeight,
+                Rect {
+                    origin: Point2D::new(x0 + PAD_X + half_w + 8.0, y),
+                    size: Point2D::new(half_w, row_h),
+                },
+            ));
+            y += row_h;
+            if visible.clip_content {
+                out.push((
+                    PropertyPanelAction::ToggleSizeClipContent,
+                    Rect {
+                        origin: Point2D::new(x0 + PAD_X, y),
+                        size: Point2D::new(usable_w, row_h),
+                    },
+                ));
+                y += row_h;
+            }
+            y += 12.0;
+            y += SECTION_GAP;
         }
-        y += 12.0;
-        y += SECTION_GAP;
-    }
 
-    if visible.icon {
-        crate::widgets::property_panel_icon::push_icon_action_rects(&mut out, x0, y, w);
-        y += crate::widgets::property_panel_icon::icon_section_height();
-    }
+        if visible.icon {
+            crate::widgets::property_panel_icon::push_icon_action_rects(&mut out, x0, y, w);
+            y += crate::widgets::property_panel_icon::icon_section_height();
+        }
 
-    if visible.text {
-        out.extend(crate::widgets::property_panel_text::text_action_rects(
-            x0,
-            y,
-            usable_w,
+        if visible.text {
+            out.extend(crate::widgets::property_panel_text::text_action_rects(
+                x0,
+                y,
+                usable_w,
+                visible.touch_controls,
+            ));
+            // The font-family picker is an overlay now (searchable list,
+            // `property_panel_typography.rs`) — its rows are hit-tested
+            // BEFORE this walker, not emitted from it.
+            let _ = font_picker_open;
+            if font_weight_picker_open {
+                out.extend(
+                    crate::widgets::property_panel_text::font_weight_picker_action_rects(
+                        x0,
+                        y,
+                        usable_w,
+                        visible.touch_controls,
+                    ),
+                );
+            }
+            y += crate::widgets::property_panel_text::text_section_height(visible.touch_controls);
+            y += SECTION_GAP;
+        }
+
+        if let Some(kind) = visible.widget {
+            crate::widgets::property_panel_widget::push_widget_action_rects(
+                &mut out,
+                kind,
+                visible.widget_checked,
+                x0,
+                y,
+                usable_w,
+            );
+            y += crate::widgets::property_panel_widget::widget_section_height(kind);
+            y += SECTION_GAP;
+        }
+
+        if visible.image {
+            crate::widgets::property_panel_image_node::push_image_action_rects_with_video(
+                &mut out,
+                x0,
+                y,
+                w,
+                visible.image_warning,
+                visible.video,
+            );
+            y += crate::widgets::property_panel_image_node::image_section_height_with_video(
+                visible.image_warning,
+                visible.video,
+            );
+            y += SECTION_GAP;
+        }
+        if visible.video {
+            crate::widgets::property_panel_video::push_video_action_rects(&mut out, x0, y, w);
+            y += crate::widgets::property_panel_video::video_section_height();
+        }
+        if let Some(rows) = visible.generator {
+            crate::widgets::property_panel_generator::push_generator_action_rects(
+                &mut out, rows, x0, y, w,
+            );
+            y += crate::widgets::property_panel_generator::generator_section_height(rows);
+        }
+
+        if let Some(profile) = visible.path_appearance {
+            let section =
+                super::property_panel::path_appearance::Section::new(panel_rect, y, profile);
+            section.push_actions(&mut out);
+            y = section.bottom();
+        } else if visible.opacity {
+            if visible.compositing {
+                let mut compositing_y = y + SECTION_HEADER_HEIGHT + INPUT_HEIGHT;
+                if visible.ellipse_arc {
+                    compositing_y += INPUT_HEIGHT + 6.0;
+                }
+                compositing_y += crate::widgets::property_panel_compositing::COMPOSITING_ROW_GAP;
+                for (target, rect) in crate::widgets::property_panel_compositing::node_trigger_rects(
+                    x0,
+                    compositing_y,
+                    w,
+                ) {
+                    out.push((PropertyPanelAction::ToggleCompositingPicker(target), rect));
+                }
+            }
+            y += layer_section_height(visible);
+            y += SECTION_GAP;
+        }
+    }
+    if visible.shape.is_some_and(|p| p.note) {
+        use super::property_panel::note;
+        for (i, rect) in note::swatches(panel_rect, y).into_iter().enumerate() {
+            out.push((
+                PropertyPanelAction::Shape(ShapeAction::NoteColor(i as u8)),
+                rect,
+            ));
+        }
+        out.push((
+            PropertyPanelAction::OpenColorPicker(op_editor_core::ColorTarget::Fill),
+            note::color_trigger(panel_rect, y),
+        ));
+        y += note::HEIGHT;
+    } else if visible.fill {
+        let compact = shape_style::compact_fill(visible, fills);
+        if shape_style::simple_fill(visible, fills) {
+            out.push((
+                PropertyPanelAction::Shape(ShapeAction::Toggle(InspectorDisclosure::Fill)),
+                shape_style::fill_options(panel_rect, y, compact),
+            ));
+        }
+        if compact {
+            out.push((
+                PropertyPanelAction::AddFill,
+                shape_style::plus(panel_rect, y),
+            ));
+            if !fills.is_empty() {
+                let row = shape_style::solid_row(panel_rect, y);
+                out.push((
+                    PropertyPanelAction::OpenColorPicker(op_editor_core::ColorTarget::Fill),
+                    row.swatch,
+                ));
+                out.push((PropertyPanelAction::RemoveFill(0), row.remove));
+            }
+            y += shape_style::compact_fill_height(fills);
+        } else {
+            if shape_layout.is_some() {
+                y += shape_style::STYLE_TOP_INSET;
+            }
+            y = crate::widgets::property_panel_input_layout::push_fill_action_rects(
+                &mut out, panel_rect, visible, fills, y,
+            );
+            y += SECTION_GAP;
+        }
+    }
+    if let Some(typography) = shape_layout.as_ref().and_then(ShapeLayout::typography) {
+        out.extend(typography.actions());
+        if font_weight_picker_open {
+            out.extend(typography.weight_options());
+        }
+        y = typography.bottom();
+    }
+    if let Some(section) = shape_layout
+        .as_ref()
+        .and_then(ShapeLayout::mixed_typography)
+    {
+        y = section.bottom();
+    }
+    if let Some(profile) = visible
+        .shape
+        .filter(|profile| !profile.note && !profile.text() && !profile.mixed())
+    {
+        if profile.has_stroke {
+            out.push((
+                PropertyPanelAction::Shape(ShapeAction::SetStroke(false)),
+                shape_style::stroke_remove(panel_rect, y),
+            ));
+            y += shape_style::STYLE_TOP_INSET;
+        } else {
+            out.push((
+                PropertyPanelAction::Shape(ShapeAction::SetStroke(true)),
+                shape_style::plus(panel_rect, y),
+            ));
+            y += super::property_panel::shape::COLLAPSED;
+        }
+    }
+    if let Some(profile) = visible.path_stroke {
+        let layout = super::property_panel::path_stroke::Layout::new(panel_rect, y, profile);
+        out.extend(layout.actions(
+            visible.color_variable_count > 0 || visible.stroke_variable_bound,
+            visible.stroke_variable_bound,
             visible.touch_controls,
         ));
-        // The font-family picker is an overlay now (searchable list,
-        // `property_panel_typography.rs`) — its rows are hit-tested
-        // BEFORE this walker, not emitted from it.
-        let _ = font_picker_open;
-        if font_weight_picker_open {
-            out.extend(
-                crate::widgets::property_panel_text::font_weight_picker_action_rects(
-                    x0,
-                    y,
-                    usable_w,
-                    visible.touch_controls,
-                ),
-            );
-        }
-        y += crate::widgets::property_panel_text::text_section_height(visible.touch_controls);
-        y += SECTION_GAP;
-    }
-
-    if let Some(kind) = visible.widget {
-        crate::widgets::property_panel_widget::push_widget_action_rects(
-            &mut out,
-            kind,
-            visible.widget_checked,
-            x0,
-            y,
-            usable_w,
-        );
-        y += crate::widgets::property_panel_widget::widget_section_height(kind);
-        y += SECTION_GAP;
-    }
-
-    if visible.image {
-        crate::widgets::property_panel_image_node::push_image_action_rects_with_video(
-            &mut out,
-            x0,
-            y,
-            w,
-            visible.image_warning,
-            visible.video,
-        );
-        y += crate::widgets::property_panel_image_node::image_section_height_with_video(
-            visible.image_warning,
-            visible.video,
-        );
-        y += SECTION_GAP;
-    }
-    if visible.video {
-        crate::widgets::property_panel_video::push_video_action_rects(&mut out, x0, y, w);
-        y += crate::widgets::property_panel_video::video_section_height();
-    }
-    if let Some(rows) = visible.generator {
-        crate::widgets::property_panel_generator::push_generator_action_rects(
-            &mut out, rows, x0, y, w,
-        );
-        y += crate::widgets::property_panel_generator::generator_section_height(rows);
-    }
-
-    if visible.opacity {
-        if visible.compositing {
-            let mut compositing_y = y + SECTION_HEADER_HEIGHT + INPUT_HEIGHT;
-            if visible.ellipse_arc {
-                compositing_y += INPUT_HEIGHT + 6.0;
-            }
-            compositing_y += crate::widgets::property_panel_compositing::COMPOSITING_ROW_GAP;
-            for (target, rect) in
-                crate::widgets::property_panel_compositing::node_trigger_rects(x0, compositing_y, w)
-            {
-                out.push((PropertyPanelAction::ToggleCompositingPicker(target), rect));
-            }
-        }
-        y += layer_section_height(visible);
-        y += SECTION_GAP;
-    }
-    if visible.fill {
-        y = crate::widgets::property_panel_input_layout::push_fill_action_rects(
-            &mut out, panel_rect, visible, fills, y,
-        );
-        y += SECTION_GAP;
-    }
-    if visible.stroke {
+        y = layout.bottom();
+    } else if visible.stroke && visible.shape.is_none_or(|profile| profile.has_stroke) {
         // Mirrors paint_stroke_section: header + hex/width row + side grid.
         let section_y = y;
         push_stroke_action_rects(
@@ -438,48 +573,49 @@ pub fn action_button_rects_with_fill_picker(
         y += SECTION_HEADER_HEIGHT;
         // The stroke hex row's leading colour swatch opens the picker.
         let show_var = visible.color_variable_count > 0 || visible.stroke_variable_bound;
-        let variable_w = if show_var {
-            COLOR_VARIABLE_BUTTON_W + COLOR_VARIABLE_GAP
-        } else {
-            0.0
-        };
-        // Inline width only in Single mode (matches paint_stroke_main_row);
-        // in per-side mode the hex fills the row so the variable button +
-        // colour-picker anchor stay aligned.
-        let inline = visible.stroke_edit_mode == op_editor_core::PaddingEditMode::Single;
-        let width_w = if inline { 60.0 } else { 0.0 };
-        let width_gap = if inline { 8.0 } else { 0.0 };
-        let hex_w = usable_w - width_w - width_gap - variable_w;
+        let fields = StrokeFieldsLayout::new(
+            x0,
+            y,
+            w,
+            visible.stroke_edit_mode,
+            show_var,
+            visible.open_stroke_cap,
+        );
         if !visible.stroke_variable_bound {
             out.push((
                 PropertyPanelAction::OpenColorPicker(op_editor_core::ColorTarget::Stroke),
                 Rect {
-                    origin: Point2D::new(x0 + PAD_X, y),
+                    origin: fields.paint.origin,
                     size: Point2D::new(
                         crate::widgets::property_panel_inputs::color_swatch_action_width(
                             visible.touch_controls,
                         ),
-                        INPUT_HEIGHT,
+                        fields.paint.size.y,
                     ),
                 },
             ));
         }
-        if show_var {
-            let var_rect = Rect {
-                origin: Point2D::new(x0 + PAD_X + hex_w + COLOR_VARIABLE_GAP, y),
-                size: Point2D::new(COLOR_VARIABLE_BUTTON_W, INPUT_HEIGHT),
-            };
+        if let Some(variable) = fields.variable {
             out.push((
                 PropertyPanelAction::ToggleColorVariablePicker(op_editor_core::ColorTarget::Stroke),
-                var_rect,
+                variable,
             ));
         }
-        y += stroke_section_body_height(visible.stroke_edit_mode);
+        y += stroke_section_body_height(visible.stroke_edit_mode, visible.open_stroke_cap);
         y += SECTION_GAP;
     }
-    if visible.effects {
+    if visible.effects && shape_layout.is_some() && effects.is_empty() {
+        out.push((
+            PropertyPanelAction::ToggleEffectAddPicker,
+            shape_style::plus(panel_rect, y),
+        ));
+        y += super::property_panel::shape::COLLAPSED;
+    } else if visible.effects {
+        if shape_layout.is_some() {
+            y += shape_style::STYLE_TOP_INSET;
+        }
         // Mirrors `paint_effects_section`: header + one block per
-        // effect. The header's "+" opens the three-kind add-menu.
+        // effect. The header's "+" opens the effect add-menu.
         let plus = crate::widgets::property_panel_inputs::section_add_target(
             x0,
             y,
@@ -488,7 +624,7 @@ pub fn action_button_rects_with_fill_picker(
         );
         out.push((PropertyPanelAction::ToggleEffectAddPicker, plus));
         y += SECTION_HEADER_HEIGHT;
-        for (ei, eff) in effects.iter().enumerate() {
+        for (ei, eff) in super::property_panel_effects::display_effects(effects) {
             let rects = crate::widgets::property_panel_effects::effect_row_rects(
                 x0,
                 y,
@@ -500,7 +636,42 @@ pub fn action_button_rects_with_fill_picker(
                 PropertyPanelAction::SetEffectVisible(ei, !eff.visible),
                 rects.eye,
             ));
-            let field = if matches!(eff.kind, crate::widgets::property_panel::EffectKind::Shadow) {
+            if let Some(name) = super::property_panel_effects::effect_inspector_trigger(
+                rects,
+                eff,
+                visible.touch_controls,
+            ) {
+                out.push((PropertyPanelAction::OpenInnerShadow(ei), name));
+            }
+            if eff.kind.is_shader() {
+                let [up, down] = crate::widgets::property_panel_effects::effect_order_rects(rects);
+                if eff.visible && eff.kind == super::property_panel::EffectKind::ShaderAsciiMotion {
+                    out.push((
+                        PropertyPanelAction::OpenAsciiMotionPane(ei),
+                        Rect::xywh(
+                            rects.row.origin.x,
+                            y,
+                            up.origin.x - rects.row.origin.x,
+                            rects.row.size.y,
+                        ),
+                    ));
+                }
+                let moves = super::property_panel_effects::effect_display_moves(effects, ei);
+                for (rect, to) in [up, down].into_iter().zip(moves) {
+                    if let Some(to) = to {
+                        out.push((PropertyPanelAction::MoveEffect { from: ei, to }, rect));
+                    }
+                }
+                y += EFFECT_ROW_HEIGHT
+                    + EFFECT_ROW_GAP
+                    + super::property_panel_shader_body::effect_body_height(eff);
+                continue;
+            }
+            if super::property_panel_effects::effect_uses_full_name(eff, visible.touch_controls) {
+                y += EFFECT_ROW_HEIGHT + EFFECT_ROW_GAP;
+                continue;
+            }
+            let field = if eff.kind.is_shadow() {
                 op_editor_core::EffectField::Blur
             } else {
                 op_editor_core::EffectField::Radius
@@ -520,7 +691,7 @@ pub fn action_button_rects_with_fill_picker(
         }
         y += SECTION_GAP;
     }
-    if visible.interactions {
+    if visible.interactions && shape_layout.is_none() {
         // The Motion section sits directly above Interactions.
         crate::widgets::property_panel_motion::push_motion_action_rects(
             &mut out,
@@ -533,6 +704,10 @@ pub fn action_button_rects_with_fill_picker(
         push_interaction_action_rects(&mut out, interactions, x0, y, w);
         y += interactions_section_height(interactions);
     }
+    if let Some(profile) = visible.shape.filter(|profile| profile.code) {
+        shape_style::push_code_action(&mut out, panel_rect, y, profile);
+        y += shape_style::code_height(profile);
+    }
     if visible.export {
         // Export section: header + a row of two dropdowns (scale on
         // the left, format on the right) mirroring
@@ -540,27 +715,19 @@ pub fn action_button_rects_with_fill_picker(
         // rect; when its inline select popup is open the option rows
         // are emitted too. `hit_test_action` walks the result in
         // `rev()`, so a popup-row hit is tested before its toggle.
-        y += SECTION_HEADER_HEIGHT;
-        let scale_rect = Rect {
-            origin: Point2D::new(x0 + PAD_X, y),
-            size: Point2D::new(half_w, INPUT_HEIGHT),
-        };
-        let format_rect = Rect {
-            origin: Point2D::new(x0 + PAD_X + half_w + 8.0, y),
-            size: Point2D::new(half_w, INPUT_HEIGHT),
+        let [scale_rect, format_rect, button_rect] = if shape_layout.is_some() {
+            shape_style::export_rows(panel_rect, y)
+        } else {
+            let y = y + SECTION_HEADER_HEIGHT;
+            [
+                Rect::xywh(x0 + PAD_X, y, half_w, INPUT_HEIGHT),
+                Rect::xywh(x0 + PAD_X + half_w + 8.0, y, half_w, INPUT_HEIGHT),
+                Rect::xywh(x0 + PAD_X, y + INPUT_HEIGHT + 12.0, usable_w, INPUT_HEIGHT),
+            ]
         };
         out.push((PropertyPanelAction::ToggleExportScalePicker, scale_rect));
         out.push((PropertyPanelAction::ToggleExportFormatPicker, format_rect));
-        y += INPUT_HEIGHT + 12.0;
-        // Full-width Export action button below the dropdown row.
-        out.push((
-            PropertyPanelAction::ExportImageNow,
-            Rect {
-                origin: Point2D::new(x0 + PAD_X, y),
-                size: Point2D::new(usable_w, INPUT_HEIGHT),
-            },
-        ));
-        y += INPUT_HEIGHT + 12.0;
+        out.push((PropertyPanelAction::ExportImageNow, button_rect));
         // The Export section is the last section, pinned to the
         // bottom of the panel — so its select popups open UPWARD,
         // stacking their option rows directly above the dropdown.
@@ -612,7 +779,6 @@ pub fn action_button_rects_with_fill_picker(
             }
         }
     }
-    let _ = y; // suppress unused-write lint if export is last
 
     out
 }

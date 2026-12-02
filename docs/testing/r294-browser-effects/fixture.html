@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Editable browser blur witness</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #fff; }
+    main { position: relative; width: 480px; height: 500px; }
+    #contrast { position: absolute; inset: 0 50% 0 0; background: #050505; }
+    #search { position: absolute; left: 160px; top: 66px; width: 160px; height: 64px;
+      border: 0; border-radius: 12px; background: rgba(128,128,128,.08);
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+    #search svg { position: absolute; width: 20px; height: 20px; top: 22px; right: 15px; }
+    #ink { position: absolute; left: 335px; top: 220px; width: 50px; height: 38px;
+      background: #3064df; filter: blur(3px); }
+    #svg-shadow { position: absolute; left: 335px; top: 305px; width: 80px; height: 80px;
+      filter: drop-shadow(5px 6px 4px #1f243ab3); }
+  </style>
+</head>
+<body>
+  <main>
+    <div id="contrast"></div>
+    <button id="search" aria-label="Search">
+      <svg viewBox="0 0 20 20" fill="none" stroke="#17283c" stroke-width="1.5">
+        <circle cx="8.5" cy="8.5" r="5.5"/><path d="M12.5 12.5L17 17"/>
+      </svg>
+    </button>
+    <div id="ink"></div>
+    <svg id="svg-shadow" viewBox="0 0 80 80">
+      <path d="M30 15H42V60H30Z" fill="#102b54"/>
+    </svg>
+  </main>
+</body>
+</html>

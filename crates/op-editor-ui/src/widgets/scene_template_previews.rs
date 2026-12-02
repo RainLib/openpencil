@@ -192,6 +192,18 @@ pub(crate) fn coffee_app_screen_preview(index: usize) -> Option<TemplatePreview>
     }
 }
 
+/// Featured shows the complete Web page or first app screen behind its style guide.
+/// The regular catalog thumbnails of the Web pages only include their mastheads.
+pub(super) fn featured_style_preview(template_id: &str) -> Option<TemplatePreview> {
+    match template_id {
+        "saas-landing-orange" => preview!(102, "featured-saas-landing-orange"),
+        "product-landing-light" => preview!(103, "featured-product-landing-light"),
+        "daybreak-coffee-site" => preview!(104, "featured-daybreak-coffee-site"),
+        "coffee-order-app" => coffee_app_screen_preview(0),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

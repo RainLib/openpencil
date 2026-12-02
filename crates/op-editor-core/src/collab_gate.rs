@@ -211,6 +211,8 @@ impl PropertyFocus {
         use PropertyFocus as P;
 
         match self {
+            P::NodeName => D::NodeProperty(F::Name),
+            P::NodeContext => D::Unsupported(U::UnsupportedNodeProperty),
             P::PositionX => D::NodeProperty(F::X),
             P::PositionY => D::NodeProperty(F::Y),
             P::Rotation => D::NodeProperty(F::Rotation),
@@ -219,6 +221,7 @@ impl PropertyFocus {
             }
             P::SizeW => D::NodeProperty(F::Width),
             P::SizeH => D::NodeProperty(F::Height),
+            P::Scale(_) => D::Unsupported(U::UnsupportedNodeProperty),
             P::LayoutGap => D::NodeProperty(F::Gap),
             P::PaddingTop | P::PaddingRight | P::PaddingBottom | P::PaddingLeft => {
                 D::NodeProperty(F::Padding)
@@ -226,18 +229,34 @@ impl PropertyFocus {
             P::Opacity => D::NodeProperty(F::Opacity),
             P::FillHex(_) | P::FillOpacity(_) => D::NodeProperty(F::Fill),
             P::StrokeHex
+            | P::StrokeOpacity
+            | P::StrokePaintHex(_)
+            | P::StrokePaintOpacity(_)
             | P::StrokeWidth
+            | P::StrokeDash
+            | P::StrokeGap
+            | P::StrokePattern
             | P::StrokeTopWidth
             | P::StrokeRightWidth
             | P::StrokeBottomWidth
             | P::StrokeLeftWidth => D::NodeProperty(F::Stroke),
 
             P::PageBackgroundHex => D::Unsupported(U::PageBackground),
-            P::EffectRadius(_) => D::Unsupported(U::Effects),
-            P::ImageTileScale => D::Unsupported(U::ExternalAssets),
-            P::GradientAngle | P::GradientStopHex(_) | P::GradientStopOffset(_) => {
-                D::Unsupported(U::UnsupportedNodeProperty)
+            P::ComponentVariantProperty(_) | P::ComponentVariantText(_) => {
+                D::Unsupported(U::Components)
             }
+            P::EffectRadius(_) | P::InnerShadowColor(_) => D::Unsupported(U::Effects),
+            P::ShaderEffectTexture(..)
+            | P::ShaderEffectSource(..)
+            | P::ShaderEffectParameter(..)
+            | P::ShaderEffectColor(..)
+            | P::AsciiMotion(_) => D::Unsupported(U::Effects),
+            P::ImageTileScale => D::Unsupported(U::ExternalAssets),
+            P::GradientAngle
+            | P::GradientStopHex(_)
+            | P::GradientStopOffset(_)
+            | P::LinearGradient(_) => D::Unsupported(U::UnsupportedNodeProperty),
+            P::ShaderSource(_) | P::ShaderUniform(..) => D::Unsupported(U::UnsupportedNodeProperty),
             P::PolygonSides | P::EllipseStart | P::EllipseSweep | P::EllipseInnerRadius => {
                 D::Unsupported(U::UnsupportedNodeProperty)
             }
@@ -383,6 +402,36 @@ impl CollabUiState {
     ) -> Result<(), CollabGateReason> {
         CollabGatePolicy::from(self).check(action, source)
     }
+
+    /// A bound canvas without document write authority gets review chrome.
+    /// A queued edit or a pre-authentication spinner is not a review role.
+    pub fn read_only_canvas(&self) -> bool {
+        self.phase.is_authenticated()
+            && self.gate(
+                CollabGateAction::Document(CollabDocumentMutation::BasicNodeInsert),
+                CollabEditSource::User,
+            ) == Err(CollabGateReason::ReadOnly)
+    }
+
+    pub fn allows_canvas_tool(&self, tool: crate::Tool) -> bool {
+        matches!(tool, crate::Tool::Select | crate::Tool::Hand) || !self.read_only_canvas()
+    }
+}
+
+impl EditorState {
+    /// Reset authoring tools when the mounted document is read-only.
+    pub fn reconcile_read_only_canvas_tool(&mut self) {
+        if !self.read_only_canvas() {
+            return;
+        }
+        self.editor_ui.escape_shape_picker();
+        self.editor_ui.editor_menus.reset_move_tools();
+        if !matches!(self.tool, crate::Tool::Select | crate::Tool::Hand) {
+            self.editor_ui.canvas_hover_node = None;
+            self.editor_ui.inspector_alignment_focus = None;
+            self.tool = crate::Tool::Select;
+        }
+    }
 }
 
 impl EditorCommand {
@@ -433,6 +482,7 @@ impl EditorCommand {
             }
             C::BatchInsert { .. }
             | C::InsertSubtree { .. }
+            | C::InsertCanvasLayers { .. }
             | C::InsertAuthoredSubtree { .. }
             | C::InsertAuthoredSubtreePreservingRoots { .. }
             | C::AdoptSceneTemplate { .. }
@@ -440,7 +490,6 @@ impl EditorCommand {
             | C::Batch { .. }
             | C::ReplaceAllMatchingProperties { .. }
             | C::PromoteLegacyWidgets => A::Document(D::Unsupported(U::BulkWrite)),
-
             C::MergeAppState { .. }
             | C::SetDesignMd { .. }
             | C::UpsertScreen { .. }
@@ -479,6 +528,9 @@ impl EditorCommand {
             }
             C::AddNodeEffect { .. }
             | C::RemoveNodeEffect { .. }
+            | C::MoveNodeEffect { .. }
+            | C::SetEffectKind { .. }
+            | C::SetEffectBlendMode { .. }
             | C::SetEffectParam { .. }
             | C::SetEffectColor { .. } => A::Document(D::Unsupported(U::Effects)),
 
@@ -500,6 +552,7 @@ impl EditorCommand {
             | C::SetNodeStrokeWidth { .. }
             | C::SetNodeStrokeSideWidth { .. } => A::Document(D::NodeProperty(F::Stroke)),
             C::SetNodeFillHex { .. } => A::Document(D::NodeProperty(F::Fill)),
+            C::ReplaceNodeFill { .. } => A::Document(D::Unsupported(U::UnsupportedNodeProperty)),
             C::SetNodeName { .. } => A::Document(D::NodeProperty(F::Name)),
             C::ImportSvg { .. } => A::Document(D::Unsupported(U::ExternalAssets)),
             C::SetNodeLayoutProp { property, .. } => match property.as_str() {
@@ -533,7 +586,9 @@ impl EditorState {
         policy: CollabGatePolicy,
         source: CollabEditSource,
     ) -> Result<bool, CollabGateReason> {
-        policy.check_command(&command, source)?;
+        let action = command.collab_gate_action();
+        self.check_document_provenance(action)?;
+        policy.check(action, source)?;
         Ok(self.apply(command))
     }
 
@@ -547,8 +602,11 @@ impl EditorState {
         source: CollabEditSource,
         allocator: &mut dyn IdAllocator,
     ) -> Result<bool, CollabApplyError> {
+        let action = command.collab_gate_action();
+        self.check_document_provenance(action)
+            .map_err(CollabApplyError::Gate)?;
         policy
-            .check_command(&command, source)
+            .check(action, source)
             .map_err(CollabApplyError::Gate)?;
         self.apply_with_allocator(command, allocator)
             .map_err(CollabApplyError::IdAllocation)
@@ -724,7 +782,6 @@ mod tests {
             CollabNoticeKind::Reject(CollabRejectUiCode::Unsupported)
         );
     }
-
     #[test]
     fn gated_apply_blocks_viewer_before_mutation() {
         let mut state = EditorState::new();

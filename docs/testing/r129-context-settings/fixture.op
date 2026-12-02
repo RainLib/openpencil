@@ -1,0 +1,36 @@
+{
+  "version": "1.1",
+  "name": "Context settings and snapping witnesses",
+  "children": [],
+  "pages": [
+    {
+      "id": "move",
+      "name": "Move witnesses",
+      "backgroundColor": "#18181B",
+      "children": [
+        {
+          "type": "rectangle", "id": "reference", "name": "Guide reference",
+          "x": 65, "y": 178, "width": 74, "height": 47,
+          "fill": [{"type": "solid", "color": "#329A71"}]
+        },
+        {
+          "type": "rectangle", "id": "move-rect", "name": "Move rectangle",
+          "x": 148.11, "y": 287.68, "width": 30, "height": 47,
+          "fill": [{"type": "solid", "color": "#CB234F"}]
+        }
+      ]
+    },
+    {
+      "id": "resize",
+      "name": "Resize witness",
+      "backgroundColor": "#18181B",
+      "children": [
+        {
+          "type": "rectangle", "id": "resize-rect", "name": "Resize rectangle",
+          "x": 148.11, "y": 287.68, "width": 30.25, "height": 47.25,
+          "fill": [{"type": "solid", "color": "#CB234F"}]
+        }
+      ]
+    }
+  ]
+}

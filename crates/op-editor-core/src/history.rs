@@ -77,6 +77,8 @@ pub struct EditorSnapshot {
     /// latch, so undo / redo must restore it alongside the document snapshot.
     pub preserve_authored_geometry: bool,
     pub(crate) workspace_directions: Option<WorkspaceDirectionsSnapshot>,
+    /// Present only on explicitly scoped effect edits, not on general snapshots.
+    pub(crate) effect_inspector_change: Option<crate::inner_shadow::EffectInspectorChange>,
     /// Document revision at snapshot time. Restoring it lets undo back
     /// to a saved snapshot clear the dirty marker naturally.
     pub revision: u64,
@@ -162,6 +164,7 @@ impl EditorState {
             stroke_refs: self.ui.variables.stroke_refs.clone(),
             preserve_authored_geometry: self.editor_ui.preserve_authored_geometry,
             workspace_directions: self.capture_workspace_directions(anchor),
+            effect_inspector_change: None,
             revision: self.revision,
         }
     }
@@ -185,6 +188,11 @@ impl EditorState {
 
     /// Materialize and restore all undoable editor state from a snapshot.
     pub(crate) fn restore(&mut self, snapshot: EditorSnapshot) {
+        self.ui.svg_path_point_edit = None;
+        self.browser_selection_changed();
+        self.editor_ui.prototype_link.cancel();
+        self.dismiss_ascii_effect_inspector();
+        crate::inner_shadow::discard(self);
         self.doc = snapshot.doc.materialize();
         self.selection = snapshot.selection;
         self.ui.active_page_index = snapshot.active_page_index;
@@ -245,24 +253,48 @@ impl EditorState {
 
     /// Undo the last change. Returns false when the undo stack is empty.
     pub fn undo(&mut self) -> bool {
+        if self.is_bundled_library() {
+            return false;
+        }
+        self.release_svg_path_control();
+        crate::inner_shadow::finish_picker(self);
+        self.finish_path_stroke_picker();
         let Some(previous) = self.history.past.pop_back() else {
             return false;
         };
-        let current = self.snapshot_for_history_with_anchor(Some(&previous));
+        let current = self.restore_history_step(previous);
         self.history.future.push_back(current);
-        self.restore(previous);
         true
     }
 
     /// Redo the last undone change. Returns false when redo is empty.
     pub fn redo(&mut self) -> bool {
+        if self.is_bundled_library() {
+            return false;
+        }
+        self.release_svg_path_control();
+        crate::inner_shadow::finish_picker(self);
+        self.finish_path_stroke_picker();
         let Some(next) = self.history.future.pop_back() else {
             return false;
         };
-        let current = self.snapshot_for_history_with_anchor(Some(&next));
+        let current = self.restore_history_step(next);
         self.history.past.push_back(current);
-        self.restore(next);
         true
+    }
+
+    fn restore_history_step(&mut self, destination: EditorSnapshot) -> EditorSnapshot {
+        let inspector = crate::inner_shadow::history_index(self, &destination);
+        let mut current = self.snapshot_for_history_with_anchor(Some(&destination));
+        current
+            .effect_inspector_change
+            .clone_from(&destination.effect_inspector_change);
+        self.restore(destination);
+        self.canvas_writes = Default::default();
+        if let Some(index) = inspector {
+            crate::inner_shadow::bind(self, index);
+        }
+        current
     }
 }
 

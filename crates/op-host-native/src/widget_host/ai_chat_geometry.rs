@@ -34,23 +34,25 @@ impl WidgetHostNative {
         (self.ai_chat_panel_width(), height)
     }
 
-    /// The chat rect exactly when paint draws it over the canvas — the
-    /// obstacle the Preview device frame keeps clear of (same gate as the
-    /// chat branch of `paint.rs`).
-    pub(in crate::widget_host) fn preview_chat_obstacle(
+    pub(in crate::widget_host) fn paint_editor_chat(
         &self,
-        viewport_w: f32,
-        viewport_h: f32,
-    ) -> Option<Rect> {
-        let touch_layout = self.editor_state.editor_ui.touch_chrome();
-        let chat_open = !touch_layout
-            || self.editor_state.editor_ui.mobile_sheet
-                == Some(op_editor_core::size_class::MobileSheetKind::Ai);
-        self.ai_chat_rect(viewport_w, viewport_h).filter(|_| {
-            !self.preview_slideshow_active()
-                && chat_open
-                && !self.editor_state.editor_ui.workspace_drawer_active()
-        })
+        backend: &mut crate::backend::NativeFrameBackend<'_>,
+        width: f32,
+        height: f32,
+    ) {
+        if let Some(rect) = self.ai_chat_rect(width, height) {
+            let chat = op_editor_ui::widgets::AIChatPlaceholder::from_editor_at(
+                &self.editor_state,
+                self.now_ms,
+            )
+            .owned_by(self.chat_panel_owner);
+            chat.paint_with_model_child(
+                &mut op_editor_ui::widgets::PaintCx { backend },
+                rect,
+                width,
+                height,
+            );
+        }
     }
 
     pub(in crate::widget_host) fn ai_chat_rect(
@@ -58,6 +60,16 @@ impl WidgetHostNative {
         viewport_w: f32,
         viewport_h: f32,
     ) -> Option<Rect> {
+        if self.editor_state.editor_ui.welcome.landing
+            && self.editor_state.editor_ui.welcome.step.is_none()
+        {
+            return Some(op_editor_ui::widgets::welcome::landing_composer_rect(
+                &self.editor_state,
+                viewport_w,
+                viewport_h,
+                self.now_ms,
+            ));
+        }
         // The chat is PINNED into a left column — the workspace's dock,
         // or the professional editor's Chat tab — whenever one owns it:
         // the panel stops being floating/minimized/draggable and fills
@@ -70,6 +82,14 @@ impl WidgetHostNative {
         match pinned_chat(&self.editor_state, viewport_w, viewport_h) {
             Some(PinnedChat::At(rect)) => return Some(rect),
             Some(PinnedChat::Closed) => return None,
+            Some(PinnedChat::EditorComposer(dock)) => {
+                return Some(
+                    dock.rect(&op_editor_ui::widgets::AIChatPlaceholder::from_editor_at(
+                        &self.editor_state,
+                        self.now_ms,
+                    )),
+                );
+            }
             Some(PinnedChat::Composer { x, bottom, width }) => {
                 // Composer-only: the card's height follows the draft, the
                 // chip rows and whether the input has focus, so the

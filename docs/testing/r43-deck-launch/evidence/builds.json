@@ -1,0 +1,18 @@
+{
+  "baseline": {
+    "git": "1ec7c5ef9646aebe9d03467cfd0565eee4d67a0c",
+    "profile": "release",
+    "wasm_sha256": "00c17fc47771aa895537381aa0fd0f845170c42cb3cec6b37e31d912dbeb5fb9",
+    "canvaskit_sha256": "2abfa191f92f0aee6e0c8e3ff9612294a7721a40761216867c1c059e7993c9d3",
+    "bridge_original_sha256": "e60ff366aeea9635df669d151a78c3c4d41d42b879b04e2521eec78c04f5a1f0",
+    "bridge_observed_sha256": "485f3e952166c8a9f92a91964a8c25bec1effae24f780d55531e0504dbc2505e"
+  },
+  "verifiedRelease": {
+    "git": "5dbe59370b11e110da989c85c22de4cde7ae0a52",
+    "profile": "release",
+    "wasm_sha256": "62fb7aba464117562d508037f0371189d7d0045c30ce524a6594f583f6d3f87a",
+    "canvaskit_sha256": "2abfa191f92f0aee6e0c8e3ff9612294a7721a40761216867c1c059e7993c9d3",
+    "bridge_original_sha256": "e60ff366aeea9635df669d151a78c3c4d41d42b879b04e2521eec78c04f5a1f0",
+    "bridge_observed_sha256": "485f3e952166c8a9f92a91964a8c25bec1effae24f780d55531e0504dbc2505e"
+  }
+}

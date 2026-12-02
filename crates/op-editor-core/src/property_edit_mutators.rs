@@ -55,24 +55,27 @@ fn stroke_values_for_mode_update(
 }
 
 impl EditorState {
-    /// Apply a parsed numeric property edit to the anchor node.
-    /// True on a real, editable selection.
-    pub fn commit_property_edit(&mut self, focus: PropertyFocus, value: f32) -> bool {
+    /// Apply a numeric edit to the anchor, keeping canvas geometry precision.
+    pub fn commit_property_edit(&mut self, focus: PropertyFocus, value: impl Into<f64>) -> bool {
         let instance_scope = self.begin_instance_write_for_anchor();
-        let wrote = self.commit_property_edit_inner(focus, value);
+        let wrote = self.commit_property_edit_inner(focus, value.into());
         if let Some(scope) = instance_scope {
             self.finish_instance_write(scope);
         }
         wrote
     }
 
-    fn commit_property_edit_inner(&mut self, focus: PropertyFocus, value: f32) -> bool {
+    fn commit_property_edit_inner(&mut self, focus: PropertyFocus, v: f64) -> bool {
+        let value = v as f32;
         let sel = self.selection.anchor.clone();
-        if !sel.is_real() || !self.is_editable(&sel) {
+        if !sel.is_real()
+            || !self.is_editable(&sel)
+            || (focus.is_canvas_geometry() && !value.is_finite())
+        {
             return false;
         }
         match focus {
-            PropertyFocus::PageBackgroundHex => return false,
+            PropertyFocus::PageBackgroundHex | PropertyFocus::Scale(_) => return false,
             PropertyFocus::ImageTileScale => {
                 return self.set_selected_image_tile_scale(value);
             }
@@ -127,7 +130,7 @@ impl EditorState {
                         jian_ops_schema::style::PenEffect::Blur(_)
                         | jian_ops_schema::style::PenEffect::BackgroundBlur(_),
                     ) => crate::EffectField::Radius,
-                    None => return false,
+                    Some(jian_ops_schema::style::PenEffect::Shader(_)) | None => return false,
                 };
                 return self.cmd_set_effect_param(
                     &sel,
@@ -137,6 +140,10 @@ impl EditorState {
                 );
             }
             PropertyFocus::StrokeWidth => return self.cmd_set_node_stroke_width(&sel, value),
+            PropertyFocus::StrokeOpacity
+            | PropertyFocus::StrokeDash
+            | PropertyFocus::StrokeGap
+            | PropertyFocus::StrokePattern => return false, // Shape-gated Inspector edits.
             PropertyFocus::StrokeTopWidth
             | PropertyFocus::StrokeRightWidth
             | PropertyFocus::StrokeBottomWidth
@@ -283,11 +290,14 @@ impl EditorState {
                 if !value.is_finite() {
                     return false;
                 }
-                let mut values = self
-                    .selected_node()
-                    .map(container_padding_values)
-                    .unwrap_or([0.0; 4]);
+                let padding = self.selected_node().and_then(container_padding_values);
                 let v = value.max(0.0) as f64;
+                // The Inspector displays absent padding as 0. Traversing
+                // that field must not author an explicit four-sided value.
+                if v == 0.0 && padding.is_none() {
+                    return false;
+                }
+                let mut values = padding.unwrap_or([0.0; 4]);
                 // Fan the edit out to the sides the active mode binds
                 // together (TS: Single writes all four; Axis-V =
                 // top+bottom, Axis-H = right+left).
@@ -331,13 +341,12 @@ impl EditorState {
         let Some(node) = find_node_mut(self.active_children_mut(), &sel) else {
             return false;
         };
-        let v = value as f64;
         match focus {
             PropertyFocus::PositionX => node.base_mut().x = Some(v),
             PropertyFocus::PositionY => node.base_mut().y = Some(v),
             PropertyFocus::SizeW => node.set_width_px(v.max(0.0)),
             PropertyFocus::SizeH => node.set_height_px(v.max(0.0)),
-            PropertyFocus::Rotation => node.base_mut().rotation = Some(v),
+            PropertyFocus::Rotation => node.base_mut().rotation = Some(f64::from(value)),
             PropertyFocus::PositionR
             | PropertyFocus::CornerTL
             | PropertyFocus::CornerTR
@@ -380,6 +389,12 @@ impl EditorState {
             PropertyFocus::PageBackgroundHex
             | PropertyFocus::FillHex(_)
             | PropertyFocus::StrokeHex
+            | PropertyFocus::StrokeOpacity
+            | PropertyFocus::StrokePaintHex(_)
+            | PropertyFocus::StrokePaintOpacity(_)
+            | PropertyFocus::StrokeDash
+            | PropertyFocus::StrokeGap
+            | PropertyFocus::StrokePattern
             | PropertyFocus::WidgetPlaceholder
             | PropertyFocus::WidgetValue
             | PropertyFocus::WidgetLabel
@@ -388,6 +403,10 @@ impl EditorState {
             | PropertyFocus::WidgetBindKey
             | PropertyFocus::VideoSrc
             | PropertyFocus::GeneratorParam(_)
+            | PropertyFocus::ComponentVariantProperty(_)
+            | PropertyFocus::ComponentVariantText(_)
+            | PropertyFocus::ShaderSource(_)
+            | PropertyFocus::ShaderUniform(..)
             | PropertyFocus::InteractionParam(..)
             | PropertyFocus::InteractionTransitionDuration(..)
             | PropertyFocus::MotionField(..)
@@ -410,15 +429,45 @@ impl EditorState {
             PropertyFocus::GradientStopOffset(index) => {
                 let _ = crate::fills::set_primary_gradient_stop_offset(node, index, value / 100.0);
             }
-            PropertyFocus::GradientStopHex(_) => {}
+            PropertyFocus::GradientStopHex(_)
+            | PropertyFocus::InnerShadowColor(_)
+            | PropertyFocus::LinearGradient(_)
+            | PropertyFocus::ShaderEffectTexture(..)
+            | PropertyFocus::ShaderEffectSource(..)
+            | PropertyFocus::ShaderEffectParameter(..)
+            | PropertyFocus::ShaderEffectColor(..)
+            | PropertyFocus::AsciiMotion(_)
+            | PropertyFocus::Scale(_)
+            | PropertyFocus::NodeName
+            | PropertyFocus::NodeContext => {}
         }
         true
     }
 
-    /// Set the selected Path's winding rule and record one undo step.
-    pub fn set_selected_fill_rule(
+    pub fn remove_selected_effect(&mut self, index: usize) -> bool {
+        self.edit_selected_effect(|state, sel| state.cmd_remove_node_effect(sel, index as u32))
+    }
+
+    pub fn set_selected_effect_visible(&mut self, index: usize, visible: bool) -> bool {
+        self.edit_selected_effect(|state, sel| state.cmd_set_effect_visible(sel, index, visible))
+    }
+
+    pub fn add_selected_shader_effect(&mut self, kind: &str) -> bool {
+        if kind == crate::ascii_motion::ADD_KIND && !crate::ascii_motion::can_edit(self) {
+            return false;
+        }
+        self.edit_selected_effect(|state, sel| state.cmd_add_node_effect(sel, kind))
+    }
+
+    pub fn move_selected_effect(&mut self, from: usize, to: usize) -> bool {
+        self.edit_selected_effect(|state, sel| {
+            state.cmd_move_node_effect(sel, from as u32, to as u32)
+        })
+    }
+
+    fn edit_selected_effect(
         &mut self,
-        fill_rule: jian_ops_schema::node::path::PathFillRule,
+        edit: impl FnOnce(&mut Self, &crate::NodeId) -> bool,
     ) -> bool {
         let sel = self.selection.anchor.clone();
         if !sel.is_real() || !self.is_editable(&sel) {
@@ -426,47 +475,12 @@ impl EditorState {
         }
         let before = self.snapshot_for_history();
         let instance_scope = self.begin_instance_write_for_anchor();
-        let wrote = self.cmd_set_path_fill_rule(&sel, fill_rule);
+        let wrote = edit(self, &sel);
         if let Some(scope) = instance_scope {
             self.finish_instance_write(scope);
         }
         if wrote && self.snapshot_for_history() != before {
-            self.history_push_past(before);
-        }
-        wrote
-    }
-
-    /// Remove one selected-node effect and record one undo step.
-    pub fn remove_selected_effect(&mut self, index: usize) -> bool {
-        let sel = self.selection.anchor.clone();
-        if !sel.is_real() || !self.is_editable(&sel) {
-            return false;
-        }
-        let before = self.snapshot_for_history();
-        let instance_scope = self.begin_instance_write_for_anchor();
-        let wrote = self.cmd_remove_node_effect(&sel, index as u32);
-        if let Some(scope) = instance_scope {
-            self.finish_instance_write(scope);
-        }
-        if wrote && self.snapshot_for_history() != before {
-            self.history_push_past(before);
-        }
-        wrote
-    }
-
-    /// Write the shared optional effect visibility flag and record one undo step.
-    pub fn set_selected_effect_visible(&mut self, index: usize, visible: bool) -> bool {
-        let sel = self.selection.anchor.clone();
-        if !sel.is_real() || !self.is_editable(&sel) {
-            return false;
-        }
-        let before = self.snapshot_for_history();
-        let instance_scope = self.begin_instance_write_for_anchor();
-        let wrote = self.cmd_set_effect_visible(&sel, index, visible);
-        if let Some(scope) = instance_scope {
-            self.finish_instance_write(scope);
-        }
-        if wrote && self.snapshot_for_history() != before {
+            self.dismiss_ascii_effect_inspector();
             self.history_push_past(before);
         }
         wrote
@@ -558,7 +572,7 @@ impl EditorState {
         }
         let v = self
             .selected_node()
-            .map(container_padding_values)
+            .and_then(container_padding_values)
             .unwrap_or([0.0; 4]);
         let reshaped = match mode {
             crate::PaddingEditMode::Single => [v[0]; 4],
@@ -761,17 +775,17 @@ fn corner_radii_uniform(values: [f64; 4]) -> bool {
         .all(|value| (*value - values[0]).abs() < f64::EPSILON)
 }
 
-fn container_padding_values(node: &PenNode) -> [f64; 4] {
+fn container_padding_values(node: &PenNode) -> Option<[f64; 4]> {
     let padding = match node {
         PenNode::Frame(n) => n.container.padding.as_ref(),
         PenNode::Group(n) => n.container.padding.as_ref(),
         PenNode::Rectangle(n) => n.container.padding.as_ref(),
         _ => None,
-    };
-    match padding {
-        Some(Padding::Uniform(v)) => [*v, *v, *v, *v],
-        Some(Padding::XY(v)) => [v[0], v[1], v[0], v[1]],
-        Some(Padding::LtrB(v)) => *v,
-        Some(Padding::Expression(_)) | None => [0.0; 4],
-    }
+    }?;
+    Some(match padding {
+        Padding::Uniform(v) => [*v, *v, *v, *v],
+        Padding::XY(v) => [v[0], v[1], v[0], v[1]],
+        Padding::LtrB(v) => *v,
+        Padding::Expression(_) => [0.0; 4],
+    })
 }

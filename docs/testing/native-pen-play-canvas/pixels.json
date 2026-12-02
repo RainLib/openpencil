@@ -1,0 +1,66 @@
+{
+  "editor": {
+    "raster": [
+      2560,
+      2260
+    ],
+    "devicePixelsPerDocumentUnit": [
+      2,
+      2
+    ],
+    "samples": {
+      "padded": [
+        255,
+        50,
+        191
+      ],
+      "inside": [
+        255,
+        50,
+        191
+      ],
+      "emptyLeft": [
+        16,
+        21,
+        35
+      ],
+      "emptyAbove": [
+        16,
+        21,
+        35
+      ]
+    }
+  },
+  "canvas": {
+    "raster": [
+      2560,
+      2260
+    ],
+    "devicePixelsPerDocumentUnit": [
+      2,
+      2
+    ],
+    "samples": {
+      "padded": [
+        255,
+        50,
+        191
+      ],
+      "inside": [
+        255,
+        50,
+        191
+      ],
+      "emptyLeft": [
+        16,
+        21,
+        35
+      ],
+      "emptyAbove": [
+        16,
+        21,
+        35
+      ]
+    }
+  }
+}

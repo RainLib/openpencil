@@ -1,0 +1,29 @@
+{
+  "kind": "embedded-control",
+  "viewCssPixelsAndDpr": [1100, 760, 2],
+  "localOrigin": "http://127.0.0.1:59301",
+  "wasmSha256": "7a917685f7e29d7e23393d175cd43b2e451db981851d9922c1475809415750d9",
+  "serverSha256": "9f899b88efec32aa776fb139c4362a435f8a486c9dbddf4a3fa528a8e417af72",
+  "unchangedFixtureSha256": "ea844cef59585acf9a425cc2749b30996769fc1eff2fdbc8c1f5c081435a7c90",
+  "network": { "styleArchiveRequests": 0, "staticGets": 49, "applicationOrProviderRequestsDelivered": 0 },
+  "witnesses": {
+    "styles-first-page": {
+      "guide": "arcade-neon-dark", "rgb": [250,97,142], "cssBox": [867,215,60,8],
+      "pngSha256": "ad183ddae87e3eb0fc8e622668e3d5658e6b48c2e773121b7f3e2f6b934dcca3"
+    },
+    "built-in-pinned-grid": {
+      "guide": "developer-terminal-dark", "rgb": [86,156,214], "cssBox": [174,215,59,8],
+      "pngSha256": "cb671c20c62ce7a30a3e2c5d6cdad4a75a42695138472384cd05f4cd3a0b4e3a"
+    },
+    "built-in-receipt": {
+      "guide": "developer-terminal-dark", "rgb": [86,156,214], "cssBox": [218,638,6,5],
+      "expandedPaletteAfterHover": null,
+      "pngSha256": "1b975d932e5ae85c4c9e28b53f2f01f9d898106ea391b7eefa737e02a3201132"
+    },
+    "local-receipt": {
+      "guide": "user:r132-swatch-fixture", "rgb": [225,127,60], "cssBox": [186,639,8,5],
+      "expandedPaletteAfterHover": null,
+      "pngSha256": "ea57285544a465a9698b05208b5fba55fb71f28d55a417a3ff7768df8ff880f1"
+    }
+  }
+}

@@ -70,7 +70,14 @@ pub fn toggle_import_menu(ui: &mut EditorUiState) {
 /// hover afterwards (that wash lives in host geometry state).
 pub fn toggle_file_menu(ui: &mut EditorUiState) {
     ui.file_menu_open ^= true;
+    ui.product_menu.showing_resources = ui.file_menu_open
+        && ui.professional_canvas_visible()
+        && ui.embed == crate::EmbedHost::None
+        && ui.browser_library_menu
+            != crate::editor_ui_state::chrome::BrowserLibraryMenu::DownloadCopy;
     ui.file_menu.hover = None;
+    ui.file_menu_scroll = 0.0;
+    ui.file_menu_return_focus = !ui.file_menu_open;
     if ui.file_menu_open {
         close_export_quick_menu(ui);
     }
@@ -101,6 +108,12 @@ pub fn close_export_quick_menu(ui: &mut EditorUiState) {
 }
 
 // ─── Canvas ────────────────────────────────────────────────────────────
+
+/// The Comment tool replaces the selected canvas tool until it is closed.
+/// Space still gives the viewer a temporary pan without dismissing it.
+pub fn canvas_pans_on_press(state: &EditorState, space_pan: bool) -> bool {
+    space_pan || (state.tool == crate::Tool::Hand && !state.editor_ui.comments.mode)
+}
 
 /// Blank-canvas press with the Select tool: clear the selection and
 /// step out of the entered container (the clearing-exits rule). No-op

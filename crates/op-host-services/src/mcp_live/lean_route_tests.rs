@@ -51,7 +51,7 @@ fn post(path: &str, body: &str) -> (String, Vec<&'static str>) {
     let stateful_lock = Mutex::new(());
     let quit_flag = AtomicBool::new(false);
     let wake_ui: UiWake = Arc::new(|| {});
-    let client_identity = Mutex::new(None);
+    let sessions = Mutex::default();
     let request = format!(
         "POST {path} HTTP/1.1\r\nHost: 127.0.0.1:{PORT}\r\nContent-Length: {}\r\n\r\n{body}",
         body.len()
@@ -67,7 +67,7 @@ fn post(path: &str, body: &str) -> (String, Vec<&'static str>) {
         &stateful_lock,
         &quit_flag,
         &wake_ui,
-        &client_identity,
+        &sessions,
     )
     .expect("served");
     drop(req_tx);

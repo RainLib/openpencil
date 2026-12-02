@@ -22,19 +22,6 @@ impl WidgetHost {
         canvas_geometry::status_bar_rect(&self.editor_state, viewport_w, viewport_h)
     }
 
-    /// Step the canvas zoom from a StatusBar `[-]` / `[+]` click,
-    /// anchored at the canvas-region centre so the visible content
-    /// scales in place (≈ ±20 % per click via `Viewport::zoom_at`).
-    pub(in crate::widget_host) fn status_bar_zoom(
-        &mut self,
-        zoom_in: bool,
-        viewport_w: f32,
-        viewport_h: f32,
-    ) {
-        overlay_geometry::status_bar_zoom(&mut self.editor_state, zoom_in, viewport_w, viewport_h);
-        self.mark_dirty();
-    }
-
     /// Zoom + pan so the active page's content is framed within the canvas.
     pub(in crate::widget_host) fn zoom_to_fit(&mut self, viewport_w: f32, viewport_h: f32) {
         self.refresh_layout_scene();
@@ -50,24 +37,9 @@ impl WidgetHost {
     /// Shape-picker dropdown rect — anchored to the right of the
     /// toolbar's shape slot. Mirrors the native host so paint, press
     /// dispatch, and hover updates can't drift apart.
-    pub(in crate::widget_host) fn shape_picker_rect(
-        &self,
-        viewport_w: f32,
-        viewport_h: f32,
-    ) -> Rect {
-        overlay_geometry::shape_picker_rect(&self.editor_state, viewport_w, viewport_h)
-    }
 
-    /// The open File-menu dropdown rect, or `None` when closed.
-    pub(in crate::widget_host) fn file_menu_rect(&self, viewport_w: f32) -> Option<Rect> {
-        use op_editor_ui::widgets::file_menu::FileMenu;
-        if !self.editor_state.editor_ui.file_menu_open {
-            return None;
-        }
-        let top_bar_rect = self.top_bar_rect(viewport_w);
-        let anchor = self.top_bar().file_menu_rect_for(top_bar_rect);
-        let menu = FileMenu::from_editor_ui(&self.editor_state.editor_ui, self.wall_now_secs);
-        Some(menu.rect_at(anchor))
+    pub(in crate::widget_host) fn editor_file_anchor(&self, w: f32) -> Rect {
+        self.top_bar().file_menu_rect_for(self.top_bar_rect(w))
     }
 
     /// The export quick-menu dropdown rect — anchored under the TopBar
@@ -180,40 +152,6 @@ impl WidgetHost {
             viewport_w,
             viewport_h,
         )
-    }
-
-    /// Whether `point` is inside ANY top-most floating panel
-    /// (Design-MD / Variables / Icon picker / Component browser). Used
-    /// to suppress lower-layer input updates under overlapping panels.
-    ///
-    /// The HTML-import diagnostics card joins them: it is non-modal (an
-    /// outside press still reaches the canvas) but it is opaque, so
-    /// input landing ON it belongs to it.
-    pub(in crate::widget_host) fn over_topmost_panel(
-        &self,
-        x: f32,
-        y: f32,
-        viewport_w: f32,
-        viewport_h: f32,
-    ) -> bool {
-        let p = Point2D::new(x, y);
-        self.html_import_diagnostics_rect(viewport_w, viewport_h)
-            .is_some_and(|r| (r).contains(p))
-            || self
-                .design_md_panel_rect(viewport_w, viewport_h)
-                .is_some_and(|r| (r).contains(p))
-            || self
-                .variables_panel_rect(viewport_w, viewport_h)
-                .is_some_and(|r| (r).contains(p))
-            || self
-                .icon_picker_panel_rect(viewport_w, viewport_h)
-                .is_some_and(|r| (r).contains(p))
-            || self
-                .prompt_center_panel_rect(viewport_w, viewport_h)
-                .is_some_and(|r| (r).contains(p))
-            || self
-                .component_browser_panel_rect(viewport_w, viewport_h)
-                .is_some_and(|r| (r).contains(p))
     }
 
     /// Panels painted above Chat. Variables is intentionally excluded:

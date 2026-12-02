@@ -1,0 +1,17 @@
+{
+  "version": "1.2",
+  "id": "web01-live-browser-slot",
+  "app": { "id": "web01-live-browser-slot", "name": "WEB-01 Browser slot", "version": "1" },
+  "children": [
+    {
+      "type": "rectangle",
+      "id": "browser-slot",
+      "name": "Web preview slot",
+      "x": 80,
+      "y": 110,
+      "width": 540,
+      "height": 540,
+      "fill": [{ "type": "solid", "color": "#eaf2fa" }]
+    }
+  ]
+}

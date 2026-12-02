@@ -9,6 +9,7 @@
 
 pub mod cli_output;
 pub mod collab_id;
+pub mod css_color;
 pub mod hex_color;
 pub mod image_dimensions;
 pub mod json_escape;
@@ -19,3 +20,16 @@ pub use image_dimensions::{
     encoded_image_dimensions, encoded_svg_intrinsic_metadata, encoded_svg_view_box_ratio,
     SvgIntrinsicMetadata, MAX_INTRINSIC_IMAGE_EDGE,
 };
+
+/// True when `value` is a nonempty `$variable` reference string.
+pub fn is_variable_ref(value: &str) -> bool {
+    value.starts_with('$') && value.len() > 1
+}
+
+/// Quick HTML-prefix check for the Figma clipboard. Matches TS
+/// `isFigmaClipboardHtml` — looks for either the `figmeta` comment
+/// marker or the `data-buffer` attribute, whichever wrapper Figma is
+/// using on the platform.
+pub fn is_figma_clipboard_html(html: &str) -> bool {
+    html.contains("figmeta") || html.contains("data-buffer")
+}

@@ -14,6 +14,11 @@
 use crate::editor_ui_state::EditorUiState;
 use crate::state::EditorState;
 
+/// Dismiss the deepest effect overlay before its parent or the add menu.
+pub fn escape_effect_overlays(state: &mut EditorState) -> bool {
+    crate::inner_shadow::escape(state) || state.editor_ui.escape_effect_add_picker()
+}
+
 impl EditorUiState {
     /// Dismiss the top font-picker layer, then its parent modal. Keep the
     /// diagnostic data so normal mode can still offer its non-modal notice.
@@ -47,6 +52,8 @@ impl EditorUiState {
         }
         self.file_menu_open = false;
         self.file_menu.hover = None;
+        self.file_menu_scroll = 0.0;
+        self.file_menu_return_focus = true;
         true
     }
 
@@ -73,6 +80,7 @@ impl EditorUiState {
         }
         self.agent_settings_open = false;
         self.agent_settings_drag = None;
+        self.agent_settings.system_switch_focus = None;
         true
     }
 
@@ -147,13 +155,13 @@ impl EditorUiState {
         self.close_prompt_center()
     }
 
-    /// Close the chat model picker dropdown.
-    pub fn escape_chat_model_picker(&mut self) -> bool {
-        if !self.chat_model_picker.open {
-            return false;
+    /// Escape peels off the model picker or Run Settings before chat focus.
+    pub fn escape_chat_pickers(&mut self) -> bool {
+        if self.chat_model_picker.open {
+            self.close_chat_model_picker();
+            return true;
         }
-        self.close_chat_model_picker();
-        true
+        self.close_parallel_agents_picker()
     }
 
     /// Close the component (UIKit) browser. One layer per press: an
@@ -175,6 +183,9 @@ impl EditorUiState {
 
     /// Close the instance component picker.
     pub fn escape_instance_component_picker(&mut self) -> bool {
+        if self.component_variant_menu.take().is_some() {
+            return true;
+        }
         if !self.instance_component_picker_open {
             return false;
         }
@@ -231,6 +242,7 @@ impl EditorUiState {
     /// Close every editor-owned transient surface before Preview builds.
     /// Persistent preferences, host requests and preview state stay intact.
     pub fn close_preview_owned_overlays(&mut self) {
+        self.pressed_button = None;
         self.file_menu_open = false;
         self.file_menu = Default::default();
         self.export_quick_menu_open = false;
@@ -254,6 +266,7 @@ impl EditorUiState {
         self.agent_settings_open = false;
         self.agent_settings_drag = None;
         self.agent_settings.focus = None;
+        self.agent_settings.system_switch_focus = None;
         self.agent_settings.builtin_preset_menu_open = None;
         self.agent_settings.builtin_preset_menu_hover = None;
         self.agent_settings.builtin_model_menu_open = None;
@@ -280,6 +293,7 @@ impl EditorUiState {
         self.settings_input.reset_transient();
         self.account_menu_open = false;
         self.account_menu_hover = None;
+        self.account_menu_focus = None;
         self.login_modal_open = false;
         self.login_modal_hover = None;
         self.login_modal_stub_hint_shown = false;
@@ -289,20 +303,20 @@ impl EditorUiState {
         self.shape_picker = Default::default();
         self.close_icon_picker();
         self.close_chat_model_picker();
-        self.parallel_agents_picker_open = false;
-        self.parallel_agents_picker_hover = None;
+        self.close_parallel_agents_picker();
         self.fill_type_picker = Default::default();
         self.fill_type_picker_index = 0;
+        self.fill_type_picker_shader_sources = false;
+        self.shader_fill_notice = None;
         self.compositing_picker = Default::default();
         self.compositing_picker_target = None;
         self.instance_component_picker_open = false;
         self.instance_component_picker_anchor.clear();
+        self.component_variant_menu = None;
         self.corner_expand_open = false;
         self.effect_add_picker_open = false;
         self.effect_add_menu_hover = None;
-        self.interaction_menu_open = false;
-        self.interaction_menu_target = None;
-        self.interaction_menu_hover = None;
+        self.close_interaction_menu();
         self.close_color_variable_picker();
         self.image_fill_popover_open = false;
         self.image_crop_editing = None;
@@ -360,6 +374,7 @@ impl EditorUiState {
 
         self.layer_context_menu = None;
         self.slides_panel.clear_pointer();
+        self.slide_camera = None;
         self.collab.panel.open = false;
         self.collab.panel.join_address_focused = false;
         self.collab.panel.join_input.reset_transient();
@@ -376,9 +391,10 @@ impl EditorUiState {
         self.align_toolbar_hover = None;
         self.topbar_traffic_hover = false;
         self.topbar_button_hover = None;
-        self.topbar_hover_since_ms = None;
+        self.dismiss_top_bar_tip();
         self.statusbar_hover = None;
         self.chat_design_block_hover = None;
+        self.chat_team_result_hover = None;
         self.chat_example_hover = None;
         self.chat_header_hover = None;
         self.chat_footer_hover = None;
@@ -399,6 +415,7 @@ impl EditorUiState {
 /// Clear transient overlays stored on both halves of [`EditorState`].
 /// Hosts commit document drafts before calling this helper.
 pub fn close_preview_owned_overlays(state: &mut EditorState, now_ms: u64) {
+    state.finish_svg_path_point_edit();
     state.color_picker_blur_hex();
     state.color_picker_blur_rgb();
     let _ = state.close_color_picker();
@@ -530,6 +547,7 @@ mod tests {
         });
         ui.layer_context_menu = Some(crate::LayerContextMenuState {
             target: crate::LayerContextTarget::Page(0),
+            canvas_paste_point: None,
             anchor_x: 10.0,
             anchor_y: 20.0,
             menu: Default::default(),

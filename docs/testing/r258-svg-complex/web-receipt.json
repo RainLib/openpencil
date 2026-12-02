@@ -1,0 +1,241 @@
+{
+  "editorWasmSha256": "84c7de667341a69fc46d1e8cb4d6191116ad7fc65c1a886df428964fd5b1743c",
+  "figmaWasmSha256": "c6047051697656e3af9e857523f3965428df19eed1113e64c9dd4ae9423939f2",
+  "editorGzipBytes": 6247988,
+  "gateLimitBytes": 6291456,
+  "envImportsEach": 0,
+  "svg": [
+    {
+      "mode": "verified",
+      "editorHash": "84c7de667341a69fc46d1e8cb4d6191116ad7fc65c1a886df428964fd5b1743c",
+      "dpr": 1,
+      "origin": [
+        639,
+        404
+      ],
+      "pixels": {
+        "radialCenter": [
+          245,
+          81,
+          123
+        ],
+        "radialLeft": [
+          54,
+          56,
+          172
+        ],
+        "radialTop": [
+          54,
+          56,
+          172
+        ],
+        "radialFar": [
+          49,
+          56,
+          174
+        ],
+        "focusNear": [
+          100,
+          62,
+          160
+        ],
+        "focusCenter": [
+          242,
+          81,
+          124
+        ],
+        "rotateA": [
+          105,
+          63,
+          159
+        ],
+        "rotateB": [
+          156,
+          70,
+          146
+        ]
+      },
+      "deltas": {
+        "radialCenter": 4,
+        "radialLeft": 5,
+        "radialTop": 2,
+        "radialFar": 3,
+        "focusNear": 5,
+        "focusCenter": 3,
+        "rotateA": 3,
+        "rotateB": 4
+      },
+      "checked": [
+        "trusted picker",
+        "direct path select",
+        "edit one real stop",
+        "undo stop once",
+        "undo import once",
+        "redo once",
+        "save 200",
+        "new daemon and cold browser"
+      ]
+    },
+    {
+      "mode": "verified",
+      "editorHash": "84c7de667341a69fc46d1e8cb4d6191116ad7fc65c1a886df428964fd5b1743c",
+      "dpr": 2,
+      "origin": [
+        638.5,
+        404
+      ],
+      "pixels": {
+        "radialCenter": [
+          250,
+          82,
+          122
+        ],
+        "radialLeft": [
+          50,
+          56,
+          174
+        ],
+        "radialTop": [
+          52,
+          56,
+          173
+        ],
+        "radialFar": [
+          53,
+          56,
+          173
+        ],
+        "focusNear": [
+          96,
+          62,
+          162
+        ],
+        "focusCenter": [
+          245,
+          81,
+          123
+        ],
+        "rotateA": [
+          102,
+          63,
+          160
+        ],
+        "rotateB": [
+          161,
+          70,
+          145
+        ]
+      },
+      "deltas": {
+        "radialCenter": 1,
+        "radialLeft": 1,
+        "radialTop": 0,
+        "radialFar": 1,
+        "focusNear": 1,
+        "focusCenter": 1,
+        "rotateA": 1,
+        "rotateB": 1
+      },
+      "checked": [
+        "trusted picker",
+        "direct path select",
+        "edit one real stop",
+        "undo stop once",
+        "undo import once",
+        "redo once",
+        "save 200",
+        "new daemon and cold browser"
+      ]
+    }
+  ],
+  "canvasPlay": [
+    {
+      "editorHash": "84c7de667341a69fc46d1e8cb4d6191116ad7fc65c1a886df428964fd5b1743c",
+      "dpr": 1,
+      "zoom": 0.4105263157894737,
+      "raster": [
+        1280,
+        1130
+      ],
+      "devicePixelsPerDocumentUnit": [
+        0.4105263157894737,
+        0.4125
+      ],
+      "samples": {
+        "padded": [
+          255,
+          51,
+          191
+        ],
+        "inside": [
+          255,
+          51,
+          191
+        ],
+        "emptyLeft": [
+          16,
+          21,
+          35
+        ],
+        "emptyAbove": [
+          16,
+          21,
+          35
+        ]
+      }
+    },
+    {
+      "editorHash": "84c7de667341a69fc46d1e8cb4d6191116ad7fc65c1a886df428964fd5b1743c",
+      "dpr": 2,
+      "zoom": 0.45789473684210524,
+      "raster": [
+        2560,
+        2260
+      ],
+      "devicePixelsPerDocumentUnit": [
+        0.9157894736842105,
+        0.9208333333333333
+      ],
+      "samples": {
+        "padded": [
+          255,
+          51,
+          191
+        ],
+        "inside": [
+          255,
+          51,
+          191
+        ],
+        "emptyLeft": [
+          16,
+          21,
+          35
+        ],
+        "emptyAbove": [
+          16,
+          21,
+          35
+        ]
+      }
+    }
+  ],
+  "library": {
+    "openerEditedX": 26,
+    "archiveSha256": "8952c20404ea680680b3c3e09118e0612ec0d67d82dcbf85a01f042f589a02e6",
+    "editorSha256": "84c7de667341a69fc46d1e8cb4d6191116ad7fc65c1a886df428964fd5b1743c",
+    "libraryViewport": {
+      "size": [
+        1280,
+        1130,
+        1
+      ],
+      "zoom": "40%"
+    },
+    "commentsAfterReload": true,
+    "libraryDaemonRequests": 0,
+    "boundSave": true,
+    "malformedRejected": true,
+    "editableReopen": true
+  }
+}

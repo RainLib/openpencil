@@ -5,6 +5,7 @@ use op_editor_core::{
 use op_editor_ui::widgets::account_menu::AccountMenu;
 use op_editor_ui::widgets::login_modal::LoginModal;
 use op_editor_ui::widgets::top_bar::TopBar;
+use op_editor_ui::widgets::touch_overlay_geometry::account_menu_rect;
 use op_editor_ui::widgets::TOP_BAR_HEIGHT;
 use op_editor_ui::{Point2D, Rect};
 use std::sync::{Mutex, MutexGuard, OnceLock};
@@ -17,6 +18,19 @@ fn top_bar_rect() -> Rect {
         origin: Point2D::new(0.0, 0.0),
         size: Point2D::new(VW, TOP_BAR_HEIGHT),
     }
+}
+
+fn menu_row_center(host: &WidgetHostNative, row: AccountMenuRow) -> Point2D {
+    let state = host.editor_state();
+    let menu = AccountMenu::for_editor(state).expect("workspace menu");
+    let panel = account_menu_rect(state, &menu, VW);
+    let (_, rect) = menu
+        .placed_rows(panel)
+        .find(|(item, _)| *item == row)
+        .unwrap();
+    let point = rect.origin + rect.size / 2.0;
+    assert_eq!(menu.hit_test(panel, point), Some(row));
+    point
 }
 
 /// `cargo test` runs a crate's tests on multiple threads by default, but
@@ -66,6 +80,7 @@ impl Drop for EnvVarGuard {
 #[test]
 fn account_release_gate_blocks_login_modal_for_anonymous_user() {
     let mut host = WidgetHostNative::new();
+    host.editor_state_mut().editor_ui.home.hide();
     assert_eq!(
         host.editor_state().editor_ui.account,
         AccountState::Anonymous
@@ -80,17 +95,23 @@ fn account_release_gate_blocks_login_modal_for_anonymous_user() {
     host.apply_press(center.x, center.y, VW, VH);
 
     assert!(!host.editor_state().editor_ui.login_modal_open);
-    assert!(!host.editor_state().editor_ui.account_menu_open);
+    assert!(host.editor_state().editor_ui.account_menu_open);
+    assert!(!AccountMenu::for_editor(host.editor_state())
+        .unwrap()
+        .rows()
+        .any(|row| row == AccountMenuRow::SignIn));
 }
 
 #[test]
-fn account_release_gate_blocks_menu_for_signed_in_state() {
+fn account_release_gate_clears_the_collapsed_identity_but_not_utilities() {
     let mut host = WidgetHostNative::new();
+    host.editor_state_mut().editor_ui.home.hide();
     host.editor_state_mut().editor_ui.account = AccountState::SignedIn {
         display_name: "Fini".into(),
         username: "fini".into(),
     };
     let top_bar = TopBar::for_editor_ui(&host.editor_state().editor_ui);
+    assert!(!top_bar.account.is_signed_in());
     let account_rect = top_bar.account_button_rect(top_bar_rect());
     let center = Point2D::new(
         account_rect.origin.x + account_rect.size.x / 2.0,
@@ -99,7 +120,7 @@ fn account_release_gate_blocks_menu_for_signed_in_state() {
 
     host.apply_press(center.x, center.y, VW, VH);
 
-    assert!(!host.editor_state().editor_ui.account_menu_open);
+    assert!(host.editor_state().editor_ui.account_menu_open);
     assert!(!host.editor_state().editor_ui.login_modal_open);
 }
 
@@ -130,6 +151,7 @@ fn stale_login_modal_state_does_not_dispatch_while_release_gate_is_hidden() {
 #[test]
 fn stale_account_menu_state_does_not_dispatch_while_release_gate_is_hidden() {
     let mut host = WidgetHostNative::new();
+    host.editor_state_mut().editor_ui.home.hide();
     assert!(
         !host.editor_state().editor_ui.account_ui_available,
         "the runtime account gate must default to off"
@@ -141,15 +163,9 @@ fn stale_account_menu_state_does_not_dispatch_while_release_gate_is_hidden() {
     host.editor_state_mut().editor_ui.account = signed_in.clone();
     host.editor_state_mut().editor_ui.account_menu_open = true;
 
-    let top_bar = TopBar::for_editor_ui(&host.editor_state().editor_ui);
-    let anchor = top_bar.account_button_rect(top_bar_rect());
-    let menu = AccountMenu::for_editor_ui(&host.editor_state().editor_ui).expect("signed in");
-    let menu_rect = menu.rect_at(anchor);
-    let sign_out_point = Point2D::new(
-        menu_rect.origin.x + 20.0,
-        menu_rect.origin.y + menu_rect.size.y - 8.0,
-    );
-    host.apply_press(sign_out_point.x, sign_out_point.y, VW, VH);
+    let stale_sign_out =
+        op_editor_ui::widgets::account_menu::accessibility::row_id(AccountMenuRow::SignOut);
+    assert!(!host.apply_a11y_action(stale_sign_out, false));
 
     assert_eq!(host.editor_state().editor_ui.account, signed_in);
 }
@@ -231,26 +247,17 @@ fn login_modal_sign_in_with_dev_flag_signs_in_and_closes() {
 }
 
 #[test]
-fn account_menu_settings_row_opens_settings_on_account_tab() {
+fn account_menu_account_row_opens_settings_on_account_tab() {
     let mut host = WidgetHostNative::new();
+    host.editor_state_mut().editor_ui.home.hide();
+    host.editor_state_mut().editor_ui.account_ui_available = true;
     host.editor_state_mut().editor_ui.account = AccountState::SignedIn {
         display_name: "Fini".into(),
         username: "fini".into(),
     };
     host.editor_state_mut().editor_ui.account_menu_open = true;
 
-    let top_bar = TopBar::for_editor_ui(&host.editor_state().editor_ui);
-    let anchor = top_bar.account_button_rect(top_bar_rect());
-    let menu = AccountMenu::for_editor_ui(&host.editor_state().editor_ui).expect("signed in");
-    let menu_rect = menu.rect_at(anchor);
-    let settings_point = Point2D::new(
-        menu_rect.origin.x + 20.0,
-        menu_rect.origin.y + menu_rect.size.y - 40.0,
-    );
-    assert_eq!(
-        menu.hit_test(menu_rect, settings_point),
-        Some(AccountMenuRow::Settings)
-    );
+    let settings_point = menu_row_center(&host, AccountMenuRow::Account);
 
     host.dispatch_account_menu_press(settings_point.x, settings_point.y, VW, VH);
 
@@ -267,6 +274,8 @@ fn account_menu_settings_row_releases_hidden_property_input_owner() {
     let mut host = WidgetHostNative::new();
     {
         let state = host.editor_state_mut();
+        state.editor_ui.home.hide();
+        state.editor_ui.account_ui_available = true;
         state.editor_ui.account = AccountState::SignedIn {
             display_name: "Fini".into(),
             username: "fini".into(),
@@ -276,14 +285,7 @@ fn account_menu_settings_row_releases_hidden_property_input_owner() {
         state.ui.property_input.set_text("123");
     }
 
-    let top_bar = TopBar::for_editor_ui(&host.editor_state().editor_ui);
-    let anchor = top_bar.account_button_rect(top_bar_rect());
-    let menu = AccountMenu::for_editor_ui(&host.editor_state().editor_ui).expect("signed in");
-    let menu_rect = menu.rect_at(anchor);
-    let settings_point = Point2D::new(
-        menu_rect.origin.x + 20.0,
-        menu_rect.origin.y + menu_rect.size.y - 40.0,
-    );
+    let settings_point = menu_row_center(&host, AccountMenuRow::Settings);
 
     host.dispatch_account_menu_press(settings_point.x, settings_point.y, VW, VH);
 
@@ -297,24 +299,15 @@ fn account_menu_settings_row_releases_hidden_property_input_owner() {
 #[test]
 fn account_menu_sign_out_row_clears_account() {
     let mut host = WidgetHostNative::new();
+    host.editor_state_mut().editor_ui.home.hide();
+    host.editor_state_mut().editor_ui.account_ui_available = true;
     host.editor_state_mut().editor_ui.account = AccountState::SignedIn {
         display_name: "Fini".into(),
         username: "fini".into(),
     };
     host.editor_state_mut().editor_ui.account_menu_open = true;
 
-    let top_bar = TopBar::for_editor_ui(&host.editor_state().editor_ui);
-    let anchor = top_bar.account_button_rect(top_bar_rect());
-    let menu = AccountMenu::for_editor_ui(&host.editor_state().editor_ui).expect("signed in");
-    let menu_rect = menu.rect_at(anchor);
-    let sign_out_point = Point2D::new(
-        menu_rect.origin.x + 20.0,
-        menu_rect.origin.y + menu_rect.size.y - 8.0,
-    );
-    assert_eq!(
-        menu.hit_test(menu_rect, sign_out_point),
-        Some(AccountMenuRow::SignOut)
-    );
+    let sign_out_point = menu_row_center(&host, AccountMenuRow::SignOut);
 
     host.dispatch_account_menu_press(sign_out_point.x, sign_out_point.y, VW, VH);
 

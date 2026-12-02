@@ -13,6 +13,7 @@
 use op_editor_host_core::chat::ChatSession;
 use op_editor_host_core::design::DesignSession;
 use op_host_native::WidgetHostNative;
+use op_host_services::chat_turn_context::ResolvedChatContext;
 
 /// Launch the refine of the selected draft boards. Always returns true: a
 /// turn that cannot start still ends honestly in its bubble (and re-arms
@@ -21,6 +22,7 @@ use op_host_native::WidgetHostNative;
 pub(super) fn launch_draft_refine_turn(
     host: &mut WidgetHostNative,
     user_text: &str,
+    context: &ResolvedChatContext,
     current_chat: &mut Option<ChatSession>,
     current_design: &mut Option<DesignSession>,
 ) -> bool {
@@ -28,6 +30,8 @@ pub(super) fn launch_draft_refine_turn(
         host,
         user_text,
         op_editor_core::LaunchRoute::Refine,
+        None,
+        context,
         current_chat,
         current_design,
     ) {

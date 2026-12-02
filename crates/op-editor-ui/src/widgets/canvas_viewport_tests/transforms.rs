@@ -5,6 +5,7 @@
 //! scene builders, transform-replay helpers) stay in that spine.
 
 use super::*;
+use crate::widgets::canvas_viewport_overlay::SELECTION_ACCENT;
 
 #[test]
 fn hover_outline_rotates_with_rotated_frame() {
@@ -149,8 +150,8 @@ fn selection_overlay_on_child_applies_ancestor_rotation() {
         viewport.paint(&mut cx, rect);
     }
 
-    let rotations = active_rotations_at_first_stroke(&backend, viewport.theme.primary)
-        .expect("selected child overlay should paint primary strokes");
+    let rotations = active_rotations_at_first_stroke(&backend, SELECTION_ACCENT)
+        .expect("selected child overlay should paint selection strokes");
     assert!(
         rotations.iter().any(|(r, _)| (*r - rotation).abs() < 1e-4),
         "selection overlay should inherit the rotated ancestor transform; got {rotations:?}"
@@ -179,8 +180,8 @@ fn multi_selection_overlay_on_children_applies_ancestor_rotation() {
         viewport.paint(&mut cx, Rect::xywh(0.0, 0.0, 800.0, 600.0));
     }
 
-    let rotations = active_rotations_at_first_stroke(&backend, viewport.theme.primary)
-        .expect("multi-selection overlay should paint primary strokes");
+    let rotations = active_rotations_at_first_stroke(&backend, SELECTION_ACCENT)
+        .expect("multi-selection overlay should paint selection strokes");
     assert!(
         rotations.iter().any(|(r, _)| (*r - rotation).abs() < 1e-4),
         "multi-selection overlay should inherit the rotated ancestor transform; got {rotations:?}"

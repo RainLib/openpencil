@@ -351,6 +351,7 @@ fn chat_hit_test_prioritizes_picker_outside_panel_and_over_header_resize() {
         // no longer produces one.
         let mut panel = AIChatPlaceholder::from_editor(&state);
         panel.composer_only = false;
+        panel.workbench = false;
         panel
     };
     let chat = Rect::xywh(100.0, 100.0, 320.0, 250.0);
@@ -398,6 +399,7 @@ fn collapsed_chat_never_exposes_stale_model_picker_bounds() {
         // no longer produces one.
         let mut panel = AIChatPlaceholder::from_editor(&state);
         panel.composer_only = false;
+        panel.workbench = false;
         panel
     };
     let chat = Rect::xywh(100.0, 100.0, 150.0, 32.0);

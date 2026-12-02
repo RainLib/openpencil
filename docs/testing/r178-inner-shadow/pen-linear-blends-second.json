@@ -1,0 +1,45 @@
+{
+  "surface": [
+    1298,
+    900,
+    2
+  ],
+  "rect": [
+    [
+      390,
+      260
+    ],
+    [
+      622,
+      460
+    ]
+  ],
+  "introduced": [
+    "48C713",
+    "42",
+    "6",
+    "13",
+    "8"
+  ],
+  "steps": [
+    {"name":"custom-normal","rows":["Inner Shadow"],"effectSection":"Effects\nInner Shadow","card":{"box":[802,620.5,262,157],"type":"Inner Shadow","labels":"Inner Shadow\nnormal\nColor\n%\nOffset\nX\nY\nBlur","comboboxes":["Inner Shadow","normal"],"values":["48C713","42","6","13","8"]},"ramp":[[149,202,127],[149,202,127],[151,202,130],[158,202,140],[172,203,160],[188,203,181],[202,204,201],[204,204,204],[204,204,204],[204,204,204],[204,204,204],[24,24,27],[24,24,27],[24,24,27],[24,24,27],[24,24,27]],"digest":"917603c11efdceb984542010f7b5d8a4cd80bfc30f070b67489b7a34fac3b616"},
+    {"name":"set-multiply","rows":["Inner Shadow"],"effectSection":"Effects\nInner Shadow","card":{"box":[802,620.5,262,157],"type":"Inner Shadow","labels":"Inner Shadow\nmultiply\nColor\n%\nOffset\nX\nY\nBlur","comboboxes":["Inner Shadow","multiply"],"values":["48C713","42","6","13","8"]},"ramp":[[143,185,125],[143,185,125],[145,186,129],[153,189,139],[169,193,159],[186,199,181],[202,203,201],[204,204,204],[204,204,204],[204,204,204],[204,204,204],[24,24,27],[24,24,27],[24,24,27],[24,24,27],[24,24,27]],"digest":"67eef3ef4fbf375b742771bfd127ee870b039cb03ce84336a4e8cbfced3c3b5b"},
+    {"name":"undo-multiply","rows":["Inner Shadow"],"effectSection":"Effects\nInner Shadow","card":{"box":[802,620.5,262,157],"type":"Inner Shadow","labels":"Inner Shadow\nnormal\nColor\n%\nOffset\nX\nY\nBlur","comboboxes":["Inner Shadow","normal"],"values":["48C713","42","6","13","8"]},"ramp":[[149,202,127],[149,202,127],[151,202,130],[158,202,140],[172,203,160],[188,203,181],[202,204,201],[204,204,204],[204,204,204],[204,204,204],[204,204,204],[24,24,27],[24,24,27],[24,24,27],[24,24,27],[24,24,27]],"digest":"6adbdf98549522078ddcbc3e2d3283f32375858fa7562533dfbc40ed75ab6c54"},
+    {"name":"redo-multiply","rows":["Inner Shadow"],"effectSection":"Effects\nInner Shadow","card":{"box":[802,620.5,262,157],"type":"Inner Shadow","labels":"Inner Shadow\nmultiply\nColor\n%\nOffset\nX\nY\nBlur","comboboxes":["Inner Shadow","multiply"],"values":["48C713","42","6","13","8"]},"ramp":[[143,185,125],[143,185,125],[145,186,129],[153,189,139],[169,193,159],[186,199,181],[202,203,201],[204,204,204],[204,204,204],[204,204,204],[204,204,204],[24,24,27],[24,24,27],[24,24,27],[24,24,27],[24,24,27]],"digest":"c563c2698511d4ce3ae7f2db0848b21c9ae4441a0fbd9586c98ccd487101ddaa"},
+    {"name":"set-screen","rows":["Inner Shadow"],"effectSection":"Effects\nInner Shadow","card":{"box":[802,620.5,262,157],"type":"Inner Shadow","labels":"Inner Shadow\nscreen\nColor\n%\nOffset\nX\nY\nBlur","comboboxes":["Inner Shadow","screen"],"values":["48C713","42","6","13","8"]},"ramp":[[210,221,206],[210,221,206],[210,220,206],[209,218,205],[207,214,205],[206,209,204],[204,205,204],[204,204,204],[204,204,204],[204,204,204],[204,204,204],[24,24,27],[24,24,27],[24,24,27],[24,24,27],[24,24,27]],"digest":"98aa331e6e79572e3d5df29f84af0191634786202bba164696d85df0a012e619"},
+    {"name":"undo-screen","rows":["Inner Shadow"],"effectSection":"Effects\nInner Shadow","card":{"box":[802,620.5,262,157],"type":"Inner Shadow","labels":"Inner Shadow\nnormal\nColor\n%\nOffset\nX\nY\nBlur","comboboxes":["Inner Shadow","normal"],"values":["48C713","42","6","13","8"]},"ramp":[[149,202,127],[149,202,127],[151,202,130],[158,202,140],[172,203,160],[188,203,181],[202,204,201],[204,204,204],[204,204,204],[204,204,204],[204,204,204],[24,24,27],[24,24,27],[24,24,27],[24,24,27],[24,24,27]],"digest":"6adbdf98549522078ddcbc3e2d3283f32375858fa7562533dfbc40ed75ab6c54"},
+    {"name":"redo-screen","rows":["Inner Shadow"],"effectSection":"Effects\nInner Shadow","card":{"box":[802,620.5,262,157],"type":"Inner Shadow","labels":"Inner Shadow\nscreen\nColor\n%\nOffset\nX\nY\nBlur","comboboxes":["Inner Shadow","screen"],"values":["48C713","42","6","13","8"]},"ramp":[[210,221,206],[210,221,206],[210,220,206],[209,218,205],[207,214,205],[206,209,204],[204,205,204],[204,204,204],[204,204,204],[204,204,204],[204,204,204],[24,24,27],[24,24,27],[24,24,27],[24,24,27],[24,24,27]],"digest":"de1e64d06e57f890e5874aa91dc1be682ae96e004c5cf2dd647d0761cafa2f76"},
+    {"name":"set-linear-burn","rows":["Inner Shadow"],"effectSection":"Effects\nInner Shadow","card":{"box":[802,620.5,262,157],"type":"Inner Shadow","labels":"Inner Shadow\nlinearBurn\nColor\n%\nOffset\nX\nY\nBlur","comboboxes":["Inner Shadow","linearBurn"],"values":["48C713","42","6","13","8"]},"ramp":[[143,185,125],[143,185,125],[145,186,129],[153,189,139],[169,193,159],[186,199,181],[202,203,201],[204,204,204],[204,204,204],[204,204,204],[204,204,204],[24,24,27],[24,24,27],[24,24,27],[24,24,27],[24,24,27]],"digest":"491e2e297ff3987f74df534116133fa634c01a031853182ccf099c2cfb603e7c"},
+    {"name":"undo-linear-burn","rows":["Inner Shadow"],"effectSection":"Effects\nInner Shadow","card":{"box":[802,620.5,262,157],"type":"Inner Shadow","labels":"Inner Shadow\nnormal\nColor\n%\nOffset\nX\nY\nBlur","comboboxes":["Inner Shadow","normal"],"values":["48C713","42","6","13","8"]},"ramp":[[149,202,127],[149,202,127],[151,202,130],[158,202,140],[172,203,160],[188,203,181],[202,204,201],[204,204,204],[204,204,204],[204,204,204],[204,204,204],[24,24,27],[24,24,27],[24,24,27],[24,24,27],[24,24,27]],"digest":"6adbdf98549522078ddcbc3e2d3283f32375858fa7562533dfbc40ed75ab6c54"},
+    {"name":"redo-linear-burn","rows":["Inner Shadow"],"effectSection":"Effects\nInner Shadow","card":{"box":[802,620.5,262,157],"type":"Inner Shadow","labels":"Inner Shadow\nlinearBurn\nColor\n%\nOffset\nX\nY\nBlur","comboboxes":["Inner Shadow","linearBurn"],"values":["48C713","42","6","13","8"]},"ramp":[[143,185,125],[143,185,125],[145,186,129],[153,189,139],[169,193,159],[186,199,181],[202,203,201],[204,204,204],[204,204,204],[204,204,204],[204,204,204],[24,24,27],[24,24,27],[24,24,27],[24,24,27],[24,24,27]],"digest":"c563c2698511d4ce3ae7f2db0848b21c9ae4441a0fbd9586c98ccd487101ddaa"},
+    {"name":"set-linear-dodge","rows":["Inner Shadow"],"effectSection":"Effects\nInner Shadow","card":{"box":[802,620.5,262,157],"type":"Inner Shadow","labels":"Inner Shadow\nlinearDodge\nColor\n%\nOffset\nX\nY\nBlur","comboboxes":["Inner Shadow","linearDodge"],"values":["48C713","42","6","13","8"]},"ramp":[[234,255,212],[234,255,212],[233,255,212],[229,255,211],[221,252,209],[213,228,206],[205,207,204],[204,204,204],[204,204,204],[204,204,204],[204,204,204],[24,24,27],[24,24,27],[24,24,27],[24,24,27],[24,24,27]],"digest":"c883841f901111cfe996e45b6e572603e82282af899ebfabc88a9456b9060bef"},
+    {"name":"undo-linear-dodge","rows":["Inner Shadow"],"effectSection":"Effects\nInner Shadow","card":{"box":[802,620.5,262,157],"type":"Inner Shadow","labels":"Inner Shadow\nnormal\nColor\n%\nOffset\nX\nY\nBlur","comboboxes":["Inner Shadow","normal"],"values":["48C713","42","6","13","8"]},"ramp":[[149,202,127],[149,202,127],[151,202,130],[158,202,140],[172,203,160],[188,203,181],[202,204,201],[204,204,204],[204,204,204],[204,204,204],[204,204,204],[24,24,27],[24,24,27],[24,24,27],[24,24,27],[24,24,27]],"digest":"6adbdf98549522078ddcbc3e2d3283f32375858fa7562533dfbc40ed75ab6c54"},
+    {"name":"redo-linear-dodge","rows":["Inner Shadow"],"effectSection":"Effects\nInner Shadow","card":{"box":[802,620.5,262,157],"type":"Inner Shadow","labels":"Inner Shadow\nlinearDodge\nColor\n%\nOffset\nX\nY\nBlur","comboboxes":["Inner Shadow","linearDodge"],"values":["48C713","42","6","13","8"]},"ramp":[[234,255,212],[234,255,212],[233,255,212],[229,255,211],[221,252,209],[213,228,206],[205,207,204],[204,204,204],[204,204,204],[204,204,204],[204,204,204],[24,24,27],[24,24,27],[24,24,27],[24,24,27],[24,24,27]],"digest":"f7c214de9d4c388998e7aa33da51af7742aec9e11d769ab092e859a64a8e7652"}
+  ],
+  "ok": true,
+  "capture": {
+    "browser": "Chrome/158.0.8127.37",
+    "offlineBeforeDrawing": true,
+    "publicAssetGets": 47
+  }
+}

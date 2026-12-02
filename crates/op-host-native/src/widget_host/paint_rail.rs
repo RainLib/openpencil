@@ -3,14 +3,13 @@
 
 use super::WidgetHostNative;
 use crate::NativeFrameBackend;
-use op_editor_ui::widgets::{LayerPanel, PaintCx, Widget};
+use op_editor_ui::widgets::{
+    editor_panel_chrome, host_canvas_geometry, LayerPanel, PaintCx, Widget,
+};
 use op_editor_ui::Point2D;
 
 impl WidgetHostNative {
-    /// The left rail (slides navigator, Pages + Layers tree, or the
-    /// Chat tab's column). Painted BEFORE the canvas on the desktop
-    /// (the rail pushes the canvas) and AFTER it in mobile layout (the
-    /// rail overlays the canvas).
+    /// Paint the scene-facing rail without changing the document transform.
     pub(in crate::widget_host) fn paint_left_rail(
         &mut self,
         frame: &mut NativeFrameBackend<'_>,
@@ -26,6 +25,17 @@ impl WidgetHostNative {
         //    Layers tree.
         let presenting = self.preview_slideshow_active();
         let rail_open = self.left_rail_visible() && !presenting;
+        let card = (rail_open && host_canvas_geometry::floating_layer_card(&self.editor_state))
+            .then(|| {
+                host_canvas_geometry::layer_panel_rect_at(
+                    &self.editor_state,
+                    viewport_width,
+                    viewport_height,
+                )
+            });
+        if let Some(card) = card {
+            editor_panel_chrome::begin_sidebar(frame, card);
+        }
         let slides_panel = if rail_open {
             self.slides_panel_frame(viewport_width, viewport_height)
         } else {
@@ -34,6 +44,17 @@ impl WidgetHostNative {
         if let Some(slides) = &slides_panel {
             self.paint_slides_panel(frame, slides);
         }
+        let assets_rail = self.slides_panel_rect(viewport_width, viewport_height);
+        let assets_own_rail = rail_open
+            && op_editor_ui::widgets::left_assets_panel::paint(
+                frame,
+                &self.editor_state,
+                &self.layout_scene,
+                &mut self.scene_cache,
+                assets_rail,
+                &self.theme,
+                self.now_ms,
+            );
         // The Chat tab owns the rail's BODY — there is no layer tree to
         // paint under the pinned chat, but the rail still paints its
         // card (the chat panel draws over it at the ordinary chat pass)
@@ -56,20 +77,12 @@ impl WidgetHostNative {
                 self.paint_slides_tab_row(frame, &tabs);
             }
         }
-        if rail_open && slides_panel.is_none() && !chat_owns_rail {
+        if rail_open && slides_panel.is_none() && !chat_owns_rail && !assets_own_rail {
             // Compute the active drop target so the panel can paint
             // the drop-indicator line during a drag-to-reorder.
             // The rail is the tab row's leftovers when a tab row shows,
             // so paint and hit-test both start from the same rect.
             let layer_panel_rect = self.layers_content_rect(viewport_width, viewport_height);
-            // Build the panel for paint. While a drag is active,
-            // exclude the source's subtree so the rendered row stack
-            // mirrors the post-commit layout — both the visible rows
-            // and the drop-indicator y the user sees are then exactly
-            // what `reorder_before/after` produces on release.
-            // The panel walks the canonical `PenNode` tree directly
-            // off `EditorState`; the drag source id is shell-core's
-            // `NodeId` (from the input path), losslessly accepted.
             let active_drag = self.layer_drag.clone().filter(|d| {
                 d.active
                     && self
@@ -78,7 +91,10 @@ impl WidgetHostNative {
                         .map(|p| p.find(d.source.as_str()).is_some())
                         .unwrap_or(false)
             });
-            let mut layer_panel = if let Some(d) = &active_drag {
+            let mut layer_panel = if let Some(d) = active_drag
+                .as_ref()
+                .filter(|_| self.editor_state.editor_ui.touch_chrome())
+            {
                 LayerPanel::from_editor_with_drag_source(&self.editor_state, &d.source)
             } else {
                 // Per-frame paint: resolve the row model through the
@@ -113,12 +129,12 @@ impl WidgetHostNative {
             }
 
             if let Some(d) = &active_drag {
-                layer_panel.drop_target = layer_panel
-                    .drop_target_at(layer_panel_rect, Point2D::new(d.current_x, d.current_y));
-                // Floating ghost — keeps the source visible mid-drag.
-                if let Some(item) = LayerPanel::ghost_item_for(&self.editor_state, &d.source) {
-                    layer_panel.drag_ghost = Some((item, d.current_y));
-                }
+                layer_panel.update_reorder_feedback(
+                    &self.editor_state,
+                    layer_panel_rect,
+                    Point2D::new(d.current_x, d.current_y),
+                    &d.source,
+                );
             }
             layer_panel.now_ms = self.now_ms;
             {
@@ -134,9 +150,12 @@ impl WidgetHostNative {
                 self.paint_slides_tab_row(frame, &tabs);
             }
         }
+        if let Some(card) = card {
+            editor_panel_chrome::end_sidebar(frame, &self.editor_state, card, &self.theme);
+        }
     }
 
-    /// One hard edge between the rail and the canvas.
+    /// One hard edge between a docked rail and the canvas.
     ///
     /// Painted AFTER the pinned chat, not at the end of the rail pass:
     /// the chat fills the rail's body with its own ground, which buried
@@ -151,6 +170,7 @@ impl WidgetHostNative {
         if !self.editor_state.editor_ui.sidebar_open
             || self.editor_state.editor_ui.touch_chrome()
             || self.editor_state.editor_ui.preview.mode
+            || host_canvas_geometry::floating_layer_card(&self.editor_state)
             // A drawer paints its own edge; the rail's would float over
             // the full-width canvas.
             || self.editor_state.editor_ui.workspace_drawer_active()
@@ -158,8 +178,9 @@ impl WidgetHostNative {
             return;
         }
         use op_editor_ui::RenderBackend;
-        let panel = op_editor_ui::widgets::host_canvas_geometry::layer_panel_rect(
+        let panel = op_editor_ui::widgets::host_canvas_geometry::layer_panel_rect_at(
             &self.editor_state,
+            self.last_viewport_w,
             viewport_height,
         );
         frame.fill_rect(

@@ -9,7 +9,7 @@ use crate::widgets::press_flow::press_scene_template_center;
 use op_editor_core::scene_template_catalog::TemplateScene;
 use op_editor_core::EditorState;
 
-use super::test_rects::MEDIUM as PANEL;
+use super::test_rects::{MEDIUM as PANEL, MEDIUM_VIEWPORT};
 
 /// A host that can run the whole chain, which is what the row needs.
 fn capable_state() -> EditorState {
@@ -196,14 +196,16 @@ fn focus_follows_the_field_that_was_pressed() {
         SceneTemplateFocus::Search,
         "the panel opens with the search field focused"
     );
-    press_scene_template_center(&mut state, panel_rect, centre(input), 1).expect("inside");
+    press_scene_template_center(&mut state, panel_rect, centre(input), MEDIUM_VIEWPORT, 1)
+        .expect("inside");
     assert_eq!(
         state.editor_ui.scene_template_center.focus,
         SceneTemplateFocus::Generate
     );
 
     let search = SceneTemplatePanel::search_rect(panel_rect);
-    press_scene_template_center(&mut state, panel_rect, centre(search), 2).expect("inside");
+    press_scene_template_center(&mut state, panel_rect, centre(search), MEDIUM_VIEWPORT, 2)
+        .expect("inside");
     assert_eq!(
         state.editor_ui.scene_template_center.focus,
         SceneTemplateFocus::Search
@@ -211,7 +213,8 @@ fn focus_follows_the_field_that_was_pressed() {
 
     // Pressing the button does not steal the caret into a field the press
     // was not aimed at.
-    press_scene_template_center(&mut state, panel_rect, centre(button), 3).expect("inside");
+    press_scene_template_center(&mut state, panel_rect, centre(button), MEDIUM_VIEWPORT, 3)
+        .expect("inside");
     assert_eq!(
         state.editor_ui.scene_template_center.focus,
         SceneTemplateFocus::Search
@@ -233,7 +236,8 @@ fn an_empty_topic_submits_nothing_and_keeps_the_panel_open() {
         .set_text("   ");
 
     let changed =
-        press_scene_template_center(&mut state, PANEL, centre(button), 1).expect("inside");
+        press_scene_template_center(&mut state, PANEL, centre(button), MEDIUM_VIEWPORT, 1)
+            .expect("inside");
 
     assert_eq!(state.editor_ui.scene_template_center.pending_generate, None);
     assert!(
@@ -259,7 +263,10 @@ fn submitting_a_topic_raises_a_request_and_closes_the_panel() {
         .generate
         .set_text("  Q3 复盘  ");
 
-    assert!(press_scene_template_center(&mut state, PANEL, centre(button), 1).expect("inside"));
+    assert!(
+        press_scene_template_center(&mut state, PANEL, centre(button), MEDIUM_VIEWPORT, 1)
+            .expect("inside")
+    );
 
     let center = &mut state.editor_ui.scene_template_center;
     assert!(!center.open, "submitting dismisses the panel");

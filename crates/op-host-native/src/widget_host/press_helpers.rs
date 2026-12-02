@@ -153,7 +153,7 @@ impl WidgetHostNative {
     }
 
     /// Desktop platform arms for a settings press.
-    fn finish_agent_settings_press(&mut self, outcome: SettingsPressOutcome) {
+    pub(super) fn finish_agent_settings_press(&mut self, outcome: SettingsPressOutcome) {
         match outcome.effect {
             SettingsPress::Handled => {}
             SettingsPress::BlankPress => {

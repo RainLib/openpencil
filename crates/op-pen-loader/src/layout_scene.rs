@@ -24,16 +24,20 @@
 use jian_scene::layout_scene::NodeKind;
 use jian_scene::layout_scene::{
     stable_image_source_id, DropShadow, Effect, LayoutScene, SceneFillLayer, SceneFillType,
-    SceneGradient, SceneGradientStop, SceneImageFit, SceneNode, ScenePage, SceneShader,
-    SceneShaderUniform, SceneTextAlign, SceneTextRun, SceneTextVerticalAlign, SceneVideo,
+    SceneGradient, SceneGradientStop, SceneImageFit, SceneNode, ScenePage, SceneTextAlign,
+    SceneTextRun, SceneTextVerticalAlign, SceneVideo,
 };
+use jian_scene::linear_box_gradient::LinearBoxGradient;
 use op_editor_core::render_backend::{Color, ImageBlendMode};
 use op_editor_core::scene_vars::VariableTable;
 use std::sync::Arc;
 
-use crate::payload::{
-    DocPayload, GradientPayload, GradientStopPayload, NodePayload, ShaderPayload,
-};
+use crate::blend_mode_to_scene;
+use crate::payload::{DocPayload, GradientPayload, GradientStopPayload, NodePayload};
+use crate::shader_effects::{payload_shader_to_scene, texture_flags};
+
+#[path = "layout_scene_svg.rs"]
+mod svg;
 
 // Keep the legacy test module's historical local name; implementation lives in `editor_scene`.
 #[cfg(test)]
@@ -86,7 +90,7 @@ pub fn pen_document_to_layout_scene_with_geometry_mode(
     }
     if op_editor_core::variables_resolve::document_has_tokens(&prepared) {
         prepared = std::borrow::Cow::Owned(
-            op_editor_core::variables_resolve::resolve_document_for_canvas(&prepared, active_theme),
+            op_editor_core::variables_resolve::resolve_document_for_scene(&prepared, active_theme),
         );
     }
     let payload: DocPayload = if preserve_authored_geometry {
@@ -209,6 +213,15 @@ pub(crate) fn node_payload_to_scene(
     };
     let local_opacity = node.opacity.clamp(0.0, 1.0);
     let blend_mode = blend_mode_to_scene(node.blend_mode.as_ref());
+    let mut effect_stack = crate::shader_effects::project(&node.effect_stack);
+    if !effect_stack.iter().any(|stage| {
+        stage.shader().is_some()
+            || matches!(stage,
+                jian_scene::layout_scene::SceneEffectStage::Ordinary(Effect::DropShadow(shadow))
+                    if node.kind == "group" && !shadow.inner)
+    }) {
+        effect_stack.clear();
+    }
     // A translucent subtree must apply its local alpha after its own paint and
     // children have assembled; otherwise overlapping children accumulate alpha
     // independently. Non-Normal node blending already requires the same
@@ -217,7 +230,8 @@ pub(crate) fn node_payload_to_scene(
     // A fully transparent leaf is the exception: baking alpha 0 into its paint
     // would leave motion nothing to fade in, while a zero composite layer is
     // skipped by the painter and costs nothing until it becomes visible.
-    let isolates_output = blend_mode != ImageBlendMode::Normal
+    let isolates_output = !effect_stack.is_empty()
+        || blend_mode != ImageBlendMode::Normal
         || (!node.children.is_empty() && local_opacity < 1.0)
         || (node.children.is_empty() && local_opacity <= 0.0);
     let paint_opacity = if isolates_output {
@@ -237,6 +251,9 @@ pub(crate) fn node_payload_to_scene(
         .collect();
     let aggregate_bounds_cache = SceneNode::compute_aggregate_bounds(bounds, &children);
     let variable_fill = var_table.fill_for(&node_id);
+    let fill_layers = fill_layers_to_scene(&node.fill_layers, variable_fill, [node.w, node.h]);
+    let (uses_shader_textures, needs_shader_backdrop) =
+        texture_flags(&effect_stack, &fill_layers, &children);
     SceneNode {
         id: node.id.clone(),
         kind: str_to_kind(&node.kind),
@@ -260,7 +277,7 @@ pub(crate) fn node_payload_to_scene(
         fill: variable_fill
             .or_else(|| node.fill.map(array_to_color))
             .map(|c| mul_alpha(c, paint_opacity)),
-        fill_layers: fill_layers_to_scene(&node.fill_layers, variable_fill, [node.w, node.h]),
+        fill_layers,
         fill_type: str_to_scene_fill_type(&node.fill_type),
         gradient: node
             .gradient
@@ -294,6 +311,7 @@ pub(crate) fn node_payload_to_scene(
                 st
             })
         },
+        stroke_pattern: stroke::scene_stroke_pattern(node),
         text: node.text.clone(),
         text_runs: text_runs_to_scene(&node.text_runs, paint_opacity),
         font_family: node.font_family.clone(),
@@ -318,6 +336,7 @@ pub(crate) fn node_payload_to_scene(
         mask_type,
         even_odd_fill: node.even_odd_fill,
         svg_path: node.svg_path.clone(),
+        svg_hit_contours: node.svg_path.as_deref().and_then(svg::hit_contours),
         arc_start_angle: node.arc_start_angle,
         arc_sweep_angle: node.arc_sweep_angle,
         arc_inner_radius: node.arc_inner_radius,
@@ -350,6 +369,9 @@ pub(crate) fn node_payload_to_scene(
             ))
             .map(|e| scale_effect_opacity(e, paint_opacity))
             .collect(),
+        effect_stack,
+        uses_shader_textures,
+        needs_shader_backdrop,
         hidden: node.hidden,
         locked: node.locked,
         // Widget props are already concrete after the adapter harvested them;
@@ -424,42 +446,16 @@ fn mul_alpha(c: Color, k: f32) -> Color {
 /// here too would dim the gradient twice. Leave stops at their
 /// authored alpha; the single `opacity` multiplier carries node
 /// opacity.
-fn scale_gradient_opacity(g: SceneGradient, k: f32) -> SceneGradient {
-    match g {
-        SceneGradient::Linear {
-            angle_deg,
-            opacity,
-            stops,
-        } => SceneGradient::Linear {
-            angle_deg,
-            opacity: (opacity * k).clamp(0.0, 1.0),
-            stops,
-        },
-        SceneGradient::Radial {
-            cx,
-            cy,
-            radius,
-            opacity,
-            stops,
-        } => SceneGradient::Radial {
-            cx,
-            cy,
-            radius,
-            opacity: (opacity * k).clamp(0.0, 1.0),
-            stops,
-        },
-        SceneGradient::Mesh {
-            rows,
-            cols,
-            colors,
-            opacity,
-        } => SceneGradient::Mesh {
-            rows,
-            cols,
-            colors,
-            opacity: (opacity * k).clamp(0.0, 1.0),
-        },
-    }
+fn scale_gradient_opacity(mut g: SceneGradient, k: f32) -> SceneGradient {
+    let opacity = match &mut g {
+        SceneGradient::Linear { opacity, .. }
+        | SceneGradient::BoxLinear { opacity, .. }
+        | SceneGradient::Radial { opacity, .. }
+        | SceneGradient::BoxRadial { opacity, .. }
+        | SceneGradient::Mesh { opacity, .. } => opacity,
+    };
+    *opacity = (*opacity * k).clamp(0.0, 1.0);
+    g
 }
 
 fn text_align_to_scene(value: &str) -> SceneTextAlign {
@@ -510,9 +506,8 @@ fn fill_layers_to_scene(
             .collect();
     }
 
-    fills
-        .iter()
-        .enumerate()
+    use op_editor_core::pen_glsl::catalog_fill as catalog;
+    catalog::stack_order(fills, catalog::is_catalog)
         .filter_map(|(index, fill)| {
             let blend_mode = fill_blend_mode_to_scene(fill);
             // Override only the primary paint; retain its compositing metadata
@@ -612,28 +607,6 @@ fn fill_blend_mode_to_scene(fill: &jian_ops_schema::style::PenFill) -> ImageBlen
     blend_mode_to_scene(blend)
 }
 
-fn blend_mode_to_scene(value: Option<&jian_ops_schema::style::BlendMode>) -> ImageBlendMode {
-    use jian_ops_schema::style::BlendMode;
-    match value {
-        Some(BlendMode::Darken) => ImageBlendMode::Darken,
-        Some(BlendMode::Multiply) => ImageBlendMode::Multiply,
-        Some(BlendMode::Screen) => ImageBlendMode::Screen,
-        Some(BlendMode::Overlay) => ImageBlendMode::Overlay,
-        Some(BlendMode::Lighten) => ImageBlendMode::Lighten,
-        Some(BlendMode::Difference) => ImageBlendMode::Difference,
-        Some(BlendMode::Hue) => ImageBlendMode::Hue,
-        Some(BlendMode::Saturation) => ImageBlendMode::Saturation,
-        Some(BlendMode::Color) => ImageBlendMode::Color,
-        Some(BlendMode::Luminosity) => ImageBlendMode::Luminosity,
-        Some(BlendMode::SoftLight) => ImageBlendMode::SoftLight,
-        Some(BlendMode::ColorDodge) => ImageBlendMode::ColorDodge,
-        Some(BlendMode::ColorBurn) => ImageBlendMode::ColorBurn,
-        Some(BlendMode::HardLight) => ImageBlendMode::HardLight,
-        Some(BlendMode::Exclusion) => ImageBlendMode::Exclusion,
-        Some(BlendMode::Normal) | None => ImageBlendMode::Normal,
-    }
-}
-
 fn image_adjustments_to_scene(
     value: Option<crate::payload::ImageAdjustmentPayload>,
 ) -> op_editor_core::render_backend::ImageAdjustments {
@@ -669,7 +642,7 @@ fn anchor_to_scene(a: &crate::payload::AnchorPayload) -> jian_scene::layout_scen
 
 /// `[r, g, b, a]` payload colour → shell-core `Color`. Lossless;
 /// the same conversion `apply_payload` runs on the `Document` path.
-fn array_to_color(a: [f32; 4]) -> Color {
+pub(crate) fn array_to_color(a: [f32; 4]) -> Color {
     Color {
         r: a[0],
         g: a[1],
@@ -710,6 +683,19 @@ fn payload_gradient_to_scene(g: &GradientPayload) -> SceneGradient {
             opacity: *opacity,
             stops: stops.iter().map(stop_to_scene).collect(),
         },
+        GradientPayload::BoxLinear {
+            angle_deg,
+            geometry,
+            opacity,
+            stops,
+        } => SceneGradient::BoxLinear {
+            ramp: LinearBoxGradient {
+                angle_deg: *angle_deg,
+                geometry: *geometry,
+            },
+            opacity: *opacity,
+            stops: stops.iter().map(stop_to_scene).collect(),
+        },
         GradientPayload::Radial {
             cx,
             cy,
@@ -720,6 +706,15 @@ fn payload_gradient_to_scene(g: &GradientPayload) -> SceneGradient {
             cx: *cx,
             cy: *cy,
             radius: *radius,
+            opacity: *opacity,
+            stops: stops.iter().map(stop_to_scene).collect(),
+        },
+        GradientPayload::BoxRadial {
+            geometry,
+            opacity,
+            stops,
+        } => SceneGradient::BoxRadial {
+            ramp: jian_scene::radial_box_gradient::RadialBoxGradient(*geometry),
             opacity: *opacity,
             stops: stops.iter().map(stop_to_scene).collect(),
         },
@@ -741,38 +736,6 @@ fn stop_to_scene(s: &GradientStopPayload) -> SceneGradientStop {
     SceneGradientStop {
         offset: s.offset,
         color: array_to_color(s.color),
-    }
-}
-
-/// Convert a [`ShaderPayload`] into the paint-only [`SceneShader`].
-/// The SkSL source + pre-resolved uniforms ride through unchanged, except an
-/// exact `size` uniform is overwritten with the resolved node dimensions;
-/// node opacity (`k`) folds into the shader's own opacity multiplier.
-/// The `fallback` `[r,g,b,a]` becomes the visible solid colour for
-/// backends that can't run the program.
-fn payload_shader_to_scene(s: &ShaderPayload, k: f32, size: [f32; 2]) -> SceneShader {
-    let mut uniforms: Vec<SceneShaderUniform> = s
-        .uniforms
-        .iter()
-        .map(|uniform| SceneShaderUniform {
-            name: uniform.name.clone(),
-            values: uniform.values.clone(),
-        })
-        .collect();
-    if let Some(uniform) = uniforms.iter_mut().find(|uniform| uniform.name == "size") {
-        uniform.values = size.to_vec();
-    } else if crate::shader_preset::declares_size(&s.sksl) {
-        uniforms.push(SceneShaderUniform {
-            name: "size".into(),
-            values: size.to_vec(),
-        });
-    }
-    SceneShader {
-        sample_time: None,
-        sksl: s.sksl.clone(),
-        uniforms,
-        opacity: (s.opacity * k).clamp(0.0, 1.0),
-        fallback: array_to_color(s.fallback),
     }
 }
 

@@ -1,0 +1,21 @@
+{
+  "size": [
+    1280,
+    1130,
+    2
+  ],
+  "editorHash": "20d535e894f482926519deeed0ac95ed0432e64a0fb9b11171e7342ce723e7ce",
+  "sourceHash": "8952c20404ea680680b3c3e09118e0612ec0d67d82dcbf85a01f042f589a02e6",
+  "placed": {
+    "type": "ref",
+    "id": "n1",
+    "name": "Tables / Records table",
+    "x": 101,
+    "y": 332,
+    "ref": "cat-table"
+  },
+  "save": 200,
+  "savedHash": "02e76b1ef4d3389f2e3cd0ea6e724fe0cd1cb7c661fe8579d8002cdafcbe9587",
+  "coldOpen": true,
+  "authoring": "ordinary editable copy"
+}

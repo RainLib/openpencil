@@ -1,0 +1,228 @@
+{
+  "editorHash": "ae6d329a3cf6a365d452103d3175d61206acde4494bc6839247bb8838b878b52",
+  "viewport": [
+    1440,
+    960
+  ],
+  "dpr": 2,
+  "closed": {
+    "none-center": {
+      "missing": 0,
+      "added": 0,
+      "pen": 1480
+    },
+    "none-inside": {
+      "missing": 0,
+      "added": 0,
+      "pen": 1376
+    },
+    "none-outside": {
+      "missing": 0,
+      "added": 0,
+      "pen": 1664
+    },
+    "square-outside": {
+      "missing": 64,
+      "added": 0,
+      "pen": 2176
+    },
+    "square-inside": {
+      "missing": 0,
+      "added": 0,
+      "pen": 1728
+    },
+    "square-center": {
+      "missing": 0,
+      "added": 0,
+      "pen": 1920
+    },
+    "round-center": {
+      "missing": 0,
+      "added": 0,
+      "pen": 1781
+    },
+    "round-inside": {
+      "missing": 0,
+      "added": 0,
+      "pen": 1618
+    },
+    "round-outside": {
+      "missing": 17,
+      "added": 0,
+      "pen": 1989
+    },
+    "undoRedoSave": true,
+    "network": {
+      "delivered": 141,
+      "blocked": 0
+    },
+    "cold": {
+      "missing": 0,
+      "added": 0,
+      "pen": 1618
+    }
+  },
+  "boxes": {
+    "initial": {
+      "137x91": {
+        "mismatched": 0,
+        "samples": 800
+      },
+      "154x103": {
+        "mismatched": 0,
+        "samples": 916
+      },
+      "rounded-154x103": {
+        "mismatched": 0,
+        "samples": 820
+      }
+    },
+    "resized": {
+      "mismatched": 0,
+      "samples": 916
+    },
+    "network": {
+      "delivered": 69,
+      "blocked": 0
+    },
+    "cold": {
+      "mismatched": 0,
+      "samples": 916
+    }
+  },
+  "svg": {
+    "boxes": {
+      "137x91": {
+        "mismatched": 0,
+        "samples": 800
+      },
+      "154x103": {
+        "mismatched": 0,
+        "samples": 916
+      },
+      "rounded-154x103": {
+        "mismatched": 0,
+        "samples": 820
+      }
+    },
+    "none-center": {
+      "missing": 0,
+      "added": 0,
+      "pen": 1480
+    },
+    "none-inside": {
+      "missing": 0,
+      "added": 0,
+      "pen": 1376
+    },
+    "none-outside": {
+      "missing": 0,
+      "added": 0,
+      "pen": 1664
+    },
+    "square-outside": {
+      "missing": 64,
+      "added": 0,
+      "pen": 2176
+    },
+    "square-inside": {
+      "missing": 0,
+      "added": 0,
+      "pen": 1728
+    },
+    "square-center": {
+      "missing": 0,
+      "added": 0,
+      "pen": 1920
+    },
+    "round-center": {
+      "missing": 69,
+      "added": 0,
+      "pen": 1781
+    },
+    "round-inside": {
+      "missing": 0,
+      "added": 0,
+      "pen": 1618
+    },
+    "round-outside": {
+      "missing": 17,
+      "added": 0,
+      "pen": 1989
+    }
+  },
+  "native": {
+    "none-center": {
+      "added": 0,
+      "missing": 0
+    },
+    "none-inside": {
+      "added": 0,
+      "missing": 0
+    },
+    "none-outside": {
+      "added": 0,
+      "missing": 0
+    },
+    "round-center": {
+      "added": 0,
+      "missing": 55
+    },
+    "round-inside": {
+      "added": 0,
+      "missing": 43
+    },
+    "round-outside": {
+      "added": 0,
+      "missing": 73
+    },
+    "square-center": {
+      "added": 0,
+      "missing": 0
+    },
+    "square-inside": {
+      "added": 0,
+      "missing": 0
+    },
+    "square-outside": {
+      "added": 0,
+      "missing": 64
+    }
+  },
+  "wasm": {
+    "gzipBytes": 6285559,
+    "limit": 6291456,
+    "margin": 5897,
+    "envImports": [
+      0,
+      0
+    ]
+  },
+  "sameBundle": {
+    "componentLibrary": true,
+    "canvasPlayDpr": [
+      1,
+      2
+    ],
+    "openPathEscape": [
+      {
+        "viewport": [
+          1100,
+          760
+        ],
+        "closed": true,
+        "clearedSelection": true,
+        "coldReopen": true
+      },
+      {
+        "viewport": [
+          1440,
+          960
+        ],
+        "closed": true,
+        "clearedSelection": true,
+        "coldReopen": true
+      }
+    ]
+  }
+}

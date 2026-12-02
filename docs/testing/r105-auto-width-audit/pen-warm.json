@@ -1,0 +1,16 @@
+{
+  "font": {
+    "url": "https://fonts.gstatic.com/s/inter/v20/UcCo3FwrK3iLTfvlaQc78lA2.ttf",
+    "bytes": 874708,
+    "sha256": "0be2399ea925f1f83ff974764761da9860ec50742ed29a5d4c1ffd0c5c7ac3a8"
+  },
+  "postLoadRequestsDenied": 0,
+  "autoWidth": [
+    138,
+    22
+  ],
+  "autoHeight": [
+    68,
+    57
+  ]
+}

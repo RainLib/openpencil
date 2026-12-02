@@ -11,7 +11,9 @@
 use op_editor_ui::widgets::press_flow::{
     self, LayerContextMenuPress, LayerContextStep, PropertyOverlayPress,
 };
-use op_editor_ui::Point2D;
+use op_editor_ui::{widgets::editor_navigation_host::NavigationHost, Point2D};
+#[cfg(feature = "canvaskit")]
+use op_preview_core::presentation_host::PresentationHost;
 
 /// Pointer id the mouse-driven preview wrappers dispatch under (R4 keeps
 /// real ids available for pointer-event-capable callers through `_id`
@@ -25,6 +27,15 @@ impl WidgetHost {
     /// Right-click handler — opens the LayerPanel context menu on
     /// a layer or page row.
     pub fn apply_right_press(&mut self, x: f32, y: f32, viewport_w: f32, viewport_h: f32) -> bool {
+        if self.locate_library_owns_input()
+            || self.prototype_link_captured()
+            || self.is_preview_active()
+        {
+            return true;
+        }
+        if self.dismiss_editor_navigation() {
+            return true;
+        }
         self.commit_variable_row_focus_if_any();
         self.close_image_popovers_for_higher_overlay();
         if self.over_topmost_panel(x, y, viewport_w, viewport_h) {
@@ -33,23 +44,28 @@ impl WidgetHost {
         // The model-picker card may hang over the LayerPanel. Keep a
         // secondary press on that visible overlay from opening the covered
         // layer/page context menu underneath it.
-        if self
-            .chat_model_picker_rect(viewport_w, viewport_h)
-            .is_some_and(|rect| rect.contains(Point2D::new(x, y)))
-        {
+        if self.model_picker_overlay_contains(x, y, viewport_w, viewport_h) {
+            return true;
+        }
+        if op_editor_ui::widgets::left_assets_panel::owns_point(
+            &self.editor_state,
+            Point2D::new(x, y),
+            viewport_w,
+            viewport_h,
+        ) {
             return true;
         }
         if self.try_open_path_anchor_menu(x, y, viewport_w, viewport_h) {
             return true;
         }
-        if !self.editor_state.editor_ui.sidebar_open {
-            return self.blur_text_inputs_on_blank_press();
-        }
-        self.refresh_layout_scene();
-        let layer_rect = self.layer_panel_rect(viewport_h);
-        let panel = self.layer_panel();
-        let hit = panel.hit_test(layer_rect, Point2D::new(x, y));
-        match press_flow::open_layer_context_menu(&mut self.editor_state, hit, x, y) {
+        let point = Point2D::new(x, y);
+        let hit = if self.layer_tree_active() {
+            let rect = self.layer_panel_rect(viewport_w, viewport_h);
+            self.layer_panel().hit_test(rect, point)
+        } else {
+            None
+        };
+        match self.open_editor_context_menu(hit, point, viewport_w, viewport_h) {
             LayerContextMenuPress::Opened | LayerContextMenuPress::Dismissed => {
                 self.mark_dirty();
                 true
@@ -70,6 +86,7 @@ impl WidgetHost {
                 action,
                 target,
                 self.now_ms,
+                (self.last_viewport_w, self.last_viewport_h),
             ) {
                 Ok(step) => step,
                 Err(error) => {
@@ -84,6 +101,7 @@ impl WidgetHost {
                 action,
                 target,
                 self.now_ms,
+                (self.last_viewport_w, self.last_viewport_h),
             )
         };
         match step {
@@ -93,6 +111,9 @@ impl WidgetHost {
             }
             LayerContextStep::Boolean(op) => {
                 let _ = self.apply_boolean_op(op);
+            }
+            LayerContextStep::AlignSelection(action) => {
+                self.apply_editor_selection_alignment(action)
             }
             LayerContextStep::Refit => {
                 self.fit_active_page_after_switch(self.last_viewport_w, self.last_viewport_h);
@@ -116,6 +137,17 @@ impl WidgetHost {
         true
     }
 
+    #[cfg(test)]
+    pub fn apply_press(
+        &mut self,
+        x: f32,
+        y: f32,
+        viewport_width: f32,
+        viewport_height: f32,
+    ) -> bool {
+        self.apply_press_with_gradient_point(x, y, viewport_width, viewport_height, None)
+    }
+
     /// Mouse-press handler. Returns whether anything visible changed.
     ///
     /// A strictly ordered hit-test ladder: overlays before panels before
@@ -127,21 +159,53 @@ impl WidgetHost {
     /// the `press_*_tiers.rs` siblings only to respect the per-file line
     /// cap. This ladder is deliberately NOT shared with the native host:
     /// the two differ in tier order and gating in several places.
-    pub fn apply_press(
+    pub(crate) fn apply_press_with_gradient_point(
         &mut self,
         x: f32,
         y: f32,
         viewport_width: f32,
         viewport_height: f32,
+        gradient_point: Option<(f32, f32)>,
     ) -> bool {
+        // A new primary down can follow a platform-swallowed release.
+        self.lose_prototype_link_capture();
         // Cache the viewport dims so `apply_cursor_move(x, y)` (no
         // viewport params in signature) can rebuild the canvas region
         // for the floating align toolbar's hover sync. Mirrors the
         // native host's `last_viewport_w` / `_h` cache.
+        self.editor_state
+            .editor_ui
+            .editor_chrome_motion
+            .keyboard_focus = None;
+        if op_editor_ui::widgets::slides_panel_accessibility::blur(&mut self.editor_state) {
+            self.mark_dirty();
+        }
+
         self.last_viewport_w = viewport_width;
         self.last_viewport_h = viewport_height;
+        self.editor_state.sync_inspector_viewport(viewport_width);
+        self.blur_numeric_scale_button();
         self.last_cursor_x = x;
         self.last_cursor_y = y;
+        if self.press_locate_library(x, y, viewport_width, viewport_height) {
+            return true;
+        }
+        #[cfg(feature = "canvaskit")]
+        if self.is_preview_active() {
+            if self.slideshow_toolbar_press(x, y, viewport_width, viewport_height) {
+                return true;
+            }
+            if self.preview_slideshow_active() {
+                self.slideshow_board_press(x, y);
+            } else if !self.preview_switcher_press(x, y, viewport_width, viewport_height) {
+                // Keep drags on the runtime surface where they started,
+                // even if the pointer crosses a pinned nav/status band.
+                self.capture_device_preview_surface(x, y);
+                self.preview_dispatch_press(x, y, viewport_width, viewport_height);
+            }
+            self.mark_dirty();
+            return true;
+        }
         // Refresh the derived paint doc once up front — every hit-test
         // below reads `&self.layout_scene`, so it must be current.
         self.refresh_layout_scene();
@@ -157,14 +221,33 @@ impl WidgetHost {
         // 0-pre. Commit any in-flight rename + canvas text-edit on
         // first press anywhere. Tracked so the final return reports
         // the visible change.
-        let rename_committed =
-            self.editor_state.ui.layer_rename.is_some() && self.editor_state.rename_commit();
-        let text_edit_was_active = self.editor_state.ui.text_editing.is_some();
-        let text_edit_committed = self.editor_state.text_edit_commit();
+        let editable = !self.editor_state.is_bundled_library();
+        let canvas_prototype = editable
+            && op_editor_ui::widgets::prototype_link::available(&self.editor_state, self.now_ms);
+        let pick_library = op_editor_ui::widgets::left_assets_panel::link_picker_at(
+            &self.editor_state,
+            self.document_epoch,
+            Point2D::new(x, y),
+            viewport_width,
+            viewport_height,
+            self.now_ms,
+        );
+        let rename_committed = !pick_library
+            && self.editor_state.ui.layer_rename.is_some()
+            && self.editor_state.rename_commit();
+        let text_edit_was_active = !pick_library && self.editor_state.ui.text_editing.is_some();
+        let text_edit_committed = !pick_library && self.editor_state.text_edit_commit();
         if rename_committed || text_edit_committed {
             self.mark_dirty();
         }
+        if self.press_editor_navigation(Point2D::new(x, y), viewport_width, viewport_height) {
+            return true;
+        }
         let mut ctx = PressCtx {
+            canvas_gradient: editable && self.canvas_gradient_press_allowed(),
+            canvas_prototype,
+            gradient_point: gradient_point
+                .map_or(Point2D::new(x, y), |(px, py)| Point2D::new(px, py)),
             x,
             y,
             viewport_width,
@@ -180,6 +263,9 @@ impl WidgetHost {
         if let Some(consumed) = self.press_topmost_overlay_tiers(&ctx) {
             return consumed;
         }
+        if self.press_mixed_stroke_edge(Point2D::new(x, y), viewport_width, viewport_height) {
+            return true;
+        }
         // Tier 2 — import dropdown + locale picker.
         if let Some(consumed) = self.press_import_locale_tiers(&ctx) {
             return consumed;
@@ -187,6 +273,17 @@ impl WidgetHost {
         // Tier 3 — shape picker, file / export / figma / login / account.
         if let Some(consumed) = self.press_menu_modal_tiers(&ctx) {
             return consumed;
+        }
+        if self.editor_state.editor_ui.product_menu.canvas_only
+            && self.editor_state.editor_ui.professional_canvas_visible()
+        {
+            return self.press_canvas_tier(&ctx).unwrap_or(false);
+        }
+        if y >= op_editor_ui::widgets::TOP_BAR_HEIGHT
+            && op_editor_ui::widgets::editor_workspace::chat_expanded(&self.editor_state)
+            && !self.editor_state.editor_ui.chat_model_picker.open
+        {
+            return self.press_chat_tier(&ctx).unwrap_or(true);
         }
         // Tier 4 — image-fill popover, StatusBar, and the model-picker
         // slice that lifts above the TopBar.
@@ -224,13 +321,16 @@ impl WidgetHost {
         if let Some(consumed) = self.press_font_and_picker_tiers(&ctx) {
             return consumed;
         }
+        if self.press_inspector_disclosure(Point2D::new(x, y), viewport_width) {
+            return true;
+        }
         // Tier 8 — PropertyPanel input row.
         if !workspace_docked {
             if let Some(consumed) = self.press_property_panel_tier(&ctx) {
                 return consumed;
             }
         }
-        ctx.property_focus_committed = self.commit_property_family_focus_if_any();
+        ctx.property_focus_committed = !pick_library && self.commit_property_family_focus_if_any();
         let property_focus_committed = ctx.property_focus_committed;
         // Tier 9 — AI chat panel.
         if let Some(consumed) = self.press_chat_tier(&ctx) {
@@ -268,18 +368,6 @@ impl WidgetHost {
         viewport_h: f32,
     ) -> bool {
         use jian_core::gesture::pointer::PointerPhase;
-
-        // Slideshow presentation: check toolbar and board presses first,
-        // before converting to scene space (slideshow operates in screen space).
-        if self.preview_slideshow_active() {
-            // Toolbar has priority — it must stay clickable above the board.
-            if self.slideshow_toolbar_press(screen_x, screen_y, viewport_w, viewport_h) {
-                return true;
-            }
-            // Board press records the position for swipe detection on release.
-            self.slideshow_board_press(screen_x, screen_y);
-            return true;
-        }
 
         let doc_point =
             match self.preview_screen_to_scene_point(screen_x, screen_y, viewport_w, viewport_h) {
@@ -332,13 +420,6 @@ impl WidgetHost {
         viewport_h: f32,
     ) -> bool {
         use jian_core::gesture::pointer::PointerPhase;
-
-        // Slideshow presentation: update toolbar hover and cursor tracking
-        // before the runtime sees the move.
-        if self.preview_slideshow_active() {
-            self.slideshow_toolbar_hover(screen_x, screen_y, viewport_w, viewport_h);
-            return true;
-        }
 
         let Some(_session) = self.preview.as_mut() else {
             return false;
@@ -417,30 +498,6 @@ impl WidgetHost {
     pub(in crate::widget_host) fn preview_dispatch_release(&mut self) -> bool {
         use jian_core::gesture::pointer::PointerPhase;
 
-        // Slideshow presentation: resolve the release through slideshow handlers
-        // (tap/swipe detection, toolbar activation).
-        if self.preview_slideshow_active() {
-            // Update the cursor to the final position before release analysis.
-            if let Some((x, y)) = self
-                .preview_last_doc_by_pid
-                .get(&LEGACY_WEB_PREVIEW_POINTER_ID)
-                .copied()
-            {
-                let _ = self.preview_slideshow_release_point(
-                    x,
-                    y,
-                    self.last_viewport_w,
-                    self.last_viewport_h,
-                );
-            }
-            // Toolbar release handles button activation; board release handles
-            // taps and swipes. Both consume the gesture if they were armed.
-            let handled = self.slideshow_toolbar_release() || self.slideshow_board_release();
-            self.preview_last_doc_by_pid
-                .remove(&LEGACY_WEB_PREVIEW_POINTER_ID);
-            return handled;
-        }
-
         // Mirrors the native host's `preview_dispatch_release`.
         self.preview_surface_capture = None;
         self.disarm_edge_swipe();
@@ -500,14 +557,9 @@ impl WidgetHost {
             // pinned strips and the captured gesture surface.
             return self.device_preview_doc_point(screen_x, screen_y);
         }
-        // Canvas: the editor's own pan/zoom, via the same shared helper
-        // the native host's `preview_doc_point` falls back to.
-        op_editor_ui::widgets::host_canvas_geometry::canvas_doc_point(
-            &self.editor_state,
-            screen_x,
-            screen_y,
-            viewport_w,
-            viewport_h,
-        )
+        let point = Point2D::new(screen_x, screen_y);
+        self.preview_canvas_rect(viewport_w, viewport_h)
+            .contains(point)
+            .then(|| self.preview_canvas_camera().to_document(point))
     }
 }

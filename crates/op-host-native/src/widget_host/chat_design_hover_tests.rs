@@ -37,7 +37,8 @@ fn seed_chat_and_lower_hover(host: &mut WidgetHostNative) {
     ui.chat_design_block_hover = Some((0, 0));
     ui.chat_footer_hover = Some(op_editor_core::ChatFooterButton::Send);
     ui.chat_example_hover = Some(0);
-    ui.parallel_agents_picker_hover = Some(1);
+    ui.run_settings.hover =
+        Some(op_editor_core::editor_ui_state::run_settings::RunControl::Count(1));
     ui.canvas_hover_node = Some(NodeId::new("stale-canvas"));
     ui.hovered_layer_id = Some(NodeId::new("stale-layer"));
     ui.hovered_page_index = Some(0);
@@ -66,7 +67,7 @@ fn assert_chat_and_lower_hover_cleared(host: &WidgetHostNative) {
     assert_eq!(ui.chat_design_block_hover, None);
     assert_eq!(ui.chat_footer_hover, None);
     assert_eq!(ui.chat_example_hover, None);
-    assert_eq!(ui.parallel_agents_picker_hover, None);
+    assert_eq!(ui.run_settings.hover, None);
     assert_eq!(ui.canvas_hover_node, None);
     assert_eq!(ui.hovered_layer_id, None);
     assert_eq!(ui.hovered_page_index, None);
@@ -84,15 +85,12 @@ fn assert_chat_and_lower_hover_cleared(host: &WidgetHostNative) {
 }
 
 #[test]
-fn cursor_move_sets_chat_tab_hover_when_over_tab() {
-    // Seed two tabs so the tab row renders (tab row only paints when
-    // `tabs_snapshot.len() >= 1`). The default ChatSessions starts with
-    // one implicit tab; `new_tab()` adds a second.
+fn cursor_move_sets_pinned_session_disclosure_hover() {
+    use op_editor_core::{ChatHeaderButton, PinnedChatControl};
     let mut host = WidgetHostNative::new();
     // The expanded chat panel lives in the rail's Agent tab; anywhere
     // else the chat is composer-only, so put the rail on its home.
     host.editor_state_mut().editor_ui.enter_chat_tab();
-    host.editor_state_mut().chat.new_tab(); // now 2 tabs
     let viewport_w = 1440.0_f32;
     let viewport_h = 900.0_f32;
     host.last_viewport_w = viewport_w;
@@ -100,36 +98,25 @@ fn cursor_move_sets_chat_tab_hover_when_over_tab() {
 
     let chat_rect = host.ai_chat_rect(viewport_w, viewport_h).unwrap();
 
-    // Verify that `tab_hover_at` agrees with our probe point before wiring.
-    // Tab 0 body starts at tab_row_left = rect.origin.x + PAD + CHEVRON_W + PILL_GAP
-    // (8 + 18 + 6 = 32 px from the panel left edge).  Center of the first tab
-    // body: x = tab_row_left + TAB_MAX_W / 2, y = rect.origin.y + HEADER_HEIGHT / 2.
-    let over_tab0 = Point2D::new(
-        chat_rect.origin.x + 32.0 + 60.0, // tab row left + half TAB_MAX_W
-        chat_rect.origin.y + 18.0,        // header mid
-    );
+    let title = chat_rect.origin + Point2D::new(22.0, 21.5);
     let panel = AIChatPlaceholder::from_editor(host.editor_state());
     assert_eq!(
-        panel.tab_hover_at(chat_rect, over_tab0),
-        Some(0),
-        "tab_hover_at must return tab index 0 for a point inside the first tab body"
+        panel.hit_test(chat_rect, title),
+        Some(op_editor_ui::widgets::AIChatHit::PinnedHeader(
+            PinnedChatControl::Sessions
+        )),
     );
 
     // Now drive the host cursor move and confirm the state field is updated.
-    assert!(host.apply_cursor_move(over_tab0.x, over_tab0.y));
+    assert!(host.apply_cursor_move(title.x, title.y));
     assert_eq!(
-        host.editor_state().editor_ui.chat_tab_hover,
-        Some(0),
-        "apply_cursor_move must write chat_tab_hover = Some(0) when cursor is over tab 0"
+        host.editor_state().editor_ui.chat_header_hover,
+        Some(ChatHeaderButton::Pinned(PinnedChatControl::Sessions)),
     );
 
     // Moving off the panel clears the hover.
     assert!(host.apply_cursor_move(0.0, 0.0));
-    assert_eq!(
-        host.editor_state().editor_ui.chat_tab_hover,
-        None,
-        "apply_cursor_move must clear chat_tab_hover when cursor leaves the panel"
-    );
+    assert_eq!(host.editor_state().editor_ui.chat_header_hover, None,);
 }
 
 #[test]
@@ -154,8 +141,10 @@ fn cursor_move_tracks_hovered_design_json_card_for_copy_reveal() {
     // Stamp with the host's real owner, mirroring production: `design_block_hover_at`
     // resolves the transcript cache, which debug-asserts against the UNOWNED sentinel.
     let panel = AIChatPlaceholder::from_editor(host.editor_state()).owned_by(host.chat_panel_owner);
-    let point = Point2D::new(chat_rect.origin.x + 24.0, chat_rect.origin.y + 52.0);
-    assert_eq!(panel.design_block_hover_at(chat_rect, point), Some((0, 0)));
+    let point = (0..(chat_rect.size.y / 2.0) as u32)
+        .map(|y| chat_rect.origin + Point2D::new(24.0, y as f32 + 0.5))
+        .find(|point| panel.design_block_hover_at(chat_rect, *point) == Some((0, 0)))
+        .expect("the first design card has a hover target below the pinned header");
 
     assert!(host.apply_cursor_move(point.x, point.y));
 
@@ -185,22 +174,17 @@ fn cursor_move_tracks_chat_footer_buttons() {
     host.last_viewport_w = viewport_w;
     host.last_viewport_h = viewport_h;
     let chat_rect = host.ai_chat_rect(viewport_w, viewport_h).unwrap();
-    // Footer right cluster, laid out right-to-left from the panel edge:
-    // ⚡ speed | 📎 attach | ↑ send (the inert palette slot is gone). With
-    // PAD=16, a 28px send circle, 4px gaps and 24px icon buttons, the attach
-    // icon centres at `size.x - 60` (send centre ≈ -30). The input text must
-    // stay single-line at the panel's real inner width — a wrapped line adds
-    // 20px to the input area and shifts the whole footer band up.
-    let attach = Point2D::new(
-        chat_rect.origin.x + chat_rect.size.x - 60.0,
-        chat_rect.origin.y + chat_rect.size.y - 19.0,
+    // Plus stands alone on the left. Send is in the bottom-right circle.
+    let add = Point2D::new(
+        chat_rect.origin.x + 19.0,
+        chat_rect.origin.y + chat_rect.size.y - 20.5,
     );
     let send = Point2D::new(
-        chat_rect.origin.x + chat_rect.size.x - 28.0,
-        chat_rect.origin.y + chat_rect.size.y - 19.0,
+        chat_rect.origin.x + chat_rect.size.x - 21.0,
+        chat_rect.origin.y + chat_rect.size.y - 20.5,
     );
 
-    assert!(host.apply_cursor_move(attach.x, attach.y));
+    assert!(host.apply_cursor_move(add.x, add.y));
     assert_eq!(
         host.editor_state().editor_ui.chat_footer_hover,
         Some(op_editor_core::ChatFooterButton::AddAttachment)
@@ -341,8 +325,13 @@ fn ordinary_chat_surface_wins_when_overlapping_variables_panel() {
     host.last_viewport_h = viewport_h;
     // The floating panel that could be dragged over the VariablesPanel
     // is retired; the chat surface that can still overlap it is the
-    // composer card at the canvas floor, under a VariablesPanel the
-    // user stretched tall. The point is derived from BOTH live rects.
+    // multiline draft docked at the canvas floor, under a VariablesPanel
+    // the user stretched tall. Focus alone no longer grows the composer.
+    host.editor_state_mut().editor_ui.sidebar_open = false;
+    host.editor_state_mut()
+        .chat
+        .set_input_text("one\ntwo\nthree\nfour");
+    host.editor_state_mut().chat.focus_input_at_end(0);
     host.editor_state_mut().editor_ui.variables_panel_open = true;
     host.editor_state_mut().editor_ui.variables_panel_size = Some((744.0, 760.0));
     let variables_rect = host
@@ -385,6 +374,7 @@ fn align_toolbar_whole_card_wins_over_chat_surface() {
     host.last_viewport_h = viewport_h;
     host.editor_state_mut().selection.set = vec![NodeId::new("a"), NodeId::new("b")];
     host.editor_state_mut().selection.anchor = NodeId::new("b");
+    host.editor_state_mut().editor_ui.property_panel_collapsed = true;
     let align_rect = host
         .align_toolbar_rect(viewport_w, viewport_h)
         .expect("align toolbar rect");
@@ -426,10 +416,7 @@ fn align_toolbar_whole_card_wins_over_chat_surface() {
 #[test]
 fn moving_from_chat_into_status_clears_chat_and_lower_hover_in_one_event() {
     let mut host = WidgetHostNative::new();
-    // The maximized panel that covered the status bar is retired. The
-    // real overlap on the new contract is the composer card meeting
-    // the status bar at the canvas floor on a NARROW viewport — both
-    // dock to the floor, and the canvas is too slim to keep them apart.
+    // Even the narrow layout keeps the composer clear of the status controls.
     let (viewport_w, viewport_h) = (700.0, 800.0);
     host.last_viewport_w = viewport_w;
     host.last_viewport_h = viewport_h;
@@ -440,7 +427,7 @@ fn moving_from_chat_into_status_clears_chat_and_lower_hover_in_one_event() {
     let expected = StatusBar::for_editor(host.editor_state())
         .control_at(status_rect, point)
         .expect("search control");
-    assert!(host.chat_panel_surface_contains(point.x, point.y, viewport_w, viewport_h));
+    assert!(!host.chat_panel_surface_contains(point.x, point.y, viewport_w, viewport_h));
     seed_chat_and_lower_hover(&mut host);
 
     assert!(host.apply_cursor_move(point.x, point.y));
@@ -477,6 +464,7 @@ fn moving_from_chat_into_align_action_clears_chat_and_preserves_align_hover() {
     host.last_viewport_h = viewport_h;
     host.editor_state_mut().selection.set = vec![NodeId::new("a"), NodeId::new("b")];
     host.editor_state_mut().selection.anchor = NodeId::new("b");
+    host.editor_state_mut().editor_ui.property_panel_collapsed = true;
     let align_rect = host
         .align_toolbar_rect(viewport_w, viewport_h)
         .expect("align toolbar rect");

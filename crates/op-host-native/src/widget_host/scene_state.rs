@@ -7,12 +7,75 @@
 
 use super::*;
 
+use op_pen_loader::payload::linked_pen::LinkedPenProjection;
+
+const LINKED_DRAFT_NOTICE: &str =
+    "This change cannot be saved to a linked Pen file. The canvas shows the last saved revision.";
+
+type LinkedPenProjector =
+    dyn Fn(&op_editor_core::EditorState) -> (Option<LinkedPenProjection>, bool);
+
+pub(super) struct LinkedPenProjectionSource {
+    generation: u64,
+    project: Box<LinkedPenProjector>,
+    staged_unsupported_edit: bool,
+}
+
 impl WidgetHostNative {
+    /// Mount paint-only input for the current native Pen document. Canvas and
+    /// hit testing still use the usual scene and the real editor state stays
+    /// authoritative for command targets, selection and undo.
+    pub fn bind_linked_pen_projection(
+        &mut self,
+        project: impl Fn(&op_editor_core::EditorState) -> (Option<LinkedPenProjection>, bool) + 'static,
+        libraries: Vec<op_editor_core::editor_ui_state::left_assets::LinkedAssetLibrary>,
+    ) {
+        let generation = self.editor_state.document_generation();
+        self.linked_pen_projection = Some(LinkedPenProjectionSource {
+            generation,
+            project: Box::new(project),
+            staged_unsupported_edit: false,
+        });
+        self.editor_state
+            .editor_ui
+            .left_assets
+            .bind_linked(generation, libraries);
+        self.scene_cache.invalidate();
+        self.layout_transition = None;
+        self.mark_dirty();
+    }
+
+    pub fn has_linked_pen_projection(&self) -> bool {
+        self.linked_pen_projection
+            .as_ref()
+            .is_some_and(|source| source.generation == self.editor_state.document_generation())
+    }
+
+    pub fn canvas_line_boxes(&self) -> &op_editor_core::canvas_line_box::CanvasLineBoxes {
+        self.scene_cache.canvas_line_boxes()
+    }
+
     /// Rebuild the layout-resolved `LayoutScene` from `editor_state`
     /// if `editor_state_dirty` is set; clear the flag. Cheap no-op
     /// when the scene is already current. The input hit-test + the
     /// paint pass both call this before reading `layout_scene`.
     pub(in crate::widget_host) fn refresh_layout_scene(&mut self) {
+        self.sync_primary_gradient();
+        #[cfg(target_os = "macos")]
+        {
+            let fonts = &self.editor_state.browser_fonts;
+            self.editor_state_dirty |= self.scene_cache.set_browser_font_measurers(fonts, || {
+                use crate::backend::skia::{
+                    browser_font_manager, canvas_font_resolver_with_manager,
+                };
+                let manager = browser_font_manager(fonts)?;
+                let layout = jian_skia::SkiaMeasure::with_font_manager(manager.clone());
+                let canvas = super::host_lifecycle::canvas_text_measure(move || {
+                    canvas_font_resolver_with_manager(Some(manager.clone()))
+                });
+                Some((canvas, layout))
+            });
+        }
         // A runtime font import/removal advances the font-registry generation
         // without dirtying `editor_state`, so watch it directly — otherwise
         // the early-out below skips the rebuild and the open document keeps
@@ -20,6 +83,7 @@ impl WidgetHostNative {
         // scene cache measures against, so the two stay consistent.
         let font_generation = jian_skia::font_generation();
         let font_changed = font_generation != self.layout_scene_font_generation;
+        let mut scene_rebuilt = false;
         if self.editor_state_dirty || font_changed {
             let active_page_index = self
                 .editor_state
@@ -41,8 +105,45 @@ impl WidgetHostNative {
             // marks (hover, scroll, selection, caret drafts, chat streaming)
             // leave them identical, and the scene carries no editor state, so
             // the rebuild would be a no-op.
-            if let Some(scene) = self.scene_cache.maybe_rebuild(&self.editor_state) {
+            let state = &self.editor_state;
+            let generation = state.document_generation();
+            let linked = self
+                .linked_pen_projection
+                .as_ref()
+                .filter(|source| source.generation == generation);
+            let mut staged = None;
+            if let Some(scene) =
+                self.scene_cache
+                    .maybe_rebuild_with_linked_projection(state, || {
+                        let (projection, unsupported) = (linked?.project)(state);
+                        staged = Some(unsupported);
+                        projection
+                    })
+            {
                 self.layout_scene = scene;
+                scene_rebuilt = true;
+                self.canvas_drop_index = None;
+                if let (Some(staged), Some(source)) = (staged, self.linked_pen_projection.as_mut())
+                {
+                    if staged != source.staged_unsupported_edit {
+                        source.staged_unsupported_edit = staged;
+                        let ui = &mut self.editor_state.editor_ui;
+                        if staged {
+                            ui.show_toast(
+                                LINKED_DRAFT_NOTICE,
+                                Vec::new(),
+                                op_editor_core::editor_toast::EditorToastLevel::Warn,
+                                self.now_ms,
+                            );
+                        } else if ui
+                            .editor_toast
+                            .as_ref()
+                            .is_some_and(|notice| notice.i18n_key == LINKED_DRAFT_NOTICE)
+                        {
+                            ui.dismiss_toast();
+                        }
+                    }
+                }
                 if let Some(preview) = self.preview.as_mut() {
                     preview.sync_image_assets(
                         &self.editor_state.doc,
@@ -58,6 +159,16 @@ impl WidgetHostNative {
             self.editor_state_dirty = false;
             self.layout_scene_font_generation = font_generation;
         }
+        op_editor_ui::widgets::PropertyPanel::sync_open_stroke_cap_layout(
+            &mut self.editor_state,
+            &self.layout_scene,
+            scene_rebuilt,
+        );
+        op_editor_ui::widgets::property_panel::scale::sync(
+            &mut self.editor_state,
+            &self.layout_scene,
+            scene_rebuilt,
+        );
     }
 
     pub(in crate::widget_host) fn start_layout_transition_from_scene(
@@ -246,28 +357,72 @@ impl WidgetHostNative {
     /// current one, so epoch-guarded async work can detect the swap.
     /// (`install_imported_state` is the import-specific analogue and
     /// bumps the epoch itself.)
-    pub fn replace_editor_state(&mut self, state: op_editor_core::EditorState) -> bool {
+    pub fn replace_editor_state(&mut self, mut state: op_editor_core::EditorState) -> bool {
         if !self.collab_allows_user_action(op_editor_core::CollabGateAction::ReplaceDocument) {
             return false;
         }
+        // Ordinary Open/New installs must never restore the departed
+        // document's workspace. Switching a parked tab is different.
+        state.editor_ui.workspace.reset_for_new_document();
+        self.swap_live_editor_state(state);
+        true
+    }
+
+    /// Install a tab and hand back the exact departed editor. Do not clone,
+    /// serialize, reframe, or reset its undo stack to park it.
+    pub fn exchange_document_tab_state(
+        &mut self,
+        mut state: Box<op_editor_core::EditorState>,
+    ) -> Result<Box<op_editor_core::EditorState>, Box<op_editor_core::EditorState>> {
+        if !self.gate_document_tab_exchange() {
+            return Err(state);
+        }
+        // A release or coalesced move from the old tab must not finish a
+        // gesture against another document, even when both use the same IDs.
+        self.cancel_canvas_gradient_interaction();
+        self.cancel_native_touch_gestures();
+        self.canvas_drop_index = None;
+        self.last_hover_probe = None;
+        self.interaction_hot_until_ms = 0;
+        // The tab strip belongs to the window, even when the user clicks
+        // another file during an accepted drop's settling frames.
+        state.editor_ui.document_tab_scroll_x = self.editor_state.editor_ui.document_tab_scroll_x;
+        state.editor_ui.document_tab_presentation =
+            self.editor_state.editor_ui.document_tab_presentation.take();
+        state.editor_ui.reduced_motion = self.editor_state.editor_ui.reduced_motion;
+        let previous = self.swap_live_editor_state(*state);
+        self.force_rotate_layer_panel_owner();
+        self.arm_missing_fonts_detection();
+        Ok(Box::new(previous))
+    }
+
+    fn swap_live_editor_state(
+        &mut self,
+        mut state: op_editor_core::EditorState,
+    ) -> op_editor_core::EditorState {
         self.drop_preview_runtime();
-        self.editor_state = state;
-        self.editor_state.editor_ui.exit_preview();
-        // A New / Open while a Home-launched generation is still running
-        // must never repaint a workspace for boards that no longer
-        // exist — the incoming state never carries one, but reset it
-        // anyway so the seam guarantees that itself.
-        self.editor_state
+        self.linked_pen_projection = None;
+        state.editor_ui.left_assets.clear_linked();
+        state.svg_generation.quiver_available = self.editor_state.svg_generation.quiver_available;
+        state.editor_ui.shader_image_file_picker_supported = self
+            .editor_state
             .editor_ui
-            .workspace
-            .reset_for_new_document();
+            .shader_image_file_picker_supported;
+        state.editor_ui.editor_menus.layer_png_copy_available = self
+            .editor_state
+            .editor_ui
+            .editor_menus
+            .layer_png_copy_available;
+        state.editor_ui.exit_preview();
+        state.reconcile_read_only_canvas_tool();
+        let previous = std::mem::replace(&mut self.editor_state, state);
         self.document_epoch = self.document_epoch.wrapping_add(1);
         self.layout_transition = None;
         self.scene_cache.invalidate();
         self.editor_state_dirty = true;
         self.drop_pan_cache();
         self.take_reader_on_open();
-        true
+        previous
     }
 
     /// Install a user-opened `.op` document while retaining app and touch
@@ -285,6 +440,8 @@ impl WidgetHostNative {
         }
 
         self.drop_preview_runtime();
+        self.linked_pen_projection = None;
+        self.editor_state.editor_ui.left_assets.clear_linked();
         // `replace_document` deliberately preserves editor chrome and app
         // preferences while clearing every document-scoped draft and stale id.
         self.editor_state.replace_document(document);
@@ -384,7 +541,14 @@ impl WidgetHostNative {
         // replaced; drop it before the shell UI is cloned so the retained
         // `editor_ui` carries no preview-mode state into the import.
         self.drop_preview_runtime();
+        self.linked_pen_projection = None;
+        state.svg_generation.quiver_available = self.editor_state.svg_generation.quiver_available;
         let mut preserved = self.editor_state.editor_ui.clone();
+        preserved.left_assets.clear_linked();
+        preserved
+            .editor_navigation
+            .browser_presentation
+            .clear_request();
         preserved.figma_import_in_progress = false;
         preserved.file_name_display = state.editor_ui.file_name_display.take();
         preserved.preserve_authored_geometry = state.editor_ui.preserve_authored_geometry;

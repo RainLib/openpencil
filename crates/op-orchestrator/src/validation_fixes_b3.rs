@@ -423,6 +423,7 @@ fn build_path_node(
         cap: None,
         dash_pattern: None,
         dash_offset: None,
+        dash_placement: None,
         fill: Some(solid_fill_from_hex(&color)),
     });
 

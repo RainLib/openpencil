@@ -5,6 +5,7 @@
 //! scene builders, transform-replay helpers) stay in that spine.
 
 use super::*;
+use crate::widgets::canvas_viewport_overlay::SELECTION_ACCENT;
 
 #[test]
 fn hover_focus_is_solid_and_only_direct_visible_children_are_dashed() {
@@ -98,14 +99,15 @@ fn selected_hover_focus_keeps_child_hints_selection_handles_and_dimensions() {
             .any(|(_, _, color)| *color == HOVER_OUTLINE_COLOR),
         "a selected focus should still expose dashed direct-child hints"
     );
-    assert!(
+    assert_eq!(
         backend
-            .stroke_colors
+            .fill_rects
             .iter()
-            .filter(|color| **color == viewport.theme.primary)
-            .count()
-            >= 8,
-        "single selection handles should still paint above hierarchy hover"
+            .zip(&backend.fill_colors)
+            .filter(|(rect, color)| rect.size == Point2D::splat(8.0) && **color == SELECTION_ACCENT)
+            .count(),
+        4,
+        "all four corner grips should still paint above hierarchy hover"
     );
     assert!(
         backend.texts.iter().any(|text| text == "220 × 180"),

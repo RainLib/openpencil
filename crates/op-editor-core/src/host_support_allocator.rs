@@ -35,6 +35,22 @@ impl EditorState {
             Tool::Line => ("line", "Line"),
             Tool::Pen => ("path", "Path"),
             Tool::Frame => ("frame", "Frame"),
+            Tool::Note => {
+                let mut taken = self.collect_node_ids();
+                let id = allocator.allocate(&mut taken)?;
+                let body = allocator.allocate(&mut taken)?;
+                let mut value = crate::canvas_note::node_value(
+                    id.as_str(),
+                    body.as_str(),
+                    "".into(),
+                    crate::canvas_note::DEFAULT_COLOR,
+                );
+                value["x"] = doc_x.into();
+                value["y"] = doc_y.into();
+                let node = serde_json::from_value(value).expect("canonical canvas note");
+                self.active_children_mut().insert(0, node);
+                return Ok(Some(id));
+            }
             Tool::Text => ("text", "Text"),
             Tool::TextInput => ("text_input", "Text Input"),
             Tool::TextArea => ("text_area", "Text Area"),
@@ -46,7 +62,7 @@ impl EditorState {
             Tool::Slider => ("slider", "Slider"),
             Tool::Progress => ("progress", "Progress"),
             Tool::Tabs => ("tabs", "Tabs"),
-            Tool::Select | Tool::Hand => return Ok(None),
+            Tool::Select | Tool::Scale | Tool::Hand | Tool::Browser => return Ok(None),
         };
         let (width, height) = match crate::widget_default_size(kind) {
             Some(size) => size,

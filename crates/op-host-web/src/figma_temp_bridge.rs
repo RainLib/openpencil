@@ -1,9 +1,13 @@
-//! Main-thread bridge to the isolated Figma conversion Worker.
+//! Browser-local bridge to the prepared Figma companion and its Worker.
 
 use wasm_bindgen::{prelude::*, JsCast};
+use wasm_bindgen_futures::JsFuture;
 
 #[wasm_bindgen(module = "/src/figma_temp_worker.js")]
 extern "C" {
+    #[wasm_bindgen(js_name = opPrepareFigmaCodec)]
+    fn op_prepare_figma_codec();
+
     #[wasm_bindgen(js_name = opStartFigmaTempImport, catch)]
     fn op_start_figma_temp_import(
         file: &web_sys::File,
@@ -17,14 +21,37 @@ extern "C" {
 
     #[wasm_bindgen(js_name = opCancelAllFigmaTempImports)]
     fn op_cancel_all_figma_temp_imports();
+
+    #[wasm_bindgen(js_name = opImportFigmaLocally)]
+    fn op_import_figma_locally(
+        file: &web_sys::File,
+        file_name: &str,
+        current: &js_sys::Function,
+    ) -> js_sys::Promise;
+
+    #[wasm_bindgen(js_name = opQueueFigmaPaste)]
+    fn op_queue_figma_paste(
+        html: &str,
+        current: &js_sys::Function,
+        install: &js_sys::Function,
+    ) -> js_sys::Promise;
+}
+
+/// Start the tab's preparation without awaiting it or instantiating the codec.
+pub(crate) fn prepare() {
+    op_prepare_figma_codec();
+}
+
+pub(crate) struct FigmaSource {
+    pub full_document_json: String,
+    pub warnings_json: String,
 }
 
 /// Successful output returned after the Worker has committed its manifest.
 pub(crate) struct FigmaTempResult {
     pub session_id: String,
     pub page_count: usize,
-    pub full_document_json: String,
-    pub warnings_json: String,
+    pub source: FigmaSource,
 }
 
 fn string_field(value: &JsValue, name: &str) -> Option<String> {
@@ -103,15 +130,75 @@ fn parse_result(value: JsValue) -> Result<FigmaTempResult, FigmaTempBridgeError>
     if page_count == 0 {
         return Err(FigmaTempBridgeError::NoPages);
     }
-    let full_document_json = string_field(&value, "fullDocumentJson")
-        .ok_or(FigmaTempBridgeError::MissingDocumentJson)?;
-    let warnings_json = string_field(&value, "warningsJson").unwrap_or_else(|| "[]".to_string());
     Ok(FigmaTempResult {
         session_id,
         page_count,
+        source: parse_source(&value)?,
+    })
+}
+
+fn parse_source(value: &JsValue) -> Result<FigmaSource, FigmaTempBridgeError> {
+    let full_document_json =
+        string_field(value, "fullDocumentJson").ok_or(FigmaTempBridgeError::MissingDocumentJson)?;
+    let warnings_json = string_field(value, "warningsJson").unwrap_or_else(|| "[]".to_string());
+    Ok(FigmaSource {
         full_document_json,
         warnings_json,
     })
+}
+
+/// Worker/IndexedDB compatibility route. The File still goes straight to the
+/// codec, not the editor Wasm heap. The callback guards each async boundary.
+pub(crate) async fn local_file(
+    file: &web_sys::File,
+    file_name: &str,
+    is_current: impl FnMut() -> bool + 'static,
+) -> Result<Option<FigmaSource>, FigmaTempBridgeError> {
+    let current = Closure::<dyn FnMut() -> bool>::own_assert_unwind_safe(is_current);
+    let result = JsFuture::from(op_import_figma_locally(
+        file,
+        file_name,
+        current.as_ref().unchecked_ref(),
+    ))
+    .await;
+    drop(current);
+    match result {
+        Ok(value) if value.is_null() => Ok(None),
+        Ok(value) => parse_source(&value).map(Some),
+        Err(error) => {
+            let message = error
+                .as_string()
+                .or_else(|| string_field(&error, "message"));
+            Err(message.map_or(
+                FigmaTempBridgeError::WorkerSilent,
+                FigmaTempBridgeError::Worker,
+            ))
+        }
+    }
+}
+
+/// The browser adapter invokes installation inside the ordered queue item.
+/// Keep the Rust closures alive until that item settles, even on cancellation.
+pub(crate) fn queue_paste(
+    html: &str,
+    is_current: impl FnMut() -> bool + 'static,
+    install: impl FnOnce(String) + 'static,
+) {
+    let current = Closure::<dyn FnMut() -> bool>::own_assert_unwind_safe(is_current);
+    let install = Closure::<dyn FnMut(JsValue)>::once_assert_unwind_safe(move |value: JsValue| {
+        if let Some(source) = value.as_string() {
+            install(source);
+        }
+    });
+    let queued = op_queue_figma_paste(
+        html,
+        current.as_ref().unchecked_ref(),
+        install.as_ref().unchecked_ref(),
+    );
+    wasm_bindgen_futures::spawn_local(async move {
+        let _ = JsFuture::from(queued).await;
+        drop((current, install));
+    });
 }
 
 /// Hand a browser `File` directly to the module Worker. The raw bytes never

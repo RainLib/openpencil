@@ -14,10 +14,35 @@
 //! serde only).
 
 use op_editor_core::{
-    normalize_builtin_models, BuiltinAgentConfig, BuiltinAgentKind, BuiltinAgentPresetKey,
-    ImageGenProfile, ImageGenProvider, ThemeMode,
+    normalize_builtin_models, AgentSettings, BuiltinAgentConfig, BuiltinAgentKind,
+    BuiltinAgentPresetKey, ImageGenProfile, ImageGenProvider, ThemeMode,
 };
 use serde::{Deserialize, Serialize};
+
+/// Flattened into either host's settings snapshot. The absent fields in a
+/// legacy snapshot all mean on, matching a fresh editor.
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CanvasPreferencesPayload {
+    show_pixel_grid: Option<bool>,
+    snap_to_pixel_grid: Option<bool>,
+    snap_to_objects: Option<bool>,
+}
+
+impl CanvasPreferencesPayload {
+    pub fn capture(settings: &AgentSettings) -> Self {
+        Self {
+            show_pixel_grid: Some(settings.show_pixel_grid),
+            snap_to_pixel_grid: Some(settings.snap_to_pixel_grid),
+            snap_to_objects: Some(settings.snap_to_objects),
+        }
+    }
+
+    pub fn apply_to(&self, settings: &mut AgentSettings) {
+        settings.show_pixel_grid = self.show_pixel_grid.unwrap_or(true);
+        settings.snap_to_pixel_grid = self.snap_to_pixel_grid.unwrap_or(true);
+        settings.snap_to_objects = self.snap_to_objects.unwrap_or(true);
+    }
+}
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct RecentFilePayload {
@@ -248,20 +273,17 @@ pub fn next_image_gen_profile_id(profiles: &[ImageGenProfile]) -> u64 {
 }
 
 /// Map a positional v1 `mcp_cli_enabled` array onto the current layout.
-/// The current layout has thirteen slots: the seven-slot layout plus Gemini
-/// CLI / Qwen Code / Cursor / Kimi / ZCode / DeepSeek Harness appended.
+/// Gemini CLI, Qwen Code, Cursor, Kimi, ZCode, DeepSeek Harness and Claude
+/// Desktop append to the current seven-slot base; the original thirteen keep their positions.
 /// Older files may carry six or eight slots, both of which still held a
 /// since-retired Gemini CLI slot at index 2 — those get it dropped so every
 /// other CLI keeps its toggle. Every other historical length is a prefix of
 /// the current layout.
-pub fn migrate_mcp_cli_flags(flags: Vec<bool>) -> [bool; 13] {
-    let mut migrated = [false; 13];
+pub fn migrate_mcp_cli_flags(flags: Vec<bool>) -> [bool; 14] {
+    let mut migrated = [false; 14];
     match flags.len() {
         // Current layout (or a longer one written by a newer build).
-        13.. => migrated.copy_from_slice(&flags[..13]),
-        // Prefixes of the current layout: the CLIs added after them stay off.
-        11 => migrated[..11].copy_from_slice(&flags),
-        7 => migrated[..7].copy_from_slice(&flags),
+        14.. => migrated.copy_from_slice(&flags[..14]),
         // Legacy layouts that carried the retired Gemini CLI at index 2.
         8..=10 => {
             migrated[0] = flags[0];

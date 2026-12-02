@@ -3,11 +3,7 @@
 use super::*;
 use jian_core::gesture::pointer::{PointerEvent, PointerPhase};
 
-pub(crate) fn is_horizontal_viewport(node: &PenNode) -> bool {
-    serde_json::to_value(node)
-        .ok()
-        .is_some_and(|value| op_editor_core::scroll_viewport::is_horizontal_scroll_viewport(&value))
-}
+pub(crate) use op_editor_core::scroll_viewport::is_typed_horizontal_scroll_viewport as is_horizontal_viewport;
 
 fn right(node: &SceneNode) -> f32 {
     node.children

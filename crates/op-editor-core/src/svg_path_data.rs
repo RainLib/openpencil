@@ -4,6 +4,17 @@
 //! separate preserve-`d` path so arc commands and compound fill rules
 //! keep the same visual result as the TS renderer.
 
+#[path = "svg_path_transform.rs"]
+mod affine;
+pub(crate) use affine::{transform_segments, transform_svg_path};
+#[path = "svg_path_arc.rs"]
+mod arc;
+#[path = "svg_path_outline.rs"]
+mod outline;
+pub use outline::{svg_path_outline, SvgOutline};
+#[path = "svg_path_edit_geometry.rs"]
+pub(crate) mod edit_geometry;
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct SvgPathBounds {
     pub x: f64,
@@ -19,7 +30,7 @@ enum PathToken {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-enum Segment {
+pub(crate) enum Segment {
     Move(f64, f64),
     Line(f64, f64),
     HLine(f64),
@@ -33,18 +44,22 @@ enum Segment {
 }
 
 /// Convert any supported relative commands to absolute commands,
-/// compute a coarse path bbox, then shift absolute coordinates so
+/// compute the path bounds, then shift absolute coordinates so
 /// the path is local to its own bbox origin.
+#[cfg(test)]
 pub(crate) fn localize_svg_path(d: &str) -> Option<(String, SvgPathBounds)> {
     let segments = absolute_segments(d)?;
-    let tight = segment_bounds(&segments)?;
+    localize_segments(&segments)
+}
+
+fn localize_segments(segments: &[Segment]) -> Option<(String, SvgPathBounds)> {
+    let tight = segment_bounds(segments)?;
     let bounds = SvgPathBounds {
-        x: tight.x.floor(),
-        y: tight.y.floor(),
-        w: (tight.x + tight.w - tight.x.floor()).ceil().max(1.0),
-        h: (tight.y + tight.h - tight.y.floor()).ceil().max(1.0),
+        w: if tight.w > 0.0 { tight.w } else { 1.0 },
+        h: if tight.h > 0.0 { tight.h } else { 1.0 },
+        ..tight
     };
-    let local = serialize_local_segments(&segments, bounds.x, bounds.y);
+    let local = serialize_local_segments(segments, bounds.x, bounds.y);
     Some((local, bounds))
 }
 
@@ -52,8 +67,63 @@ pub(crate) fn svg_path_bounds(d: &str) -> Option<SvgPathBounds> {
     segment_bounds(&absolute_segments(d)?)
 }
 
+pub(crate) fn has_closed_contours(d: &str) -> bool {
+    if !d.contains(['z', 'Z']) {
+        return false;
+    }
+    let Some(segments) = absolute_segments(d) else {
+        return false;
+    };
+    let mut drawing = false;
+    let mut closed = false;
+    for segment in segments {
+        match segment {
+            Segment::Move(..) if drawing => return false,
+            Segment::Move(..) => {}
+            Segment::Close => {
+                closed |= drawing;
+                drawing = false;
+            }
+            _ => drawing = true,
+        }
+    }
+    closed && !drawing
+}
+
+pub(crate) fn fit_path_data(d: &str, size: [f32; 2]) -> Option<String> {
+    let mut segments = absolute_segments(d)?;
+    let bounds = segment_bounds(&segments)?;
+    let [w, h] = size.map(f64::from);
+    if bounds.w <= 0.0 || bounds.h <= 0.0 || w <= 0.0 || h <= 0.0 {
+        return None;
+    }
+    let scale = glam::DVec2::new(w / bounds.w, h / bounds.h);
+    if !scale.is_finite() {
+        return None;
+    }
+    transform_segments(&mut segments, glam::DAffine2::from_scale(scale)).map(|(d, _)| d)
+}
+
+pub(crate) fn single_segment(d: &str) -> Option<[crate::Point2D; 2]> {
+    use PathToken::{Cmd, Num};
+
+    let tokens = tokenize_path_impl(d, true)?;
+    let [Cmd(b'M' | b'm'), Num(x), Num(y), Cmd(line @ (b'L' | b'l')), Num(u), Num(v)] =
+        tokens.as_slice()
+    else {
+        return None;
+    };
+    let (u, v) = abs_pt(line.is_ascii_lowercase(), *x, *y, *u, *v);
+    let from = crate::Point2D::new(*x as f32, *y as f32);
+    let to = crate::Point2D::new(u as f32, v as f32);
+    (from.is_finite() && to.is_finite() && from != to).then_some([from, to])
+}
+
 fn absolute_segments(d: &str) -> Option<Vec<Segment>> {
-    let tokens = tokenize_path(d);
+    segments_from_tokens(&tokenize_path(d))
+}
+
+fn segments_from_tokens(tokens: &[PathToken]) -> Option<Vec<Segment>> {
     if tokens.is_empty() {
         return None;
     }
@@ -167,6 +237,7 @@ fn absolute_segments(d: &str) -> Option<Vec<Segment>> {
     Some(out)
 }
 
+#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn segment_bounds(segments: &[Segment]) -> Option<SvgPathBounds> {
     let mut min_x = f64::INFINITY;
     let mut min_y = f64::INFINITY;
@@ -248,7 +319,19 @@ fn segment_bounds(segments: &[Segment]) -> Option<SvgPathBounds> {
                 last_quad_ctrl = Some((qx, qy));
                 last_cubic_ctrl = None;
             }
-            Segment::Arc(_, _, _, _, _, x, y) => {
+            Segment::Arc(rx, ry, degrees, large, forward, x, y) => {
+                use glam::DVec2;
+                let arc = arc::Arc::new(
+                    DVec2::new(cx, cy),
+                    DVec2::new(x, y),
+                    DVec2::new(rx, ry),
+                    degrees,
+                    large != 0.0,
+                    forward != 0.0,
+                );
+                if let Some(arc) = arc {
+                    arc.extrema(&mut include);
+                }
                 include(x, y);
                 cx = x;
                 cy = y;
@@ -274,6 +357,7 @@ fn segment_bounds(segments: &[Segment]) -> Option<SvgPathBounds> {
     })
 }
 
+#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn include_cubic_bounds(include: &mut impl FnMut(f64, f64), points: [(f64, f64); 4]) {
     let [(p0x, p0y), (p1x, p1y), (p2x, p2y), (p3x, p3y)] = points;
     include(p0x, p0y);
@@ -301,31 +385,27 @@ fn quad_to_cubic(x0: f64, y0: f64, qx: f64, qy: f64, x1: f64, y1: f64) -> (f64, 
     )
 }
 
-fn cubic_derivative_roots(p0: f64, p1: f64, p2: f64, p3: f64) -> Vec<f64> {
+fn cubic_derivative_roots(p0: f64, p1: f64, p2: f64, p3: f64) -> impl Iterator<Item = f64> {
     const EPS: f64 = 1e-9;
     let a = -p0 + 3.0 * p1 - 3.0 * p2 + p3;
     let b = 2.0 * (p0 - 2.0 * p1 + p2);
     let c = -p0 + p1;
-    let in_unit = |t: f64| t > 0.0 && t < 1.0;
-    if a.abs() <= EPS {
+    let roots = if a.abs() <= EPS {
         if b.abs() <= EPS {
-            return Vec::new();
+            [0.0; 2]
+        } else {
+            [-c / b, 0.0]
         }
-        let t = -c / b;
-        return if in_unit(t) { vec![t] } else { Vec::new() };
-    }
-    let disc = b * b - 4.0 * a * c;
-    if disc < 0.0 {
-        return Vec::new();
-    }
-    let s = disc.sqrt();
-    let mut out = Vec::with_capacity(2);
-    for t in [(-b + s) / (2.0 * a), (-b - s) / (2.0 * a)] {
-        if in_unit(t) {
-            out.push(t);
+    } else {
+        let disc = b * b - 4.0 * a * c;
+        if disc < 0.0 {
+            [0.0; 2]
+        } else {
+            let s = disc.sqrt();
+            [(-b + s) / (2.0 * a), (-b - s) / (2.0 * a)]
         }
-    }
-    out
+    };
+    roots.into_iter().filter(|&t| t > 0.0 && t < 1.0)
 }
 
 fn eval_cubic(p0: f64, p1: f64, p2: f64, p3: f64, t: f64) -> f64 {
@@ -334,49 +414,47 @@ fn eval_cubic(p0: f64, p1: f64, p2: f64, p3: f64, t: f64) -> f64 {
 }
 
 fn serialize_local_segments(segments: &[Segment], ox: f64, oy: f64) -> String {
+    serialize_segments(segments, ox, oy, push_num)
+}
+
+fn serialize_segments(
+    segments: &[Segment],
+    ox: f64,
+    oy: f64,
+    number: fn(&mut String, f64),
+) -> String {
     let mut out = String::new();
     for seg in segments {
         if !out.is_empty() {
             out.push(' ');
         }
         match *seg {
-            Segment::Move(x, y) => write_pair(&mut out, 'M', x - ox, y - oy),
-            Segment::Line(x, y) => write_pair(&mut out, 'L', x - ox, y - oy),
-            Segment::HLine(x) => write_one(&mut out, 'H', x - ox),
-            Segment::VLine(y) => write_one(&mut out, 'V', y - oy),
+            Segment::Move(x, y) => write_segment(&mut out, 'M', &[x - ox, y - oy], number),
+            Segment::Line(x, y) => write_segment(&mut out, 'L', &[x - ox, y - oy], number),
+            Segment::HLine(x) => write_segment(&mut out, 'H', &[x - ox], number),
+            Segment::VLine(y) => write_segment(&mut out, 'V', &[y - oy], number),
             Segment::Cubic(x1, y1, x2, y2, x, y) => {
-                out.push('C');
-                push_num(&mut out, x1 - ox);
-                push_num(&mut out, y1 - oy);
-                push_num(&mut out, x2 - ox);
-                push_num(&mut out, y2 - oy);
-                push_num(&mut out, x - ox);
-                push_num(&mut out, y - oy);
+                write_segment(
+                    &mut out,
+                    'C',
+                    &[x1 - ox, y1 - oy, x2 - ox, y2 - oy, x - ox, y - oy],
+                    number,
+                );
             }
             Segment::SmoothCubic(x2, y2, x, y) => {
-                out.push('S');
-                push_num(&mut out, x2 - ox);
-                push_num(&mut out, y2 - oy);
-                push_num(&mut out, x - ox);
-                push_num(&mut out, y - oy);
+                write_segment(&mut out, 'S', &[x2 - ox, y2 - oy, x - ox, y - oy], number);
             }
             Segment::Quad(x1, y1, x, y) => {
-                out.push('Q');
-                push_num(&mut out, x1 - ox);
-                push_num(&mut out, y1 - oy);
-                push_num(&mut out, x - ox);
-                push_num(&mut out, y - oy);
+                write_segment(&mut out, 'Q', &[x1 - ox, y1 - oy, x - ox, y - oy], number);
             }
-            Segment::SmoothQuad(x, y) => write_pair(&mut out, 'T', x - ox, y - oy),
+            Segment::SmoothQuad(x, y) => write_segment(&mut out, 'T', &[x - ox, y - oy], number),
             Segment::Arc(rx, ry, rot, large, sweep, x, y) => {
-                out.push('A');
-                push_num(&mut out, rx);
-                push_num(&mut out, ry);
-                push_num(&mut out, rot);
-                push_num(&mut out, large);
-                push_num(&mut out, sweep);
-                push_num(&mut out, x - ox);
-                push_num(&mut out, y - oy);
+                write_segment(
+                    &mut out,
+                    'A',
+                    &[rx, ry, rot, large, sweep, x - ox, y - oy],
+                    number,
+                );
             }
             Segment::Close => out.push('Z'),
         }
@@ -384,25 +462,24 @@ fn serialize_local_segments(segments: &[Segment], ox: f64, oy: f64) -> String {
     out
 }
 
-fn write_pair(out: &mut String, cmd: char, x: f64, y: f64) {
+fn write_segment(out: &mut String, cmd: char, args: &[f64], number: fn(&mut String, f64)) {
     out.push(cmd);
-    push_num(out, x);
-    push_num(out, y);
-}
-
-fn write_one(out: &mut String, cmd: char, n: f64) {
-    out.push(cmd);
-    push_num(out, n);
+    for &arg in args {
+        number(out, arg);
+    }
 }
 
 fn push_num(out: &mut String, n: f64) {
+    use std::fmt::Write;
     out.push(' ');
     let n = if n.abs() < 1e-9 { 0.0 } else { n };
-    out.push_str(
-        format!("{n:.6}")
-            .trim_end_matches('0')
-            .trim_end_matches('.'),
-    );
+    let start = out.len();
+    let _ = write!(out, "{n:.6}");
+    let len = out[start..]
+        .trim_end_matches('0')
+        .trim_end_matches('.')
+        .len();
+    out.truncate(start + len);
 }
 
 fn abs_pt(rel: bool, cx: f64, cy: f64, x: f64, y: f64) -> (f64, f64) {
@@ -414,44 +491,86 @@ fn abs_pt(rel: bool, cx: f64, cy: f64, x: f64, y: f64) -> (f64, f64) {
 }
 
 fn tokenize_path(d: &str) -> Vec<PathToken> {
+    tokenize_path_impl(d, false).unwrap_or_default()
+}
+
+fn tokenize_path_impl(d: &str, strict: bool) -> Option<Vec<PathToken>> {
     let bytes = d.as_bytes();
     let mut out = Vec::new();
     let mut i = 0usize;
+    let mut comma = false;
+    let mut arc_arg = None;
     while i < bytes.len() {
         let c = bytes[i];
         if c.is_ascii_alphabetic() {
-            out.push(PathToken::Cmd(c));
-            i += 1;
-        } else if c == b'-' || c == b'+' || c == b'.' || c.is_ascii_digit() {
-            let start = i;
-            i += 1;
-            let mut seen_dot = c == b'.';
-            let mut seen_exp = false;
-            while i < bytes.len() {
-                let d = bytes[i];
-                if d.is_ascii_digit() {
-                    i += 1;
-                } else if d == b'.' && !seen_dot && !seen_exp {
-                    seen_dot = true;
-                    i += 1;
-                } else if (d == b'e' || d == b'E') && !seen_exp {
-                    seen_exp = true;
-                    i += 1;
-                    if i < bytes.len() && (bytes[i] == b'-' || bytes[i] == b'+') {
-                        i += 1;
-                    }
-                } else {
-                    break;
-                }
+            if comma {
+                return None;
             }
-            if let Ok(n) = d[start..i].parse::<f64>() {
+            out.push(PathToken::Cmd(c));
+            arc_arg = matches!(c, b'A' | b'a').then_some(0);
+            i += 1;
+        } else if starts_number(c) {
+            // Arc flags are single digits, not numbers. SVG permits both
+            // flags and the following x coordinate to be adjacent.
+            let is_arc_flag = matches!(arc_arg, Some(3 | 4));
+            let numeric = if is_arc_flag {
+                i += 1;
+                matches!(c, b'0' | b'1').then(|| f64::from(c - b'0'))
+            } else {
+                take_number(d, &mut i)
+            };
+            if let Some(n) = numeric.filter(|n| !strict || n.is_finite()) {
                 out.push(PathToken::Num(n));
+                arc_arg = arc_arg.map(|n| (n + 1) % 7);
+                comma = false;
+            } else if strict || is_arc_flag {
+                return None;
             }
         } else {
+            if strict && !c.is_ascii_whitespace() {
+                if c != b',' || comma || !matches!(out.last(), Some(PathToken::Num(_))) {
+                    return None;
+                }
+                comma = true;
+            }
             i += 1;
         }
     }
-    out
+    (!comma).then_some(out)
+}
+
+pub(crate) fn starts_number(byte: u8) -> bool {
+    matches!(byte, b'-' | b'+' | b'.' | b'0'..=b'9')
+}
+
+/// Consume one SVG number starting at a sign, digit, or decimal point.
+/// A malformed numeric token still advances so relaxed import cannot stall.
+#[cfg_attr(target_arch = "wasm32", inline(never))]
+pub(crate) fn take_number(input: &str, cursor: &mut usize) -> Option<f64> {
+    let bytes = input.as_bytes();
+    let start = *cursor;
+    let mut i = start + 1;
+    let mut seen_dot = bytes[start] == b'.';
+    let mut seen_exp = false;
+    while let Some(&byte) = bytes.get(i) {
+        match byte {
+            b'0'..=b'9' => i += 1,
+            b'.' if !seen_dot && !seen_exp => {
+                seen_dot = true;
+                i += 1;
+            }
+            b'e' | b'E' if !seen_exp => {
+                seen_exp = true;
+                i += 1;
+                if matches!(bytes.get(i), Some(b'-' | b'+')) {
+                    i += 1;
+                }
+            }
+            _ => break,
+        }
+    }
+    *cursor = i;
+    input[start..i].parse().ok()
 }
 
 #[cfg(test)]
@@ -465,5 +584,46 @@ mod tests {
         assert_eq!(d.matches('M').count(), 2);
         assert_eq!(bounds.x, 5.0);
         assert_eq!(bounds.y, 5.0);
+    }
+
+    #[test]
+    fn compact_arc_flags_and_repeated_relative_arcs_match_expanded_paths() {
+        let expected = localize_svg_path("M5 10 a4 4 0 0 1 10 0 a4 4 0 0 1 -10 0 z").unwrap();
+        assert_eq!(
+            localize_svg_path("M5 10a4 4 0 0110 0 4 4 0 01-10 0z"),
+            Some(expected)
+        );
+        assert_eq!(
+            localize_svg_path("M5 10 A4 4 0 01.5 5"),
+            localize_svg_path("M5 10 A4 4 0 0 1 .5 5")
+        );
+        assert!(localize_svg_path("M5 10 A4 4 0 0210 0").is_none());
+    }
+
+    #[test]
+    fn cap_projection_reads_only_well_formed_explicit_move_and_line() {
+        use crate::Point2D;
+
+        assert_eq!(
+            super::single_segment("M12 -5L154 -5"),
+            Some([Point2D::new(12., -5.), Point2D::new(154., -5.)])
+        );
+        assert_eq!(
+            super::single_segment("m12,-5 l142 0"),
+            super::single_segment("M12 -5L154 -5")
+        );
+        for d in [
+            "M0 0, L2 3",
+            "M0,,0 L2 3",
+            "M0 0 L2 3,",
+            "M0 0 2 3",
+            "M0 0 H2",
+            "M0 0L2 3Z",
+            "M0 0L2 3L3 1",
+            "M0 0L0 0",
+            "M0 0L2 $3",
+        ] {
+            assert!(super::single_segment(d).is_none(), "{d}");
+        }
     }
 }

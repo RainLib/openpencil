@@ -21,6 +21,7 @@
 use crate::node_id::NodeId;
 use crate::walkers::ReorderDirection;
 use jian_ops_schema::node::PenNode;
+use jian_ops_schema::style::BlendMode;
 use jian_ops_schema::variable::VariableDefinition;
 use jian_ops_schema::DesignMdSpec;
 use std::collections::BTreeMap;
@@ -34,6 +35,13 @@ pub enum NodeFlag {
     Hidden,
     Locked,
     Collapsed,
+}
+
+/// How a canvas write owns the ids of its new layers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CanvasLayerIds {
+    Allocate,
+    Authored { replace_empty_root: bool },
 }
 
 /// Which scalar parameter [`EditorCommand::SetEffectParam`] writes.
@@ -257,6 +265,15 @@ pub enum EditorCommand {
         /// or legacy page index.
         page_id: Option<String>,
     },
+    /// Write new layers in authoring sequence. Freeform siblings stack the
+    /// latest write on top, while auto-layout siblings keep their flow order.
+    /// Explicit child arrays on the inserted nodes are already canonical.
+    InsertCanvasLayers {
+        nodes: Vec<PenNode>,
+        parent_id: NodeId,
+        page_id: Option<String>,
+        ids: CanvasLayerIds,
+    },
     /// Insert one or more already-id-authored subtrees. Used by the
     /// layered design skeleton workflow, which must return root/section
     /// ids that remain valid for later `design_content` calls.
@@ -450,6 +467,20 @@ pub enum EditorCommand {
     AddNodeEffect { node_id: NodeId, kind: String },
     /// Remove the effect at `index` from a node's effect list.
     RemoveNodeEffect { node_id: NodeId, index: u32 },
+    /// Move an effect to a final index in the authored execution order.
+    MoveNodeEffect { node_id: NodeId, from: u32, to: u32 },
+    /// Convert exactly one authored effect, retaining its position and visibility.
+    SetEffectKind {
+        node_id: NodeId,
+        index: u32,
+        kind: crate::inner_shadow::EffectInspectorKind,
+    },
+    /// Set only the blend of the shadow at `index` (Inner or Drop).
+    SetEffectBlendMode {
+        node_id: NodeId,
+        index: u32,
+        mode: BlendMode,
+    },
     /// Set one scalar parameter of the effect at `index` on a node.
     SetEffectParam {
         node_id: NodeId,
@@ -506,6 +537,12 @@ pub enum EditorCommand {
     AlignSelected { action: String },
     /// Set the fill color on a node by id.
     SetNodeFillHex { node_id: NodeId, hex: String },
+    /// Replace exactly one authored fill layer without changing its position.
+    ReplaceNodeFill {
+        node_id: NodeId,
+        index: usize,
+        fill: Box<jian_ops_schema::style::PenFill>,
+    },
     /// Rename a node by id.
     SetNodeName { node_id: NodeId, name: String },
     /// Set the URL of an image node's optional video metadata.

@@ -20,8 +20,8 @@ use std::rc::Rc;
 
 use wasm_bindgen::JsValue;
 
-use op_editor_core::chat::{ChatAttachment, MAX_ATTACHMENT_BYTES};
 use op_editor_core::figma_import_state::ImportSource;
+use op_editor_core::svg_import::SvgLinearPlacement;
 use op_editor_core::KitIoRequest;
 
 use crate::file_actions::{self, DropBatchPlan, DropKind};
@@ -29,15 +29,25 @@ use crate::listener::{add_listener, Listener};
 use crate::repaint_ctx::RepaintContext;
 
 mod browser_files;
+mod chat_attachments;
 mod document_io;
 mod drop_entries;
+mod figma_clipboard;
 mod figma_import;
 mod html_directory_session;
 mod html_zip_session;
 mod import_generation;
+mod library_io;
+mod linked_pen;
+mod project_images;
+#[cfg(any(target_arch = "wasm32", test))]
+mod unified_mp4;
 
+#[cfg(target_arch = "wasm32")]
+pub(crate) use browser_files::try_open_file_picker;
 use browser_files::{html_project_file_path, open_html_project_picker};
 pub(crate) use browser_files::{js_bytes, open_file_picker, read_file, ReadMode};
+pub(crate) use chat_attachments::drain_pending_attachment_pick;
 pub(crate) use document_io::drain_pending_file_action;
 use document_io::read_open_document_file;
 use figma_import::{import_figma, ingest_figma_file};
@@ -45,6 +55,8 @@ use import_generation::{
     begin_document_import, clear_document_import_if_owned, document_import_activity,
     document_import_is_current,
 };
+pub(crate) use linked_pen::drain_pending_web_pen_pick;
+pub(crate) use project_images::note_link_project_assets;
 
 type InnerRc<C> = Rc<RefCell<C>>;
 
@@ -54,66 +66,6 @@ fn console_error(msg: &str) {
 
 fn console_warn(msg: &str) {
     web_sys::console::warn_1(&JsValue::from_str(msg));
-}
-
-/// Consume a chat attachment-pick request raised by the chat footer.
-/// Browser parity for desktop `chat_attachment::drain_attachment_pick`:
-/// open an image picker, read the file bytes, then stage a
-/// `ChatAttachment` on the current chat draft.
-pub(crate) fn drain_pending_attachment_pick<C: RepaintContext + 'static>(inner: &InnerRc<C>) {
-    let pending = std::mem::take(
-        &mut inner
-            .borrow_mut()
-            .host_mut()
-            .editor_state_mut()
-            .chat
-            .pending_attachment_pick,
-    );
-    if !pending {
-        return;
-    }
-    let inner = inner.clone();
-    open_file_picker(
-        ".png,.jpg,.jpeg,.gif,.webp,.svg",
-        Box::new(move |file| {
-            let raw_name = file.name();
-            if file.size() > MAX_ATTACHMENT_BYTES as f64 {
-                console_warn(&format!(
-                    "[chat-attachment] {raw_name}: file exceeds 5 MiB limit"
-                ));
-                return;
-            }
-            let name = file_actions::attachment_file_name(&raw_name);
-            let media_type = file_actions::attachment_media_type_for_name(&name);
-            let inner2 = inner.clone();
-            read_file(
-                file,
-                ReadMode::Bytes,
-                Box::new(move |value| {
-                    let Some(data) = js_bytes(&value) else {
-                        console_error("[chat-attachment] file read produced no bytes");
-                        return;
-                    };
-                    let mut b = inner2.borrow_mut();
-                    let added =
-                        b.host_mut()
-                            .editor_state_mut()
-                            .chat
-                            .add_attachment(ChatAttachment {
-                                name,
-                                media_type,
-                                data,
-                            });
-                    if added {
-                        b.host_mut().mark_editor_state_dirty();
-                        let _ = b.repaint();
-                    } else {
-                        console_warn("[chat-attachment] attachment rejected by chat state");
-                    }
-                }),
-            );
-        }),
-    );
 }
 
 /// Consume a Component-Browser kit import/export request raised by
@@ -319,10 +271,13 @@ fn install_ingested_document<C: RepaintContext + 'static>(
     let _ = b.repaint();
 }
 
-/// Shape picker → Import image or SVG: SVG parses into editable
+/// Editor image picker: SVG parses into editable
 /// nodes; rasters insert an Image node carrying the file as a data
 /// URL (the browser's `readAsDataURL` builds it — no base64 dep).
-fn import_image_or_svg<C: RepaintContext + 'static>(inner: &InnerRc<C>) {
+fn import_image_or_svg<C: RepaintContext + 'static>(
+    inner: &InnerRc<C>,
+    placement: SvgLinearPlacement,
+) {
     let inner = inner.clone();
     open_file_picker(
         ".png,.jpg,.jpeg,.gif,.webp,.svg",
@@ -334,7 +289,7 @@ fn import_image_or_svg<C: RepaintContext + 'static>(inner: &InnerRc<C>) {
                     file,
                     ReadMode::Text,
                     Box::new(move |value| match value.as_string() {
-                        Some(svg) => insert_svg(&inner2, &svg, &name),
+                        Some(svg) => insert_svg(&inner2, &svg, &name, placement),
                         None => console_error("[import-svg] file read produced no text"),
                     }),
                 );
@@ -432,7 +387,12 @@ fn relink_image<C: RepaintContext + 'static>(inner: &InnerRc<C>) {
 
 /// Parse SVG source into editable nodes centred near the viewport —
 /// mirrors `persistence_image::handle_import_image_or_svg`'s SVG arm.
-fn insert_svg<C: RepaintContext + 'static>(inner: &InnerRc<C>, svg: &str, file_name: &str) {
+fn insert_svg<C: RepaintContext + 'static>(
+    inner: &InnerRc<C>,
+    svg: &str,
+    file_name: &str,
+    placement: SvgLinearPlacement,
+) {
     let mut b = inner.borrow_mut();
     let pan_x = b.host().editor_state().viewport.pan_x as f64;
     let pan_y = b.host().editor_state().viewport.pan_y as f64;
@@ -440,15 +400,21 @@ fn insert_svg<C: RepaintContext + 'static>(inner: &InnerRc<C>, svg: &str, file_n
     let centre_x = -pan_x / zoom;
     let centre_y = -pan_y / zoom;
     let mut next_id = 0u64;
-    let stem = file_actions::file_stem(file_name);
-    let count = b.host_mut().editor_state_mut().import_svg_named(
-        &mut next_id,
-        svg,
-        (centre_x - 200.0, centre_y - 150.0),
-        Some(stem),
-    );
+    let count = b
+        .host_mut()
+        .editor_state_mut()
+        .import_svg_named_with_placement(
+            &mut next_id,
+            svg,
+            (centre_x - 200.0, centre_y - 150.0),
+            Some(file_name),
+            placement,
+        );
     if count == 0 {
         console_warn(&format!("[import-svg] {file_name} yielded no nodes"));
+    } else {
+        let (w, h) = b.viewport_size();
+        b.host_mut().place_imported_selection(w, h);
     }
     b.host_mut().mark_editor_state_dirty();
     let _ = b.repaint();
@@ -459,10 +425,14 @@ fn insert_svg<C: RepaintContext + 'static>(inner: &InnerRc<C>, svg: &str, file_n
 fn insert_image<C: RepaintContext + 'static>(inner: &InnerRc<C>, url: &str, file_name: &str) {
     let mut b = inner.borrow_mut();
     let stem = file_actions::file_stem(file_name).to_string();
-    let _ = b
-        .host_mut()
+    let (w, h) = b.viewport_size();
+    if b.host_mut()
         .editor_state_mut()
-        .insert_image_node_at_viewport(&stem, url);
+        .insert_image_node_at_viewport(&stem, url)
+        .is_some()
+    {
+        b.host_mut().place_imported_selection(w, h);
+    }
     b.host_mut().mark_editor_state_dirty();
     let _ = b.repaint();
 }
@@ -480,6 +450,9 @@ pub(crate) fn register_io_listeners<C: RepaintContext + 'static>(
     win_target: &web_sys::EventTarget,
     listeners: &mut Vec<Listener>,
 ) -> Result<(), JsValue> {
+    if !inner.borrow().daemon_actions_allowed() {
+        return library_io::register(inner, win_target, listeners);
+    }
     // Paste on the window — the event fires on whatever element owns
     // focus (usually the hidden IME textarea) and bubbles up.
     {
@@ -533,6 +506,7 @@ pub(crate) fn register_io_listeners<C: RepaintContext + 'static>(
             },
         )?;
     }
+    crate::figma_temp_bridge::prepare();
     Ok(())
 }
 
@@ -557,6 +531,15 @@ fn handle_paste_event<C: RepaintContext + 'static>(
     let Some(dt) = evt.clipboard_data() else {
         return;
     };
+    if inner.borrow().host().is_preview_active() {
+        evt.prevent_default();
+        let text = dt.get_data("text/plain").unwrap_or_default();
+        let mut b = inner.borrow_mut();
+        if !b.host().preview_slideshow_active() && b.host_mut().apply_preview_text(&text) {
+            let _ = b.repaint();
+        }
+        return;
+    }
     // Native parity: a visible non-chat text surface owns Cmd/Ctrl+V before
     // rich HTML, Figma metadata, images, or the internal node clipboard. Rich
     // clipboard payloads normally include text/plain; insert that into the
@@ -573,21 +556,15 @@ fn handle_paste_event<C: RepaintContext + 'static>(
         return;
     }
     let html = dt.get_data("text/html").unwrap_or_default();
-    if !html.is_empty() && op_figma::is_figma_clipboard_html(&html) {
+    #[cfg(target_arch = "wasm32")]
+    if crate::web_shader_catalog::paste(inner, evt, &html) {
+        return;
+    }
+    if figma_clipboard::recognizes(&html) {
         evt.prevent_default();
-        if let Some(data) = op_figma::extract_figma_clipboard_data(&html) {
-            let result = op_figma::figma_clipboard_to_nodes(&data.buffer, Some(&html));
-            if !result.nodes.is_empty() {
-                let mut b = inner.borrow_mut();
-                let (w, h) = b.viewport_size();
-                if b.host_mut().paste_figma_nodes(result.nodes, w, h) {
-                    let _ = b.repaint();
-                }
-                return;
-            }
-        }
-        // Recognized Figma HTML but nothing usable decoded — swallow
-        // the paste rather than dumping raw HTML text (native parity).
+        // Even invalid Figma markup is owned here and never falls through
+        // to the ordinary HTML or internal clipboard.
+        figma_clipboard::queue(inner, &html);
         return;
     }
     if !html.is_empty() {
@@ -735,7 +712,9 @@ fn route_dropped_file<C: RepaintContext + 'static>(inner: &InnerRc<C>, file: web
                 file,
                 ReadMode::Text,
                 Box::new(move |value| match value.as_string() {
-                    Some(svg) => insert_svg(&inner2, &svg, &name),
+                    Some(svg) => {
+                        insert_svg(&inner2, &svg, &name, SvgLinearPlacement::SvgAppearance)
+                    }
                     None => console_error("[import-svg] dropped file read produced no text"),
                 }),
             );

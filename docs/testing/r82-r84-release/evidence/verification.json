@@ -1,0 +1,257 @@
+{
+  "date": "2026-11-28",
+  "browser": "Chrome/158.0.8127.37",
+  "release": {
+    "source": "8ee5a319648e105e0f1da01e55ea5f84145f09f9",
+    "artifact": "target/web-package/op_host_web_bg.wasm",
+    "wasmSha256": "2ea71dc2a7c34ae0b4750e7dd52f7339306543149d407d73adb57ae60bc518f2",
+    "daemonSha256": "d06018c55a355992e70211d702ba6b07d05d907c246d3670a6fc826fab2e9efe",
+    "gzipBytes": 6270232,
+    "limitBytes": 6291456,
+    "remainingBytes": 21224,
+    "envImports": 0,
+    "localeKeyCount": 2292,
+    "browserSmoke": true
+  },
+  "scale": {
+    "wide": {
+      "w": 1298,
+      "h": 1029,
+      "dpr": 2,
+      "stages": {
+        "original": {
+          "fill": {"box": [597, 344, 104, 64], "topBand": 64},
+          "stroke": {"box": [589, 336, 120, 80], "topBand": 8},
+          "board": {"box": [549, 531, 200, 150], "topBand": 150},
+          "child": {"box": [571, 555, 40, 32], "topBand": 32}
+        },
+        "move": {
+          "fill": {"box": [597, 344, 164, 74], "topBand": 74},
+          "stroke": {"box": [589, 336, 180, 90], "topBand": 8},
+          "board": {"box": [549, 531, 200, 150], "topBand": 150},
+          "child": {"box": [571, 555, 40, 32], "topBand": 32}
+        },
+        "preview": {
+          "fill": {"box": [601, 348, 156, 96], "topBand": 96},
+          "stroke": {"box": [589.5, 336.5, 179, 119], "topBand": 11.5},
+          "board": {"box": [549, 531, 200, 150], "topBand": 150},
+          "child": {"box": [571, 555, 40, 32], "topBand": 32}
+        },
+        "canceled": {
+          "fill": {"box": [597, 344, 104, 64], "topBand": 64},
+          "stroke": {"box": [589.5, 336.5, 119, 79], "topBand": 7.5},
+          "board": {"box": [549, 531, 200, 150], "topBand": 150},
+          "child": {"box": [571, 555, 40, 32], "topBand": 32}
+        },
+        "scaled": {
+          "fill": {"box": [601, 348, 156, 96], "topBand": 96},
+          "stroke": {"box": [589, 336, 180, 120], "topBand": 12},
+          "board": {"box": [549, 531, 200, 150], "topBand": 150},
+          "child": {"box": [571, 555, 40, 32], "topBand": 32}
+        },
+        "frame": {
+          "fill": {"box": [601, 328, 156, 96], "topBand": 96},
+          "stroke": {"box": [589, 316, 180, 120], "topBand": 12},
+          "board": {"box": [549, 531, 300, 225], "topBand": 225},
+          "child": {"box": [582, 567, 60, 48], "topBand": 48}
+        },
+        "reopened": {
+          "fill": {"box": [551, 300.5, 156, 96], "topBand": 96},
+          "stroke": {"box": [539, 288.5, 180, 120], "topBand": 12},
+          "board": {"box": [499, 503.5, 300, 225], "topBand": 225},
+          "child": {"box": [532, 539.5, 60, 48], "topBand": 48}
+        }
+      },
+      "save": {
+        "status": 200,
+        "signature": {"rectangle": [40, -20, 180, 120], "stroke": 12, "radius": 15, "frame": [0, 195, 300, 225], "child": [33, 36, 60, 48], "text": [54, 111, 24]},
+        "openChooser": true,
+        "localRoundTrip": true
+      },
+      "afterZoom": "130%"
+    },
+    "narrow": {
+      "w": 820,
+      "h": 900,
+      "dpr": 2,
+      "stages": {
+        "original": {
+          "fill": {"box": [358, 279.5, 104, 64], "topBand": 64},
+          "stroke": {"box": [350, 271.5, 120, 80], "topBand": 8},
+          "board": {"box": [310, 466.5, 200, 150], "topBand": 150},
+          "child": {"box": [332, 490.5, 40, 32], "topBand": 32}
+        },
+        "move": {
+          "fill": {"box": [358, 279.5, 164, 74], "topBand": 74},
+          "stroke": {"box": [350, 271.5, 180, 90], "topBand": 8},
+          "board": {"box": [310, 466.5, 200, 150], "topBand": 150},
+          "child": {"box": [332, 490.5, 40, 32], "topBand": 32}
+        },
+        "preview": {
+          "fill": {"box": [362, 283.5, 156, 96], "topBand": 96},
+          "stroke": {"box": [350.5, 272, 179, 119], "topBand": 11.5},
+          "board": {"box": [310, 466.5, 200, 150], "topBand": 150},
+          "child": {"box": [332, 490.5, 40, 32], "topBand": 32}
+        },
+        "canceled": {
+          "fill": {"box": [358, 279.5, 104, 64], "topBand": 64},
+          "stroke": {"box": [350.5, 272, 119, 79], "topBand": 7.5},
+          "board": {"box": [310, 466.5, 200, 150], "topBand": 150},
+          "child": {"box": [332, 490.5, 40, 32], "topBand": 32}
+        },
+        "scaled": {
+          "fill": {"box": [362, 283.5, 156, 96], "topBand": 96},
+          "stroke": {"box": [350, 271.5, 180, 120], "topBand": 12},
+          "board": {"box": [310, 466.5, 200, 150], "topBand": 150},
+          "child": {"box": [332, 490.5, 40, 32], "topBand": 32}
+        },
+        "frame": {
+          "fill": {"box": [362, 263.5, 156, 96], "topBand": 96},
+          "stroke": {"box": [350, 251.5, 180, 120], "topBand": 12},
+          "board": {"box": [310, 466.5, 300, 225], "topBand": 225},
+          "child": {"box": [343, 502.5, 60, 48], "topBand": 48}
+        },
+        "reopened": {
+          "fill": {"box": [312, 236, 156, 96], "topBand": 96},
+          "stroke": {"box": [300, 224, 180, 120], "topBand": 12},
+          "board": {"box": [260, 439, 300, 225], "topBand": 225},
+          "child": {"box": [293, 475, 60, 48], "topBand": 48}
+        }
+      },
+      "save": {
+        "status": 200,
+        "signature": {"rectangle": [40, -20, 180, 120], "stroke": 12, "radius": 15, "frame": [0, 195, 300, 225], "child": [33, 36, 60, 48], "text": [54, 111, 24]},
+        "openChooser": true,
+        "localRoundTrip": true
+      },
+      "afterZoom": "130%"
+    }
+  },
+  "navigation": {
+    "wide": {
+      "view": [1298, 1029, 2],
+      "firstLayer": [9, 149, 376, 28],
+      "tabs": {"Layers": [255, 64, 29, 29], "Slides": [285, 64, 29, 29]},
+      "selectedChip": {"left": 15, "right": 379, "y": 219, "color": "283751"},
+      "hoverChip": {"left": 15, "right": 379, "y": 163, "color": "313133"},
+      "gapSelected": ["Mint"],
+      "emptyDestinationSelected": ["Mint"],
+      "enterFocus": {
+        "id": "1012",
+        "name": "Slides",
+        "role": "button",
+        "box": [285, 64, 29, 29],
+        "pressed": "false",
+        "selected": null,
+        "level": null,
+        "expanded": null,
+        "focusVisible": true,
+        "tab": 0
+      },
+      "presentReturn": {
+        "id": "1407374883553281",
+        "name": "Present",
+        "role": "button",
+        "box": [16, 882, 174, 32],
+        "pressed": null,
+        "selected": null,
+        "level": null,
+        "expanded": null,
+        "focusVisible": false,
+        "tab": 0
+      },
+      "pageSwitchAndUndoVerified": true
+    },
+    "narrow": {
+      "view": [820, 900, 2],
+      "firstLayer": [9, 149, 376, 28],
+      "tabs": {"Layers": [255, 64, 29, 29], "Slides": [285, 64, 29, 29]},
+      "selectedChip": {"left": 15, "right": 379, "y": 219, "color": "283751"},
+      "hoverChip": {"left": 15, "right": 379, "y": 163, "color": "313133"},
+      "gapSelected": ["Mint"],
+      "emptyDestinationSelected": ["Mint"],
+      "enterFocus": {
+        "id": "1012",
+        "name": "Slides",
+        "role": "button",
+        "box": [285, 64, 29, 29],
+        "pressed": "false",
+        "selected": null,
+        "level": null,
+        "expanded": null,
+        "focusVisible": true,
+        "tab": 0
+      },
+      "presentReturn": {
+        "id": "1407374883553281",
+        "name": "Present",
+        "role": "button",
+        "box": [16, 753, 174, 32],
+        "pressed": null,
+        "selected": null,
+        "level": null,
+        "expanded": null,
+        "focusVisible": false,
+        "tab": 0
+      },
+      "pageSwitchAndUndoVerified": true
+    }
+  },
+  "inspector": [
+    {
+      "view": [1298, 1029, 2],
+      "frameVerticalDividers": [
+        {"y": 124, "rgb": [50, 50, 53]},
+        {"y": 163, "rgb": [50, 50, 53]},
+        {"y": 239, "rgb": [50, 50, 53]},
+        {"y": 345, "rgb": [50, 50, 53]},
+        {"y": 651, "rgb": [50, 50, 53]},
+        {"y": 749, "rgb": [50, 50, 53]},
+        {"y": 825, "rgb": [50, 50, 53]},
+        {"y": 864, "rgb": [50, 50, 53]},
+        {"y": 903, "rgb": [50, 50, 53]},
+        {"y": 1003, "rgb": [50, 50, 53]}
+      ],
+      "gapIme": {"id": "op-ime-input", "x": 1214, "y": 450},
+      "paddingIme": {"id": "op-ime-input", "x": 1103, "y": 546},
+      "exportPx": [1092, 818],
+      "gapPadWidthTabAndUndoVerified": true,
+      "realCodeOpened": true
+    },
+    {
+      "view": [820, 900, 2],
+      "frameVerticalDividers": [
+        {"y": 124, "rgb": [50, 50, 53]},
+        {"y": 163, "rgb": [50, 50, 53]},
+        {"y": 239, "rgb": [50, 50, 53]},
+        {"y": 345, "rgb": [50, 50, 53]},
+        {"y": 651, "rgb": [50, 50, 53]},
+        {"y": 749, "rgb": [50, 50, 53]},
+        {"y": 825, "rgb": [50, 50, 53]},
+        {"y": 864, "rgb": [50, 50, 53]}
+      ],
+      "gapIme": {"id": "op-ime-input", "x": 736, "y": 450},
+      "paddingIme": {"id": "op-ime-input", "x": 625, "y": 546},
+      "exportPx": [1092, 818],
+      "gapPadWidthTabAndUndoVerified": true,
+      "realCodeOpened": true
+    }
+  ],
+  "regressions": {
+    "r75BoundsVerified": true,
+    "r79ViewportThemePasses": [
+      "narrow-dark candidate row and negatives passed, Projects hover RGB (42, 42, 44)",
+      "narrow-light candidate row and negatives passed, Projects hover RGB (231, 231, 231)",
+      "wide-dark candidate row and negatives passed, Projects hover RGB (42, 42, 44)",
+      "wide-light candidate row and negatives passed, Projects hover RGB (231, 231, 231)"
+    ],
+    "r80ChromeViews": ["wide", "narrow"],
+    "r15FirstSoloBMs": [814, 801, 817],
+    "r15IdleSubmissions": [0, 0, 0],
+    "r15TotalSubmissions": 771
+  },
+  "rust": {
+    "source": "8ee5a319648e105e0f1da01e55ea5f84145f09f9",
+    "passed": {"scale-core": 2, "r83-tab-motion": 1, "r83-final-shared": 4, "r83-final-layers": 56, "r84-final-shared": 276, "scale-shared": 12, "scale-native": 1, "r84-final-native": 27}
+  }
+}

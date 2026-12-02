@@ -78,6 +78,7 @@ fn paint_with_reveals(
         None,
         Rect::xywh(0.0, 0.0, 4000.0, 4000.0),
         Some(RevealSchedule {
+            external: None,
             starts: reveals,
             now_ms,
         }),
@@ -106,6 +107,7 @@ fn paint_with_generation_scan(
         None,
         Rect::xywh(0.0, 0.0, 4000.0, 4000.0),
         Some(RevealSchedule {
+            external: None,
             starts: reveals,
             now_ms,
         }),

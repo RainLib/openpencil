@@ -526,13 +526,19 @@ fn font_weight_picker_layout(
     panel_rect: Rect,
     visible: crate::widgets::property_panel_layout::VisibleSections,
 ) -> Option<(Rect, Vec<(PropertyPanelAction, Rect)>)> {
-    let text_y = text_section_top(panel_rect, visible)?;
-    let rows = font_weight_picker_action_rects(
-        panel_rect.origin.x,
-        text_y,
-        panel_rect.size.x - PAD_X * 2.0,
-        visible.touch_controls,
-    );
+    let rows = if let Some(typography) =
+        super::property_panel::shape::ShapeLayout::new(panel_rect, visible)
+            .and_then(|l| l.typography())
+    {
+        typography.weight_options()
+    } else {
+        font_weight_picker_action_rects(
+            panel_rect.origin.x,
+            text_section_top(panel_rect, visible)?,
+            panel_rect.size.x - PAD_X * 2.0,
+            visible.touch_controls,
+        )
+    };
     let first = rows.first().map(|(_, rect)| *rect)?;
     let last = rows.last().map(|(_, rect)| *rect).unwrap_or(first);
     let popup = Rect {

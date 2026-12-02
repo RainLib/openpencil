@@ -24,7 +24,13 @@ fn marquee_drag_replaces_selection_with_intersecting_nodes() {
     host.editor_state_mut().clear_selection();
     let viewport_w = 1440.0;
     let viewport_h = 900.0;
-    let (cx0, cy0, _cw, _ch) = host.canvas_region(viewport_w, viewport_h);
+    let aperture = op_editor_ui::widgets::host_canvas_geometry::usable_canvas_rect(
+        host.editor_state(),
+        viewport_w,
+        viewport_h,
+    );
+    let (cx0, cy0) = (aperture.origin.x, aperture.origin.y);
+    host.editor_state_mut().viewport.pan(cx0, cy0);
     let press_x = cx0 + 5.0;
     let press_y = cy0 + 5.0;
     host.apply_press(press_x, press_y, viewport_w, viewport_h);
@@ -66,7 +72,13 @@ fn marquee_drag_with_shift_preserves_already_selected_hit() {
     host.set_modifier_shift(true);
     let viewport_w = 1440.0;
     let viewport_h = 900.0;
-    let (cx0, cy0, _cw, _ch) = host.canvas_region(viewport_w, viewport_h);
+    let aperture = op_editor_ui::widgets::host_canvas_geometry::usable_canvas_rect(
+        host.editor_state(),
+        viewport_w,
+        viewport_h,
+    );
+    let (cx0, cy0) = (aperture.origin.x, aperture.origin.y);
+    host.editor_state_mut().viewport.pan(cx0, cy0);
     host.apply_press(cx0 + 5.0, cy0 + 5.0, viewport_w, viewport_h);
     host.apply_cursor_move(cx0 + 90.0, cy0 + 90.0);
     host.apply_release_with_viewport(viewport_w, viewport_h);
@@ -94,7 +106,13 @@ fn marquee_drag_below_screen_threshold_is_a_no_op() {
     host.editor_state_mut().clear_selection();
     let viewport_w = 1440.0;
     let viewport_h = 900.0;
-    let (cx0, cy0, _cw, _ch) = host.canvas_region(viewport_w, viewport_h);
+    let aperture = op_editor_ui::widgets::host_canvas_geometry::usable_canvas_rect(
+        host.editor_state(),
+        viewport_w,
+        viewport_h,
+    );
+    let (cx0, cy0) = (aperture.origin.x, aperture.origin.y);
+    host.editor_state_mut().viewport.pan(cx0, cy0);
     host.apply_press(cx0 + 100.0, cy0 + 50.0, viewport_w, viewport_h);
     assert!(host.marquee_drag.is_some());
     // Tiny drag: 1 screen-px — below the 2-px threshold.
@@ -122,7 +140,13 @@ fn marquee_drag_with_shift_extends_existing_selection() {
     host.set_modifier_shift(true);
     let viewport_w = 1440.0;
     let viewport_h = 900.0;
-    let (cx0, cy0, _cw, _ch) = host.canvas_region(viewport_w, viewport_h);
+    let aperture = op_editor_ui::widgets::host_canvas_geometry::usable_canvas_rect(
+        host.editor_state(),
+        viewport_w,
+        viewport_h,
+    );
+    let (cx0, cy0) = (aperture.origin.x, aperture.origin.y);
+    host.editor_state_mut().viewport.pan(cx0, cy0);
     host.apply_press(cx0 + 5.0, cy0 + 5.0, viewport_w, viewport_h);
     assert!(host.marquee_drag.is_some());
     host.apply_cursor_move(cx0 + 130.0, cy0 + 50.0);
@@ -243,6 +267,7 @@ fn layer_context_create_component_click_promotes_frame() {
     );
     host.editor_state_mut().editor_ui.layer_context_menu = Some(LayerContextMenuState {
         target: LayerContextTarget::Layer(NodeId::new("n10")),
+        canvas_paste_point: None,
         anchor_x: 100.0,
         anchor_y: 100.0,
         menu: Default::default(),
@@ -276,9 +301,9 @@ fn property_panel_create_component_click_promotes_selected_frame() {
 
     let viewport_w = 1440.0;
     let viewport_h = 900.0;
-    let panel_left = viewport_w - host.editor_state().editor_ui.property_panel_width;
-    let button_x = panel_left + 24.0;
-    let button_y = TOP_BAR_HEIGHT + 36.0 + 30.0 + 8.0 + 18.0;
+    let panel_rect = host.property_rect(viewport_w, viewport_h);
+    let button_x = panel_rect.origin.x + panel_rect.size.x * 0.5;
+    let button_y = panel_rect.origin.y + 52.0;
     assert!(host.apply_press(button_x, button_y, viewport_w, viewport_h));
     assert!(host
         .editor_state()
@@ -321,8 +346,24 @@ fn layer_context_group_preserves_multi_selection_and_groups() {
         "right-clicking an already-selected layer must keep the multi-selection"
     );
 
-    let group_row_y = first_row_y + 6.0 + 32.0 * 2.0 + 16.0;
-    assert!(host.apply_press(row_x + 20.0, group_row_y, viewport_w, viewport_h));
+    // Click the painted Group action, not a row index that shifts when a
+    // different menu action is added (such as the Copy as disclosure).
+    let locale = host.editor_state().editor_ui.effective_locale();
+    let label = op_i18n::translate(locale, "layerMenu.groupSelection");
+    let tree = host.accessibility_tree_update(viewport_w, viewport_h);
+    let (_, group) = tree
+        .nodes
+        .iter()
+        .find(|(_, node)| node.role() == accesskit::Role::MenuItem && node.label() == Some(label))
+        .expect("Group Selection row in the open Layers menu");
+    assert!(!group.is_disabled());
+    let bounds = group.bounds().expect("painted Group Selection bounds");
+    assert!(host.apply_press(
+        ((bounds.x0 + bounds.x1) * 0.5) as f32,
+        ((bounds.y0 + bounds.y1) * 0.5) as f32,
+        viewport_w,
+        viewport_h,
+    ));
     assert!(matches!(
         host.editor_state().doc.children.first(),
         Some(jian_ops_schema::node::PenNode::Group(_))

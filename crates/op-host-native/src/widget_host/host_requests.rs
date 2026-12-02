@@ -6,6 +6,7 @@
 //! 800-line cap.
 
 use super::*;
+use op_preview_core::presentation_host::PresentationHost;
 
 /// Grace period after pan/zoom before full-quality painting resumes.
 pub(in crate::widget_host) const INTERACTION_HOT_MS: u64 = 150;
@@ -228,6 +229,13 @@ impl WidgetHostNative {
     /// Next millisecond at which the host should wake to repaint
     /// the caret blink phase. `None` = no animation pending.
     pub fn next_animation_deadline_ms(&self) -> Option<u64> {
+        let ui = &self.editor_state.editor_ui;
+        if ui.welcome.step.is_some() && !self.welcome_modal_open() {
+            return ui
+                .welcome
+                .animating(self.now_ms, ui.reduced_motion)
+                .then_some((self.now_ms / 16 + 1) * 16);
+        }
         // Indicators + layout transition + caret blink are shared with the
         // web host; only the clauses below are native-platform concerns.
         let mut next = bookkeeping::base_animation_deadline_ms(
@@ -240,6 +248,20 @@ impl WidgetHostNative {
             self.preview
                 .as_ref()
                 .and_then(|preview| preview.next_wake_deadline_ms()),
+            self.now_ms,
+        );
+        next = bookkeeping::fold_preview_deadline(
+            next,
+            self.slideshow_zoom_deadline_ms(),
+            self.now_ms,
+        );
+        next = bookkeeping::fold_preview_deadline(
+            next,
+            self.editor_state
+                .editor_ui
+                .preview
+                .deck_handoff
+                .map(|track| track.deadline(self.now_ms)),
             self.now_ms,
         );
         // Enter has no runtime animation deadline until the canvas/device
@@ -261,10 +283,19 @@ impl WidgetHostNative {
         // once the hot window has closed needs the same wake: the
         // gesture-end deadline above retires the instant it elapses, so
         // without this the restore never starts until the next input.
+        let overview_refresh = self.overview_asset_refresh_deadline();
         if self.pan_cache_restore.is_some()
-            || (self.degraded_canvas_on_screen && !self.fast_interaction_active())
+            || (overview_refresh.is_none()
+                && self.degraded_canvas_on_screen
+                && !self.fast_interaction_active())
         {
             next = bookkeeping::earliest(next, self.now_ms.saturating_add(16));
+        }
+        if let Some(at) = overview_refresh {
+            next = bookkeeping::earliest(next, at);
+        }
+        if let Some(at) = self.moving_raster_wake() {
+            next = bookkeeping::earliest(next, at);
         }
         // Home's 加链接 hint erases itself: wake once when it expires.
         // So does a failed website import's hint over Send.

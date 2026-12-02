@@ -138,6 +138,7 @@ pub struct TextSummary {
     pub font_size: f32,
     pub font_weight: u16,
     pub line_height_percent: f32,
+    pub authored_line_height: Option<f64>,
     pub letter_spacing: f32,
     pub align: TextAlignValue,
     pub vertical_align: TextVerticalAlignValue,
@@ -214,6 +215,7 @@ pub struct FillSummary {
     /// primary (index 0) fill today (the variable subsystem keys off
     /// the primary fill); carried per-fill for forward compatibility.
     pub variable_ref: Option<String>,
+    pub(crate) shader: Option<super::super::property_panel_shader_model::ShaderFillSummary>,
 }
 
 /// One gradient stop summary for the Fill section.
@@ -235,8 +237,14 @@ pub struct GradientStopSummary {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EffectKind {
     Shadow,
+    InnerShadow,
     LayerBlur,
     BackgroundBlur,
+    ShaderAscii,
+    ShaderAsciiMotion,
+    ShaderDispersion,
+    ShaderGlass,
+    ShaderCustom,
 }
 
 impl EffectKind {
@@ -244,17 +252,39 @@ impl EffectKind {
     pub fn label(self) -> &'static str {
         match self {
             EffectKind::Shadow => "Shadow",
+            EffectKind::InnerShadow => "Inner Shadow",
             EffectKind::LayerBlur => "Layer Blur",
             EffectKind::BackgroundBlur => "Background Blur",
+            EffectKind::ShaderAscii => "ASCII",
+            EffectKind::ShaderAsciiMotion => "ASCII Motion",
+            EffectKind::ShaderDispersion => "Chromatic dispersion",
+            EffectKind::ShaderGlass => "Backdrop glass",
+            EffectKind::ShaderCustom => "Shader effect",
         }
+    }
+
+    pub const fn is_shadow(self) -> bool {
+        matches!(self, Self::Shadow | Self::InnerShadow)
+    }
+
+    pub fn is_shader(self) -> bool {
+        matches!(
+            self,
+            Self::ShaderAscii
+                | Self::ShaderAsciiMotion
+                | Self::ShaderDispersion
+                | Self::ShaderGlass
+                | Self::ShaderCustom
+        )
     }
 }
 
 /// One effect's editable scalar parameters, formatted for the
 /// Effects section. Shadow uses all four; the blur kinds use `blur`
 /// as the radius and leave offset / spread at 0.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct EffectSummary {
+    pub(crate) focused_from_canvas: bool,
     pub kind: EffectKind,
     pub visible: bool,
     pub offset_x: f32,
@@ -264,6 +294,9 @@ pub struct EffectSummary {
     /// Effect colour — Shadow carries an authored hex string; the
     /// blur kinds don't have a colour field and use transparent.
     pub color: Color,
+    pub(crate) shader_inputs: Vec<super::super::property_panel_shader_model::ShaderParameter>,
+    pub(crate) shader_source_name: Option<String>,
+    pub(crate) shader_notice: Option<op_editor_core::ui_draft::ShaderFillNotice>,
 }
 
 impl EffectSummary {
@@ -285,7 +318,12 @@ impl EffectSummary {
         use jian_ops_schema::style::PenEffect;
         match e {
             PenEffect::Shadow(s) => EffectSummary {
-                kind: EffectKind::Shadow,
+                focused_from_canvas: false,
+                kind: if s.inner == Some(true) {
+                    EffectKind::InnerShadow
+                } else {
+                    EffectKind::Shadow
+                },
                 visible: s.visible != Some(false),
                 offset_x: s.offset_x,
                 offset_y: s.offset_y,
@@ -297,8 +335,12 @@ impl EffectSummary {
                     b: 0.0,
                     a: 0.25,
                 }),
+                shader_inputs: Vec::new(),
+                shader_source_name: None,
+                shader_notice: None,
             },
             PenEffect::Blur(b) => EffectSummary {
+                focused_from_canvas: false,
                 kind: EffectKind::LayerBlur,
                 visible: b.visible != Some(false),
                 offset_x: 0.0,
@@ -306,8 +348,12 @@ impl EffectSummary {
                 blur: b.radius,
                 spread: 0.0,
                 color: Color::TRANSPARENT,
+                shader_inputs: Vec::new(),
+                shader_source_name: None,
+                shader_notice: None,
             },
             PenEffect::BackgroundBlur(b) => EffectSummary {
+                focused_from_canvas: false,
                 kind: EffectKind::BackgroundBlur,
                 visible: b.visible != Some(false),
                 offset_x: 0.0,
@@ -315,6 +361,33 @@ impl EffectSummary {
                 blur: b.radius,
                 spread: 0.0,
                 color: Color::TRANSPARENT,
+                shader_inputs: Vec::new(),
+                shader_source_name: None,
+                shader_notice: None,
+            },
+            PenEffect::Shader(s) => EffectSummary {
+                focused_from_canvas: false,
+                kind: match s.preset.as_deref() {
+                    Some("ascii") => EffectKind::ShaderAscii,
+                    Some(op_editor_core::ascii_motion::PRESET) => EffectKind::ShaderAsciiMotion,
+                    Some("dispersion") => EffectKind::ShaderDispersion,
+                    Some("glass") => EffectKind::ShaderGlass,
+                    _ => EffectKind::ShaderCustom,
+                },
+                visible: s.visible != Some(false),
+                offset_x: 0.0,
+                offset_y: 0.0,
+                blur: 0.0,
+                spread: 0.0,
+                color: Color::TRANSPARENT,
+                shader_inputs: super::super::property_panel_shader_model::effect_parameters(s),
+                shader_source_name: s
+                    .pen_shader
+                    .as_ref()
+                    .filter(|source| source.glsl.is_some())
+                    .and_then(|source| source.url.strip_prefix("shaders/"))
+                    .map(str::to_owned),
+                shader_notice: None,
             },
         }
     }

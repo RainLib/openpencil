@@ -4,14 +4,14 @@
 //! itself on them being idle) and before the base canvas tier. Each one
 //! owns the cursor for the duration of its gesture.
 
-use super::helpers::{resize_bounds, PANEL_MAX_WIDTH, PANEL_MIN_WIDTH};
+use super::helpers::{PANEL_MAX_WIDTH, PANEL_MIN_WIDTH};
 use super::input::rect_to_doc_rect;
 use super::{PanelResizeKind, WidgetHostNative};
 use op_editor_ui::widgets::host_canvas_geometry as canvas_geometry;
 use op_editor_ui::widgets::{
     ChatResizeEdge, AI_CHAT_MAX_RATIO, AI_CHAT_MIN_HEIGHT, AI_CHAT_MIN_WIDTH,
 };
-use op_editor_ui::Rect;
+use op_editor_ui::{Point2D, Rect};
 
 impl WidgetHostNative {
     /// A live rail-resize drag owns the cursor outright. `None` — no
@@ -31,13 +31,8 @@ impl WidgetHostNative {
         let dx = x - resize.start_x;
         match resize.kind {
             PanelResizeKind::LayerRight => {
-                // The rail is the chat's column now: the shared clamp
-                // (240–440) through the state-layer setter, so the
-                // professional gutter and the workspace dock handle can
-                // never disagree about the limits.
-                self.editor_state
-                    .editor_ui
-                    .set_layer_panel_width(resize.start_width + dx);
+                self.editor_state.editor_ui.editor_sidebar_width =
+                    (resize.start_width + dx).clamp(240.0, 560.0);
             }
             PanelResizeKind::PropertyLeft => {
                 let new_w = (resize.start_width - dx).clamp(PANEL_MIN_WIDTH, PANEL_MAX_WIDTH);
@@ -64,12 +59,13 @@ impl WidgetHostNative {
             self.rotate_drag = None;
             return Some(true);
         }
-        if let Some(drag) = self.rotate_drag {
+        if self.rotate_drag.is_some() {
             self.refresh_layout_scene();
-            let cursor_angle = (y - drag.center_screen_y).atan2(x - drag.center_screen_x);
-            let new_rotation = drag.start_rotation + (cursor_angle - drag.start_cursor_angle);
-            self.editor_state.set_selected_rotation(new_rotation);
-            self.finish_live_rotation_update(new_rotation);
+            if let Some(rotation) = self.rotate_drag.as_mut().and_then(|drag| {
+                drag.apply(&mut self.editor_state, Point2D::new(x, y), self.shift_held)
+            }) {
+                self.finish_live_rotation_update(rotation);
+            }
             return Some(true);
         }
         if self.handle_drag.is_some()
@@ -78,6 +74,8 @@ impl WidgetHostNative {
             )
         {
             self.handle_drag = None;
+            self.canvas_snap = None;
+            self.editor_state.editor_ui.active_guides.clear();
             return Some(true);
         }
         if let Some(drag) = self.handle_drag {
@@ -85,20 +83,13 @@ impl WidgetHostNative {
             let zoom = self.editor_state.viewport.zoom.max(0.0001);
             let dx = (x - drag.start_screen_x) / zoom;
             let dy = (y - drag.start_screen_y) / zoom;
-            let new_bounds = resize_bounds(drag.start_bounds, drag.handle, dx, dy);
-            let new_x = drag.handle.moves_left_edge().then(|| {
-                drag.start_authored_x.unwrap_or(0.0)
-                    + f64::from(new_bounds.origin.x - drag.start_bounds.origin.x)
-            });
-            let new_y = drag.handle.moves_top_edge().then(|| {
-                drag.start_authored_y.unwrap_or(0.0)
-                    + f64::from(new_bounds.origin.y - drag.start_bounds.origin.y)
-            });
-            self.editor_state.resize_selected_bounds(
-                rect_to_doc_rect(new_bounds),
-                drag.handle.resize_axes(),
-                new_x,
-                new_y,
+            let new_bounds = op_editor_ui::widgets::canvas_snapping::resize(
+                &mut self.editor_state,
+                self.canvas_snap.as_ref(),
+                drag.start_bounds,
+                drag.handle,
+                (dx, dy),
+                (drag.start_authored_x, drag.start_authored_y),
             );
             self.finish_live_bounds_update(new_bounds, patch_scene);
             return Some(true);
@@ -306,16 +297,6 @@ impl WidgetHostNative {
         if let Some(d) = self.chat_drag.as_mut() {
             d.pos_x = x - d.grab_dx;
             d.pos_y = y - d.grab_dy;
-            return Some(true);
-        }
-        if let Some(drag) = self.drag.as_mut() {
-            let dx = x - drag.last_x;
-            let dy = y - drag.last_y;
-            drag.last_x = x;
-            drag.last_y = y;
-            self.editor_state.viewport.pan(dx, dy);
-            self.note_viewport_gesture();
-            // Canvas pan only translates the viewport; keep layout cache intact.
             return Some(true);
         }
         None

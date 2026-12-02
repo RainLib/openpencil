@@ -56,7 +56,7 @@ impl WidgetHostNative {
         if !self.left_rail_visible() || self.works_reader_visible() {
             return false;
         }
-        if op_editor_ui::widgets::slides_panel_flow::chat_tab_active(&self.editor_state) {
+        if !op_editor_ui::widgets::slides_panel_flow::layers_tab_active(&self.editor_state) {
             return false;
         }
         if !ui.touch_chrome() {
@@ -77,8 +77,9 @@ impl WidgetHostNative {
                 op_editor_ui::widgets::mobile_chrome::sheet_rect(viewport_w, viewport_h, 0.68)
             }
             MobileSheetKind::Layers => {
-                op_editor_ui::widgets::host_canvas_geometry::layer_panel_rect(
+                op_editor_ui::widgets::host_canvas_geometry::layer_panel_rect_at(
                     &self.editor_state,
+                    viewport_w,
                     viewport_h,
                 )
             }

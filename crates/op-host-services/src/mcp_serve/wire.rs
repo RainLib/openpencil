@@ -5,6 +5,10 @@
 
 use super::{sniff_id_raw, sniff_method};
 
+pub(crate) fn is_initialize(body: &str) -> bool {
+    sniff_method(body).as_deref() == Some("initialize")
+}
+
 /// Extract `params.clientInfo.name` from an `initialize` request body —
 /// the ONE message in this wire protocol that carries a client-declared
 /// name. `None` for any shape mismatch (not an `initialize`, missing

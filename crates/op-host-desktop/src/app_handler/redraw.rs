@@ -49,6 +49,9 @@ impl DesktopApp {
         if let Some(text) = self.host.editor_state_mut().chat.pending_copy_text.take() {
             crate::clipboard::set_text(&text);
         }
+        crate::clipboard::drain_layer_text(&mut self.host, self.clock_start);
+        #[cfg(target_os = "macos")]
+        crate::clipboard::drain_layer_png(&mut self.host, self.clock_start);
         if (self.ctx.is_none() || self.backend.is_none())
             && !self.try_init_render_context(event_loop)
         {
@@ -79,12 +82,20 @@ impl DesktopApp {
                     | op_editor_core::CollabUiAction::Retry
             )
         );
-        let collaboration_transition_ready = if collaboration_transition_pending {
-            self.settle_document_io_before_collaboration();
-            self.settle_git_before_collaboration_transition()
-        } else {
-            true
-        };
+        let collaboration_transition_ready =
+            if collaboration_transition_pending && self.host.editor_state().is_bundled_library() {
+                self.host.editor_state_mut().editor_ui.collab.pending_action = None;
+                self.host.gate_collaboration_action(
+                    op_editor_core::CollabGateAction::ReplaceDocument,
+                    op_editor_core::CollabEditSource::User,
+                );
+                false
+            } else if collaboration_transition_pending {
+                self.settle_document_io_before_collaboration();
+                self.settle_git_before_collaboration_transition()
+            } else {
+                true
+            };
         // A press that queues an action also opens the gesture's local-edit
         // capture, and the session's document actor refuses to activate a
         // peer (or run any other document transition) while that capture is
@@ -122,14 +133,49 @@ impl DesktopApp {
         // Route any accessibility action requests (#67) from the
         // screen reader back into host state before painting, so a
         // Focus / activation reflects in this frame.
+        let mut file_action_overlay = false;
+        let mut pinned_chat_action = false;
         if let Some(a11y) = self.a11y.as_mut() {
             let actions = a11y.drain_actions();
             for action in actions {
+                let ui = &self.host.editor_state().editor_ui;
+                let locate_owned = self.host.linked_library_locate_owns_input();
+                let file_action_target = !locate_owned
+                    && !action.is_focus
+                    && (op_editor_ui::accessibility_regions::is_file_menu_id(action.target)
+                        || op_editor_ui::workspace_accessibility::is_document_tab_action_id(
+                            action.target,
+                        )
+                        || ui.home.dashboard.interactive()
+                        || self.host.editor_rail_menu_active());
                 if self.host.apply_a11y_action(action.target, action.is_focus) {
                     self.redraw_dirty = true;
+                    file_action_overlay |= file_action_target;
+                    pinned_chat_action |= !locate_owned
+                        && !action.is_focus
+                        && action.target
+                            == op_editor_ui::accessibility_regions::PINNED_COMPOSER_ACTION_ID;
                 }
             }
         }
+        let tab_action = matches!(
+            self.host.editor_state().editor_ui.pending_file_action,
+            Some(
+                op_editor_core::FileAction::New
+                    | op_editor_core::FileAction::OpenBundledLibrary
+                    | op_editor_core::FileAction::ActivateDocumentTab(_)
+                    | op_editor_core::FileAction::CloseDocumentTab(_)
+                    | op_editor_core::FileAction::OpenChatHistory(_)
+            )
+        );
+        if (file_action_overlay || tab_action) && self.drain_editor_file_action() {
+            self.redraw_dirty = true;
+        }
+        self.pump_bundled_comments();
+        if crate::chat_attachment::drain_attachment_pick(self) {
+            self.redraw_dirty = true;
+        }
+        self.drain_fullscreen_toggle(event_loop);
         if self.drain_new_chat() {
             self.redraw_dirty = true;
         }
@@ -137,6 +183,15 @@ impl DesktopApp {
             self.redraw_dirty = true;
         }
         if self.drain_close_chat_tab() {
+            self.redraw_dirty = true;
+        }
+        if self.drain_stop_team_members() {
+            self.redraw_dirty = true;
+        }
+        if pinned_chat_action
+            && self.host.editor_state().chat.pending_send.is_some()
+            && self.launch_chat_if_pending()
+        {
             self.redraw_dirty = true;
         }
         // Pump in-flight AI chat deltas into this frame. The deltas
@@ -165,22 +220,18 @@ impl DesktopApp {
         // Borrow-clean: launch + pump each borrow `host` and
         // `sub_agents` separately (and `pump_sub_agents` takes the
         // active session out before pumping).
-        if let Some(specs) = crate::sub_agent_session::take_pending_spawn() {
-            // Guard against a parent calling `spawn_agents` a SECOND
-            // time while batch A is still running: overwriting
-            // `self.sub_agents` would drop batch A's in-flight sessions
-            // and leak its active indicator epoch (forever-glow). The
-            // nested guard only covers a sub re-spawning, not the
-            // parent — so drop the re-spawn while a batch is live (the
-            // stash is still consumed above, so it can't fire later).
-            if self.sub_agents.is_empty() {
-                self.sub_agents =
-                    crate::sub_agent_session::launch_sub_agents(&mut self.host, specs);
-                self.active_sub_agent = 0;
-                if !self.sub_agents.is_empty() {
-                    self.redraw_dirty = true;
-                }
-            }
+        if let Some(batch) = crate::sub_agent_session::take_pending_spawn() {
+            debug_assert!(
+                self.sub_agents.is_empty(),
+                "the queue admits one batch at a time"
+            );
+            self.sub_agents = crate::sub_agent_session::launch_sub_agents(
+                &mut self.host,
+                batch,
+                self.chat_running_tab,
+            );
+            self.active_sub_agent = 0;
+            self.redraw_dirty = true;
         }
         if crate::sub_agent_session::pump_sub_agents(
             &mut self.host,
@@ -422,6 +473,13 @@ impl DesktopApp {
         if self.image_panel.pump(&mut self.host, &self.current_path) {
             self.redraw_dirty = true;
         }
+        if self
+            .image_panel
+            .svg
+            .pump(&mut self.host, self.viewport_width, self.viewport_height)
+        {
+            self.redraw_dirty = true;
+        }
         // Drain paint-recorded remote image misses → spawn
         // fetches; store landed bytes into the painter's
         // shared cache so this frame (or the next) draws them.
@@ -432,7 +490,7 @@ impl DesktopApp {
             self.redraw_dirty = true;
         }
         if let Some(backend) = self.backend.as_mut() {
-            if self.image_decodes.pump(backend) {
+            if self.image_decodes.pump(&mut backend.backend_mut()) {
                 self.redraw_dirty = true;
             }
         }
@@ -544,6 +602,9 @@ impl DesktopApp {
         // flips, so the `Resized` handler alone could miss
         // the exit. Polling here self-corrects so the
         // TopBar's traffic-light reservation is restored.
+        if let Some(window) = self.window.as_ref() {
+            crate::macos_app::sync_traffic_lights(window);
+        }
         let fullscreen = self
             .window
             .as_ref()
@@ -553,8 +614,11 @@ impl DesktopApp {
             self.host.mark_editor_state_dirty();
             self.redraw_dirty = true;
         }
+        self.sync_document_tab_view();
         let should_paint = self.prepare_redraw();
-        if should_paint {
+        // A queued action may have changed the dock or hidden its native
+        // content while an editor modal owns the editing column.
+        if self.update_browser_viewport() || should_paint {
             self.refresh_host_clock();
             let mut painted = false;
             // `OP_SLOW_FRAME_LOG=1` prints every paint slower
@@ -590,6 +654,9 @@ impl DesktopApp {
                 }
             }
             if painted {
+                // Reserve and paint the editor first, then attach or resize a
+                // native sibling surface so it cannot cover old editor chrome.
+                self.layout_browser_after_paint();
                 let page = self.active_page_paint_identity();
                 if self.last_painted_page.as_ref() != Some(&page) {
                     self.last_painted_page = Some(page);

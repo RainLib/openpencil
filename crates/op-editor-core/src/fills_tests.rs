@@ -197,6 +197,7 @@ fn node_stroke_width_reads_max_sided_edge() {
         cap: None,
         dash_pattern: None,
         dash_offset: None,
+        dash_placement: None,
         fill: None,
     });
 

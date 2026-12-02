@@ -21,6 +21,7 @@ use op_editor_core::interaction_edit_apply::{
 pub(crate) const INTERACTION_MENU_ROW_H: f32 = 28.0;
 pub(crate) const INTERACTION_MENU_MIN_W: f32 = 200.0;
 const MAX_LABEL_CHARS: usize = 30;
+const MENU_PADDING: f32 = 4.0;
 
 /// Hit-result for a click on the open Interactions menu.
 #[derive(Debug, Clone, PartialEq)]
@@ -180,7 +181,7 @@ pub fn interaction_menu_rows(
                             PropertyPanelAction::CloseInteractionMenu,
                             tr(
                                 locale,
-                                ("interactions.noScreens", "No screens on this page"),
+                                ("interactions.noScreens", "No screens in this document"),
                             )
                             .to_string(),
                         ));
@@ -453,9 +454,9 @@ pub(super) fn option_label(
 
 /// The popover rect: right-aligned under `anchor`, flipped above it
 /// when it would overflow `bounds` and there is more room above, then
-/// clamped into `bounds` vertically.
+/// clamped into `bounds` vertically. Long lists scroll in this rect.
 pub fn interaction_menu_rect(anchor: Rect, row_count: usize, bounds: Rect) -> Rect {
-    let h = row_count as f32 * INTERACTION_MENU_ROW_H + 8.0;
+    let h = (row_count as f32 * INTERACTION_MENU_ROW_H + 2.0 * MENU_PADDING).min(bounds.size.y);
     let w = anchor.size.x.max(INTERACTION_MENU_MIN_W);
     let right = anchor.origin.x + anchor.size.x;
     let below = anchor.origin.y + anchor.size.y;
@@ -477,40 +478,62 @@ pub fn interaction_menu_rect(anchor: Rect, row_count: usize, bounds: Rect) -> Re
     }
 }
 
-/// `(action, row_rect)` for each menu row, given the menu rect.
-pub fn interaction_menu_row_rects(
-    menu: Rect,
-    rows: &[(PropertyPanelAction, String)],
-) -> Vec<(PropertyPanelAction, Rect)> {
-    rows.iter()
-        .enumerate()
-        .map(|(i, (action, _))| {
-            let ry = menu.origin.y + 4.0 + i as f32 * INTERACTION_MENU_ROW_H;
-            (
-                action.clone(),
-                Rect {
-                    origin: Point2D::new(menu.origin.x, ry),
-                    size: Point2D::new(menu.size.x, INTERACTION_MENU_ROW_H),
-                },
-            )
-        })
-        .collect()
+pub(crate) struct InteractionMenuLayout {
+    pub rect: Rect,
+    pub rows: Vec<(PropertyPanelAction, String)>,
+    offset: f32,
 }
 
-/// Paint the menu at `menu` with `hover` highlighting a row index.
-pub fn paint_interaction_menu(
+impl InteractionMenuLayout {
+    pub fn new(rect: Rect, rows: Vec<(PropertyPanelAction, String)>, offset: f32) -> Self {
+        let mut layout = Self { rect, rows, offset };
+        layout.offset = offset.clamp(0.0, layout.max_scroll());
+        layout
+    }
+
+    fn viewport(&self) -> Rect {
+        let rect = self.rect;
+        Rect::xywh(
+            rect.origin.x,
+            rect.origin.y + MENU_PADDING,
+            rect.size.x,
+            (rect.size.y - 2.0 * MENU_PADDING).max(0.0),
+        )
+    }
+
+    pub fn max_scroll(&self) -> f32 {
+        (self.rows.len() as f32 * INTERACTION_MENU_ROW_H - self.viewport().size.y).max(0.0)
+    }
+
+    pub fn row_at(&self, point: Point2D) -> Option<usize> {
+        let view = self.viewport();
+        if !view.contains(point) || view.size.y <= 0.0 {
+            return None;
+        }
+        let index = ((point.y - view.origin.y + self.offset) / INTERACTION_MENU_ROW_H) as usize;
+        (index < self.rows.len()).then_some(index)
+    }
+}
+
+/// Paint the menu with `hover` highlighting a row index in the full list.
+pub(crate) fn paint_interaction_menu(
     cx: &mut PaintCx<'_>,
     theme: &Theme,
-    menu: Rect,
-    rows: &[(PropertyPanelAction, String)],
+    layout: &InteractionMenuLayout,
     hover: Option<usize>,
 ) {
+    let menu = layout.rect;
     cx.backend
         .fill_round_rect(menu, INPUT_RADIUS, theme.popover);
     cx.backend
         .stroke_round_rect(menu, INPUT_RADIUS, theme.border, 1.0);
-    for (i, (action, label)) in rows.iter().enumerate() {
-        let ry = menu.origin.y + 4.0 + i as f32 * INTERACTION_MENU_ROW_H;
+    let view = layout.viewport();
+    cx.backend.save();
+    cx.backend.clip_rect(view);
+    let first = (layout.offset / INTERACTION_MENU_ROW_H) as usize;
+    let end = ((layout.offset + view.size.y) / INTERACTION_MENU_ROW_H).ceil() as usize;
+    for (i, (action, label)) in layout.rows.iter().enumerate().take(end).skip(first) {
+        let ry = view.origin.y + i as f32 * INTERACTION_MENU_ROW_H - layout.offset;
         let inert = matches!(action, PropertyPanelAction::CloseInteractionMenu);
         if hover == Some(i) && !inert {
             let row = Rect {
@@ -537,6 +560,22 @@ pub fn paint_interaction_menu(
                 menu.origin.x + 10.0,
                 ry + INTERACTION_MENU_ROW_H / 2.0 + 4.0,
             ),
+        );
+    }
+    cx.backend.restore();
+    let max = layout.max_scroll();
+    if max > 0.0 && view.size.y > 0.0 {
+        let height = view.size.y;
+        let thumb = (height * height / (height + max)).clamp(8.0_f32.min(height), height);
+        cx.backend.fill_round_rect(
+            Rect::xywh(
+                view.origin.x + view.size.x - 5.0,
+                view.origin.y + (height - thumb) * (layout.offset / max),
+                3.0,
+                thumb,
+            ),
+            1.5,
+            theme.border,
         );
     }
 }

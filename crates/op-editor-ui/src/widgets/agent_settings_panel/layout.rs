@@ -4,7 +4,7 @@
 //! this value instead of independently rebuilding the touch layout.
 
 use crate::widgets::agent_settings_panel_geometry::{
-    close_rect, content_paint_clip_rect, content_rect, nav_item_rect,
+    close_rect, content_paint_clip_rect, content_rect, desktop_rail_width, nav_item_rect,
 };
 use crate::{Point2D, Rect};
 use op_editor_core::editor_ui_state::EditorUiState;
@@ -44,29 +44,31 @@ pub struct AgentSettingsLayout {
 impl AgentSettingsLayout {
     pub(super) fn resolve(panel: Rect, ui: &EditorUiState, tab_count: usize) -> Self {
         if !ui.touch_chrome() {
+            if panel.size.x < 560.0 {
+                return Self::compact(panel, tab_count);
+            }
             let close = close_rect(panel);
+            let first = nav_item_rect(panel, 0, tab_count);
             return Self {
                 surface: panel,
-                header: Rect {
-                    origin: panel.origin,
-                    size: Point2D::new(panel.size.x, super::HEADER_HEIGHT),
-                },
-                navigation: Rect {
-                    origin: Point2D::new(
-                        panel.origin.x + super::PAD,
-                        panel.origin.y + super::TAB_BAR_TOP,
-                    ),
-                    size: Point2D::new(
-                        (panel.size.x - super::PAD * 2.0).max(0.0),
-                        super::TAB_HEIGHT,
-                    ),
-                },
+                header: Rect::xywh(
+                    panel.origin.x,
+                    panel.origin.y,
+                    desktop_rail_width(panel),
+                    72.0,
+                ),
+                navigation: Rect::xywh(
+                    first.origin.x,
+                    first.origin.y,
+                    first.size.x,
+                    tab_count as f32 * 37.0 - 1.0,
+                ),
                 content: content_rect(panel),
                 close_target: close,
-                close_icon: close,
+                close_icon: Rect::xywh(close.origin.x + 6.0, close.origin.y + 6.0, 16.0, 16.0),
                 kind: AgentSettingsSurfaceKind::Desktop,
-                vertical_navigation: false,
-                navigation_columns: tab_count.max(1),
+                vertical_navigation: true,
+                navigation_columns: 1,
             };
         }
 

@@ -21,6 +21,22 @@ impl WidgetHostNative {
         self.collab_allows_action_from(action, source)
     }
 
+    /// Switching away from a bundle is navigation, not a write to it.
+    pub fn gate_document_tab_exchange(&mut self) -> bool {
+        match self
+            .editor_state
+            .editor_ui
+            .collab
+            .gate(CollabGateAction::ReplaceDocument, CollabEditSource::User)
+        {
+            Ok(()) => true,
+            Err(reason) => {
+                self.show_collab_gate_rejection(reason);
+                false
+            }
+        }
+    }
+
     pub(in crate::widget_host) fn collab_allows_user_action(
         &mut self,
         action: CollabGateAction,
@@ -33,7 +49,7 @@ impl WidgetHostNative {
         action: CollabGateAction,
         source: CollabEditSource,
     ) -> bool {
-        match self.editor_state.editor_ui.collab.gate(action, source) {
+        match self.editor_state.gate_document_action(action, source) {
             Ok(()) => true,
             Err(reason) => {
                 self.show_collab_gate_rejection(reason);
@@ -70,7 +86,9 @@ impl WidgetHostNative {
         } else {
             match picker.target {
                 ColorTarget::Fill => CollabDocumentMutation::NodeProperty(Field::Fill),
-                ColorTarget::Stroke => CollabDocumentMutation::NodeProperty(Field::Stroke),
+                ColorTarget::Stroke | ColorTarget::StrokePaint(_) => {
+                    CollabDocumentMutation::NodeProperty(Field::Stroke)
+                }
                 ColorTarget::GradientStop(_) => {
                     CollabDocumentMutation::Unsupported(Unsupported::UnsupportedNodeProperty)
                 }
@@ -123,9 +141,7 @@ impl WidgetHostNative {
 
     fn show_collab_gate_rejection(&mut self, reason: CollabGateReason) {
         self.editor_state
-            .editor_ui
-            .collab
-            .set_notice(reason.notice_kind(), self.now_ms);
+            .notify_document_rejection(reason, self.now_ms);
         self.mark_dirty();
     }
 }

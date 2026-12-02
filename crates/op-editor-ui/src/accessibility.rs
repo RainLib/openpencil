@@ -63,7 +63,7 @@ pub fn node_id(id: WidgetId) -> accesskit::NodeId {
 /// `accesskit::Rect` (min/max corners, `f64`). AccessKit bounds are in
 /// the same screen-space coordinate system the host paints in.
 #[inline]
-fn to_accesskit_rect(r: Rect) -> accesskit::Rect {
+pub(crate) fn to_accesskit_rect(r: Rect) -> accesskit::Rect {
     let x0 = r.origin.x as f64;
     let y0 = r.origin.y as f64;
     accesskit::Rect {

@@ -8,9 +8,11 @@
 //! `canvas_region` / `*_rect` helpers paint uses, so the a11y tree and
 //! the painted frame never drift.
 
-use super::helpers::{TOOLBAR_INSET_X, TOOLBAR_INSET_Y};
 use super::WidgetHostNative;
 use op_editor_ui::accessibility_regions::{self as a11y_regions, RegionPlacement};
+use op_editor_ui::widgets::left_assets_panel::locate_dialog;
+use op_editor_ui::widgets::presentation_shell::accessibility as play_a11y;
+use op_preview_core::presentation_host::PresentationHost;
 
 impl WidgetHostNative {
     /// Assemble the accessibility tree for the current editor frame.
@@ -27,32 +29,62 @@ impl WidgetHostNative {
         viewport_width: f32,
         viewport_height: f32,
     ) -> accesskit::TreeUpdate {
+        self.publish_viewport_geometry(viewport_width, viewport_height);
+        if let Some(tree) = self.welcome_tree(viewport_width, viewport_height) {
+            return tree;
+        }
+        let epoch = self.document_epoch();
+        let generation = self.editor_state.document_generation();
+        let assets = &mut self.editor_state.editor_ui.left_assets;
+        if assets
+            .link_picker(generation)
+            .is_some_and(|scope| scope.document_epoch != epoch)
+        {
+            assets.set_link_picker(None);
+        }
+        locate_dialog::dismiss_stale(&mut self.editor_state, epoch, self.now_ms);
+        if let Some(tree) = locate_dialog::accessibility_tree(
+            &self.editor_state,
+            epoch,
+            self.now_ms,
+            viewport_width,
+            viewport_height,
+        ) {
+            return tree;
+        }
         // Keep the canvas scene in sync with editor state (cheap no-op
         // when not dirty) so the CanvasViewport widget is consistent
         // with what paint draws.
         self.refresh_layout_scene();
 
-        let (canvas_left, _canvas_y, canvas_w, canvas_h) =
-            self.canvas_region(viewport_width, viewport_height);
+        if self.preview_active() {
+            return play_a11y::tree(
+                self.presentation_shell(viewport_width, viewport_height),
+                &self.editor_state.editor_ui.preview,
+                self.editor_state.editor_ui.window_fullscreen,
+            );
+        }
         let placement = RegionPlacement {
             viewport_width,
             viewport_height,
-            canvas_left,
-            canvas_width: canvas_w,
-            canvas_height: canvas_h,
-            ai_chat_rect: self.ai_chat_rect(viewport_width, viewport_height),
-            status_bar_rect: self.status_bar_rect(viewport_width, viewport_height),
-            toolbar_inset_x: TOOLBAR_INSET_X,
-            toolbar_inset_y: TOOLBAR_INSET_Y,
+            slides_rail: (self.left_rail_visible()
+                && op_editor_ui::widgets::slides_panel_flow::slides_tab_active(&self.editor_state))
+            .then(|| self.slides_panel_rect(viewport_width, viewport_height)),
+            ai_chat_rect: (!self.preview_slideshow_active())
+                .then(|| self.ai_chat_rect(viewport_width, viewport_height))
+                .flatten(),
+            chat_owner: self.chat_panel_owner,
+            status_bar_rect: (!self.preview_slideshow_active())
+                .then(|| self.status_bar_rect(viewport_width, viewport_height))
+                .flatten(),
+            dashboard_trigger: op_editor_ui::widgets::TopBar::for_editor(&self.editor_state)
+                .home_button_rect(op_editor_ui::widgets::host_overlay_geometry::top_bar_rect(
+                    viewport_width,
+                )),
+            file_menu_trigger: self.editor_file_anchor(viewport_width),
         };
         let layer_panel = self.layer_panel();
-        a11y_regions::editor_tree_update(
-            &self.editor_state,
-            &self.layout_scene,
-            &layer_panel,
-            self.now_ms,
-            placement,
-        )
+        self.editor_tree_with_prototype_link(&layer_panel, placement)
     }
 
     /// Route an accesskit action targeting a known editor region back
@@ -63,8 +95,73 @@ impl WidgetHostNative {
     /// `is_focus` distinguishes a `Focus` request from a `Click` /
     /// `Default` activation.
     pub fn apply_a11y_action(&mut self, target: u64, is_focus: bool) -> bool {
-        if a11y_regions::apply_region_action(&mut self.editor_state, target, is_focus, self.now_ms)
+        if let Some(changed) = self.welcome_ax_action(target, is_focus) {
+            return changed;
+        }
+        let epoch = self.document_epoch();
+        if let Some(changed) = locate_dialog::accessibility_action(
+            &mut self.editor_state,
+            epoch,
+            self.now_ms,
+            self.last_viewport_w,
+            self.last_viewport_h,
+            target,
+            is_focus,
+        ) {
+            if changed {
+                self.mark_dirty();
+            }
+            return changed;
+        }
+        if self.linked_library_locate_owns_input() || locate_dialog::is_id(target) {
+            return false;
+        }
+        if self.preview_active() {
+            let shell = self.presentation_shell(self.last_viewport_w, self.last_viewport_h);
+            let Some(button) = play_a11y::target(
+                shell,
+                &mut self.editor_state.editor_ui.preview,
+                target,
+                is_focus,
+            ) else {
+                return false;
+            };
+            if !is_focus {
+                self.activate_play_control(button);
+            }
+            self.mark_dirty();
+            return true;
+        }
+        if let Some(handled) = self.desktop_account_menu_access(target, is_focus) {
+            return handled;
+        }
+        if op_editor_ui::widgets::account_menu::accessibility::open_workspace_menu(
+            &self.editor_state,
+        )
+        .is_some()
+            && op_editor_ui::workspace_accessibility::desktop_command_for_id(target)
+                != Some(op_editor_core::TopBarButton::OpenAccount)
         {
+            return false;
+        }
+        let top_bar_blurred = op_editor_ui::workspace_accessibility::clear_top_bar_focus(
+            &mut self.editor_state,
+            target,
+            is_focus,
+        );
+        if let Some(handled) = self.desktop_command_access(target, is_focus) {
+            return handled;
+        }
+        let chat_owner = self.chat_panel_owner;
+        if let Some(result) =
+            a11y_regions::editor_control_action(self, chat_owner, target, is_focus)
+        {
+            return result;
+        }
+        if let Some(result) = self.numeric_scale_a11y(target, is_focus) {
+            return result;
+        }
+        if a11y_regions::apply_region_action(self, target, is_focus) || top_bar_blurred {
             self.mark_editor_state_dirty();
             true
         } else {
@@ -142,6 +239,20 @@ mod tests {
     fn a11y_action_on_unknown_region_is_noop() {
         let mut h = host();
         assert!(!h.apply_a11y_action(99999, true));
+    }
+
+    #[test]
+    fn comment_rail_action_keeps_the_open_chat_sidebar() {
+        let mut h = host();
+        h.accessibility_tree_update(1280.0, 1130.0);
+        assert!(h.apply_a11y_action(1010, false)); // Workspace Chat tab.
+        assert!(h.editor_state().editor_ui.sidebar_open);
+        h.accessibility_tree_update(1280.0, 1130.0);
+
+        assert!(h.apply_a11y_action(71_009, false)); // Comment rail action.
+        let ui = &h.editor_state().editor_ui;
+        assert!(ui.comments.mode);
+        assert!(ui.sidebar_open, "opening Comments must not close Chat");
     }
 
     #[test]

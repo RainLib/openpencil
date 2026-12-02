@@ -371,6 +371,7 @@ pub enum HomeHit {
 #[derive(Debug, Clone)]
 pub struct HomeState {
     pub visible: bool,
+    pub dashboard: super::dashboard::DashboardState,
     /// The always-selected task the composer edits.
     pub task: HomeFamily,
     /// One draft per task; `draft`/`input` mirror the active one.
@@ -454,6 +455,7 @@ impl Default for HomeState {
     fn default() -> Self {
         Self {
             visible: false,
+            dashboard: Default::default(),
             task: HomeFamily::AppUi,
             drafts: std::array::from_fn(|_| TaskDraft::cleared()),
             draft: String::new(),

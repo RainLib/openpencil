@@ -18,6 +18,8 @@ pub struct CanonicalSaveSnapshot {
     document: SharedDoc,
     editor_meta: EditorMeta,
     image_thumbnails: ImageThumbSnapshot,
+    #[cfg(target_os = "macos")]
+    browser_fonts: op_editor_core::browser_fonts::BrowserFonts,
 }
 
 impl CanonicalSaveSnapshot {
@@ -46,6 +48,8 @@ impl CanonicalSaveSnapshot {
             document: SharedDoc::capture(&state.doc, anchor),
             editor_meta: EditorMeta::from_state(state),
             image_thumbnails: jian_ops_schema::image_thumbs::capture_snapshot(),
+            #[cfg(target_os = "macos")]
+            browser_fonts: state.browser_fonts.referenced_in(&state.doc),
         }
     }
 
@@ -60,6 +64,11 @@ impl CanonicalSaveSnapshot {
 
     pub(crate) fn image_thumbnails(&self) -> &ImageThumbSnapshot {
         &self.image_thumbnails
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(crate) fn browser_fonts(&self) -> &op_editor_core::browser_fonts::BrowserFonts {
+        &self.browser_fonts
     }
 }
 

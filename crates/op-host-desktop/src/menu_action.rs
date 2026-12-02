@@ -71,6 +71,38 @@ impl DesktopApp {
         event_loop: &ActiveEventLoop,
     ) {
         use menu::MenuAction as A;
+        if self.host.editor_state().editor_ui.welcome.step.is_some()
+            && !self.host.editor_state().editor_ui.agent_settings_open
+            && !matches!(action, A::WelcomeTour | A::Quit | A::ToggleFullscreen)
+        {
+            return;
+        }
+        if self.host.linked_library_locate_owns_input() {
+            return;
+        }
+        // Native text and WebKit responders own editing in the Browser.
+        // Ignore canvas menu fallbacks without changing Window/Quit behavior.
+        if self.browser_presentation.active() && !matches!(action, A::ToggleFullscreen | A::Quit) {
+            return;
+        }
+        if self.browser_presentation.owns_native_focus()
+            && matches!(
+                action,
+                A::Cut | A::Copy | A::Paste | A::SelectAll | A::Undo | A::Redo | A::Duplicate
+            )
+        {
+            return;
+        }
+        // Native menu accelerators can bypass winit's Play key routing.
+        if self.host.preview_active() && !matches!(action, A::ToggleFullscreen | A::Quit) {
+            if action == A::Paste && !self.host.preview_slideshow_active() {
+                if let Some(text) = crate::clipboard::get_text() {
+                    let repaint = self.host.preview_dispatch_text(&text);
+                    self.request_redraw(repaint);
+                }
+            }
+            return;
+        }
         // Native menu accelerators bypass winit key delivery on macOS and
         // Windows, so each menu dispatch gets the same one-shot transaction
         // boundary as a keyboard command.
@@ -78,6 +110,7 @@ impl DesktopApp {
             && self.collab_runtime.begin_local_edit(&mut self.host);
         let consumed = match action {
             A::Home => {
+                self.host.editor_state_mut().editor_ui.welcome.landing = false;
                 let outcome = persistence::run_action(
                     op_editor_core::editor_ui_state::FileAction::Home,
                     &mut self.host,
@@ -86,41 +119,13 @@ impl DesktopApp {
                 );
                 outcome == op_host_services::doc_io::ActionOutcome::Noop
             }
-            A::New => {
-                if persistence::run_action(
-                    op_editor_core::editor_ui_state::FileAction::New,
-                    &mut self.host,
-                    &mut self.current_path,
-                    self.window.as_ref(),
-                ) == op_host_services::doc_io::ActionOutcome::Saved
-                {
-                    self.mark_document_saved();
-                }
-                true
-            }
-            A::Open => {
-                let ok = persistence::handle_open(
-                    &mut self.host,
-                    &mut self.current_path,
-                    self.window.as_ref(),
-                );
-                if ok {
-                    self.mark_document_saved();
-                }
-                ok
-            }
-            A::OpenRecent(i) => {
-                let opened = persistence::run_action(
-                    op_editor_core::editor_ui_state::FileAction::OpenRecent(i),
-                    &mut self.host,
-                    &mut self.current_path,
-                    self.window.as_ref(),
-                ) == op_host_services::doc_io::ActionOutcome::Saved;
-                if opened {
-                    self.mark_document_saved();
-                }
-                opened
-            }
+            A::New => self.new_document_tab(),
+            A::Open => self.pick_document_tab(),
+            A::OpenBundledLibrary => self.open_bundled_library(),
+            A::OpenRecent(i) => self
+                .dispatch_document_tab_action(op_editor_core::FileAction::OpenRecent(i))
+                .unwrap_or(false),
+            A::CloseDocumentTab => self.close_current_document_tab(),
             A::Save => {
                 self.host.commit_variable_row_focus_if_any_pub();
                 self.request_background_save()
@@ -145,8 +150,16 @@ impl DesktopApp {
                 );
                 true
             }
-            A::Undo => self.collab_runtime.request_undo(&mut self.host) || self.host.apply_undo(),
-            A::Redo => self.collab_runtime.reject_redo(&mut self.host) || self.host.apply_redo(),
+            A::Undo => {
+                self.host.apply_chat_draft_history(false)
+                    || self.collab_runtime.request_undo(&mut self.host)
+                    || self.host.apply_undo()
+            }
+            A::Redo => {
+                self.host.apply_chat_draft_history(true)
+                    || self.collab_runtime.reject_redo(&mut self.host)
+                    || self.host.apply_redo()
+            }
             // Route through the input-aware dispatch (not the raw
             // `host.apply_*`) so Cmd+X / C / V cut, copy, and paste work
             // inside focused text fields. On macOS / Windows the Edit-menu
@@ -267,6 +280,10 @@ impl DesktopApp {
                     self.update_probe = update_check::UpdateProbe::spawn();
                     self.update_prompt_shown = false;
                 }
+                true
+            }
+            A::WelcomeTour => {
+                self.host.show_welcome_tour(false);
                 true
             }
             A::OpenGithub => {

@@ -1,17 +1,18 @@
 //! Shape painters carved out of `canvas_viewport_paint.rs` to keep that
 //! spine under the repository's 800-line cap: drop shadows, ellipse /
 //! arc / donut tessellation, `clipContent` child clips and SVG-path
-//! nodes. Pure code motion — behaviour is unchanged.
+//! nodes.
 
-use super::MIN_VISIBLE_EFFECT_DEVICE_PX;
-use crate::layout_scene::{Effect, NodeKind, SceneNode};
+use super::inner_shadow::{ShadowPass, Silhouette};
+use super::{OverlayTransform, MIN_VISIBLE_EFFECT_DEVICE_PX};
+use crate::layout_scene::{Effect, NodeKind, SceneNode, SceneStroke};
 use crate::widgets::canvas_viewport_fill_layers::{
     fill_layer_fallback_color, paint_clipped_fill_layers_with, paint_clipped_shape_rich_fill_layer,
     paint_svg_path_fill_layers, paint_svg_path_gradient,
 };
 use crate::widgets::canvas_viewport_overlay::{align_stroke_rect, scaled_non_uniform_corner_radii};
 use crate::widgets::PaintCx;
-use crate::{Point2D, Rect};
+use crate::{Color, Point2D, Rect};
 /// Paint every `Effect::DropShadow` on `node` as a blurred shape
 /// behind its fill. The shadow corner radius matches the node
 /// kind — `corner_radius` for Frame / Rect, min-half for an
@@ -25,12 +26,23 @@ pub(super) fn paint_drop_shadows(
     zoom: f32,
     dpi_scale: f32,
 ) {
+    paint_own_drop_shadows(cx, node, world_rect, zoom, dpi_scale, &node.effects);
+}
+
+pub(super) fn paint_own_drop_shadows(
+    cx: &mut PaintCx<'_>,
+    node: &SceneNode,
+    world_rect: Rect,
+    zoom: f32,
+    dpi_scale: f32,
+    effects: &[Effect],
+) {
     let radius = if node.kind == NodeKind::Ellipse {
         world_rect.size.x.min(world_rect.size.y) / 2.0
     } else {
         node.corner_radius * zoom
     };
-    for effect in &node.effects {
+    for effect in effects {
         let Effect::DropShadow(s) = effect else {
             continue;
         };
@@ -50,8 +62,20 @@ pub(super) fn paint_drop_shadows(
             ),
             size: world_rect.size,
         };
-        cx.backend
-            .fill_drop_shadow(shadow_rect, radius, s.blur * zoom, s.color);
+        let blur = s.blur * zoom;
+        // saveLayer bounds include the full mask fringe. Outer masks use
+        // device-space sigma, so also cover sub-1x export scales.
+        let pad = (blur.max(0.0) * 1.5 + 2.0) / dpi_scale.clamp(0.01, 1.0);
+        let bounds = Rect::xywh(
+            shadow_rect.origin.x - pad,
+            shadow_rect.origin.y - pad,
+            shadow_rect.size.x + 2.0 * pad,
+            shadow_rect.size.y + 2.0 * pad,
+        );
+        super::shadow_blend::paint(cx, bounds, s.blend_mode, |cx| {
+            cx.backend
+                .fill_drop_shadow(shadow_rect, radius, blur, s.color);
+        });
     }
 }
 
@@ -94,11 +118,36 @@ pub(crate) fn arc_polygon(rect: Rect, start_deg: f32, sweep_deg: f32, inner: f32
 
 /// Paint an Ellipse node — a full oval when no arc geometry is
 /// authored, otherwise a tessellated pie / arc / donut sector.
-pub(super) fn paint_ellipse(cx: &mut PaintCx<'_>, node: &SceneNode, world_rect: Rect, zoom: f32) {
+pub(super) fn paint_ellipse(
+    cx: &mut PaintCx<'_>,
+    node: &SceneNode,
+    world_rect: Rect,
+    zoom: f32,
+    inset: Option<&ShadowPass<'_>>,
+) {
+    paint_ellipse_shape(cx, node, world_rect, zoom, None, inset);
+}
+
+pub(crate) fn is_full_oval(node: &SceneNode) -> bool {
     let inner = node.arc_inner_radius.unwrap_or(0.0).clamp(0.0, 1.0);
     let has_arc = node.arc_start_angle.is_some() || node.arc_sweep_angle.is_some() || inner > 0.001;
+    !has_arc || (node.arc_sweep_angle.unwrap_or(360.0).abs() >= 359.9 && inner <= 0.001)
+}
+
+/// The coverage pass supplies flat opaque paints instead of evaluating the
+/// original fills. It uses the same ellipse, arc and stroke geometry.
+pub(super) fn paint_ellipse_shape(
+    cx: &mut PaintCx<'_>,
+    node: &SceneNode,
+    world_rect: Rect,
+    zoom: f32,
+    coverage: Option<(Option<Color>, Option<SceneStroke>)>,
+    inset: Option<&ShadowPass<'_>>,
+) {
+    let (fill, stroke) = coverage.unwrap_or((node.fill, node.stroke));
+    let inner = node.arc_inner_radius.unwrap_or(0.0).clamp(0.0, 1.0);
     let sweep = node.arc_sweep_angle.unwrap_or(360.0);
-    let plain_oval = !has_arc || (sweep.abs() >= 359.9 && inner <= 0.001);
+    let plain_oval = is_full_oval(node);
     let arc = (!plain_oval).then(|| {
         arc_polygon(
             world_rect,
@@ -107,56 +156,66 @@ pub(super) fn paint_ellipse(cx: &mut PaintCx<'_>, node: &SceneNode, world_rect: 
             inner,
         )
     });
-    let layered = paint_clipped_fill_layers_with(
-        cx,
-        node,
-        world_rect,
-        |backend| {
-            if let Some(poly) = arc.as_deref() {
-                backend.clip_polygon(poly);
-            } else {
-                backend.clip_oval(world_rect);
-            }
-        },
-        |cx, layer| {
-            if paint_clipped_shape_rich_fill_layer(cx, node, layer, world_rect, zoom) {
-                return;
-            }
-            let Some(fill) = fill_layer_fallback_color(layer) else {
-                return;
-            };
-            // The exact anti-aliased silhouette is already installed as the
-            // clip above. Painting that same edge a second time would multiply
-            // clip and draw coverage, leaving a dark/shrunken fringe.
-            cx.backend.fill_rect(world_rect, fill);
-        },
-    );
+    let layered = coverage.is_none()
+        && paint_clipped_fill_layers_with(
+            cx,
+            node,
+            world_rect,
+            zoom,
+            |backend| {
+                if let Some(poly) = arc.as_deref() {
+                    backend.clip_polygon(poly);
+                } else {
+                    backend.clip_oval(world_rect);
+                }
+            },
+            |cx, layer| {
+                if paint_clipped_shape_rich_fill_layer(cx, node, layer, world_rect, zoom) {
+                    return;
+                }
+                let Some(fill) = fill_layer_fallback_color(layer) else {
+                    return;
+                };
+                // The exact anti-aliased silhouette is already installed as the
+                // clip above. Painting that same edge a second time would multiply
+                // clip and draw coverage, leaving a dark/shrunken fringe.
+                cx.backend.fill_rect(world_rect, fill);
+            },
+        );
 
     if plain_oval {
         if !layered {
-            if let Some(fill) = node.fill {
+            if let Some(fill) = fill {
                 cx.backend.fill_oval(world_rect, fill);
             }
         }
-        if let Some(stroke) = node.stroke {
+        if let Some(inset) = inset.filter(|_| coverage.is_none()) {
+            inset.paint(cx, Silhouette::oval(world_rect));
+        }
+        if let Some(stroke) = stroke {
             let w = stroke.width * zoom;
             let (rect, _) = align_stroke_rect(world_rect, 0.0, w, stroke.align);
-            cx.backend.stroke_oval(rect, stroke.color, w);
+            if !super::super::canvas_stroke_pattern::paint_oval(cx, node, rect, zoom, stroke) {
+                cx.backend.stroke_oval(rect, stroke.color, w);
+            }
         }
         return;
     }
     let poly = arc.as_deref().expect("non-oval ellipse has arc geometry");
     if !layered {
-        if let Some(fill) = node.fill {
+        if let Some(fill) = fill {
             cx.backend.fill_polygon(poly, fill);
         }
     }
-    if let Some(stroke) = node.stroke {
+    if let Some(stroke) = stroke {
         let w = stroke.width * zoom;
         if sweep.abs() >= 359.9 && inner > 0.001 {
             // Full ring — stroke the two concentric ovals so the
             // polygon's radial seam isn't drawn.
-            cx.backend.stroke_oval(world_rect, stroke.color, w);
+            if !super::super::canvas_stroke_pattern::paint_oval(cx, node, world_rect, zoom, stroke)
+            {
+                cx.backend.stroke_oval(world_rect, stroke.color, w);
+            }
             let iw = world_rect.size.x * inner;
             let ih = world_rect.size.y * inner;
             let inner_rect = Rect {
@@ -166,9 +225,47 @@ pub(super) fn paint_ellipse(cx: &mut PaintCx<'_>, node: &SceneNode, world_rect: 
                 ),
                 size: Point2D::new(iw, ih),
             };
-            cx.backend.stroke_oval(inner_rect, stroke.color, w);
-        } else {
+            if !super::super::canvas_stroke_pattern::paint_oval(cx, node, inner_rect, zoom, stroke)
+            {
+                cx.backend.stroke_oval(inner_rect, stroke.color, w);
+            }
+        } else if !super::super::canvas_stroke_pattern::paint_polyline(
+            cx, node, poly, true, zoom, stroke,
+        ) {
             cx.backend.stroke_polygon(poly, stroke.color, w);
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct ChildClip {
+    rect: Rect,
+    radius: f32,
+    per_corner: Option<[f32; 4]>,
+    transform_depth: usize,
+}
+
+impl ChildClip {
+    fn apply(self, cx: &mut PaintCx<'_>) {
+        if let Some(radii) = self.per_corner {
+            cx.backend.clip_round_rect_per_corner(self.rect, radii);
+        } else if self.radius > 0.5 {
+            cx.backend.clip_round_rect(self.rect, self.radius);
+        } else {
+            cx.backend.clip_rect(self.rect);
+        }
+    }
+
+    pub(super) fn replay(self, cx: &mut PaintCx<'_>, transforms: &[OverlayTransform]) {
+        // Return to the clip owner's local space, install the device-space
+        // clip, then restore the current node's matrix without popping it.
+        let tail = &transforms[self.transform_depth..];
+        for transform in tail.iter().rev() {
+            transform.apply(cx, true);
+        }
+        self.apply(cx);
+        for transform in tail {
+            transform.apply(cx, false);
         }
     }
 }
@@ -187,37 +284,50 @@ pub(super) fn push_clip_content(
     node: &SceneNode,
     world_rect: Rect,
     zoom: f32,
-) -> bool {
+    transform_depth: usize,
+) -> Option<ChildClip> {
     if !node.clip_content
         || node.children.is_empty()
         || world_rect.size.x <= 0.0
         || world_rect.size.y <= 0.0
     {
-        return false;
+        return None;
     }
-    cx.backend.save();
     // TS flattener: `cr = Math.min(crRaw, nodeH / 2)`.
     let radius = node.corner_radius.min(node.bounds.size.y / 2.0).max(0.0) * zoom;
     let per_corner = scaled_non_uniform_corner_radii(node, zoom).map(|radii| {
         let max_radius = world_rect.size.y / 2.0;
         radii.map(|value| value.min(max_radius).max(0.0))
     });
-    if let Some(radii) = per_corner {
-        cx.backend.clip_round_rect_per_corner(world_rect, radii);
-    } else if radius > 0.5 {
-        cx.backend.clip_round_rect(world_rect, radius);
-    } else {
-        cx.backend.clip_rect(world_rect);
-    }
-    true
+    let clip = ChildClip {
+        rect: world_rect,
+        radius,
+        per_corner,
+        transform_depth,
+    };
+    cx.backend.save();
+    clip.apply(cx);
+    Some(clip)
 }
 
+#[cfg(test)]
 pub(crate) fn paint_svg_path_node(
     cx: &mut PaintCx<'_>,
     node: &SceneNode,
     world_rect: Rect,
     zoom: f32,
     d: &str,
+) {
+    paint_svg_path(cx, node, world_rect, zoom, d, Some(&node.effects));
+}
+
+pub(super) fn paint_svg_path(
+    cx: &mut PaintCx<'_>,
+    node: &SceneNode,
+    world_rect: Rect,
+    zoom: f32,
+    d: &str,
+    own_effects: Option<&[Effect]>,
 ) {
     let layered = paint_svg_path_fill_layers(cx, node, world_rect, zoom, d);
     if !layered {
@@ -240,24 +350,14 @@ pub(crate) fn paint_svg_path_node(
     // Inset shadows paint over the fill, clipped to the path
     // silhouette. Outer shadows on paths stay deferred (no shape-mask
     // drop-shadow path for arbitrary vectors yet).
-    for effect in &node.effects {
-        let Effect::DropShadow(s) = effect else {
-            continue;
-        };
-        if s.inner {
-            cx.backend.fill_inner_shadow_svg_path_with_fill_rule(
-                d,
-                world_rect,
-                s.offset_x * zoom,
-                s.offset_y * zoom,
-                s.blur * zoom,
-                s.color,
-                node.even_odd_fill,
-            );
-        }
+    if let Some(effects) = own_effects {
+        ShadowPass::authored_svg(effects, zoom)
+            .paint(cx, Some(Silhouette::svg(d, world_rect, node.even_odd_fill)));
     }
     if let Some(stroke) = node.stroke {
-        cx.backend
-            .stroke_svg_path_in_rect(d, world_rect, stroke.color, stroke.width * zoom);
+        if !super::super::canvas_stroke_pattern::paint_path(cx, node, d, world_rect, zoom, stroke) {
+            cx.backend
+                .stroke_svg_path_in_rect(d, world_rect, stroke.color, stroke.width * zoom);
+        }
     }
 }

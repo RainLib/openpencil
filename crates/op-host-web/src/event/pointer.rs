@@ -89,7 +89,8 @@ pub fn map_offset_to_logical(
     (offset_x * scale_x, offset_y * scale_y)
 }
 
-/// Classify a browser wheel into the editor action the web shell should run.
+/// Classify a browser wheel into its legacy owner route. The professional
+/// pixel-wheel camera policy applies only after the owner is known.
 ///
 /// Vertical mouse-wheel scroll keeps the existing zoom behavior. Horizontal
 /// trackpad deltas and Shift+wheel are pan gestures, matching desktop's

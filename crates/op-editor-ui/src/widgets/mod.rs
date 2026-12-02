@@ -33,6 +33,21 @@ pub mod tree;
 
 // Step 2 compositions (built on top of the primitives, driven by
 // `op_editor_core::EditorState`).
+pub mod browser_canvas;
+pub(crate) mod browser_layer_ui;
+pub mod composer_context_menu;
+mod composer_inline_draft;
+mod editor_camera;
+pub(crate) mod editor_canvas_conversation;
+mod editor_composer_card;
+pub mod editor_menu_popup;
+pub mod editor_menus;
+pub mod editor_navigation;
+pub mod editor_navigation_host;
+#[cfg(test)]
+mod editor_navigation_tests;
+pub mod editor_panel_chrome;
+pub mod editor_workspace;
 pub(crate) mod font_picker_cache;
 pub mod home_surface;
 pub mod layer_context_menu;
@@ -50,6 +65,8 @@ mod layer_panel_touch_tests;
 mod layer_panel_walkers;
 pub mod path_anchor_context_menu;
 pub mod prompt_center_panel;
+pub mod prototype_link;
+pub mod welcome;
 pub use home_surface::{home_enter, HomeEnterBlock, HomeLayout, HomeSurface, HOME_TOPBAR_H};
 pub mod workspace_quality;
 pub use workspace_quality::{QualityPanelLayout, QualityRow, QualityRowKind};
@@ -61,6 +78,7 @@ pub use workspace_surface::{
 };
 pub mod works_reader;
 pub use works_reader::{ReaderLayout, WorksReader};
+pub mod dashboard;
 pub(crate) mod prompt_center_previews;
 pub mod scene_template_panel;
 pub use scene_template_panel::{
@@ -76,6 +94,7 @@ mod asset_center_tab_tests;
 mod asset_center_template_cards;
 mod panel_control_metrics;
 mod panel_controls;
+pub mod pen_sdf_fill;
 #[cfg(test)]
 mod prompt_center_shared_flow_tests;
 pub mod property_panel;
@@ -114,6 +133,7 @@ mod property_panel_image_preview;
 pub mod property_panel_image_ratio;
 #[cfg(test)]
 mod property_panel_image_ratio_tests;
+pub mod property_panel_inner_shadow;
 pub mod property_panel_input_layout;
 pub mod property_panel_inputs;
 pub mod property_panel_instance;
@@ -135,6 +155,11 @@ mod property_panel_page;
 #[cfg(test)]
 mod property_panel_press_tests;
 pub mod property_panel_sections;
+mod property_panel_shader_body;
+mod property_panel_shader_gallery;
+pub mod property_panel_shader_model;
+#[cfg(test)]
+mod property_panel_shader_tests;
 pub mod property_panel_snapshot;
 pub mod property_panel_stroke;
 #[cfg(test)]
@@ -150,6 +175,7 @@ pub(crate) mod property_panel_text_input;
 #[cfg(test)]
 mod property_panel_text_tests;
 pub mod property_panel_typography;
+pub mod property_panel_variants;
 #[cfg(test)]
 mod property_panel_vector_fidelity_tests;
 pub mod property_panel_video;
@@ -178,6 +204,7 @@ pub mod text_input;
 pub(crate) mod text_input_backend;
 pub mod text_metrics;
 mod text_selection;
+mod texture_paint;
 pub mod toolbar;
 pub mod touch_overlay_geometry;
 
@@ -202,18 +229,30 @@ pub mod canvas_layout_transition;
 pub mod canvas_overlay_transform;
 pub mod canvas_paint_scene;
 mod canvas_path_overlay;
+mod canvas_pixel_grid;
+pub mod canvas_snapping;
+#[cfg(test)]
+mod canvas_snapping_tests;
+pub use canvas_pixel_grid::editor_pixel_grid_active;
+pub(crate) mod ascii_effect_badge;
+mod canvas_move_selection_overlay;
+pub mod canvas_note_controls;
 mod canvas_selection_overlay;
 pub mod canvas_text_edit;
 mod canvas_text_kinsoku;
 mod canvas_text_wrap;
+pub mod canvas_variant_controls;
 pub mod canvas_viewport;
 mod canvas_viewport_background;
+mod canvas_write_feedback;
+pub mod svg_path_point_controls;
 pub use canvas_viewport_background::paint_canvas_background_extension;
 mod canvas_viewport_fill_layers;
 mod canvas_viewport_grid;
 // `pub` for the remote-image miss-queue API (`take_remote_image_requests`
 // / `store_remote_image_bytes` / …) the desktop host drains per frame;
 // the paint entry point itself stays `pub(super)`.
+mod canvas_stroke_pattern;
 pub mod canvas_viewport_image;
 pub mod canvas_viewport_overlay;
 pub mod canvas_viewport_paint;
@@ -225,13 +264,13 @@ pub(crate) mod canvas_viewport_widget;
 pub mod preview_device_switcher;
 pub mod preview_frame_area;
 pub mod scene_paint_options;
-pub mod screen_switcher_pills;
 
 // Phase 6 — shell-core-side `theme()` / `t()` derivations over
 // `op_editor_core::EditorUiState` for widgets ported off `Document`.
 pub mod editor_state_ext;
 
 // Host-shared press/click dispatch flows (native + web widget hosts).
+pub mod bundled_catalog;
 pub mod chat_click_flow;
 mod collab_avatar_paint;
 pub mod collab_panel;
@@ -246,6 +285,7 @@ pub mod image_crop_flow;
 pub mod image_popover_input_flow;
 mod layer_context_flow;
 pub mod press_flow;
+pub mod primary_gradient;
 mod prompt_center_press_flow;
 mod scene_template_press_flow;
 pub mod scroll_flow;
@@ -331,6 +371,8 @@ pub(crate) mod ai_chat_chip_row;
 mod ai_chat_hit;
 pub(crate) mod ai_chat_input_text;
 pub mod ai_chat_mcp_notice;
+mod ai_chat_mention_chips;
+pub(crate) mod ai_chat_mention_picker;
 pub mod ai_chat_model_picker;
 #[cfg(test)]
 mod ai_chat_model_picker_tests;
@@ -341,8 +383,14 @@ pub(crate) mod ai_chat_panel_header;
 mod ai_chat_panel_hit;
 mod ai_chat_panel_minimized;
 pub mod ai_chat_panel_paint;
+pub(crate) mod ai_chat_pinned_composer;
+mod ai_chat_pinned_context;
+pub mod ai_chat_run_settings;
 pub mod ai_chat_style_card;
 pub(crate) mod ai_chat_style_receipt;
+mod ai_chat_team_conversation;
+pub mod ai_chat_team_navigation;
+mod ai_chat_team_records;
 pub(crate) mod ai_chat_thinking_toggle;
 pub(crate) mod ai_chat_tool_verbs;
 pub mod ai_chat_transcript;
@@ -366,11 +414,14 @@ pub(crate) mod ai_chat_transcript_steps;
 pub(crate) mod ai_chat_transcript_text;
 pub(crate) mod ai_chat_transcript_tools;
 mod ai_chat_workspace_copy;
+pub(crate) mod ai_chat_workspace_header;
+mod ai_chat_workspace_welcome;
 pub mod align_toolbar;
 pub mod color_picker;
 pub mod comment_flow;
 pub mod comment_pins;
 pub mod comment_popover;
+pub mod comment_sidebar;
 mod component_browser_kits;
 pub mod component_browser_panel;
 pub mod deck_boards;
@@ -415,6 +466,8 @@ mod html_import_diagnostics_panel_tests;
 pub mod icon_picker_panel;
 pub mod ime_preedit_overlay;
 pub mod import_menu;
+pub mod layer_copy_feedback;
+pub mod left_assets_panel;
 pub mod locale_picker;
 pub mod login_modal;
 pub mod marquee_flow;
@@ -431,19 +484,33 @@ pub mod motion_timeline_flow;
 pub mod motion_timeline_layout;
 pub mod motion_timeline_paint;
 pub(crate) mod motion_timeline_rows;
+pub mod presentation_shell;
+mod product_mark;
 pub mod property_panel_color_variables;
 #[cfg(test)]
 mod property_panel_color_variables_tests;
+mod run_settings_layout;
 pub mod save_name_dialog;
 pub(crate) mod settings_form;
 pub mod shape_picker;
+mod sidebar_navigation_chrome;
+#[cfg(test)]
+mod sidebar_navigation_tests;
 pub mod slides_panel;
+pub mod slides_panel_accessibility;
 pub mod slides_panel_actions;
 pub mod slides_panel_flow;
-pub mod slideshow_toolbar;
+pub mod slides_panel_framing;
 pub mod status_bar;
 pub mod tooltip;
 pub mod top_bar;
+mod top_bar_commands;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod top_bar_commands_tests;
+#[cfg(not(target_arch = "wasm32"))]
+mod top_bar_document_tabs;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod top_bar_document_tabs_tests;
 mod top_bar_geometry;
 #[cfg(test)]
 #[path = "top_bar_home_tests.rs"]
@@ -482,15 +549,15 @@ pub use toolbar::Toolbar;
 pub use canvas_layout_transition::{CanvasLayoutTransition, CANVAS_LAYOUT_TRANSITION_MS};
 pub use canvas_viewport::{
     arc_handle_positions, path_handle_positions, rotate_point, rotation_corner_at_point,
-    selection_handle_at_point, ArcHandle, CanvasNodeDragOverlay, CanvasViewport, SelectionHandle,
+    selection_handle_at_point, selection_resize_cursor_handle, ArcHandle, CanvasNodeDragOverlay,
+    CanvasViewport, SelectionHandle,
 };
 pub use canvas_viewport_paint::{paint_scene_page, paint_scene_page_without_video_badge};
 pub use canvas_viewport_widget::widget_text_inset_left;
+pub use presentation_shell::PresentationShell;
 pub use preview_device_switcher::PreviewDeviceSwitcher;
 pub use preview_frame_area::{canvas_preview_pan, preview_frame_area};
 pub use scene_paint_options::{paint_scene_page_with, paint_scene_subtree, PaintSceneOptions};
-pub use screen_switcher_pills::ScreenSwitcherPills;
-pub use slideshow_toolbar::SlideshowToolbar;
 
 pub use icons::{draw_icon, draw_icon_catalog_entry, draw_icon_data, Icon, IconPathData};
 
@@ -634,3 +701,6 @@ pub fn rect(x: f32, y: f32, width: f32, height: f32) -> Rect {
         size: Point2D::new(width, height),
     }
 }
+pub mod selection_move;
+pub mod selection_rotation;
+pub mod selection_scale;

@@ -74,6 +74,44 @@ fn mock_stream(request: &str) -> MockStream {
     }
 }
 
+#[test]
+fn file_bound_project_images_are_only_in_authorized_browser_snapshots() {
+    let mut state = fresh_state();
+    state.current_path = Some(PathBuf::from("/project/board/design.pen"));
+    state.project_images = op_editor_core::project_images::ProjectImages::from_wire(
+        serde_json::json!({ "./local.png": "data:image/png;base64,AA==" }),
+    );
+    let state = Mutex::new(state);
+    let hub = SseHub::default();
+    for (host, origin, included) in [
+        ("127.0.0.1:3000", "", true),
+        ("127.0.0.1:3000", "Origin: http://127.0.0.1:3000\r\n", true),
+        (
+            "127.0.0.1:3000",
+            "Origin: https://untrusted.invalid\r\n",
+            false,
+        ),
+        ("untrusted.invalid:3000", "", false),
+    ] {
+        let mut stream = mock_stream(&format!(
+            "GET /api/mcp/document HTTP/1.1\r\nHost: {host}\r\n{origin}\r\n"
+        ));
+        serve_one(&mut stream, &state, &hub).expect("editor snapshot");
+        let response = String::from_utf8(stream.output).unwrap();
+        let (_, body) = response.split_once("\r\n\r\n").unwrap();
+        let snapshot: serde_json::Value = serde_json::from_str(body).unwrap();
+        assert_eq!(snapshot.get("projectImages").is_some(), included);
+        assert_eq!(snapshot.get("projectFileName").is_some(), included);
+        assert!(snapshot["document"].get("projectImages").is_none());
+    }
+    let mut state = state.into_inner().unwrap();
+    let _ = super::super::doc_routes::unbind_current_file(&mut state);
+    let snapshot: serde_json::Value =
+        serde_json::from_str(&super::super::doc_routes::document_reply(&state, true).body).unwrap();
+    assert!(snapshot.get("projectImages").is_none());
+    assert!(snapshot.get("projectFileName").is_none());
+}
+
 /// One SSE payload for the hub tests.
 fn tick(version: u64, collab_seq: u64) -> SseTick {
     SseTick {
@@ -526,12 +564,14 @@ fn metadata_only_post_updates_editor_meta_without_replacing_or_bumping_version()
           {"id":"p1","name":"One","children":[]},
           {"id":"p2","name":"Two","children":[]}
         ]
-      }
+      },
+      "scenario":"slides"
     }"#;
     assert!(state.apply_document_push(two_pages, None).unwrap().applied);
     let before = doc_fingerprint(&state);
     let generation = state.editor.document_generation();
     let revision = state.editor.document_revision();
+    state.editor.editor_ui.pinned_style_guide = Some("Deck style".into());
 
     let metadata_only = r##"{
       "document":{
@@ -553,6 +593,37 @@ fn metadata_only_post_updates_editor_meta_without_replacing_or_bumping_version()
     assert_eq!(state.editor.document_revision(), revision);
     assert_eq!(state.editor.ui.active_page_index, 1);
     assert!(state.editor.editor_ui.preserve_authored_geometry);
+    assert_eq!(
+        state.editor.editor_ui.scenario,
+        Some(op_editor_core::scene_template_catalog::TemplateScene::Slides)
+    );
+    assert_eq!(
+        state.editor.editor_ui.pinned_style_guide.as_deref(),
+        Some("Deck style")
+    );
+
+    let omitted = r#"{"document":{"version":"1.0","children":[]},"metadataOnly":true}"#;
+    assert!(state.apply_document_push(omitted, None).unwrap().applied);
+    assert_eq!(state.editor.ui.active_page_index, 1);
+    assert!(state.editor.editor_ui.preserve_authored_geometry);
+}
+
+#[test]
+fn full_replacement_scene_can_come_from_disk_be_cleared_or_be_absent() {
+    use op_editor_core::scene_template_catalog::TemplateScene::Slides;
+    let mut state = fresh_state();
+    let base = r#"{"version":"1.0","children":[],"editorMeta":{"scenario":"slides"}}"#;
+    let plain = r#"{"version":"1.0","children":[]}"#;
+    for (document, field, expected) in [
+        (base, "", Some(Slides)),
+        (base, r#","scenario":null"#, None),
+        (plain, r#","scenario":"slides""#, Some(Slides)),
+        (plain, "", None),
+    ] {
+        let body = format!(r#"{{"document":{document}{field}}}"#);
+        assert!(state.apply_document_push(&body, None).unwrap().applied);
+        assert_eq!(state.editor.editor_ui.scenario, expected);
+    }
 }
 
 #[test]

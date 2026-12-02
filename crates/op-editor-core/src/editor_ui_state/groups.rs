@@ -24,12 +24,20 @@ use serde::{Deserialize, Serialize};
 /// and drives a live jian runtime host-side; the runtime itself is
 /// `!Send`, so only these plain flags live on the wasm32-clean state.
 /// `EditorUiState::{enter,exit,toggle}_preview` own the transitions.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct PreviewState {
     /// Whether the canvas is in Preview (Play) mode. Entering does NOT
     /// mutate `doc`; exiting drops the runtime and leaves `doc`
     /// byte-identical. The TopBar Play/Stop button + `Esc` toggle it.
     pub mode: bool,
+    /// Canvas-mode Play may frame a different screen without touching the editor's camera.
+    pub canvas_camera: Option<crate::Viewport>,
+    /// Fit / actual-size camera state scoped to the presentation shell.
+    pub slideshow_zoom: crate::slideshow_zoom::SlideshowZoom,
+    /// Deck entry or paint-only return. May outlive Play's input mode.
+    pub deck_handoff: Option<crate::deck_camera_handoff::DeckCameraHandoff>,
+    /// Fullscreen entered from the Play control is returned to windowed on exit.
+    pub owns_fullscreen: bool,
     /// Non-fatal warnings raised when the runtime was last built from
     /// `doc` for Preview — e.g. legacy role-frames promoted to widget
     /// nodes (`LegacyRolePromoted`). Surfaced for diagnostics; cleared
@@ -46,13 +54,6 @@ pub struct PreviewState {
     /// Switcher segment currently pressed (activates on RELEASE
     /// inside the same segment).
     pub switcher_pressed: Option<PreviewDeviceKind>,
-    /// APP MODE screen-switcher pill under the cursor (hover wash),
-    /// indexed into the session's current screen list. `None` outside
-    /// hover and outside APP MODE. Never serialized.
-    pub screen_switcher_hover: Option<usize>,
-    /// APP MODE screen-switcher pill currently pressed (activates on
-    /// RELEASE inside the same pill, mirroring [`Self::switcher_pressed`]).
-    pub screen_switcher_pressed: Option<usize>,
     /// The deck being presented, when this preview is a slideshow rather
     /// than the interactive app preview — see
     /// [`crate::preview_slideshow`]. `None` for every other document, and
@@ -64,6 +65,7 @@ pub struct PreviewState {
     /// activates on RELEASE only while the cursor is still on it.
     pub toolbar_hover: Option<crate::preview_slideshow::SlideshowToolbarButton>,
     pub toolbar_pressed: Option<crate::preview_slideshow::SlideshowToolbarButton>,
+    pub toolbar_focus: Option<crate::preview_slideshow::SlideshowToolbarButton>,
 }
 
 /// PropertyPanel Size-section fill / hug / clip toggles.
@@ -320,47 +322,76 @@ pub enum SceneTemplateFocus {
 
 /// Which asset family the Asset Center is showing.
 ///
-/// The panel started life as a template gallery and grew into the shared
-/// home for every reusable asset, so the tab is an enum rather than a
-/// boolean: the planned Design Systems / Scripts tabs must be one variant
-/// plus one match arm, not a second layout branch.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum AssetCenterTab {
-    /// The shipped scene templates — the panel's original content.
+    /// Featured, including the original built-in and saved scene templates.
     #[default]
     Templates,
     /// The style-guide catalogue, one card per guide.
     Styles,
+    DesignSystems,
+    Scripts,
+    Shaders,
 }
 
 impl AssetCenterTab {
     /// Every tab, in the order the chip row paints them.
-    pub const ALL: [AssetCenterTab; 2] = [AssetCenterTab::Templates, AssetCenterTab::Styles];
+    pub const ALL: [Self; 5] = [
+        Self::Templates,
+        Self::Styles,
+        Self::DesignSystems,
+        Self::Scripts,
+        Self::Shaders,
+    ];
 
     /// i18n key for this tab's chip label.
     pub fn title_key(self) -> &'static str {
         match self {
-            AssetCenterTab::Templates => "assetCenter.tab.templates",
-            AssetCenterTab::Styles => "assetCenter.tab.styles",
+            Self::Templates => "assetCenter.tab.featured",
+            Self::Styles => "assetCenter.tab.styles",
+            Self::DesignSystems => "assetCenter.tab.designSystems",
+            Self::Scripts => "assetCenter.tab.scripts",
+            Self::Shaders => "assetCenter.tab.shaders",
         }
     }
 
     /// Label used when the locale table has no entry for [`Self::title_key`].
     pub fn title_fallback(self) -> &'static str {
         match self {
-            AssetCenterTab::Templates => "模板",
-            AssetCenterTab::Styles => "风格",
+            Self::Templates => "Featured",
+            Self::Styles => "Styles",
+            Self::DesignSystems => "Design Systems",
+            Self::Scripts => "Scripts",
+            Self::Shaders => "Shaders",
         }
+    }
+
+    pub fn has_search(self) -> bool {
+        matches!(self, Self::Templates | Self::Styles)
     }
 }
 
-/// Grouped state for the non-modal Scene Template Center panel.
+/// Keyboard destination of the gallery chrome, separate from its text caret.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum AssetCenterFocus {
+    #[default]
+    Editor,
+    Trigger,
+    Close,
+    Tab(AssetCenterTab),
+    ShaderCatalog(super::ShaderCatalogControl),
+}
+
+/// Grouped state for the Asset Center dialog.
 ///
-/// Deliberately smaller than [`PromptCenterState`]: the panel opens existing
-/// templates and delegates host-owned persistence through one-shot requests.
-/// There is no template authoring form in this state.
+/// The panel opens existing assets and delegates host-owned persistence
+/// through one-shot requests.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SceneTemplateCenterState {
+    /// Apply Effect may replace this still-owned Shader row. It does not
+    /// change the destination of the fill, example or clipboard actions.
+    pub shader_effect_scope: Option<crate::inner_shadow::ShaderGalleryScope>,
+    pub(crate) shader_catalog_ticket: Option<std::sync::Arc<()>>,
     /// Whether this host can persist the open document into the user's local
     /// template library. Unsupported hosts omit the File-menu action.
     pub save_current_supported: bool,
@@ -368,6 +399,11 @@ pub struct SceneTemplateCenterState {
     pub pending_save_current: bool,
     /// Whether the floating panel is visible.
     pub open: bool,
+    /// Monotonic entrance epoch for the triggered gallery. Other entry
+    /// points keep their existing direct-open behaviour.
+    pub entrance_started_ms: Option<u64>,
+    pub featured_scroll_x: [f32; 3],
+    pub chrome_focus: AssetCenterFocus,
     /// Search text, caret, selection, and IME state.
     pub search: jian_core::text_input::TextInputState,
     /// Topic text for the generate row.
@@ -376,9 +412,8 @@ pub struct SceneTemplateCenterState {
     pub focus: SceneTemplateFocus,
     /// Whether that field currently owns platform text input.
     ///
-    /// Desktop opens with search active for keyboard-first workflows. Touch
-    /// opens as a gallery and activates the IME only after an explicit field
-    /// tap, so the software keyboard cannot cover the cards on entry.
+    /// Direct search entries can activate the desktop input immediately.
+    /// Goodies and touch browsing wait for an explicit field press.
     pub input_focus_active: bool,
     /// Which asset family the panel is showing.
     pub tab: AssetCenterTab,
@@ -448,9 +483,14 @@ pub struct StyleImportState {
 impl Default for SceneTemplateCenterState {
     fn default() -> Self {
         Self {
+            shader_effect_scope: None,
+            shader_catalog_ticket: None,
             save_current_supported: false,
             pending_save_current: false,
             open: false,
+            entrance_started_ms: None,
+            featured_scroll_x: [0.0; 3],
+            chrome_focus: AssetCenterFocus::Editor,
             search: Default::default(),
             generate: Default::default(),
             focus: SceneTemplateFocus::Search,
@@ -484,18 +524,48 @@ impl SceneTemplateCenterState {
     /// Open the panel with no stale hover/scroll.
     pub fn open(&mut self, now_ms: u64, focus_search: bool) {
         self.open = true;
+        self.shader_effect_scope = None;
+        self.shader_catalog_ticket = None;
+        self.entrance_started_ms = None;
+        self.chrome_focus = AssetCenterFocus::Editor;
         self.hover = None;
         self.scroll.offset = 0.0;
         self.focus = SceneTemplateFocus::Search;
-        self.input_focus_active = focus_search;
-        if focus_search {
+        self.input_focus_active = focus_search && self.tab.has_search();
+        if self.input_focus_active {
             self.search.touch(now_ms);
         }
+    }
+
+    /// The top-bar entry opens on Featured and leaves text input inactive.
+    pub fn begin_goodies(&mut self, now_ms: u64) {
+        self.tab = AssetCenterTab::Templates;
+        self.open(now_ms, false);
+        self.chrome_focus = AssetCenterFocus::Trigger;
+        self.featured_scroll_x = [0.0; 3];
+        self.entrance_started_ms = Some(now_ms);
+    }
+
+    /// Ingress is the only measured animation. Closing clears it immediately.
+    pub const ENTRANCE_MS: u64 = 150;
+
+    pub fn entrance_active(&self, now_ms: u64, reduced_motion: bool) -> bool {
+        self.open
+            && !reduced_motion
+            && self
+                .entrance_started_ms
+                .is_some_and(|start| now_ms.saturating_sub(start) < Self::ENTRANCE_MS)
     }
 
     /// Close only this panel layer.
     pub fn close(&mut self) {
         self.open = false;
+        self.shader_effect_scope = None;
+        self.shader_catalog_ticket = None;
+        self.entrance_started_ms = None;
+        if self.chrome_focus != AssetCenterFocus::Trigger {
+            self.chrome_focus = AssetCenterFocus::Editor;
+        }
         self.input_focus_active = false;
         self.hover = None;
         // The paste box is a layer inside this panel; leaving it armed would
@@ -513,6 +583,7 @@ impl SceneTemplateCenterState {
             return false;
         }
         self.tab = tab;
+        self.shader_catalog_ticket = None;
         self.scroll.offset = 0.0;
         self.hover = None;
         true
@@ -540,7 +611,7 @@ impl SceneTemplateCenterState {
 
     /// Whether a visible Asset Center field owns keyboard and IME input.
     pub fn input_active(&self) -> bool {
-        self.open && self.input_focus_active
+        self.open && self.input_focus_active && (self.tab.has_search() || self.import.open)
     }
 
     /// Ask the host to open a file dialog for a `DESIGN.md`.

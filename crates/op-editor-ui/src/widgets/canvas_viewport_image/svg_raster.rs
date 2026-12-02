@@ -64,8 +64,21 @@ fn sniffs_as_svg(bytes: &[u8]) -> bool {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+fn image_options() -> resvg::usvg::Options<'static> {
+    resvg::usvg::Options {
+        // This decoder gets authorized image bytes, not a filesystem grant.
+        // Embedded data still works, but an SVG cannot request another file.
+        image_href_resolver: resvg::usvg::ImageHrefResolver {
+            resolve_string: Box::new(|_, _| None),
+            ..Default::default()
+        },
+        ..Default::default()
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 fn rasterize(bytes: &[u8]) -> Option<Vec<u8>> {
-    let options = resvg::usvg::Options::default();
+    let options = image_options();
     let tree = resvg::usvg::Tree::from_data(bytes, &options).ok()?;
     // `usvg::Size` guarantees positive finite dimensions by construction;
     // the guards keep that assumption local instead of trusting it forever.
@@ -110,6 +123,19 @@ mod tests {
         let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><path d="M4 4L20 20" stroke="#123456" stroke-width="2" fill="none"/></svg>"##;
         let out = ensure_raster_bytes(arc(svg.as_bytes()));
         assert!(out.starts_with(b"\x89PNG\r\n\x1a\n"));
+    }
+
+    #[test]
+    fn svg_image_bytes_do_not_delegate_link_resolution_to_the_filesystem() {
+        let options = image_options();
+        assert!((options.image_href_resolver.resolve_string)("linked.png", &options).is_none());
+        let embedded = ensure_raster_bytes(arc(RED_RECT_SVG.as_bytes()));
+        assert!((options.image_href_resolver.resolve_data)(
+            "image/png",
+            Arc::new(embedded.to_vec()),
+            &options,
+        )
+        .is_some());
     }
 
     #[test]

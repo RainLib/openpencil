@@ -20,6 +20,27 @@ impl WidgetHost {
         (self.ai_chat_panel_width(), height)
     }
 
+    pub(in crate::widget_host) fn paint_editor_chat(
+        &self,
+        backend: &mut dyn op_editor_ui::RenderBackend,
+        width: f32,
+        height: f32,
+    ) {
+        if let Some(rect) = self.ai_chat_rect(width, height) {
+            let chat = op_editor_ui::widgets::AIChatPlaceholder::from_editor_at(
+                &self.editor_state,
+                self.now_ms,
+            )
+            .owned_by(self.chat_panel_owner);
+            chat.paint_with_model_child(
+                &mut op_editor_ui::widgets::PaintCx { backend },
+                rect,
+                width,
+                height,
+            );
+        }
+    }
+
     pub(in crate::widget_host) fn ai_chat_rect(
         &self,
         viewport_w: f32,
@@ -39,6 +60,14 @@ impl WidgetHost {
         match pinned_chat(&self.editor_state, viewport_w, viewport_h) {
             Some(PinnedChat::At(rect)) => return Some(rect),
             Some(PinnedChat::Closed) => return None,
+            Some(PinnedChat::EditorComposer(dock)) => {
+                return Some(
+                    dock.rect(&op_editor_ui::widgets::AIChatPlaceholder::from_editor_at(
+                        &self.editor_state,
+                        self.now_ms,
+                    )),
+                );
+            }
             Some(PinnedChat::Composer { x, bottom, width }) => {
                 // Composer-only: the card's height follows the draft and
                 // focus, so the widget resolves it and the card grows

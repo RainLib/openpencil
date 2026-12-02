@@ -514,14 +514,11 @@ impl super::PreviewSession {
         if self.transition_active() {
             return PreviewDispatchOutcome::none();
         }
-        let (rt_x, rt_y) = self.scene_to_runtime(event.position.x, event.position.y);
         let (delta_x, delta_y) = (event.delta.x, event.delta.y);
         let horizontal_target = (delta_x != 0.0)
             .then(|| self.horizontal_scroll_target(event.position.x, event.position.y))
             .flatten();
-        let mut ev = event;
-        ev.position = jian_core::geometry::point(rt_x, rt_y);
-        let events: Vec<SemanticEvent> = self.runtime.dispatch_wheel(ev);
+        let events = self.dispatch_authored_wheel(event);
         let scroll_node_id = horizontal_target.or_else(|| {
             events.iter().find_map(|semantic| {
                 let SemanticEvent::Scroll { node, .. } = semantic else {
@@ -559,6 +556,43 @@ impl super::PreviewSession {
         let mut outcome = PreviewDispatchOutcome::from_events(&events);
         outcome.needs_redraw |= scroll_changed;
         outcome
+    }
+
+    fn dispatch_authored_wheel(&mut self, mut event: WheelEvent) -> Vec<SemanticEvent> {
+        use crate::binding_sites::node_has_on_scroll;
+
+        // Jian's handler probe serializes each hit node, including its
+        // descendants. Ordinary page scroll has no action to dispatch. Look
+        // at typed handlers first, and only send an actual target to Jian
+        // so its existing action, bubbling and activation semantics stay put.
+        self.runtime.note_time(event.t_ms);
+        if self.runtime.input_frozen() {
+            return Vec::new();
+        }
+        let Some(doc) = self.runtime.document.as_ref() else {
+            return Vec::new();
+        };
+        if !doc
+            .tree
+            .nodes
+            .values()
+            .any(|node| node_has_on_scroll(&node.schema))
+        {
+            return Vec::new();
+        }
+
+        let (x, y) = self.scene_to_runtime(event.position.x, event.position.y);
+        event.position = jian_core::geometry::point(x, y);
+        let path = jian_core::gesture::hit::hit_test(&self.runtime.spatial, doc, event.position);
+        if path
+            .0
+            .iter()
+            .any(|key| node_has_on_scroll(&doc.tree.nodes[*key].schema))
+        {
+            self.runtime.dispatch_wheel(event)
+        } else {
+            Vec::new()
+        }
     }
 
     /// Lifecycle input: resolve the target scope from the session's

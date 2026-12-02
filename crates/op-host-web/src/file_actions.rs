@@ -11,11 +11,11 @@
 //! web-canvas daemon has a bound local path it performs the real
 //! desktop write, including the `.opmeta` active-page sidecar; the
 //! browser fallback downloads the same JSON as a Blob. Open parses
-//! the canonical schema via `op_pen_loader::load_canonical`, then
-//! re-seeds `EditorState` through `EditorState::from_document`.
+//! the canonical schema with compatibility diagnostics, then re-seeds
+//! `EditorState` through `EditorState::from_document`.
 
 use base64::Engine as _;
-use op_editor_core::editor_ui_state::ExportFormat;
+use op_editor_core::editor_ui_state::{ExportFormat, RecentFile};
 use op_editor_core::{uikit_io, EditorState, UIKit};
 
 mod drop_plan;
@@ -33,7 +33,7 @@ pub use ingest_error::DocumentIngestError;
 pub use ingested_doc::IngestedDoc;
 pub use save_payload::{
     acknowledge_browser_download, parse_save_response, save_ack_matches_document, save_file_name,
-    save_snapshot_matches_document, serialize_save_payload, SavePayloadTarget,
+    save_snapshot_matches_document, serialize_save_payload, SavePayloadError, SavePayloadTarget,
 };
 #[cfg(test)]
 pub use save_payload::{save_request_body, serialize_document};
@@ -50,16 +50,16 @@ pub fn export_download_file_name(state: &EditorState) -> String {
     op_editor_core::export_name::default_export_file_name(state)
 }
 
-pub fn export_svg_document(state: &EditorState) -> Result<String, DocumentExportError> {
+pub fn export_svg_document(
+    state: &EditorState,
+    rasterize: impl FnMut(
+        op_editor_ui::svg_export::SvgBitmap<'_>,
+    ) -> Result<Vec<u8>, op_editor_ui::svg_export::SvgExportError>,
+) -> Result<String, DocumentExportError> {
     let scene = op_pen_loader::editor_state_to_active_page_export_layout_scene(state);
-    if state.selection_count() == 1 && state.selection.anchor.is_real() {
-        Ok(op_editor_ui::svg_export::serialize_node_svg(
-            &scene,
-            state.selection.anchor.as_str(),
-        )?)
-    } else {
-        Ok(op_editor_ui::svg_export::serialize_active_page_svg(&scene)?)
-    }
+    Ok(op_editor_ui::svg_export::serialize_editor_file_svg(
+        state, scene, rasterize,
+    )?)
 }
 
 #[derive(Debug)]
@@ -104,6 +104,19 @@ fn document_value_with_editor_meta(
     Ok(document)
 }
 
+fn serialize_export_request(
+    state: &EditorState,
+    mut body: serde_json::Value,
+) -> Result<String, DocumentExportError> {
+    if let Some(images) = state.project_images.as_map() {
+        // An explicit export already sends the document to the renderer.
+        // Its request-only bindings never enter save or live-sync bodies.
+        body["projectImages"] = serde_json::to_value(images)
+            .map_err(|e| DocumentExportError::SerializeRequest(e.to_string()))?;
+    }
+    serde_json::to_string(&body).map_err(|e| DocumentExportError::SerializeRequest(e.to_string()))
+}
+
 /// Body for the daemon's PDF route.
 ///
 /// `boards` narrows a deck export to those board ids; `None` means the
@@ -126,7 +139,7 @@ pub fn export_pdf_request_body(
     if let Some(boards) = boards {
         body["boards"] = serde_json::json!(boards);
     }
-    serde_json::to_string(&body).map_err(|e| DocumentExportError::SerializeRequest(e.to_string()))
+    serialize_export_request(state, body)
 }
 
 pub fn parse_pdf_download_response(response: &str) -> Result<PdfDownload, DocumentExportError> {
@@ -170,13 +183,15 @@ pub fn export_motion_request_body(
     request: &op_editor_core::motion_export::MotionExportRequest,
 ) -> Result<String, DocumentExportError> {
     let document = document_value_with_editor_meta(state)?;
-    serde_json::to_string(&serde_json::json!({
-        "document": document,
-        "activePageIndex": state.ui.active_page_index,
-        "fullContent": state.editor_ui.workspace.visible,
-        "motion": request,
-    }))
-    .map_err(|e| DocumentExportError::SerializeRequest(e.to_string()))
+    serialize_export_request(
+        state,
+        serde_json::json!({
+            "document": document,
+            "activePageIndex": state.ui.active_page_index,
+            "fullContent": state.editor_ui.workspace.visible,
+            "motion": request,
+        }),
+    )
 }
 
 pub fn export_raster_request_body(state: &EditorState) -> Result<String, DocumentExportError> {
@@ -188,19 +203,38 @@ pub fn export_raster_request_body(state: &EditorState) -> Result<String, Documen
             return Err(DocumentExportError::RasterFormatUnsupported);
         }
     };
+    let selected = (state.selection_count() == 1 && state.selection.anchor.is_real())
+        .then_some(&state.selection.anchor);
+    raster_request_body(state, format, state.editor_ui.export_scale, selected)
+}
+
+#[cfg(feature = "canvaskit")]
+pub(crate) fn layer_png_request_body(
+    state: &EditorState,
+    id: &op_editor_core::NodeId,
+) -> Result<String, DocumentExportError> {
+    use op_editor_core::editor_ui_state::editor_menus::LAYER_PNG_COPY_SCALE;
+    raster_request_body(state, "png", LAYER_PNG_COPY_SCALE, Some(id))
+}
+
+fn raster_request_body(
+    state: &EditorState,
+    format: &str,
+    scale: f32,
+    selected: Option<&op_editor_core::NodeId>,
+) -> Result<String, DocumentExportError> {
     let document = document_value_with_editor_meta(state)?;
     let mut body = serde_json::json!({
         "document": document,
         "activePageIndex": state.ui.active_page_index,
         "fullContent": state.editor_ui.workspace.visible,
         "format": format,
-        "scale": state.editor_ui.export_scale,
+        "scale": scale,
     });
-    if state.selection_count() == 1 && state.selection.anchor.is_real() {
-        body["selectedNodeId"] =
-            serde_json::Value::String(state.selection.anchor.as_str().to_string());
+    if let Some(id) = selected {
+        body["selectedNodeId"] = serde_json::Value::String(id.as_str().to_owned());
     }
-    serde_json::to_string(&body).map_err(|e| DocumentExportError::SerializeRequest(e.to_string()))
+    serialize_export_request(state, body)
 }
 
 pub fn parse_raster_download_response(
@@ -246,7 +280,7 @@ pub fn apply_open_recent_response(
         .and_then(|v| v.as_bool())
         .unwrap_or(false);
     if ok {
-        state.editor_ui.file_name_display = Some(path_file_name(path).to_string());
+        state.editor_ui.file_name_display = Some(RecentFile::file_name_from_path(path).to_string());
         state
             .editor_ui
             .touch_recent_file(path.to_string(), now_secs);
@@ -258,12 +292,6 @@ pub fn apply_open_recent_response(
         .and_then(|v| v.as_bool())
         .unwrap_or(false);
     pruned && state.editor_ui.remove_recent_file(path)
-}
-
-fn path_file_name(path: &str) -> &str {
-    path.rsplit(['/', '\\'])
-        .find(|part| !part.is_empty())
-        .unwrap_or(path)
 }
 
 pub struct KitExport {
@@ -305,30 +333,29 @@ pub fn ingest_op_source(
     src: &str,
     previous: &EditorState,
 ) -> Result<IngestedDoc, DocumentIngestError> {
+    if op_pen_loader::payload::linked_pen::declares_library_imports(src) {
+        return Err(DocumentIngestError::LinkedPenNeedsFileBinding);
+    }
     let editor_meta = op_pen_loader::extract_editor_meta(src);
-    let loaded = op_pen_loader::load_canonical(src)
+    let canonical = op_pen_loader::load_canonical_with_compatibility(src)
         .map_err(|e| DocumentIngestError::LoadCanonical(e.to_string()))?;
-    let warnings = loaded.warnings.iter().map(|w| format!("{w:?}")).collect();
+    let loaded = canonical.loaded;
+    let warnings = loaded
+        .warnings
+        .iter()
+        .map(|w| format!("{w:?}"))
+        .chain(
+            canonical
+                .compatibility
+                .pen_dev_diagnostics
+                .iter()
+                .map(ToString::to_string),
+        )
+        .collect();
     let mut state = EditorState::from_document(loaded.value);
     op_pen_loader::apply_editor_meta_or_legacy_fallback(&mut state, editor_meta);
     preserve_app_preferences(previous, &mut state);
     Ok(IngestedDoc::new(state, warnings))
-}
-
-/// Parse a binary Figma `.fig` export into a fresh `EditorState`.
-/// Mirrors the desktop's `figma_import_session::parse_path` body
-/// (Preserve layout mode + `preserve_authored_geometry`); the wasm32
-/// build has no worker threads, so the caller runs this on the main
-/// thread after the async `FileReader` read completes.
-pub fn ingest_figma_bytes(
-    bytes: &[u8],
-    file_name: &str,
-) -> Result<IngestedDoc, DocumentIngestError> {
-    let import = op_figma::parse_fig_binary(bytes, file_name, op_figma::FigLayoutMode::Preserve)
-        .map_err(|e| DocumentIngestError::FigmaParse(e.to_string()))?;
-    let mut state = EditorState::from_document(import.document);
-    state.editor_ui.preserve_authored_geometry = true;
-    Ok(IngestedDoc::new(state, import.warnings))
 }
 
 /// Install payload returned by the isolated Figma import Worker.
@@ -342,11 +369,30 @@ pub fn ingest_figma_temp_source(
     source: &str,
     worker_warnings_json: &str,
 ) -> Result<IngestedDoc, DocumentIngestError> {
+    ingest_figma_source(source, worker_warnings_json, true)
+}
+
+/// The former direct converter reported the Figma warnings only. Keep that
+/// behavior while restoring image and thumbnail tables from the companion.
+pub(crate) fn ingest_figma_fallback_source(
+    source: &str,
+    warnings_json: &str,
+) -> Result<IngestedDoc, DocumentIngestError> {
+    ingest_figma_source(source, warnings_json, false)
+}
+
+fn ingest_figma_source(
+    source: &str,
+    warnings_json: &str,
+    report_load_warnings: bool,
+) -> Result<IngestedDoc, DocumentIngestError> {
     let loaded = op_pen_loader::load_canonical(source)
         .map_err(|error| DocumentIngestError::LoadCanonical(error.to_string()))?;
-    let mut warnings: Vec<String> = serde_json::from_str(worker_warnings_json)
+    let mut warnings: Vec<String> = serde_json::from_str(warnings_json)
         .map_err(|error| DocumentIngestError::WorkerWarningsParse(error.to_string()))?;
-    warnings.extend(loaded.warnings.iter().map(|warning| format!("{warning:?}")));
+    if report_load_warnings {
+        warnings.extend(loaded.warnings.iter().map(|warning| format!("{warning:?}")));
+    }
     let mut state = EditorState::from_document(loaded.value);
     state.editor_ui.preserve_authored_geometry = true;
     Ok(IngestedDoc::new(state, warnings))
@@ -374,6 +420,7 @@ fn ingest_html_project(
 /// duplicated rather than shared — the desktop crate doesn't compile
 /// for wasm32).
 pub fn preserve_app_preferences(previous: &EditorState, next: &mut EditorState) {
+    next.editor_ui.chat_mention_sources = previous.editor_ui.chat_mention_sources.clone();
     let previous_selected_model = previous.chat.selected_model_entry().cloned();
     next.editor_ui.theme_mode = previous.editor_ui.theme_mode;
     next.editor_ui.entry_surface = previous.editor_ui.entry_surface;
@@ -429,16 +476,7 @@ pub fn file_stem(name: &str) -> &str {
 /// Best-effort MIME type for a chat attachment picked in the browser.
 /// Mirrors the desktop attachment helper's extension table.
 pub fn attachment_media_type_for_name(name: &str) -> String {
-    let lower = name.to_ascii_lowercase();
-    match lower.rsplit('.').next() {
-        Some("png") => "image/png",
-        Some("jpg") | Some("jpeg") => "image/jpeg",
-        Some("gif") => "image/gif",
-        Some("webp") => "image/webp",
-        Some("svg") => "image/svg+xml",
-        _ => "application/octet-stream",
-    }
-    .to_string()
+    op_editor_core::chat::ChatAttachment::media_type_for_name(name).to_owned()
 }
 
 /// Browser `File.name` is already pathless in normal cases, but keep

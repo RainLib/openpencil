@@ -1,0 +1,525 @@
+{
+  "schemaVersion": 1,
+  "wasmSha256": "a26f64cb103722b4a09fc50a473c9779974aff95484192af3c14484fd08715c2",
+  "daemonSha256": "709e302cdc2887522d99fe3eea678be1c93c278ee9ed97c8a51110834be05e0c",
+  "fixtureSha256": "0d16a4ddf42c2dbb282244c37ed7cc5460558ada118364471cddc319829a54b3",
+  "scope": "Pinned composer only; no hosted account or Pen parity claim",
+  "views": [
+    {
+      "viewport": [
+        1280,
+        1130
+      ],
+      "dpr": 2,
+      "comments": [
+        992,
+        56,
+        280,
+        1066
+      ],
+      "zoom": "100%",
+      "noModel": {
+        "tabIndex": -1,
+        "chromeAXDisabled": true
+      },
+      "empty": {
+        "card": [
+          8,
+          1031,
+          378,
+          91
+        ],
+        "boxes": [
+          [
+            15,
+            1089.5,
+            24,
+            24
+          ],
+          [
+            235,
+            1089.5,
+            27,
+            24
+          ],
+          [
+            264,
+            1089.5,
+            83,
+            24
+          ],
+          [
+            355,
+            1091.5,
+            20,
+            20
+          ]
+        ],
+        "fillBounds": [
+          9,
+          1032,
+          376,
+          89
+        ],
+        "controlInkSamples": [
+          88,
+          265,
+          693,
+          832
+        ],
+        "chipInkSamples": null
+      },
+      "typedAttached": {
+        "card": [
+          8,
+          1003,
+          378,
+          119
+        ],
+        "boxes": [
+          [
+            15,
+            1089.5,
+            24,
+            24
+          ],
+          [
+            235,
+            1089.5,
+            27,
+            24
+          ],
+          [
+            264,
+            1089.5,
+            83,
+            24
+          ],
+          [
+            355,
+            1091.5,
+            20,
+            20
+          ]
+        ],
+        "fillBounds": [
+          9,
+          1004,
+          376,
+          117
+        ],
+        "controlInkSamples": [
+          88,
+          265,
+          693,
+          832
+        ],
+        "chipInkSamples": 662
+      },
+      "expanded": {
+        "card": [
+          8,
+          1003,
+          820,
+          119
+        ],
+        "boxes": [
+          [
+            15,
+            1089.5,
+            24,
+            24
+          ],
+          [
+            677,
+            1089.5,
+            27,
+            24
+          ],
+          [
+            706,
+            1089.5,
+            83,
+            24
+          ],
+          [
+            797,
+            1091.5,
+            20,
+            20
+          ]
+        ],
+        "fillBounds": [
+          9,
+          1004,
+          818,
+          117
+        ],
+        "controlInkSamples": [
+          88,
+          265,
+          693,
+          832
+        ],
+        "chipInkSamples": 662
+      },
+      "removed": {
+        "card": [
+          8,
+          1031,
+          378,
+          91
+        ],
+        "fillBounds": [
+          9,
+          1032,
+          376,
+          89
+        ],
+        "controlInkSamples": [
+          88,
+          265,
+          693,
+          832
+        ],
+        "chipInkSamples": null
+      },
+      "chooserMode": "selectSingle",
+      "keyboard": {
+        "checkedAnchors": [
+          [
+            204,
+            1065
+          ],
+          [
+            158,
+            1065
+          ]
+        ],
+        "runAndModelPreservedDraft": true,
+        "expandRestoredDraft": true
+      },
+      "network": {
+        "catalogReads": 1,
+        "otherAiAttempts": 0
+      },
+      "sendStop": {
+        "status": "verified",
+        "requestPath": "/api/ai/standard",
+        "model": "Loopback Receipt",
+        "catalogReads": 1,
+        "attachmentReceived": "r173.svg",
+        "noCredential": true,
+        "browserCancel": "net::ERR_ABORTED",
+        "serverSawAbort": true,
+        "busy": {
+          "boxes": [
+            [
+              15,
+              1089.5,
+              24,
+              24
+            ],
+            [
+              235,
+              1089.5,
+              27,
+              24
+            ],
+            [
+              264,
+              1089.5,
+              83,
+              24
+            ],
+            [
+              355,
+              1091.5,
+              20,
+              20
+            ]
+          ],
+          "fillBounds": [
+            9,
+            1032,
+            376,
+            89
+          ],
+          "controlInkSamples": [
+            88,
+            211,
+            696,
+            252
+          ],
+          "chipInkSamples": null
+        }
+      },
+      "boundDocumentSha256": "ac49afdaae68a0c81119b9a55c89a70a54dc71bb8e29eb249f4809793e02e97c",
+      "workingFileSha256": "0d16a4ddf42c2dbb282244c37ed7cc5460558ada118364471cddc319829a54b3"
+    },
+    {
+      "viewport": [
+        820,
+        760
+      ],
+      "dpr": 2,
+      "comments": [
+        532,
+        56,
+        280,
+        696
+      ],
+      "zoom": "100%",
+      "noModel": {
+        "tabIndex": -1,
+        "chromeAXDisabled": true
+      },
+      "empty": {
+        "card": [
+          8,
+          661,
+          300,
+          91
+        ],
+        "boxes": [
+          [
+            15,
+            719.5,
+            24,
+            24
+          ],
+          [
+            157,
+            719.5,
+            27,
+            24
+          ],
+          [
+            186,
+            719.5,
+            83,
+            24
+          ],
+          [
+            277,
+            721.5,
+            20,
+            20
+          ]
+        ],
+        "fillBounds": [
+          9,
+          662,
+          298,
+          89
+        ],
+        "controlInkSamples": [
+          88,
+          265,
+          693,
+          832
+        ],
+        "chipInkSamples": null
+      },
+      "typedAttached": {
+        "card": [
+          8,
+          633,
+          300,
+          119
+        ],
+        "boxes": [
+          [
+            15,
+            719.5,
+            24,
+            24
+          ],
+          [
+            157,
+            719.5,
+            27,
+            24
+          ],
+          [
+            186,
+            719.5,
+            83,
+            24
+          ],
+          [
+            277,
+            721.5,
+            20,
+            20
+          ]
+        ],
+        "fillBounds": [
+          9,
+          634,
+          298,
+          117
+        ],
+        "controlInkSamples": [
+          88,
+          265,
+          693,
+          832
+        ],
+        "chipInkSamples": 662
+      },
+      "expanded": {
+        "card": [
+          8,
+          633,
+          363,
+          119
+        ],
+        "boxes": [
+          [
+            15,
+            719.5,
+            24,
+            24
+          ],
+          [
+            220,
+            719.5,
+            27,
+            24
+          ],
+          [
+            249,
+            719.5,
+            83,
+            24
+          ],
+          [
+            340,
+            721.5,
+            20,
+            20
+          ]
+        ],
+        "fillBounds": [
+          9,
+          634,
+          361,
+          117
+        ],
+        "controlInkSamples": [
+          88,
+          265,
+          693,
+          832
+        ],
+        "chipInkSamples": 662
+      },
+      "removed": {
+        "card": [
+          8,
+          661,
+          300,
+          91
+        ],
+        "fillBounds": [
+          9,
+          662,
+          298,
+          89
+        ],
+        "controlInkSamples": [
+          88,
+          265,
+          693,
+          832
+        ],
+        "chipInkSamples": null
+      },
+      "chooserMode": "selectSingle",
+      "keyboard": {
+        "checkedAnchors": [
+          [
+            204,
+            695
+          ],
+          [
+            158,
+            695
+          ]
+        ],
+        "runAndModelPreservedDraft": true,
+        "expandRestoredDraft": true
+      },
+      "network": {
+        "catalogReads": 1,
+        "otherAiAttempts": 0
+      },
+      "sendStop": {
+        "status": "verified",
+        "requestPath": "/api/ai/standard",
+        "model": "Loopback Receipt",
+        "catalogReads": 1,
+        "attachmentReceived": "r173.svg",
+        "noCredential": true,
+        "browserCancel": "net::ERR_ABORTED",
+        "serverSawAbort": true,
+        "busy": {
+          "boxes": [
+            [
+              15,
+              719.5,
+              24,
+              24
+            ],
+            [
+              157,
+              719.5,
+              27,
+              24
+            ],
+            [
+              186,
+              719.5,
+              83,
+              24
+            ],
+            [
+              277,
+              721.5,
+              20,
+              20
+            ]
+          ],
+          "fillBounds": [
+            9,
+            662,
+            298,
+            89
+          ],
+          "controlInkSamples": [
+            88,
+            211,
+            696,
+            252
+          ],
+          "chipInkSamples": null
+        }
+      },
+      "boundDocumentSha256": "ac49afdaae68a0c81119b9a55c89a70a54dc71bb8e29eb249f4809793e02e97c",
+      "workingFileSha256": "0d16a4ddf42c2dbb282244c37ed7cc5460558ada118364471cddc319829a54b3"
+    }
+  ],
+  "screenshots": {
+    "1280-empty-no-model.png": "51e848332751bcee0c11b40a0261a1eba26c90dfb8f9129f0ca00b5eeb453063",
+    "1280-typed-attached.png": "5cae39580de233900c2fcdcd01a88e46b3d03414a34af2017e4b3e6b17761873",
+    "1280-expanded-attached.png": "a3bc9c8db6b2461b59201897fee58eb5df4ee28c8e9aa886485115606c64f792",
+    "1280-attachment-removed.png": "5c29e467d26dc84db71f0a47ac458e4769bc6b1088c08c8d75c7500a8f2f69c1",
+    "1280-busy-loopback.png": "3c0c3a3176755c7067e1fff61e78a423336ec3ddf3a32dce36d4b48d359142e7",
+    "820-empty-no-model.png": "ea708afbffed8e095b3c9ac4e11f074302cbdb780ac37a93fbc8479c87f1913e",
+    "820-typed-attached.png": "88e090283e9d05d85686b99c7d220e40aa823ae49e024d262f339e3fc35fd311",
+    "820-expanded-attached.png": "c85d2ae9c4375bf14d989d938d864de6bf57ee0d317055d0ef96bf3915ea6377",
+    "820-attachment-removed.png": "bf2233f4ed98052e03abaa01c04a0c8866d0f7b9f554949a9ba3b49daa6539e3",
+    "820-busy-loopback.png": "a31aad90d836eaa683c6f310f48ccceec6a4fda83ee8848811c240b93925c6fa"
+  }
+}

@@ -1,0 +1,77 @@
+{
+  "version": "1.1",
+  "children": [],
+  "pages": [{
+    "id": "project-texture-page",
+    "name": "Project image textures",
+    "children": [{
+      "type": "frame", "id": "texture-board", "name": "Scoped image samplers",
+      "width": 224, "height": 224, "layout": "none", "clipContent": true,
+      "fill": [{"type": "solid", "color": "#101522"}],
+      "children": [
+        {"type": "rectangle", "id": "registration", "x": 8, "y": 4, "width": 16, "height": 8,
+         "fill": [{"type": "solid", "color": "#0FFA7C"}]},
+        {
+          "type": "rectangle", "id": "local-fill", "x": 24, "y": 24, "width": 80, "height": 32,
+          "fill": [{
+            "type": "shader", "sksl": "uniform shader tex; half4 main(float2 p) { return tex.eval(p); }",
+            "uniforms": {"fallback": "#542968", "tex": {"source": "image", "url": "./素材/纹理.png"}}
+          }]
+        },
+        {
+          "type": "rectangle", "id": "local-effect", "x": 120, "y": 24, "width": 80, "height": 32,
+          "fill": [{"type": "solid", "color": "#365875"}],
+          "effects": [{
+            "type": "shader", "sksl": "uniform shader tex; half4 main(float2 p) { return tex.eval(p); }",
+            "uniforms": {"tex": {"source": "image", "url": "./素材/纹理.png"}}
+          }]
+        },
+        {
+          "type": "rectangle", "id": "parent-fill", "x": 24, "y": 72, "width": 80, "height": 32,
+          "fill": [{
+            "type": "shader", "sksl": "uniform shader tex; half4 main(float2 p) { return tex.eval(p); }",
+            "uniforms": {"fallback": "#542968", "tex": {"source": "image", "url": "../共用/%E7%BA%B9%E7%90%86.png"}}
+          }]
+        },
+        {
+          "type": "rectangle", "id": "parent-effect", "x": 120, "y": 72, "width": 80, "height": 32,
+          "fill": [{"type": "solid", "color": "#365875"}],
+          "effects": [{
+            "type": "shader", "sksl": "uniform shader tex; half4 main(float2 p) { return tex.eval(p); }",
+            "uniforms": {"tex": {"source": "image", "url": "../共用/%E7%BA%B9%E7%90%86.png"}}
+          }]
+        },
+        {
+          "type": "rectangle", "id": "denied-fill", "x": 24, "y": 120, "width": 80, "height": 32,
+          "fill": [{
+            "type": "shader", "sksl": "uniform shader tex; half4 main(float2 p) { return tex.eval(p); }",
+            "uniforms": {"fallback": "#542968", "tex": {"source": "image", "url": "../../外部/诱饵.png"}}
+          }]
+        },
+        {
+          "type": "rectangle", "id": "denied-effect", "x": 120, "y": 120, "width": 80, "height": 32,
+          "fill": [{"type": "solid", "color": "#365875"}],
+          "effects": [{
+            "type": "shader", "sksl": "uniform shader tex; half4 main(float2 p) { return tex.eval(p); }",
+            "uniforms": {"tex": {"source": "image", "url": "../../外部/诱饵.png"}}
+          }]
+        },
+        {
+          "type": "rectangle", "id": "http-fill", "x": 24, "y": 168, "width": 80, "height": 32,
+          "fill": [{
+            "type": "shader", "sksl": "uniform shader tex; half4 main(float2 p) { return tex.eval(p); }",
+            "uniforms": {"fallback": "#542968", "tex": {"source": "image", "url": "http://127.0.0.1:18842/cors-image.png"}}
+          }]
+        },
+        {
+          "type": "rectangle", "id": "http-effect", "x": 120, "y": 168, "width": 80, "height": 32,
+          "fill": [{"type": "solid", "color": "#365875"}],
+          "effects": [{
+            "type": "shader", "sksl": "uniform shader tex; half4 main(float2 p) { return tex.eval(p); }",
+            "uniforms": {"tex": {"source": "image", "url": "http://127.0.0.1:18842/cors-image.png"}}
+          }]
+        }
+      ]
+    }]
+  }]
+}

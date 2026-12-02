@@ -13,6 +13,7 @@
 //! own transform, and why content never needs its own fade).
 
 use super::WidgetHostNative;
+use op_preview_core::{presentation_handoff, presentation_host::PresentationHost};
 
 impl WidgetHostNative {
     #[cfg(all(test, not(target_os = "windows")))]
@@ -86,6 +87,13 @@ impl WidgetHostNative {
         ) {
             self.finish_exit_teardown();
         }
+        let deck_viewport = if self.last_viewport_w > 0.0 && self.last_viewport_h > 0.0 {
+            (self.last_viewport_w, self.last_viewport_h)
+        } else {
+            canvas_size
+        };
+        let deck_entry =
+            presentation_handoff::deck_entry(&self.editor_state, deck_viewport, self.now_ms);
         // Preview owns the screen even when the runtime build fails. Commit
         // document drafts and release every editor input/capture first so the
         // builder reads the final document and failure cannot strand focus.
@@ -110,14 +118,16 @@ impl WidgetHostNative {
                 self.preview = Some(session);
                 self.initialize_device_preview();
                 // A deck presents instead of running interactively: this
-                // frames board 0 and takes over the canvas until Esc. It
+                // installs the slideshow and takes over the canvas until Esc. It
                 // runs after `initialize_device_preview` so the device pick
                 // it overrides is the settled one.
-                let presenting = self.begin_slideshow_if_deck(canvas_size);
+                let presenting = self.begin_slideshow_if_deck();
                 // APP MODE: center the viewport on the entry screen (a
                 // workbench-mode session has no screen rect, so this is
                 // a no-op there).
-                if !presenting {
+                if presenting {
+                    self.start_deck_entry(deck_entry, canvas_size);
+                } else {
                     self.center_preview_entry_if_canvas(canvas_size);
                 }
                 // Only a FRAMED entry (Phone/Desktop) has a device
@@ -210,6 +220,20 @@ impl WidgetHostNative {
     /// the animation finishes. Calling `exit_preview` again while the
     /// exit animation is already playing is a no-op (idempotent).
     pub fn exit_preview(&mut self) {
+        let (w, h) = (self.last_viewport_w, self.last_viewport_h);
+        if let Some(exit) = self.deck_exit(w, h) {
+            self.finish_exit_teardown();
+            presentation_handoff::return_to_editor(
+                &mut self.editor_state,
+                &self.layout_scene,
+                exit,
+                w,
+                h,
+                self.now_ms,
+            );
+            self.mark_dirty();
+            return;
+        }
         let Some(settled) = self.preview_device_frame.as_ref().map(|f| f.frame) else {
             // No device frame on screen (Canvas-mode preview, or
             // preview was never entered) — nothing to merge back into,
@@ -299,6 +323,10 @@ impl WidgetHostNative {
         self.preview_surface_capture = None;
         self.slideshow_cursor = None;
         self.slideshow_press_screen = None;
+        let ui = &mut self.editor_state.editor_ui;
+        if ui.preview.owns_fullscreen && ui.window_fullscreen {
+            ui.pending_fullscreen_toggle = true;
+        }
         self.editor_state.editor_ui.exit_preview();
         self.preview_mode_transition = None;
     }

@@ -22,6 +22,8 @@ const EN_ROW: SlidesTabRow<'static> = SlidesTabRow {
     chat_label: "Chat",
     layers_label: "Layers",
     slides_label: "Slides",
+    components_label: "Components",
+    libraries_label: "Libraries",
     chat_available: true,
     slides_available: true,
 };
@@ -29,6 +31,8 @@ const VI_ROW: SlidesTabRow<'static> = SlidesTabRow {
     chat_label: "Trò chuyện",
     layers_label: "Lớp",
     slides_label: "Trang chiếu",
+    components_label: "Components",
+    libraries_label: "Libraries",
     chat_available: true,
     slides_available: true,
 };
@@ -64,6 +68,7 @@ fn layout_with(aspects: &[f32], offset: f32, actions: SlidesActionState) -> Slid
         aspects,
         offset,
         actions,
+        bottom(PANEL),
     )
     .expect("a 240x700 rail fits the slides list")
 }
@@ -130,8 +135,8 @@ fn every_row_is_the_same_height_whatever_shape_its_board_is() {
         "rows differ in height: {heights:?}"
     );
     assert!(
-        (mixed.row_height() - (mixed.thumb_box.y + 20.0)).abs() < 0.01,
-        "row height {} is the thumbnail box plus the card's 10 px padding \
+        (mixed.row_height() - (mixed.thumb_box.y + 8.0)).abs() < 0.01,
+        "row height {} is the thumbnail box plus the card's 4 px padding \
          either side — there is no name line to allow for",
         mixed.row_height()
     );
@@ -143,13 +148,8 @@ fn every_row_is_the_same_height_whatever_shape_its_board_is() {
 #[test]
 fn each_board_is_fitted_into_the_row_box_on_its_own_aspect() {
     let mixed = layout_of(&[9.0 / 19.5, DEFAULT_BOARD_ASPECT, 1.0], 0.0);
-    // 240 - (10 rail margin + 10 card padding) * 2 = 200 wide box. Its
-    // height is the constant, which happens to be 16:9 of that width —
-    // the reference rail is the shipped default, so a deck fills its
-    // card with no bars at all at the width the rail opens at.
-    assert!((mixed.thumb_box.x - 200.0).abs() < 0.01);
-    assert!((mixed.thumb_box.y - THUMB_BOX_H).abs() < 0.01);
-    assert!((THUMB_BOX_H - 200.0 / DEFAULT_BOARD_ASPECT).abs() < 0.01);
+    assert_eq!(mixed.thumb_box.x, 208.0);
+    assert_eq!(mixed.thumb_box.y, THUMB_BOX_H);
 
     for (index, aspect) in [(0, 9.0 / 19.5), (1, DEFAULT_BOARD_ASPECT), (2, 1.0)] {
         let thumb = mixed.thumb_rect(index);
@@ -182,9 +182,9 @@ fn each_board_is_fitted_into_the_row_box_on_its_own_aspect() {
     assert!(mixed.thumb_rect(0).size.x < mixed.thumb_box.x - 1.0);
     assert!(mixed.thumb_rect(2).size.x < mixed.thumb_box.x - 1.0);
     assert!(
-        (mixed.thumb_rect(1).size.y - mixed.thumb_box.y).abs() < 0.01
+        mixed.thumb_rect(1).size.y < mixed.thumb_box.y
             && (mixed.thumb_rect(1).size.x - mixed.thumb_box.x).abs() < 0.01,
-        "a deck board fills its plate edge to edge: {:?} in {:?}",
+        "a deck board fits by width at this rail size: {:?} in {:?}",
         mixed.thumb_rect(1).size,
         mixed.thumb_box
     );
@@ -205,52 +205,23 @@ fn a_row_is_a_padded_card_with_a_chip_on_its_corner() {
         let row = l.row_rect(index);
         let card = l.card_rect(index);
         let boxed = l.thumb_box_rect(index);
-        let chip = l.chip_rect(index);
+        let chip = l.chip_rect(index, 6.0);
 
-        assert!(
-            (card.origin.x - row.origin.x - 10.0).abs() < 0.01
-                && (card.size.x - (row.size.x - 20.0)).abs() < 0.01,
-            "the card is inset 10 px from each edge of the rail"
-        );
-        assert!(
-            (card.origin.y - row.origin.y).abs() < 0.01 && (card.size.y - row.size.y).abs() < 0.01,
-            "the card IS the row's height — the gap between rows is outside it"
-        );
-        assert!(
-            (boxed.origin.x - card.origin.x - 10.0).abs() < 0.01
-                && (boxed.origin.y - card.origin.y - 10.0).abs() < 0.01,
-            "the plate is inset 10 px inside the card"
-        );
-        assert!(
-            (card.origin.x + card.size.x - boxed.origin.x - boxed.size.x - 10.0).abs() < 0.01
-                && (card.origin.y + card.size.y - boxed.origin.y - boxed.size.y - 10.0).abs()
-                    < 0.01,
-            "and the padding is even on all four sides"
-        );
+        assert_eq!(card, row, "the visible card and pointer row coincide");
+        assert_eq!(card.origin.x - l.panel.origin.x, 12.0);
+        assert_eq!(boxed.origin - card.origin, Point2D::splat(4.0));
+        assert_eq!(card.size - boxed.size, Point2D::splat(8.0));
+        assert_eq!(chip.size, Point2D::new(18.0, 19.5));
 
-        assert!(
-            (chip.size.x - 22.0).abs() < 0.01 && (chip.size.y - 22.0).abs() < 0.01,
-            "the chip is a 22 px circle"
-        );
         assert!(
             (chip.origin.x - card.origin.x - 8.0).abs() < 0.01
                 && (chip.origin.y - card.origin.y - 8.0).abs() < 0.01,
             "inset 8 px from the card's top-left corner"
         );
-        // Which puts it OVER the picture, not beside it — the reason the
-        // chips paint in their own pass after the host's blit.
-        let thumb = l.thumb_rect(index);
-        assert!(
-            chip.origin.x < thumb.origin.x + thumb.size.x
-                && chip.origin.y < thumb.origin.y + thumb.size.y
-                && chip.origin.x + chip.size.x > thumb.origin.x
-                && chip.origin.y + chip.size.y > thumb.origin.y,
-            "the chip overlaps the thumbnail"
-        );
     }
     // Cards stack with a real gap between them rather than touching.
     let gap = l.card_rect(1).origin.y - (l.card_rect(0).origin.y + l.card_rect(0).size.y);
-    assert!((gap - 8.0).abs() < 0.01, "cards sit 8 px apart, got {gap}");
+    assert_eq!(gap, 4.0);
 }
 
 /// Dragging the rail must not resize the slides. The height is a
@@ -266,14 +237,15 @@ fn the_row_height_is_the_same_at_every_rail_width() {
             &[DEFAULT_BOARD_ASPECT, 9.0 / 19.5],
             0.0,
             SlidesActionState::default(),
+            bottom(PANEL),
         )
         .unwrap_or_else(|| panic!("a {width} px rail fits a row"))
     };
     // The rail's own drag limits, plus the default it opens at.
-    let (min, default, max) = (at(180.0), at(240.0), at(480.0));
+    let (min, default, max) = (at(180.0), at(378.0), at(480.0));
     assert!((min.row_height() - default.row_height()).abs() < 0.01);
     assert!((max.row_height() - default.row_height()).abs() < 0.01);
-    assert!((default.row_height() - (THUMB_BOX_H + 20.0)).abs() < 0.01);
+    assert!((default.row_height() - (THUMB_BOX_H + 8.0)).abs() < 0.01);
 
     // Widening past the reference width leaves the pictures alone and
     // spends the space on margin. The box grows; what is drawn in it
@@ -330,7 +302,7 @@ fn rows_stack_in_page_order_and_the_thumb_sits_in_its_row() {
     let second = l.row_rect(1);
     assert!(second.origin.y > first.origin.y, "row 1 is under row 0");
     assert!(
-        (second.origin.y - first.origin.y - l.row_height() - 8.0).abs() < 0.01,
+        (second.origin.y - first.origin.y - l.row_height() - 4.0).abs() < 0.01,
         "rows are one stride apart"
     );
     let thumb = l.thumb_rect(2);
@@ -422,22 +394,13 @@ fn the_drop_slot_flips_at_row_centres() {
 }
 
 #[test]
-fn a_drag_only_counts_once_it_has_travelled() {
-    let mut drag = SlidesDrag {
-        from: 0,
-        press_y: 100.0,
-        pointer_y: 101.0,
-    };
-    assert!(!drag_is_live(&drag), "a 1px wobble is still a click");
-    drag.pointer_y = 140.0;
-    assert!(drag_is_live(&drag));
-}
-
-#[test]
 fn a_rail_too_short_for_a_row_lays_nothing_out() {
     let squeezed = Rect {
         origin: Point2D::new(0.0, 48.0),
-        size: Point2D::new(240.0, SLIDES_TAB_ROW_HEIGHT + FOOTER_HEIGHT),
+        size: Point2D::new(
+            240.0,
+            SLIDES_TAB_ROW_HEIGHT + crate::widgets::slides_panel_actions::ACTION_BAR_HEIGHT,
+        ),
     };
     assert!(SlidesPanelLayout::new(
         squeezed,
@@ -445,6 +408,7 @@ fn a_rail_too_short_for_a_row_lays_nothing_out() {
         &[DEFAULT_BOARD_ASPECT; 3],
         0.0,
         SlidesActionState::default(),
+        bottom(PANEL),
     )
     .is_none());
     let narrow = Rect {
@@ -457,6 +421,7 @@ fn a_rail_too_short_for_a_row_lays_nothing_out() {
         &[DEFAULT_BOARD_ASPECT; 3],
         0.0,
         SlidesActionState::default(),
+        bottom(PANEL),
     )
     .is_none());
 }
@@ -476,20 +441,37 @@ fn a_non_finite_aspect_falls_back_to_sixteen_by_nine() {
 /// Paint the panel the way a host does — `paint` then `paint_overlay` —
 /// and record every round fill and string.
 fn painted(l: &SlidesPanelLayout, panel: &SlidesPanel<'_>) -> CaptureBackend {
+    painted_with(l, panel, &Theme::dark(), &[])
+}
+
+fn painted_with(
+    l: &SlidesPanelLayout,
+    panel: &SlidesPanel<'_>,
+    theme: &Theme,
+    selection: &[NodeId],
+) -> CaptureBackend {
     let mut backend = CaptureBackend::default();
     let mut cx = PaintCx {
         backend: &mut backend,
     };
-    panel.paint(&mut cx, l, &Theme::dark());
-    panel.paint_overlay(&mut cx, l, &Theme::dark());
+    let chips = ["a", "c", "b"].map(|id| BoardChip {
+        id: id.to_owned(),
+        name: id.to_owned(),
+    });
+    panel.paint(&mut cx, l, theme, &chips, selection);
+    panel.paint_overlay(&mut cx, l, theme);
     backend
 }
 
 fn panel_of(active: Option<usize>, hover: Option<SlidesPanelTarget>) -> SlidesPanel<'static> {
     SlidesPanel {
-        active,
+        legacy_camera: active,
+        document_selection_colors: true,
         hover,
-        drag: None,
+        focus: None,
+        projection: None,
+        ghost_slot: None,
+        landing: None,
         thumbnails_supported: true,
         tabs: &EN_ROW,
         actions: SlidesActionLabels {
@@ -530,27 +512,55 @@ fn the_placeholder_paints_exactly_where_the_host_blits() {
             "and its card at card_rect {:?}",
             l.card_rect(index)
         );
-        assert!(
-            filled_at(&backend, l.chip_rect(index)),
-            "and its number chip at chip_rect {:?}",
-            l.chip_rect(index)
-        );
     }
-    // And the footer button, so the press target is a painted button.
-    assert!(
-        backend
-            .round_fills
-            .iter()
-            .any(
-                |(rect, _, _)| (rect.origin.x - l.actions.present.origin.x).abs() < 0.01
-                    && (rect.origin.y - l.actions.present.origin.y).abs() < 0.01
-            ),
-        "the present button paints where it hit-tests"
-    );
+    // A transparent idle button is painted only when hovered.
+    let hovered = painted(&l, &panel_of(None, Some(SlidesPanelTarget::Present)));
+    assert!(filled_at(&hovered, l.actions.present));
 }
 
-/// The chip disc is a circle — radius half its diameter — and the only
-/// text a row paints is its number. A name label under the thumbnail is
+#[test]
+fn a_projected_row_keeps_its_own_aspect_and_lands_in_a_clipped_slot() {
+    let l = layout_of(&[0.6, 1.6, 1.0, 2.0, 1.0], 40.0);
+    let mut panel = panel_of(None, None);
+    panel.projection = Some((0, 1));
+    panel.ghost_slot = Some(1);
+    let theme = Theme::dark();
+    let paint = painted_with(&l, &panel, &theme, &[NodeId::new("c")]);
+    let (c, clip) = l.thumbnail_in_slot(1, 0).expect("part of C is visible");
+    assert_eq!(c.size, l.thumb_rect(1).size);
+    assert!(filled_at(&paint, c));
+    assert_eq!(clip.origin.y, l.list.origin.y);
+    assert!(clip.size.y < c.size.y);
+    let (a, _) = l.thumbnail_in_slot(0, 1).expect("projected A is visible");
+    assert_eq!(a.size, l.thumb_rect(0).size);
+    assert!(filled_at(&paint, a));
+    assert!(paint
+        .round_fills
+        .iter()
+        .any(|(rect, _, ink)| *rect == l.card_rect(0) && *ink == Color::rgb_u8(40, 55, 81)));
+    assert!(paint
+        .round_fills
+        .iter()
+        .any(|(rect, _, ink)| rect.origin.y == l.drop_bar_y(1)
+            && rect.size.y == DROP_BAR_H
+            && *ink == theme.primary));
+    assert!(paint
+        .round_fills
+        .iter()
+        .any(|(rect, _, ink)| *rect == l.card_rect(1) && ink.a == 1.0 - GHOST_ALPHA));
+
+    panel.projection = None;
+    panel.ghost_slot = None;
+    panel.landing = Some((1, 0.5));
+    let paint = painted_with(&l, &panel, &theme, &[]);
+    let tint = 1.0 - (GHOST_ALPHA + (1.0 - GHOST_ALPHA) * 0.5);
+    assert!(paint
+        .round_fills
+        .iter()
+        .any(|(rect, _, ink)| *rect == l.card_rect(1) && ink.a == tint));
+}
+
+/// The chip is a rounded inset badge and the only text in a row is its number. A name label under the thumbnail is
 /// exactly what this panel dropped; a reader who adds one back gets a
 /// failing test rather than a taller row nobody asked for.
 #[test]
@@ -559,7 +569,7 @@ fn a_row_paints_its_number_and_nothing_else() {
     let backend = painted(&l, &panel_of(Some(1), None));
 
     for index in 0..3 {
-        let chip = l.chip_rect(index);
+        let chip = l.chip_rect(index, 6.0);
         let disc = backend
             .round_fills
             .iter()
@@ -568,11 +578,8 @@ fn a_row_paints_its_number_and_nothing_else() {
                     && (rect.origin.y - chip.origin.y).abs() < 0.01
             })
             .expect("the chip disc paints");
-        assert!(
-            (disc.1 - chip.size.x / 2.0).abs() < 0.01,
-            "the disc is a circle, not a rounded square: radius {}",
-            disc.1
-        );
+        assert_eq!(disc.1, 8.0);
+        assert_eq!(disc.0.size.y, 19.5);
     }
 
     let row_texts: Vec<&String> = backend
@@ -588,10 +595,8 @@ fn a_row_paints_its_number_and_nothing_else() {
     );
 }
 
-/// Selection and hover are card-level: the whole card changes tone, and
-/// only the selected one gets a ring. The old design ringed the picture
-/// itself, which read as a border on the slide rather than as a state of
-/// the row.
+/// The selected and hovered surfaces are distinct. Only keyboard focus
+/// draws a ring, not the current camera position.
 #[test]
 fn selection_and_hover_change_the_cards_own_tone() {
     let l = layout(3, 0.0);
@@ -609,22 +614,26 @@ fn selection_and_hover_change_the_cards_own_tone() {
             .expect("every visible row paints a card")
     };
 
-    let idle = painted(&l, &panel_of(None, None));
-    assert_eq!(tone(&idle, 0).r, theme.muted.r);
-    // A card is a step off the rail, never the same surface as it.
-    assert_ne!(theme.muted.r, theme.card.r);
+    let idle = painted(&l, &panel_of(Some(0), None));
+    assert_eq!(tone(&idle, 0), Color::rgb_u8(35, 34, 37));
+    let hovered = painted(&l, &panel_of(Some(0), Some(SlidesPanelTarget::Slide(1))));
+    assert_eq!(tone(&hovered, 0), tone(&idle, 0));
+    assert_eq!(tone(&hovered, 1), Color::rgb_u8(49, 49, 51));
+    let panel = panel_of(Some(0), Some(SlidesPanelTarget::Slide(1)));
+    let picked = [NodeId::new("c"), NodeId::new("b")];
+    let selected = painted_with(&l, &panel, &theme, &picked);
+    assert_eq!(tone(&selected, 0), tone(&idle, 0));
+    assert_eq!(tone(&selected, 1), Color::rgb_u8(40, 55, 81));
+    assert_eq!(tone(&selected, 2), tone(&selected, 1));
+    let light = painted_with(&l, &panel, &Theme::light(), &picked);
+    assert_eq!(tone(&light, 0), Color::rgb_u8(250, 250, 250));
+    assert_eq!(tone(&light, 1), Color::rgb_u8(213, 228, 252));
 
-    let hovered = painted(&l, &panel_of(None, Some(SlidesPanelTarget::Slide(1))));
-    assert_eq!(tone(&hovered, 0).r, theme.muted.r, "row 0 is untouched");
-    assert!(
-        tone(&hovered, 1).r > theme.muted.r,
-        "the hovered card lifts half a step"
-    );
-
-    let selected = painted(&l, &panel_of(Some(2), None));
-    assert!(
-        tone(&selected, 2).r > tone(&hovered, 1).r,
-        "the selected card lifts further still"
+    let mut legacy = panel_of(Some(0), None);
+    legacy.document_selection_colors = false;
+    assert_eq!(
+        tone(&painted(&l, &legacy), 0),
+        theme.primary.with_alpha(0.18)
     );
 }
 

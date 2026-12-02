@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Scroll-mounted workspace witness</title>
+<style>
+  @font-face { font-family: "Captured Variable"; src: url("variable.woff2") format("woff2"); font-weight: 400 700; }
+  * { box-sizing: border-box; }
+  body { margin: 20px; background: #151515; color: white; font: 16px system-ui; }
+  .gap { height: 1200px; }
+  section { margin: 0 auto; width: min(100%, 430px); }
+  #mount, #replacement, #unstable { min-height: 100px; margin: 10px 0; position: relative; }
+  #mount { height: 180px; overflow: hidden; }
+  #unstable:empty { min-height: 0; }
+  #fixture-pick { font: 400 32px/1.2 "Captured Variable", monospace; }
+  #fixture-pick b { font-weight: 700; }
+  #fixture-pick em { font-weight: 430; font-style: normal; }
+  #fixture-pick .unsupported { font-weight: 430; font-variation-settings: "wght" 500; }
+  .card { border: 1px solid #555; border-radius: 8px; padding: 10px; background-color: #242424; }
+  .transition { visibility: hidden; transition: visibility 200ms linear; }
+  .transition.reveal { visibility: visible; }
+  .never-reveal { visibility: hidden; }
+</style>
+<section id="fixture-pick">
+  <p>AAAA</p>
+  <p><em>ABAB</em> <b>BBBB</b></p>
+  <p class="unsupported">AABB</p>
+</section>
+<div class="gap"></div>
+<section id="workspaces">
+  <h2>Fixture Workspaces</h2>
+  <div id="mount"></div>
+  <div id="replacement"><p>First screen must not reappear</p></div>
+  <div id="unstable"></div>
+</section>
+<div class="gap"></div>
+<footer>Footer after the workspace</footer>
+<script>
+  const anchor = document.getElementById("mount");
+  const replacement = document.getElementById("replacement");
+  const unstable = document.getElementById("unstable");
+  const witness = { mounts: 0, unmounts: 0, transitionEnds: 0 };
+  new IntersectionObserver(entries => {
+    const inView = entries.some(entry => entry.isIntersecting);
+    if (inView && !anchor.firstElementChild) {
+      anchor.innerHTML = `<article class="card"><h3>Temporary workspace conversation</h3>
+        <div class="transition"><svg width="24" height="24" viewBox="0 0 24 24" aria-label="Workspace task icon"
+          fill="none" stroke="oklch(78% 0.14 177)" stroke-width="2"><path d="M4 12L10 18L20 5"/></svg>
+          <span>Task row after the reveal</span><span class="never-reveal">Explicitly hidden child</span></div>
+        <p>Address validation passed</p><p class="never-reveal">Explicitly hidden sibling</p></article>`;
+      unstable.innerHTML = "<p>An unstable slot should not cover the next section</p>";
+      replacement.innerHTML = "<p>Latest persistent screen</p>";
+      const row = anchor.querySelector(".transition");
+      row.addEventListener("transitionend", () => witness.transitionEnds++);
+      void getComputedStyle(row).visibility;
+      row.classList.add("reveal");
+      witness.mounts++;
+    } else if (!inView && anchor.firstElementChild) {
+      anchor.replaceChildren();
+      unstable.replaceChildren();
+      witness.unmounts++;
+    }
+    document.body.dataset.witness = JSON.stringify(witness);
+  }).observe(document.getElementById("workspaces"));
+</script>
+</html>

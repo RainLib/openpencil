@@ -351,6 +351,7 @@ fn command_label(cmd: &EditorCommand) -> &'static str {
         EditorCommand::SetEllipseArc { .. } => "arc geometry set",
         EditorCommand::AddNodeEffect { .. } => "effect added",
         EditorCommand::RemoveNodeEffect { .. } => "effect removed",
+        EditorCommand::MoveNodeEffect { .. } => "effect reordered",
         EditorCommand::SetEffectParam { .. } | EditorCommand::SetEffectColor { .. } => {
             "effect updated"
         }

@@ -353,17 +353,17 @@
     "jian": {
       "flake": false,
       "locked": {
-        "lastModified": 1786287246,
-        "narHash": "sha256-oBXn3aKTmjbX1rQ/BMhibDtQWQVhRYepuq3CrhSTX1A=",
-        "owner": "ZSeven-W",
-        "repo": "jian",
-        "rev": "2edfc361cff3f6f33174746c048002607d691d1c",
+        "lastModified": 1795972377,
+        "narHash": "sha256-+Vot1tZZBvkSyPcKjB/Jvyu+tyagYQFq9PygxVkkrZY=",
+        "owner": "RainLib",
+        "repo": "openpencil",
+        "rev": "1a805367bda181d5cd73b433e4302517d49ce342",
         "type": "github"
       },
       "original": {
-        "owner": "ZSeven-W",
-        "repo": "jian",
-        "rev": "2edfc361cff3f6f33174746c048002607d691d1c",
+        "owner": "RainLib",
+        "repo": "openpencil",
+        "rev": "1a805367bda181d5cd73b433e4302517d49ce342",
         "type": "github"
       }
     },

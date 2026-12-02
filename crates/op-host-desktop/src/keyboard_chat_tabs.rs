@@ -14,6 +14,8 @@ impl DesktopApp {
     /// pumps target it even after the user switches tabs. When nothing started
     /// (error bubble only), leave the binding untouched.
     pub(crate) fn launch_chat_if_pending(&mut self) -> bool {
+        #[cfg(target_os = "macos")]
+        self.reconcile_browser_chat_context();
         // Home can replace the transcript and queue its first send in one
         // gesture. Retire the OLD worker before launching that send; otherwise
         // the pointer/redraw tail consumes the reset and aborts the NEW run.
@@ -63,13 +65,19 @@ impl DesktopApp {
             &mut self.current_design,
         );
         if drained {
+            self.prune_reset_chat_history();
+            self.host
+                .editor_state_mut()
+                .chat
+                .run_tab_mut(running_tab)
+                .finish_active_team(op_editor_core::agent_team::TeamOutcome::Stopped, None);
             crate::sub_agent_session::abort_all(&mut self.sub_agents, &mut self.active_sub_agent);
             if let Some(chat) = running_tab
                 .filter(|idx| Some(*idx) != fresh_turn_tab)
                 .and_then(|idx| self.host.editor_state_mut().chat.tab_mut(idx))
             {
                 chat.agents_running = (0, 0);
-                chat.pending_send = None;
+                let _ = chat.take_pending_turn();
                 chat.pending_stop_chat = false;
                 for message in &mut chat.messages {
                     message.streaming = false;
@@ -78,6 +86,44 @@ impl DesktopApp {
             self.chat_running_tab = None;
         }
         drained
+    }
+
+    pub(crate) fn drain_stop_team_members(&mut self) -> bool {
+        let pending: Vec<_> = self
+            .host
+            .editor_state_mut()
+            .chat
+            .tabs_mut()
+            .iter_mut()
+            .enumerate()
+            .flat_map(|(tab, chat)| {
+                std::mem::take(&mut chat.pending_team_stops)
+                    .into_iter()
+                    .map(move |id| (tab, id))
+            })
+            .collect();
+        for (tab, id) in &pending {
+            let accepted = self.chat_running_tab == Some(*tab)
+                && (self
+                    .current_design
+                    .as_ref()
+                    .is_some_and(|session| session.stop_member(id))
+                    || crate::sub_agent_session::stop_member(
+                        &mut self.host,
+                        &mut self.sub_agents,
+                        Some(*tab),
+                        id,
+                    ));
+            if !accepted {
+                if let Some(chat) = self.host.editor_state_mut().chat.tab_mut(*tab) {
+                    chat.member_stop_not_accepted(id);
+                }
+            }
+        }
+        if !pending.is_empty() {
+            self.host.mark_editor_state_dirty();
+        }
+        !pending.is_empty()
     }
 
     /// Drain a Stop request — aborts the in-flight worker and clears the tab
@@ -91,6 +137,11 @@ impl DesktopApp {
             running_tab,
         );
         if drained {
+            self.host
+                .editor_state_mut()
+                .chat
+                .run_tab_mut(running_tab)
+                .finish_active_team(op_editor_core::agent_team::TeamOutcome::Stopped, None);
             crate::sub_agent_session::abort_all(&mut self.sub_agents, &mut self.active_sub_agent);
             self.host.editor_state_mut().chat.agents_running = (0, 0);
             self.chat_running_tab = None;
@@ -129,6 +180,7 @@ impl DesktopApp {
         } else if let Some(running) = self.chat_running_tab {
             self.chat_running_tab = op_editor_core::adjust_running_tab_after_close(running, idx);
         }
+        self.forget_chat_history_tab(idx);
         self.host.editor_state_mut().chat.close_tab(idx);
         self.host.editor_state_mut().rebuild_chat_models();
         // Session set mutated (possibly same-index replacement): rotate the
@@ -165,6 +217,7 @@ impl DesktopApp {
         // New active session: rotate the transcript-cache owner so the
         // event-time cursor hint reads `None` until this tab's first paint.
         self.host.force_rotate_chat_owner();
+        self.host.show_new_chat_landing();
         self.host.mark_editor_state_dirty();
     }
 }

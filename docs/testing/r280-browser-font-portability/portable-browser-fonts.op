@@ -1,0 +1,186 @@
+{
+  "version": "0.8.6",
+  "children": [
+    {
+      "type": "frame",
+      "id": "n1",
+      "name": "R279 synthetic webfont capture",
+      "x": 0.0,
+      "y": 0.0,
+      "width": 644.0,
+      "height": 140.0,
+      "layout": "none",
+      "fill": [
+        {
+          "type": "solid",
+          "color": "#ffffff"
+        }
+      ],
+      "children": [
+        {
+          "type": "frame",
+          "id": "n2",
+          "name": "p",
+          "x": 0.0,
+          "y": 112.0,
+          "constraints": {
+            "h": "left",
+            "v": "top"
+          },
+          "width": 644.0,
+          "height": 28.0,
+          "layout": "none",
+          "children": [
+            {
+              "type": "text",
+              "id": "n3",
+              "name": "Text",
+              "x": 0.0,
+              "y": 0.0,
+              "constraints": {
+                "h": "left",
+                "v": "top"
+              },
+              "height": 28.0,
+              "minWidth": 36.96,
+              "content": "BAAB",
+              "fontFamily": "op-browser-font-v1-2577e89001ad16d631e045b84b7cedd1dcceeeeaf536251be2afbc57f5231e57, OP R279 Fixture, \"R279 Alternate Alias\", sans-serif",
+              "fontSize": 28.0,
+              "fontWeight": 400,
+              "fontStyle": "normal",
+              "textAlign": "left",
+              "textGrowth": "auto",
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#000000"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "n4",
+          "name": "p",
+          "x": 0.0,
+          "y": 56.0,
+          "constraints": {
+            "h": "left",
+            "v": "top"
+          },
+          "width": 644.0,
+          "height": 28.0,
+          "layout": "none",
+          "children": [
+            {
+              "type": "text",
+              "id": "n5",
+              "name": "Text",
+              "x": 0.0,
+              "y": 0.0,
+              "constraints": {
+                "h": "left",
+                "v": "top"
+              },
+              "height": 28.0,
+              "minWidth": 131.04,
+              "content": [
+                {
+                  "text": "ABA ",
+                  "fontFamily": "op-browser-font-v1-2577e89001ad16d631e045b84b7cedd1dcceeeeaf536251be2afbc57f5231e57, OP R279 Fixture, \"R279 Display Alias\", sans-serif",
+                  "fontSize": 28.0,
+                  "fontWeight": 400,
+                  "fontStyle": "normal",
+                  "fill": "#000000"
+                },
+                {
+                  "text": "BBA",
+                  "fontFamily": "op-browser-font-v1-15e0948b903cc505c4f01c88df65f5fe9757c00240e2593b2b7f0bd3b001e2ca, OP R279 Fixture, \"R279 Display Alias\", sans-serif",
+                  "fontSize": 28.0,
+                  "fontWeight": 700,
+                  "fontStyle": "normal",
+                  "fill": "#000000"
+                },
+                {
+                  "text": " AB",
+                  "fontFamily": "op-browser-font-v1-2577e89001ad16d631e045b84b7cedd1dcceeeeaf536251be2afbc57f5231e57, OP R279 Fixture, \"R279 Display Alias\", sans-serif",
+                  "fontSize": 28.0,
+                  "fontWeight": 400,
+                  "fontStyle": "normal",
+                  "fill": "#000000"
+                }
+              ],
+              "fontFamily": "\"R279 Display Alias\", sans-serif",
+              "fontSize": 28.0,
+              "fontWeight": 400,
+              "fontStyle": "normal",
+              "textAlign": "left",
+              "textGrowth": "auto",
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#000000"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "n6",
+          "name": "p",
+          "x": 0.0,
+          "y": 0.0,
+          "constraints": {
+            "h": "left",
+            "v": "top"
+          },
+          "width": 644.0,
+          "height": 28.0,
+          "layout": "none",
+          "children": [
+            {
+              "type": "text",
+              "id": "n7",
+              "name": "Text",
+              "x": 0.0,
+              "y": 0.0,
+              "constraints": {
+                "h": "left",
+                "v": "top"
+              },
+              "height": 28.0,
+              "minWidth": 36.96,
+              "content": "ABBA",
+              "fontFamily": "op-browser-font-v1-2577e89001ad16d631e045b84b7cedd1dcceeeeaf536251be2afbc57f5231e57, OP R279 Fixture, \"R279 Display Alias\", sans-serif",
+              "fontSize": 28.0,
+              "fontWeight": 400,
+              "fontStyle": "normal",
+              "textAlign": "left",
+              "textGrowth": "auto",
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#000000"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "formatVersion": "1.2",
+  "browserFontAssets": {
+    "version": 1,
+    "assets": {
+      "15e0948b903cc505c4f01c88df65f5fe9757c00240e2593b2b7f0bd3b001e2ca": "AAEAAAAKAIAAAwAgT1MvMk0eVSUAAACsAAAATmNtYXAAdQA8AAAA/AAAADRnbHlmCk4L3wAAATAAAABQaGVhZGIFQ6IAAAGAAAAANmhoZWEGEAJnAAABuAAAACRobXR4DFgAKAAAAdwAAAAQbG9jYQAAAHQAAAHsAAAAFG1heHAABgAHAAACAAAAACBuYW1lDbMhoAAAAiAAAADccG9zdP+4ADIAAAL8AAAAIAAAAxYCvAAFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAABPUEZYACAAIABCAyD/OAAAAyAAyAAAAAAAAQADAAEAAAAMAAQAKAAAAAYABAABAAIAIABC//8AAAAgAEH////h/8EAAQAAAAAAAAABABQAAALuArwAAwAAAQEBAQAUAtoAAP0mAAAAAAK8AAAAAAABABQAAALuArwABQAAAQEBAQEBABQC2gAA/YUAAP+hAAAAAAEYAAABpAAAAAEAAAABAADyGQZPXw889QADA+gAAAAAAAAAAAAAAAAAAAAAAAAAAALuArwAAQAIAAIAAQAAAAAAAQAAAyD/OAAAAxYAAAAUAu4AAQAAAAAAAAAAAAAAAAAAAAQDFgAAAxYAAAMWABQDFgAUAAAAAAAAAAAAAAAAAAAAJAAAAFAAAQAAAAQABgABAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAUAQgADAAEECQABAB4AAAADAAEECQACAAgAHgADAAEECQADACgAJgADAAEECQAEACgATgADAAEECQAGACQAdgBPAFAAIABSADIANwA5ACAARgBpAHgAdAB1AHIAZQBCAG8AbABkAE8AUAAgAFIAMgA3ADkAIABGAGkAeAB0AHUAcgBlACAAQgBvAGwAZABPAFAAIABSADIANwA5ACAARgBpAHgAdAB1AHIAZQAgAEIAbwBsAGQATwBQAFIAMgA3ADkARgBpAHgAdAB1AHIAZQAtAEIAbwBsAGQAAwAAAAAAAP+1ADIAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "2577e89001ad16d631e045b84b7cedd1dcceeeeaf536251be2afbc57f5231e57": "AAEAAAAKAIAAAwAgT1MvMkvyU3kAAACsAAAATmNtYXAAdQA8AAAA/AAAADRnbHlmCk4IRwAAATAAAABQaGVhZGA4Q6IAAAGAAAAANmhoZWEERACbAAABuAAAACRobXR4BSgAKAAAAdwAAAAQbG9jYQAAAHQAAAHsAAAAFG1heHAABgAHAAACAAAAACBuYW1lEIAkUwAAAiAAAAD0cG9zdP+4ADIAAAMUAAAAIAAAAUoBkAAFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAABPUEZYAEAAIABCAyD/OAAAAyAAyAAAAAAAAQADAAEAAAAMAAQAKAAAAAYABAABAAIAIABC//8AAAAgAEH////h/8EAAQAAAAAAAAABABQAAAEiArwAAwAAAQEBAQAUAQ4AAP7yAAAAAAK8AAAAAAABABQAAAEiArwABQAAAQEBAQEBABQBDgAA/1EAAP+hAAAAAAEYAAABpAAAAAEAAAABAAAEaQ7ZXw889QADA+gAAAAAAAAAAAAAAAAAAAAAAAAAAAEiArwAAAAIAAIAAQAAAAAAAQAAAyD/OAAAAUoAAAAUASIAAQAAAAAAAAAAAAAAAAAAAAQBSgAAAUoAAAFKABQBSgAUAAAAAAAAAAAAAAAAAAAAJAAAAFAAAQAAAAQABgABAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAUAQgADAAEECQABAB4AAAADAAEECQACAA4AHgADAAEECQADAC4ALAADAAEECQAEAC4AWgADAAEECQAGACoAiABPAFAAIABSADIANwA5ACAARgBpAHgAdAB1AHIAZQBSAGUAZwB1AGwAYQByAE8AUAAgAFIAMgA3ADkAIABGAGkAeAB0AHUAcgBlACAAUgBlAGcAdQBsAGEAcgBPAFAAIABSADIANwA5ACAARgBpAHgAdAB1AHIAZQAgAFIAZQBnAHUAbABhAHIATwBQAFIAMgA3ADkARgBpAHgAdAB1AHIAZQAtAFIAZQBnAHUAbABhAHIAAwAAAAAAAP+1ADIAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+    }
+  },
+  "editorMeta": {
+    "activePageIndex": 0,
+    "preserveAuthoredGeometry": false
+  }
+}

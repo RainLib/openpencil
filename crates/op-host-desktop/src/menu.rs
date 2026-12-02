@@ -25,10 +25,12 @@ pub enum MenuAction {
     Home,
     New,
     Open,
+    OpenBundledLibrary,
     /// Open the recent-file at this index into `editor_ui.recent_files`
     /// (the File ▸ Open Recent submenu is rebuilt in sync with that list,
     /// so the index is valid at click time).
     OpenRecent(usize),
+    CloseDocumentTab,
     Save,
     SaveAs,
     /// Save the open document as a reusable `user:` scene template.
@@ -50,6 +52,7 @@ pub enum MenuAction {
     Quit,
     CheckUpdates,
     OpenGithub,
+    WelcomeTour,
 }
 
 #[cfg(target_os = "macos")]
@@ -84,6 +87,8 @@ mod backend {
     const ID_NEW: &str = "new";
     const ID_HOME: &str = "home";
     const ID_OPEN: &str = "open";
+    const ID_OPEN_BUNDLED_LIBRARY: &str = "open-bundled-library";
+    const ID_CLOSE_DOCUMENT_TAB: &str = "close-document-tab";
     const ID_SAVE: &str = "save";
     const ID_SAVE_AS: &str = "save-as";
     const ID_SAVE_AS_TEMPLATE: &str = "save-as-template";
@@ -103,6 +108,7 @@ mod backend {
     const ID_COMPONENT_BROWSER: &str = "component-browser";
     const ID_QUIT: &str = "quit";
     const ID_CHECK_UPDATES: &str = "check-updates";
+    const ID_WELCOME: &str = "welcome-tour";
     const ID_GITHUB: &str = "github";
     /// Prefix for File ▸ Open Recent items — the suffix is the index into
     /// `editor_ui.recent_files` (e.g. `recent:0`). The disabled empty-state
@@ -119,6 +125,8 @@ mod backend {
             ID_HOME => MenuAction::Home,
             ID_NEW => MenuAction::New,
             ID_OPEN => MenuAction::Open,
+            ID_OPEN_BUNDLED_LIBRARY => MenuAction::OpenBundledLibrary,
+            ID_CLOSE_DOCUMENT_TAB => MenuAction::CloseDocumentTab,
             ID_SAVE => MenuAction::Save,
             ID_SAVE_AS => MenuAction::SaveAs,
             ID_SAVE_AS_TEMPLATE => MenuAction::SaveAsTemplate,
@@ -139,6 +147,7 @@ mod backend {
             ID_QUIT => MenuAction::Quit,
             ID_CHECK_UPDATES => MenuAction::CheckUpdates,
             ID_GITHUB => MenuAction::OpenGithub,
+            ID_WELCOME => MenuAction::WelcomeTour,
             _ => return None,
         })
     }
@@ -218,7 +227,17 @@ mod backend {
                 &item(ID_HOME, tr(locale, "fileMenu.home"), None),
                 &item(ID_NEW, tr(locale, "menu.new"), Some(accel(Code::KeyN))),
                 &item(ID_OPEN, tr(locale, "menu.open"), Some(accel(Code::KeyO))),
+                &item(
+                    ID_OPEN_BUNDLED_LIBRARY,
+                    tr(locale, "bundledLibrary.open"),
+                    None,
+                ),
                 &recent_submenu,
+                &item(
+                    ID_CLOSE_DOCUMENT_TAB,
+                    tr(locale, "common.close"),
+                    Some(accel(Code::KeyW)),
+                ),
                 &PredefinedMenuItem::separator(),
                 &item(ID_SAVE, tr(locale, "common.save"), Some(accel(Code::KeyS))),
                 &item(
@@ -287,6 +306,7 @@ mod backend {
             // Help menu.
             let help = Submenu::new(tr(locale, "menu.help"), true);
             let _ = help.append_items(&[
+                &item(ID_WELCOME, "Welcome tour", None),
                 &item(ID_CHECK_UPDATES, tr(locale, "menu.checkForUpdates"), None),
                 &PredefinedMenuItem::separator(),
                 &item(ID_GITHUB, tr(locale, "menu.githubLink"), None),
@@ -358,6 +378,8 @@ mod backend {
             for id in [
                 ID_NEW,
                 ID_OPEN,
+                ID_OPEN_BUNDLED_LIBRARY,
+                ID_CLOSE_DOCUMENT_TAB,
                 ID_SAVE,
                 ID_SAVE_AS,
                 ID_SAVE_AS_TEMPLATE,
@@ -377,6 +399,7 @@ mod backend {
                 ID_COMPONENT_BROWSER,
                 ID_QUIT,
                 ID_CHECK_UPDATES,
+                ID_WELCOME,
                 ID_GITHUB,
             ] {
                 assert!(action_for_id(id).is_some(), "id {id} should map");

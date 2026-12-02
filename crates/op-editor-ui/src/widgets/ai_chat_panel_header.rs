@@ -22,13 +22,48 @@
 //! `tab_row_rects` returns the same rects used by the painter so hit-test
 //! and paint stay pixel-perfect in sync.
 
-use super::ai_chat_panel::{ChatTabInfo, HEADER_HEIGHT, PAD};
+use super::ai_chat_panel::{HEADER_HEIGHT, PAD};
 use crate::theme::Theme;
 use crate::widgets::ai_chat_panel_controls::chat_neutral_feedback_color;
 use crate::widgets::icons::{draw_icon, Icon};
 use crate::widgets::text_metrics;
 use crate::widgets::PaintCx;
 use crate::{Color, Point2D, Rect, TextLayout};
+
+/// Minimal per-tab snapshot used by the tab-row painter.
+///
+/// Only the fields the painter actually reads — avoids a full `ChatState`
+/// clone (which includes message histories and attachments).
+#[derive(Debug, Clone)]
+pub(crate) struct ChatTabInfo {
+    pub(crate) streaming: bool,
+    pub(crate) identity_color: Option<crate::Color>,
+    /// Tab display title (same as `ChatState::title`).
+    pub(crate) title: String,
+}
+
+impl ChatTabInfo {
+    pub(super) fn snapshot(state: &op_editor_core::EditorState) -> Vec<Self> {
+        state
+            .chat
+            .tabs()
+            .iter()
+            .map(|tab| ChatTabInfo {
+                streaming: tab.has_streaming_turn(),
+                identity_color: tab
+                    .messages
+                    .last()
+                    .and_then(|m| m.agent_color.as_deref())
+                    .and_then(crate::util::parse_hex_color),
+                title: if op_editor_core::is_default_chat_title(&tab.title) {
+                    op_i18n::translate(state.editor_ui.effective_locale(), "ai.newChat").to_string()
+                } else {
+                    tab.title.clone()
+                },
+            })
+            .collect()
+    }
+}
 
 // ── Layout constants ─────────────────────────────────────────────────────────
 
@@ -524,7 +559,9 @@ mod tests {
     fn make_tabs(n: usize) -> Vec<ChatTabInfo> {
         (0..n)
             .map(|i| ChatTabInfo {
+                streaming: false,
                 title: format!("Tab {i}"),
+                identity_color: None,
             })
             .collect()
     }

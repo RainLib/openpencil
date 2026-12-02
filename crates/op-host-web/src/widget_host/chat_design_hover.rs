@@ -25,18 +25,11 @@ impl WidgetHost {
             return false;
         }
 
-        use op_editor_ui::widgets::ai_chat_model_picker::{model_picker_hit, SelectHit};
-
-        let new_hover = match model_picker_hit(
-            &self.editor_state.editor_ui.chat_model_picker,
+        let new_hover = op_editor_ui::widgets::ai_chat_model_picker::composer::catalog_hover(
+            &self.editor_state,
             picker,
             Point2D::new(x, y),
-            &self.editor_state.chat.available_models,
-            self.editor_state.editor_ui.chat_model_picker_input.text(),
-        ) {
-            SelectHit::Row(index) => Some(index),
-            SelectHit::Inside | SelectHit::Outside => None,
-        };
+        );
         if new_hover != self.editor_state.editor_ui.chat_model_picker.hover {
             self.editor_state.editor_ui.chat_model_picker.hover = new_hover;
             self.mark_dirty();

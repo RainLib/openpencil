@@ -1,4 +1,5 @@
 use crate::layout_scene::SceneNode;
+use crate::scene_bounds::node_transform;
 use crate::{Point2D, Rect};
 use std::fmt::Write as _;
 
@@ -48,26 +49,6 @@ fn find_node_inner<'a>(
         }
     }
     None
-}
-
-pub(super) fn node_transform(n: &SceneNode) -> glam::Affine2 {
-    let pivot_rect = n.aggregate_bounds();
-    if pivot_rect.size.x == 0.0 && pivot_rect.size.y == 0.0 {
-        return glam::Affine2::IDENTITY;
-    }
-    let pivot = glam::Vec2::new(
-        pivot_rect.origin.x + pivot_rect.size.x * 0.5,
-        pivot_rect.origin.y + pivot_rect.size.y * 0.5,
-    );
-    let around = |inner| {
-        glam::Affine2::from_translation(pivot) * inner * glam::Affine2::from_translation(-pivot)
-    };
-    let flip = around(glam::Affine2::from_scale(glam::Vec2::new(
-        if n.flip_x { -1.0 } else { 1.0 },
-        if n.flip_y { -1.0 } else { 1.0 },
-    )));
-    let rotation = around(glam::Affine2::from_angle(n.rotation));
-    flip * rotation
 }
 
 pub(super) fn emit_affine_group_start(out: &mut String, xform: glam::Affine2) {

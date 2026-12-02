@@ -21,6 +21,9 @@ impl<'a> AIChatPlaceholder<'a> {
     /// interactive and wins over controls painted underneath it.
     fn open_model_picker_hit(&self, rect: Rect, point: Point2D) -> Option<AIChatHit> {
         let picker = self.model_picker_bounds(rect)?;
+        if self.uses_composer_picker() {
+            return super::ai_chat_model_picker::composer::hit(self, picker, point);
+        }
         if crate::widgets::ai_chat_model_picker::search_clear_hit(
             picker,
             point,
@@ -69,14 +72,35 @@ impl<'a> AIChatPlaceholder<'a> {
         if let Some(edge) = self.resize_edge_at(rect, point) {
             return Some(AIChatHit::Resize(edge));
         }
+        if self.editor_column && self.pinned_header.expanded {
+            if let Some(hit) = super::ai_chat_workspace_header::hit(self, rect, point) {
+                return Some(hit);
+            }
+        }
         if !(rect).contains(point) {
             return None;
+        }
+        if self.workbench {
+            if let Some(hit) = super::ai_chat_workspace_header::hit(self, rect, point) {
+                return Some(hit);
+            }
+            if let Some(hit) = super::editor_composer_card::hit(self, rect, point) {
+                return Some(hit);
+            }
+        }
+        if let Some(row) = self.mention_row_bounds(rect) {
+            if let Some((_, hit, _)) = self
+                .mention_chips(row)
+                .find(|(chip, _, _)| chip.contains(point))
+            {
+                return Some(hit);
+            }
         }
         // When minimized: anywhere on the compact bar expands it. The bar
         // carries no interactive sub-controls and cannot be dragged — a
         // single unambiguous target beats splitting a 64 px-tall strip
         // between drag intent, model switching and expand intent.
-        if self.state.is_minimized() && !self.composer_only {
+        if self.is_minimized_panel() && !self.composer_only {
             return Some(AIChatHit::ToggleCollapse);
         }
         let can_use_model = !self.state.available_models.is_empty();
@@ -94,7 +118,7 @@ impl<'a> AIChatPlaceholder<'a> {
                     return Some(AIChatHit::ToggleMaximize);
                 }
             }
-        } else {
+        } else if !self.editor_column {
             // Expanded: chevron + "New Chat" title group toggles collapse.
             if (self.expanded_header_title_rect(rect)).contains(point) {
                 return Some(AIChatHit::ToggleCollapse);
@@ -155,37 +179,7 @@ impl<'a> AIChatPlaceholder<'a> {
         if self.model_picker.open {
             return Some(AIChatHit::ToggleModelPicker);
         }
-        // Parallel-agents picker — when open, behaves modally: a row click
-        // sets the multiplier; any other click closes the picker.
-        if self.parallel_agents_picker_open {
-            let footer = self.footer_layout(rect, input_rect, {
-                let attach_h = self.attachment_row_h();
-                input_rect.origin.y
-                    + self.chip_row_h()
-                    + self.input_area_height_for_rect(rect)
-                    + attach_h
-            });
-            if let Some(picker) = self.parallel_agents_picker_rect(rect, &footer) {
-                if picker.contains(point) {
-                    // Hit inside picker — check which row.
-                    let rows_top = picker.origin.y + 32.0;
-                    for i in 1..=crate::widgets::ai_chat_panel_footer::PARALLEL_AGENTS_COUNT {
-                        let row_y = rows_top
-                            + (i - 1) as f32
-                                * crate::widgets::ai_chat_panel_footer::PARALLEL_AGENTS_ROW_H_PUB;
-                        if point.y >= row_y
-                            && point.y < row_y + crate::widgets::ai_chat_panel_footer::PARALLEL_AGENTS_ROW_H_PUB
-                        {
-                            return Some(AIChatHit::SetParallelAgents(i));
-                        }
-                    }
-                    return Some(AIChatHit::Inside);
-                }
-            }
-            // Click outside the picker — close it.
-            return Some(AIChatHit::ToggleParallelAgentsPicker);
-        }
-        if (input_rect).contains(point) {
+        if !self.editor_column && self.composer_text_rect(input_rect).contains(point) {
             // Pre-flight MCP notice — the actual topmost band when it shows,
             // and a button: clicking it opens Settings on the MCP tab. Every
             // row below is measured from `rows_rect`, the input block with
@@ -205,11 +199,12 @@ impl<'a> AIChatPlaceholder<'a> {
             // chips share the row, so both ✕ targets are probed here — the
             // rects come from the same `chip_row` paint draws from.
             let chip_row_h = self.chip_row_h();
-            let text_top = input_rect.origin.y + chip_row_h;
-            let attach_top = text_top + input_area_h;
-            let attach_h = self.attachment_row_h();
+            let chips_end = input_rect.origin.y + chip_row_h;
+            let text_area = self.input_text_rect(rect);
+            let attach_top = text_area.origin.y + input_area_h;
+            let attach_h = self.post_draft_context_h();
             let toolbar_top = attach_top + attach_h;
-            if chip_row_h > 0.0 && point.y < text_top {
+            if chip_row_h > 0.0 && point.y < chips_end {
                 if self
                     .style_receipt_clear_rect(input_rect)
                     .is_some_and(|clear| clear.contains(point))
@@ -228,15 +223,18 @@ impl<'a> AIChatPlaceholder<'a> {
                 if self.is_streaming() {
                     return Some(AIChatHit::Inside);
                 }
+                if self.state.has_inline_layer_context() {
+                    use super::composer_inline_draft as inline;
+                    return Some(inline::hit(self, inline::sidebar_input(text_area), point));
+                }
                 if self.state.input.text().is_empty() {
                     return Some(AIChatHit::FocusInput);
                 }
-                let text_area = Rect {
-                    origin: Point2D::new(input_rect.origin.x, text_top),
-                    size: Point2D::new(input_rect.size.x, input_area_h),
-                };
                 let offset = crate::widgets::ai_chat_input_text::input_text_offset_at(
-                    self.state, text_area, point,
+                    self.state,
+                    text_area,
+                    point,
+                    input_area_h,
                 )
                 .unwrap_or(self.state.input.text().len());
                 return Some(AIChatHit::SelectInputText(offset));
@@ -248,10 +246,12 @@ impl<'a> AIChatPlaceholder<'a> {
                     origin: Point2D::new(input_rect.origin.x, attach_top),
                     size: Point2D::new(input_rect.size.x, attach_h),
                 };
-                if let Some(hit) =
-                    attachment_row_hit(row, point, self.state.pending_attachments.len())
-                {
-                    return Some(hit);
+                if self.file_row_h() > 0.0 && point.y < attach_top + self.file_row_h() {
+                    if let Some(hit) =
+                        attachment_row_hit(row, point, self.state.pending_attachments.len(), false)
+                    {
+                        return Some(hit);
+                    }
                 }
                 return Some(AIChatHit::FocusInput);
             }
@@ -339,7 +339,7 @@ impl<'a> AIChatPlaceholder<'a> {
         // tool-call collapsible header toggles it. Checked before the
         // drag-handle fallback so the headers are interactive.
         if !self.state.messages.is_empty() {
-            let body = self.body_rect(rect);
+            let (body, team_shortcut) = self.transcript_rects(rect);
             // Fingerprint + resolve the transcript ONCE for this event, then
             // thread the build into the scroll clamp and every transcript
             // probe below so none of them re-hashes. `cursor_probe` passes a
@@ -351,13 +351,18 @@ impl<'a> AIChatPlaceholder<'a> {
                     resolved =
                         crate::widgets::ai_chat_transcript_cache::cached_canonical_transcript_owned(
                             self.owner,
-                            &self.state.messages,
+                            self.state.transcript_messages(),
                             body,
                             self.locale,
                         );
                     &resolved
                 }
             };
+            if let Some(hit) = team_shortcut.and_then(|bar| {
+                super::ai_chat_team_navigation::pointer_hit(self, canonical, body, bar, point)
+            }) {
+                return Some(hit);
+            }
             let scroll_offset = crate::widgets::ai_chat_transcript::effective_offset_of(
                 canonical,
                 body,
@@ -365,7 +370,7 @@ impl<'a> AIChatPlaceholder<'a> {
                 self.state.transcript_pinned,
             );
             if let Some(hit) = crate::widgets::ai_chat_transcript::transcript_text_offset_at(
-                &self.state.messages,
+                self.state.transcript_messages(),
                 canonical,
                 body,
                 point,
@@ -386,28 +391,13 @@ impl<'a> AIChatPlaceholder<'a> {
                 return Some(hit.into());
             }
         }
-        if self.state.messages.is_empty() && !self.is_streaming() {
-            // Examples grid hit-test (only rendered when no messages).
-            // Clickable regardless of model connection — clicking an example
-            // fills the input (sending separately requires a model) (#43).
-            // Pills the shrunk sheet dropped from paint (they would overlap
-            // the composer) are not click targets either.
-            let region = self.empty_state_region(rect);
-            let content_bottom = region.origin.y + region.size.y;
-            for (index, (card, ex)) in example_card_rects(rect)
-                .iter()
-                .zip(self.examples.iter())
-                .enumerate()
-            {
-                if crate::widgets::ai_chat_panel_paint::example_card_fits(card, content_bottom)
-                    && (*card).contains(point)
-                {
-                    return Some(AIChatHit::Example {
-                        index,
-                        prompt: ex.prompt.clone(),
-                    });
-                }
+        if let Some(index) = self.example_hover_at(rect, point) {
+            if let Some(prompt) = super::ai_chat_workspace_welcome::prompt(self, index) {
+                return Some(AIChatHit::Example { index, prompt });
             }
+        }
+        if self.editor_column {
+            return Some(AIChatHit::Inside);
         }
         if self.state.maximized {
             return Some(AIChatHit::FocusInput);
@@ -416,7 +406,7 @@ impl<'a> AIChatPlaceholder<'a> {
     }
 
     pub fn resize_edge_at(&self, rect: Rect, point: Point2D) -> Option<ChatResizeEdge> {
-        if self.state.is_minimized() || self.state.maximized {
+        if self.workbench || self.state.is_minimized() || self.state.maximized {
             return None;
         }
         let left = rect.origin.x;
@@ -493,7 +483,7 @@ impl<'a> AIChatPlaceholder<'a> {
                 resolved =
                     crate::widgets::ai_chat_transcript_cache::cached_canonical_transcript_owned(
                         self.owner,
-                        &self.state.messages,
+                        self.state.transcript_messages(),
                         body,
                         self.locale,
                     );
@@ -527,7 +517,10 @@ impl<'a> AIChatPlaceholder<'a> {
     /// `design_block_hover` to the design-hover update. Value-hashing stays the
     /// correctness anchor — there are no pointer / length shortcuts.
     pub fn cursor_probe(&self, rect: Rect, point: Point2D) -> ChatCursorProbe {
-        if self.state.messages.is_empty() {
+        if (self.workbench && !self.editor_column)
+            || self.state.messages.is_empty()
+            || super::ai_chat_workspace_header::hit(self, rect, point).is_some()
+        {
             // No transcript to resolve — the hit-test still handles the header,
             // input and overlays, and there is no design block to hover.
             return ChatCursorProbe {
@@ -538,7 +531,7 @@ impl<'a> AIChatPlaceholder<'a> {
         let body = self.body_rect(rect);
         let canonical = crate::widgets::ai_chat_transcript_cache::cached_canonical_transcript_owned(
             self.owner,
-            &self.state.messages,
+            self.state.transcript_messages(),
             body,
             self.locale,
         );
@@ -569,7 +562,11 @@ impl<'a> AIChatPlaceholder<'a> {
     /// acceptable because the very next paint stores a build. Net on this path:
     /// zero transcript fingerprints.
     pub fn hit_test_current_build(&self, rect: Rect, point: Point2D) -> Option<AIChatHit> {
-        if self.state.messages.is_empty() {
+        if (self.workbench && !self.editor_column)
+            || self.state.messages.is_empty()
+            || (self.editor_column
+                && super::editor_composer_card::surface_rect(self, rect).contains(point))
+        {
             // No transcript region — the non-transcript hits (header / input /
             // overlays) don't consult a canonical build, so this stays hash-free.
             return self.hit_test_with_canonical(rect, point, None);
@@ -590,7 +587,12 @@ impl<'a> AIChatPlaceholder<'a> {
         rect: Rect,
         point: Point2D,
     ) -> Option<op_editor_core::ChatFooterButton> {
-        if self.state.is_minimized() || self.model_picker.open {
+        if self.workbench {
+            return (!self.model_picker.open)
+                .then(|| super::ai_chat_pinned_composer::hover(self, rect, point))
+                .flatten();
+        }
+        if self.is_minimized_panel() || self.model_picker.open {
             return None;
         }
         let input_rect = self.input_rect(rect);
@@ -623,7 +625,7 @@ impl<'a> AIChatPlaceholder<'a> {
         if footer.image_gen.size.x > 0.0 && (footer.image_gen).contains(point) {
             return Some(op_editor_core::ChatFooterButton::ImageGen);
         }
-        if (footer.speed).contains(point) {
+        if !streaming && (footer.speed).contains(point) {
             return Some(op_editor_core::ChatFooterButton::SpeedChip);
         }
         // agent_team is zero-width, which does NOT make it inert on its own —
@@ -655,8 +657,11 @@ impl<'a> AIChatPlaceholder<'a> {
     pub fn example_hover_at(&self, rect: Rect, point: Point2D) -> Option<usize> {
         // Examples are hoverable/clickable regardless of model connection (#43);
         // gate only on messages-empty / not-streaming / not-collapsed.
-        if !self.state.messages.is_empty() || self.is_streaming() || self.state.is_minimized() {
+        if !self.state.messages.is_empty() || self.is_streaming() || self.is_minimized_panel() {
             return None;
+        }
+        if let Some(welcome) = super::ai_chat_workspace_welcome::Welcome::for_panel(self, rect) {
+            return welcome.at(point);
         }
         // Same visibility predicate as paint: a pill dropped because it
         // would overlap the composer is not hoverable either.
@@ -672,7 +677,7 @@ impl<'a> AIChatPlaceholder<'a> {
     /// store in `EditorUiState.chat_tab_hover`). Returns `None` when the
     /// panel is collapsed or the cursor is not in the tab row zone.
     pub fn tab_hover_at(&self, rect: Rect, point: Point2D) -> Option<usize> {
-        if self.state.is_minimized() {
+        if self.editor_column || self.state.is_minimized() {
             return None;
         }
         let tab_count = self.tabs_snapshot.len();
@@ -683,34 +688,5 @@ impl<'a> AIChatPlaceholder<'a> {
         // but ignores the × sub-rect (hover is per-tab-body, not sub-element).
         let rects = tab_row_rects(rect, tab_count, self.column_pinned);
         rects.iter().position(|tr| tr.body.contains(point))
-    }
-
-    /// Return which row (1–6) of the open Parallel Agents picker the cursor
-    /// is over. Returns `None` when the picker is closed or the cursor is
-    /// outside the picker rect. Used by the host to update
-    /// `EditorUiState::parallel_agents_picker_hover`.
-    pub fn parallel_agents_picker_hover_at(&self, rect: Rect, point: Point2D) -> Option<u32> {
-        if !self.parallel_agents_picker_open || self.state.is_minimized() {
-            return None;
-        }
-        let input_rect = self.input_rect(rect);
-        let attach_h = self.attachment_row_h();
-        let toolbar_top = input_rect.origin.y + self.input_area_height_for_rect(rect) + attach_h;
-        let footer = self.footer_layout(rect, input_rect, toolbar_top);
-        let picker = crate::widgets::ai_chat_panel_footer::parallel_agents_picker_rect(&footer);
-        if !picker.contains(point) {
-            return None;
-        }
-        let rows_top = picker.origin.y + 32.0;
-        for i in 1..=crate::widgets::ai_chat_panel_footer::PARALLEL_AGENTS_COUNT {
-            let row_y = rows_top
-                + (i - 1) as f32 * crate::widgets::ai_chat_panel_footer::PARALLEL_AGENTS_ROW_H_PUB;
-            if point.y >= row_y
-                && point.y < row_y + crate::widgets::ai_chat_panel_footer::PARALLEL_AGENTS_ROW_H_PUB
-            {
-                return Some(i);
-            }
-        }
-        None
     }
 }

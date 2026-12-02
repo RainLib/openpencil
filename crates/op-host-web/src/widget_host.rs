@@ -36,7 +36,6 @@
 //! in this file (per spec §1.4). Phase B4 boundary check enforces.
 
 use op_editor_ui::widgets::host_frame_bookkeeping as bookkeeping;
-use op_editor_ui::widgets::TOP_BAR_HEIGHT;
 use op_editor_ui::{Point2D, Rect, Theme};
 
 mod a11y_bridge;
@@ -62,6 +61,8 @@ mod blur_inputs;
 mod blur_inputs_tests;
 #[cfg(test)]
 mod boolean_toolbar_tests;
+#[cfg(test)]
+mod bundled_library_tests;
 #[cfg(test)]
 mod canvas_hierarchy_tests;
 mod chat_design_apply;
@@ -94,6 +95,7 @@ mod deferred_press_tests;
 mod design_md_press;
 #[cfg(test)]
 mod design_md_press_tests;
+mod editor_navigation;
 pub(crate) mod icon_ingest;
 #[cfg(all(test, feature = "canvaskit"))]
 mod preview_asset_sync_tests;
@@ -112,6 +114,8 @@ mod geometry;
 mod group_ops;
 mod history_guard;
 mod host_lifecycle;
+mod linked_pen;
+pub(crate) use linked_pen::WebPenSnapshot;
 mod hover_clear;
 mod hover_property_panel;
 mod html_import_diagnostics_press;
@@ -125,6 +129,8 @@ mod image_panel_overlay_tests;
 mod image_panel_selection;
 #[cfg(test)]
 mod image_panel_selection_tests;
+#[cfg(test)]
+mod inner_shadow_tests;
 #[cfg(all(test, feature = "canvaskit"))]
 mod io_tests;
 mod keyboard;
@@ -142,6 +148,8 @@ mod keyboard_text_inputs;
 mod layer_context_history_tests;
 #[cfg(test)]
 mod layer_panel_rename_tests;
+#[cfg(feature = "canvaskit")]
+mod live_browser;
 #[cfg(test)]
 mod locale_picker_scroll_tests;
 mod missing_fonts_press;
@@ -162,12 +170,17 @@ mod paint;
 #[cfg(test)]
 mod paint_caret_tests;
 mod paint_overlays;
+mod paint_rail;
 mod paint_topmost_overlays;
 #[cfg(test)]
 mod pan_tests;
+#[cfg(all(test, target_arch = "wasm32", feature = "canvaskit"))]
+mod pen_play_canvas_browser_tests;
 mod pen_press;
 #[cfg(test)]
 mod pen_press_tests;
+#[cfg(all(test, feature = "canvaskit"))]
+mod presentation_input_tests;
 mod press;
 mod press_canvas_tiers;
 mod press_chrome_tiers;
@@ -199,6 +212,8 @@ mod property_layout_dispatch;
 mod property_panel_press_tests;
 mod release_input;
 mod resize_drag;
+op_editor_ui::impl_selection_scale_gesture!(WidgetHost);
+op_editor_ui::impl_selection_move_gesture!(WidgetHost);
 #[cfg(test)]
 mod resize_drag_tests;
 #[cfg(test)]
@@ -268,6 +283,8 @@ pub(in crate::widget_host) use op_editor_ui::widgets::host_canvas_geometry::{
 };
 
 pub struct WidgetHost {
+    web_pen: Option<linked_pen::WebPenBinding>,
+    web_pen_picker_ticket: u64,
     /// **The host's single source of truth.** All input handlers
     /// mutate this; paint + the input hit-test read the derived
     /// `layout_scene` rebuilt from it (see `refresh_layout_scene`).
@@ -360,11 +377,17 @@ pub struct WidgetHost {
     /// `handle_drag`: pressing one of the 8 selection grips captures
     /// the starting bounds and move writes `set_selected_bounds`.
     pub(in crate::widget_host) handle_drag: Option<resize_drag::HandleDragState>,
+    rotate_drag: Option<op_editor_ui::widgets::selection_rotation::RotationDrag>,
+    scale_gesture: Option<op_editor_ui::widgets::selection_scale::ScaleGesture>,
+    move_selection: Option<op_editor_ui::widgets::selection_move::MoveGesture>,
+    gradient_endpoint_pointer:
+        Option<op_editor_ui::widgets::primary_gradient::canvas::EndpointPointer>,
     /// Active Select-tool node move drag. Mirrors native
     /// `node_drag`: press a selected canvas node, translate the
     /// selection live on cursor move, then end the transient state on
     /// release.
     pub(in crate::widget_host) node_drag: Option<node_drag::NodeDragState>,
+    canvas_snap: Option<op_editor_ui::widgets::canvas_snapping::CanvasSnap>,
     /// Original selected ids for an active Option-drag clone move.
     /// Drop hit-testing skips these so a fresh clone does not
     /// immediately reparent back into the source it overlaps.
@@ -401,6 +424,10 @@ pub struct WidgetHost {
     /// the toast is still live before trusting it (see
     /// `op_editor_ui::widgets::editor_toast_flow::press`).
     pub(in crate::widget_host) toast_rect: Option<op_editor_ui::Rect>,
+    #[cfg(feature = "canvaskit")]
+    pub(crate) layer_copy_receipt: Option<crate::layer_copy_feedback::Receipt>,
+    #[cfg(feature = "canvaskit")]
+    layer_copy_wake: crate::layer_copy_feedback::Wake,
     /// Most recent viewport size seen via `apply_press` etc. — cached
     /// so `apply_cursor_move(x, y)` can rebuild the canvas region
     /// when its signature can't carry viewport dims (mirrors native).
@@ -513,6 +540,11 @@ impl WidgetHost {
         self.wall_now_secs = secs;
     }
 
+    #[cfg(feature = "canvaskit")]
+    pub(crate) fn now_ms(&self) -> u64 {
+        self.now_ms
+    }
+
     pub fn set_clocks(&mut self, now_ms: u64, wall_now_secs: u64) {
         self.now_ms = now_ms;
         self.wall_now_secs = wall_now_secs;
@@ -525,15 +557,17 @@ impl WidgetHost {
         self.editor_state.active_text_input().is_some()
     }
 
-    /// The preview-only wake deadline used by the browser frame pump and the
-    /// paint-side self-perpetuating clause.
+    /// The preview-only wake deadline considered by the coalesced repaint
+    /// path after it has sampled and painted the current frame.
     pub(crate) fn preview_wake_deadline_ms(&self) -> Option<u64> {
         self.preview
             .as_ref()
             .and_then(|preview| preview.next_wake_deadline_ms())
     }
 
-    /// Next absolute millisecond at which this host owes a repaint.
+    /// Host clock contract exercised by the caret tests. The browser's live
+    /// requests come from the paint pass and the dedicated event wakes.
+    #[cfg(test)]
     pub fn next_animation_deadline_ms(&self) -> Option<u64> {
         let next = bookkeeping::base_animation_deadline_ms(
             &self.editor_state,
@@ -543,16 +577,70 @@ impl WidgetHost {
         bookkeeping::fold_preview_deadline(next, self.preview_wake_deadline_ms(), self.now_ms)
     }
 
-    /// Whether a top-bar tooltip is waiting out its dwell — i.e. a
-    /// repaint is owed at a future instant with no DOM event to carry
-    /// it. The mount's rAF pump (`tooltip_pump`) drives that repaint,
-    /// standing in for the deadline scheduler the browser host lacks.
-    pub fn top_bar_tooltip_pending(&self) -> bool {
-        op_editor_ui::widgets::top_bar_tooltip::next_deadline_ms(
+    pub(crate) fn chrome_motion_pending(&self) -> bool {
+        if self.editor_state.editor_ui.slide_camera.is_some()
+            || self.editor_state.editor_ui.slides_panel.landing.is_some()
+            || self
+                .editor_state
+                .ui
+                .scale_inspector
+                .preset_deadline(self.now_ms)
+                .is_some()
+        {
+            return true;
+        }
+        if self
+            .editor_state
+            .editor_ui
+            .editor_menus
+            .deadline(self.now_ms)
+            .is_some()
+        {
+            return true;
+        }
+        if self
+            .editor_state
+            .editor_ui
+            .run_settings
+            .deadline(self.now_ms)
+            .is_some()
+        {
+            return true;
+        }
+        if op_editor_ui::widgets::top_bar_tooltip::animation_deadline_ms(
             &self.editor_state.editor_ui,
             self.now_ms,
         )
         .is_some()
+        {
+            return true;
+        }
+        self.editor_state
+            .editor_ui
+            .editor_chrome_motion
+            .deadline(self.now_ms)
+            .is_some()
+    }
+
+    /// The actual due instant for the currently eligible hover visit.
+    /// An event advancing the host clock past it must not discard its
+    /// still-pending browser wake.
+    pub(crate) fn top_bar_tooltip_wake_deadline_ms(&self) -> Option<u64> {
+        if self.is_preview_active() {
+            return None;
+        }
+        let ui = &self.editor_state.editor_ui;
+        op_editor_ui::widgets::top_bar_tooltip::dwell_deadline_ms(ui)
+    }
+
+    /// Whether a top-bar tooltip is waiting out its dwell — i.e. a
+    /// repaint is owed at a future instant with no DOM event to carry
+    /// it. The mount's tooltip wake uses the absolute due instant so
+    /// the repaint can still be requested after the dwell has expired.
+    #[cfg(test)]
+    fn top_bar_tooltip_pending(&self) -> bool {
+        self.top_bar_tooltip_wake_deadline_ms()
+            .is_some_and(|at| self.now_ms < at)
     }
 
     pub fn layout_transition_active(&self) -> bool {
@@ -600,9 +688,33 @@ impl WidgetHost {
     /// observes one monotonic identity and host caches cannot alias revision 0.
     #[cfg(feature = "canvaskit")]
     pub(crate) fn replace_editor_state(&mut self, mut state: op_editor_core::EditorState) {
+        if self.editor_state.is_bundled_library() {
+            return;
+        }
+        if !state.is_bundled_library() {
+            state.editor_ui.browser_library_menu = self.editor_state.editor_ui.browser_library_menu;
+        }
+        state
+            .editor_ui
+            .editor_navigation
+            .browser_presentation
+            .clear_request();
+        state.svg_generation.quiver_available = self.editor_state.svg_generation.quiver_available;
         state.editor_ui.motion_export.mp4_available =
             self.editor_state.editor_ui.motion_export.mp4_available;
+        state.editor_ui.shader_image_file_picker_supported = self
+            .editor_state
+            .editor_ui
+            .shader_image_file_picker_supported;
+        state.editor_ui.editor_menus.layer_png_copy_available = self
+            .editor_state
+            .editor_ui
+            .editor_menus
+            .layer_png_copy_available;
         self.finish_exit_teardown();
+        self.web_pen = None;
+        state.editor_ui.left_assets.clear_linked();
+        state.set_linked_pen_pending_save(false);
         self.editor_state = state;
         self.editor_state.editor_ui.exit_preview();
         self.document_epoch = self.document_epoch.wrapping_add(1).max(1);

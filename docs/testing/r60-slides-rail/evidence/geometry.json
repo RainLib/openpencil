@@ -1,0 +1,1274 @@
+{
+  "wide": {
+    "view": [
+      1298,
+      1029,
+      2
+    ],
+    "pen": {
+      "offline": true,
+      "boxes": {
+        "A": [
+          83,
+          159,
+          228,
+          151.5
+        ],
+        "C": [
+          51,
+          323,
+          292,
+          151
+        ],
+        "B": [
+          131,
+          487,
+          131,
+          152
+        ]
+      },
+      "pixelColors": {
+        "A": [
+          240,
+          113,
+          99
+        ],
+        "C": [
+          111,
+          168,
+          246
+        ],
+        "B": [
+          69,
+          186,
+          136
+        ]
+      },
+      "cssRows": [
+        {
+          "name": "R48 A",
+          "card": [
+            20,
+            155,
+            354,
+            160
+          ],
+          "fill": "oklab(0.210329 0.00161358 -0.00563219 / 0.3)",
+          "selected": "false",
+          "radius": "10px",
+          "thumbnail": [
+            83.21875,
+            159,
+            227.546875,
+            152
+          ],
+          "radiusThumbnail": "8px",
+          "number": [
+            28,
+            163,
+            17.5625,
+            19.5
+          ]
+        },
+        {
+          "name": "R48 C",
+          "card": [
+            20,
+            319,
+            354,
+            160
+          ],
+          "fill": "oklab(0.210329 0.00161358 -0.00563219 / 0.3)",
+          "selected": "false",
+          "radius": "10px",
+          "thumbnail": [
+            51.265625,
+            323,
+            291.46875,
+            152
+          ],
+          "radiusThumbnail": "8px",
+          "number": [
+            28,
+            327,
+            19.640625,
+            19.5
+          ]
+        },
+        {
+          "name": "R48 B",
+          "card": [
+            20,
+            483,
+            354,
+            160
+          ],
+          "fill": "oklab(0.623 -0.0378409 -0.210628 / 0.18)",
+          "selected": "true",
+          "radius": "10px",
+          "thumbnail": [
+            131.09375,
+            487,
+            131.8125,
+            152
+          ],
+          "radiusThumbnail": "8px",
+          "number": [
+            28,
+            491,
+            19.8125,
+            19.5
+          ]
+        }
+      ],
+      "rail": [
+        8,
+        52,
+        378,
+        870
+      ],
+      "title": [
+        8,
+        95,
+        378,
+        48
+      ],
+      "footer": [
+        {
+          "label": "Present",
+          "rect": [
+            16,
+            882,
+            174,
+            32
+          ]
+        },
+        {
+          "label": "Export PDF",
+          "rect": [
+            196,
+            882,
+            182,
+            32
+          ]
+        }
+      ],
+      "menu": [
+        [
+          196,
+          918,
+          175.84375,
+          73
+        ],
+        [
+          201,
+          923,
+          165.84375,
+          31.5
+        ],
+        [
+          201,
+          954.5,
+          165.84375,
+          31.5
+        ],
+        [
+          201,
+          923,
+          165.84375,
+          31.5
+        ],
+        [
+          201,
+          954.5,
+          165.84375,
+          31.5
+        ]
+      ],
+      "widthAttempts": [
+        [
+          8,
+          52,
+          378,
+          870
+        ],
+        [
+          8,
+          52,
+          378,
+          870
+        ]
+      ],
+      "edgeCursors": [
+        "auto",
+        "ew-resize",
+        "image-set(url(\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADQAAAA0CAYAAADFeBvrAAAEUklEQVR4AeyZu08UURTGZ0WjVHQUGE2UmGiniSVxiR1EzMZYSSKP8Aiv+KjW/QMUC+ODRwQKIAZN1BghBjrDauiM1mbFjoKWTgXW3zc7s4F1Ni53HiE65nxz7pxz7j3nu2d23TscsP6xfzGh/d7QuEP/ZYfy+fwQ+AVc+clgMIrNCPyRo/A7FP4EHFxZWfkgaAxG8KXRoUqghChYZO6q4vHx8WxDQ8MFgfEH2cA9YkIlFRghCt1FZmBgIAkBWzSGVNa+saxQSQVCCDLa9WJnRMApvqhki4KUb0KQUWfuqXIVrMI19oJ8inF8oXTKFyHIFDszOjqaVcFOsVZ9ff2a11gxYZIyJuSQKXZmaGio+JmZmZlZHh4ezrmENJbNvQ+TlBEhyOj/lCIZFegWq8Lb2toa3XtXyyafe685JZ3qd31+tBEhEv6VDKQJK4g7FqmxsTH3284qIWV/qRRmmF9NCVWRMl9dXY0qyNTUVFYFF+7KX/v7+5MTExNFUjU1NXmihU20bzEldInMmx0dHcmFhYXlycnJbFdXl/sZ+oqvnNi+np6epB63xcXFbGtrqx5PkblabtJe7EaEEonEe5JcAVstLS2N3d3dLplb2F6AciKfYqy+vr5kU1OT5m0RnGLNZbRvMSKkrBTwDn0d/ATb4Ca2R+gEKCeEJBRzm4A8+AGuYVxEByLGhJSdQp6Dw6AKPJatEhD7EBwAR8DLSuZUGuOLUKVJooyLCUW52ya54g6Z7FqUc+IORbnbJrniDpnsWpRzfHWIY0EKfAE50FVp4cT2gG/gM7hc6bxK4owJUUgzCV6Ds+AkmMJ2E63faChPISSvmAm89eAceINRv94Z+hcjQhRwkdRvQdX8/PwyR4GPjCUPuegHK8pT2rAqxmJOdmlpSecina1esWYDPt9iRIis0+CQikqlUo0lJ091C7ennJBV8zSnubk5OTc3p2PDEezPgG8xJXRcmbe3dWrQyLKP09PT09rxgqHMVYdBkXHdGxsbCWdcR5fcsWPauzIllFaqwcHB5M53BJ2dncnZ2VntuNx/QL7e3l4d6myf5uqgZ99YVoajRN4ZGysjQiS+T0a9YLT0jkCFcW9Le3t7owonxr7XRWPZ5NO9oDmaqzG4Q8wDtG8xIqSsFDCMzgCb1MjISPFxU+GZTEbfYnJb6XT6lGz2DRd9hkrIaC08/sWYkFJDSq+zbFKlj18ulzumGGF1dfWotKDO7HjM1JnAyGh9X4S0gEPK8/GTfydEJqzOuHkqJuRO8NKQ0i7bnVLBKrw0Tjb5HHvgnXHWtQIhpMUgpcfPs1NRkVEdgRHSYpDa1am1tbVP6+vrX+jMBflBaJ1hbVsCJaQVIaVO3WC8WVdXd762tla/1/Rm9AY+EcYVngROSKVSuP5ofIaxiPWhTzs2huFKKIRUMgS+gSfgKfguWxQIjVAUxXvliAl57cp+ssUd2k/d8Kol7pDXruwn228AAAD//xQqSYUAAAAGSURBVAMAZojUePyDcJwAAAAASUVORK5CYII=\") 2dppx, url(\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADQAAAA0CAYAAADFeBvrAAAEUklEQVR4AeyZu08UURTGZ0WjVHQUGE2UmGiniSVxiR1EzMZYSSKP8Aiv+KjW/QMUC+ODRwQKIAZN1BghBjrDauiM1mbFjoKWTgXW3zc7s4F1Ni53HiE65nxz7pxz7j3nu2d23TscsP6xfzGh/d7QuEP/ZYfy+fwQ+AVc+clgMIrNCPyRo/A7FP4EHFxZWfkgaAxG8KXRoUqghChYZO6q4vHx8WxDQ8MFgfEH2cA9YkIlFRghCt1FZmBgIAkBWzSGVNa+saxQSQVCCDLa9WJnRMApvqhki4KUb0KQUWfuqXIVrMI19oJ8inF8oXTKFyHIFDszOjqaVcFOsVZ9ff2a11gxYZIyJuSQKXZmaGio+JmZmZlZHh4ezrmENJbNvQ+TlBEhyOj/lCIZFegWq8Lb2toa3XtXyyafe685JZ3qd31+tBEhEv6VDKQJK4g7FqmxsTH3284qIWV/qRRmmF9NCVWRMl9dXY0qyNTUVFYFF+7KX/v7+5MTExNFUjU1NXmihU20bzEldInMmx0dHcmFhYXlycnJbFdXl/sZ+oqvnNi+np6epB63xcXFbGtrqx5PkblabtJe7EaEEonEe5JcAVstLS2N3d3dLplb2F6AciKfYqy+vr5kU1OT5m0RnGLNZbRvMSKkrBTwDn0d/ATb4Ca2R+gEKCeEJBRzm4A8+AGuYVxEByLGhJSdQp6Dw6AKPJatEhD7EBwAR8DLSuZUGuOLUKVJooyLCUW52ya54g6Z7FqUc+IORbnbJrniDpnsWpRzfHWIY0EKfAE50FVp4cT2gG/gM7hc6bxK4owJUUgzCV6Ds+AkmMJ2E63faChPISSvmAm89eAceINRv94Z+hcjQhRwkdRvQdX8/PwyR4GPjCUPuegHK8pT2rAqxmJOdmlpSecina1esWYDPt9iRIis0+CQikqlUo0lJ091C7ennJBV8zSnubk5OTc3p2PDEezPgG8xJXRcmbe3dWrQyLKP09PT09rxgqHMVYdBkXHdGxsbCWdcR5fcsWPauzIllFaqwcHB5M53BJ2dncnZ2VntuNx/QL7e3l4d6myf5uqgZ99YVoajRN4ZGysjQiS+T0a9YLT0jkCFcW9Le3t7owonxr7XRWPZ5NO9oDmaqzG4Q8wDtG8xIqSsFDCMzgCb1MjISPFxU+GZTEbfYnJb6XT6lGz2DRd9hkrIaC08/sWYkFJDSq+zbFKlj18ulzumGGF1dfWotKDO7HjM1JnAyGh9X4S0gEPK8/GTfydEJqzOuHkqJuRO8NKQ0i7bnVLBKrw0Tjb5HHvgnXHWtQIhpMUgpcfPs1NRkVEdgRHSYpDa1am1tbVP6+vrX+jMBflBaJ1hbVsCJaQVIaVO3WC8WVdXd762tla/1/Rm9AY+EcYVngROSKVSuP5ofIaxiPWhTzs2huFKKIRUMgS+gSfgKfguWxQIjVAUxXvliAl57cp+ssUd2k/d8Kol7pDXruwn228AAAD//xQqSYUAAAAGSURBVAMAZojUePyDcJwAAAAASUVORK5CYII=\") 1dppx) 12 14, auto"
+      ],
+      "reorder": {
+        "reorder": [
+          "R48 A",
+          "R48 C",
+          "R48 B"
+        ],
+        "reorder-number": [
+          "R48 A",
+          "R48 C",
+          "R48 B"
+        ]
+      },
+      "pdf": [
+        {
+          "name": "Export all slides",
+          "receipts": [
+            {
+              "file": "slides.pdf",
+              "bytes": 1495,
+              "pageObjects": 3
+            }
+          ],
+          "visibleMenu": []
+        },
+        {
+          "name": "Export selected slides (1)",
+          "receipts": [
+            {
+              "file": "slides.pdf",
+              "bytes": 741,
+              "pageObjects": 1
+            }
+          ],
+          "visibleMenu": []
+        }
+      ],
+      "keys": [
+        {
+          "group": "after selected row",
+          "key": "Tab",
+          "name": "Present",
+          "rect": [
+            16,
+            882,
+            174,
+            32
+          ],
+          "focusVisible": true
+        },
+        {
+          "group": "after selected row",
+          "key": "Tab",
+          "name": "Export PDF",
+          "rect": [
+            196,
+            882,
+            182,
+            32
+          ],
+          "focusVisible": true
+        },
+        {
+          "group": "after selected row",
+          "key": "Tab",
+          "name": null,
+          "rect": [
+            1081,
+            60,
+            163,
+            24
+          ],
+          "focusVisible": true
+        },
+        {
+          "group": "after selected row",
+          "key": "Tab",
+          "name": null,
+          "rect": [
+            1252,
+            60,
+            24,
+            24
+          ],
+          "focusVisible": true
+        },
+        {
+          "group": "PDF",
+          "key": "Tab",
+          "name": null,
+          "rect": [
+            196,
+            918,
+            175.84375,
+            73
+          ],
+          "focusVisible": true
+        },
+        {
+          "group": "PDF",
+          "key": "Escape",
+          "name": null,
+          "rect": [
+            196,
+            918,
+            167.11376953125,
+            69.37579345703125
+          ],
+          "focusVisible": true
+        },
+        {
+          "group": "after Export all slides",
+          "key": "Escape",
+          "name": "Export PDF",
+          "rect": [
+            196,
+            882,
+            182,
+            32
+          ],
+          "focusVisible": true
+        },
+        {
+          "group": "after Export selected slides (1)",
+          "key": "Escape",
+          "name": "Export PDF",
+          "rect": [
+            196,
+            882,
+            182,
+            32
+          ],
+          "focusVisible": true
+        },
+        {
+          "group": "Present",
+          "key": "Escape",
+          "name": null,
+          "rect": [
+            0,
+            0,
+            1298,
+            0
+          ],
+          "focusVisible": false
+        }
+      ],
+      "scroll": [
+        {
+          "viewport": [
+            0,
+            1824,
+            731
+          ],
+          "cardWidth": 344,
+          "sample": [
+            [
+              20,
+              155,
+              344,
+              160
+            ],
+            [
+              20,
+              319,
+              344,
+              160
+            ],
+            [
+              20,
+              483,
+              344,
+              160
+            ],
+            [
+              20,
+              647,
+              344,
+              160
+            ]
+          ]
+        },
+        {
+          "viewport": [
+            620,
+            1824,
+            731
+          ],
+          "cardWidth": 344,
+          "sample": [
+            [
+              20,
+              -465,
+              344,
+              160
+            ],
+            [
+              20,
+              -301,
+              344,
+              160
+            ],
+            [
+              20,
+              -137,
+              344,
+              160
+            ],
+            [
+              20,
+              27,
+              344,
+              160
+            ]
+          ]
+        }
+      ]
+    },
+    "canvasKit": {
+      "before": {
+        "A": [
+          113,
+          114,
+          168,
+          112.5
+        ],
+        "C": [
+          89,
+          254.5,
+          216,
+          112.5
+        ],
+        "B": [
+          148.5,
+          395,
+          97,
+          112.5
+        ]
+      },
+      "after": {
+        "A": [
+          83,
+          159,
+          228,
+          152
+        ],
+        "C": [
+          51,
+          323,
+          292,
+          152
+        ],
+        "B": [
+          131.5,
+          487,
+          131,
+          152
+        ]
+      },
+      "probes": [
+        {
+          "16,130": [
+            30,
+            30,
+            30
+          ],
+          "18,142": [
+            39,
+            39,
+            39
+          ],
+          "28,205": [
+            39,
+            39,
+            39
+          ],
+          "28,385": [
+            59,
+            130,
+            246
+          ],
+          "28,545": [
+            30,
+            30,
+            30
+          ],
+          "20,897": [
+            55,
+            116,
+            216
+          ]
+        },
+        {
+          "16,130": [
+            38,
+            38,
+            40
+          ],
+          "18,142": [
+            57,
+            57,
+            61
+          ],
+          "28,205": [
+            34,
+            34,
+            36
+          ],
+          "28,385": [
+            34,
+            34,
+            36
+          ],
+          "28,545": [
+            42,
+            54,
+            77
+          ],
+          "20,897": [
+            38,
+            38,
+            40
+          ]
+        }
+      ],
+      "pdf": [
+        {
+          "file": "east.pdf",
+          "artifact": "wide-all.pdf",
+          "bytes": 1517,
+          "count": 3,
+          "mediaBoxes": [
+            [
+              0,
+              0,
+              630,
+              420
+            ],
+            [
+              0,
+              0,
+              500,
+              260
+            ],
+            [
+              0,
+              0,
+              260,
+              300
+            ]
+          ],
+          "sha256": "61d932200348ea10eae7e28e4dc27972c1ce9ea1322abea1a22d904e6ffbe0f2"
+        },
+        {
+          "file": "openpencil-export.pdf",
+          "artifact": "wide-selected.pdf",
+          "bytes": 747,
+          "count": 1,
+          "mediaBoxes": [
+            [
+              0,
+              0,
+              260,
+              300
+            ]
+          ],
+          "sha256": "4cdade8c89aa14fe95b3b13a436b83074916c0c027cd7ab0c41d79e76efd7c06"
+        }
+      ]
+    },
+    "nativeSkia": {
+      "boxes": {
+        "A": [
+          83,
+          159,
+          228,
+          152
+        ],
+        "C": [
+          51,
+          323,
+          291.5,
+          152
+        ],
+        "B": [
+          131.5,
+          487,
+          130.5,
+          152
+        ]
+      }
+    },
+    "r54": {
+      "zoom": 0.73,
+      "visible": {
+        "C": {
+          "bounds": [
+            681,
+            999,
+            1047,
+            1029
+          ],
+          "area": 10718.75
+        }
+      },
+      "shown": "B",
+      "edited": "r48-b",
+      "recovered": [
+        {
+          "id": "C",
+          "edge": 0,
+          "measured": 681,
+          "expected": 680.8616279069768,
+          "residual": 0.13837209302323572
+        },
+        {
+          "id": "C",
+          "edge": 1,
+          "measured": 999,
+          "expected": 998.7558139534883,
+          "residual": 0.24418604651168607
+        },
+        {
+          "id": "C",
+          "edge": 2,
+          "measured": 1047,
+          "expected": 1047.7220930232556,
+          "residual": -0.7220930232556384
+        }
+      ]
+    }
+  },
+  "narrow": {
+    "view": [
+      820,
+      900,
+      2
+    ],
+    "pen": {
+      "offline": true,
+      "boxes": {
+        "A": [
+          83,
+          159,
+          228,
+          151.5
+        ],
+        "C": [
+          51,
+          323,
+          292,
+          151
+        ],
+        "B": [
+          131,
+          487,
+          131,
+          152
+        ]
+      },
+      "pixelColors": {
+        "A": [
+          240,
+          113,
+          99
+        ],
+        "C": [
+          111,
+          168,
+          246
+        ],
+        "B": [
+          69,
+          186,
+          136
+        ]
+      },
+      "cssRows": [
+        {
+          "name": "R48 A",
+          "card": [
+            20,
+            155,
+            354,
+            160
+          ],
+          "fill": "oklab(0.210329 0.00161358 -0.00563219 / 0.3)",
+          "selected": "false",
+          "radius": "10px",
+          "thumbnail": [
+            83.21875,
+            159,
+            227.546875,
+            152
+          ],
+          "radiusThumbnail": "8px",
+          "number": [
+            28,
+            163,
+            17.5625,
+            19.5
+          ]
+        },
+        {
+          "name": "R48 C",
+          "card": [
+            20,
+            319,
+            354,
+            160
+          ],
+          "fill": "oklab(0.210329 0.00161358 -0.00563219 / 0.3)",
+          "selected": "false",
+          "radius": "10px",
+          "thumbnail": [
+            51.265625,
+            323,
+            291.46875,
+            152
+          ],
+          "radiusThumbnail": "8px",
+          "number": [
+            28,
+            327,
+            19.640625,
+            19.5
+          ]
+        },
+        {
+          "name": "R48 B",
+          "card": [
+            20,
+            483,
+            354,
+            160
+          ],
+          "fill": "oklab(0.623 -0.0378409 -0.210628 / 0.18)",
+          "selected": "true",
+          "radius": "10px",
+          "thumbnail": [
+            131.09375,
+            487,
+            131.8125,
+            152
+          ],
+          "radiusThumbnail": "8px",
+          "number": [
+            28,
+            491,
+            19.8125,
+            19.5
+          ]
+        }
+      ],
+      "rail": [
+        8,
+        52,
+        378,
+        741
+      ],
+      "title": [
+        8,
+        95,
+        378,
+        48
+      ],
+      "footer": [
+        {
+          "label": "Present",
+          "rect": [
+            16,
+            753,
+            174,
+            32
+          ]
+        },
+        {
+          "label": "Export PDF",
+          "rect": [
+            196,
+            753,
+            182,
+            32
+          ]
+        }
+      ],
+      "menu": [
+        [
+          196,
+          789,
+          175.84375,
+          73
+        ],
+        [
+          201,
+          794,
+          165.84375,
+          31.5
+        ],
+        [
+          201,
+          825.5,
+          165.84375,
+          31.5
+        ],
+        [
+          201,
+          794,
+          165.84375,
+          31.5
+        ],
+        [
+          201,
+          825.5,
+          165.84375,
+          31.5
+        ]
+      ],
+      "widthAttempts": [
+        [
+          8,
+          52,
+          378,
+          741
+        ],
+        [
+          8,
+          52,
+          378,
+          741
+        ]
+      ],
+      "edgeCursors": [
+        "auto",
+        "ew-resize",
+        "image-set(url(\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADQAAAA0CAYAAADFeBvrAAAEV0lEQVR4AeyXTWhUVxTH75QuamhJySaLUmhJA1m2u5aKk2aXtindJIRCtpV8LZREo5tMNn6QgJIvdCkSDJmFEGJcSWZE0ZVuAyPEldkFgxIFJeP/d31vnInjzL0vcUbkhfN/99zzzsf93/Ny35svzGf2FxP61BsadyjuUI13IH7karzh3uXiDnlvWY0D4g7VeMO9y8Ud8t6yGgfEHarxhnuXiztUbsvy+fxR4ZHwQPi3nI+LjVjhoZAT/neJ2euz7w6p8JiSXhJahF+E67L9rdFLFPOnAq4LPws/CZdlI7dUd9kXIRU8pVJnBTM/P59dW1vLogtp3TussaKEN+X7h/QbgllZWcmQC104q3tepCITUiHInFFRS2ZwcDDZ0dGRXFhYyMj2lXBVcJUrOEKkq6urnVzo2AQvUpEIlSOjwlY2NzfDnD9Yg9vle9x2dnYSjCAqqbA4OZxQiczk5OTtkZGRI0Gi0WB0GcZwIpYc6CAKKS9CInNShUoeM82tsBAWZCfGjCUSialArzrI97ycCqRSqdQdza2UIcUa7L1yF2dCIkPBcyTh+aYQOmABRWQey3ZI/ikfECMQa8bHx38np+ZWqEVNOzHmnPKylmBaOjgRUoIhhRVOMwpoboXCLMBO3l743xmXGgXEKtQkyEluJoCaRaQ4KAax70VVQiLznYJmBDM7O5slMTpoamp62tbW9jqdTmeFzAEjS+7GxsZn1ALULiI1qbV9jb0YVQnJmReeyeVy94aHh5OaF2Rra+vb3t7e9p6eno8Ccm9vb39TKCgFUhsbG/elHhJ4AWt4Jy6Edt+5fxra7m5hSYVjPlyZC6Gbcn7Z2tr628zMTPglIJMxPHKLi4uZpaWljwJyU8MWCy5zc3PZlpaWXzXdEXJCiVQlpCP1iSJOCGZoaChJQnTAI7e+vv5ld3d3Umg/YCTJTQ1qAWoPDAyEj/0Jre059mJUJYSzAjkUTqOTkMToQCfR4YmJibvoATY0TkSEPbYVmycnuaVboSa17cSYU1rTXKCXDE6EiFACjm17/pOYAtgBhaempm6jCz8KL+Sf8gExgj22q5DhpW3fh/J/T5wJEakF8kYv26nR0dEjRaR4+Q0Q4wIdv7xT7CLJwQaFcWwcGxjM6QxrCKbvD16ECBcpOsWXtqEQBbGDPaTsJxJ2B9hFQoYcoT+5qRHMIWNJB/OygzchsogUict2qrm5OTxTX+HrCHv8NjQ05EP/KGSIjUSIQJEq6dT09HR2dXU129fX1859oVtwlX9wpBvLy8v2Bx46NsGpM/KzEpkQ0SJFp+zjx1dEZ2dneKT+pXsZfFwg31vy6xIMP/D6+/vDPF5kiN8XIRJoMZA6jh6gR7bVQHceFLMi5/+EUI7JRu5w7jQ6E6qUTYUvCKGkK/lWuqcE14RQLlby/dC9AyH0oeT1sMeE6rHrPjXjDvnsVj184w7VY9d9asYd8tmtevjGHarHrvvU/Ow69AYAAP//y5GCCQAAAAZJREFUAwDKlaKHu6fX/wAAAABJRU5ErkJggg==\") 2dppx, url(\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADQAAAA0CAYAAADFeBvrAAAEV0lEQVR4AeyXTWhUVxTH75QuamhJySaLUmhJA1m2u5aKk2aXtindJIRCtpV8LZREo5tMNn6QgJIvdCkSDJmFEGJcSWZE0ZVuAyPEldkFgxIFJeP/d31vnInjzL0vcUbkhfN/99zzzsf93/Ny35svzGf2FxP61BsadyjuUI13IH7karzh3uXiDnlvWY0D4g7VeMO9y8Ud8t6yGgfEHarxhnuXiztUbsvy+fxR4ZHwQPi3nI+LjVjhoZAT/neJ2euz7w6p8JiSXhJahF+E67L9rdFLFPOnAq4LPws/CZdlI7dUd9kXIRU8pVJnBTM/P59dW1vLogtp3TussaKEN+X7h/QbgllZWcmQC104q3tepCITUiHInFFRS2ZwcDDZ0dGRXFhYyMj2lXBVcJUrOEKkq6urnVzo2AQvUpEIlSOjwlY2NzfDnD9Yg9vle9x2dnYSjCAqqbA4OZxQiczk5OTtkZGRI0Gi0WB0GcZwIpYc6CAKKS9CInNShUoeM82tsBAWZCfGjCUSialArzrI97ycCqRSqdQdza2UIcUa7L1yF2dCIkPBcyTh+aYQOmABRWQey3ZI/ikfECMQa8bHx38np+ZWqEVNOzHmnPKylmBaOjgRUoIhhRVOMwpoboXCLMBO3l743xmXGgXEKtQkyEluJoCaRaQ4KAax70VVQiLznYJmBDM7O5slMTpoamp62tbW9jqdTmeFzAEjS+7GxsZn1ALULiI1qbV9jb0YVQnJmReeyeVy94aHh5OaF2Rra+vb3t7e9p6eno8Ccm9vb39TKCgFUhsbG/elHhJ4AWt4Jy6Edt+5fxra7m5hSYVjPlyZC6Gbcn7Z2tr628zMTPglIJMxPHKLi4uZpaWljwJyU8MWCy5zc3PZlpaWXzXdEXJCiVQlpCP1iSJOCGZoaChJQnTAI7e+vv5ld3d3Umg/YCTJTQ1qAWoPDAyEj/0Jre059mJUJYSzAjkUTqOTkMToQCfR4YmJibvoATY0TkSEPbYVmycnuaVboSa17cSYU1rTXKCXDE6EiFACjm17/pOYAtgBhaempm6jCz8KL+Sf8gExgj22q5DhpW3fh/J/T5wJEakF8kYv26nR0dEjRaR4+Q0Q4wIdv7xT7CLJwQaFcWwcGxjM6QxrCKbvD16ECBcpOsWXtqEQBbGDPaTsJxJ2B9hFQoYcoT+5qRHMIWNJB/OygzchsogUict2qrm5OTxTX+HrCHv8NjQ05EP/KGSIjUSIQJEq6dT09HR2dXU129fX1859oVtwlX9wpBvLy8v2Bx46NsGpM/KzEpkQ0SJFp+zjx1dEZ2dneKT+pXsZfFwg31vy6xIMP/D6+/vDPF5kiN8XIRJoMZA6jh6gR7bVQHceFLMi5/+EUI7JRu5w7jQ6E6qUTYUvCKGkK/lWuqcE14RQLlby/dC9AyH0oeT1sMeE6rHrPjXjDvnsVj184w7VY9d9asYd8tmtevjGHarHrvvU/Ow69AYAAP//y5GCCQAAAAZJREFUAwDKlaKHu6fX/wAAAABJRU5ErkJggg==\") 1dppx) 12 14, auto"
+      ],
+      "reorder": {
+        "reorder": [
+          "R48 A",
+          "R48 C",
+          "R48 B"
+        ],
+        "reorder-number": [
+          "R48 A",
+          "R48 C",
+          "R48 B"
+        ]
+      },
+      "pdf": [
+        {
+          "name": "Export all slides",
+          "receipts": [
+            {
+              "file": "slides.pdf",
+              "bytes": 1495,
+              "pageObjects": 3
+            }
+          ],
+          "visibleMenu": []
+        },
+        {
+          "name": "Export selected slides (1)",
+          "receipts": [
+            {
+              "file": "slides.pdf",
+              "bytes": 741,
+              "pageObjects": 1
+            }
+          ],
+          "visibleMenu": []
+        }
+      ],
+      "keys": [
+        {
+          "group": "after selected row",
+          "key": "Tab",
+          "name": "Present",
+          "rect": [
+            16,
+            753,
+            174,
+            32
+          ],
+          "focusVisible": true
+        },
+        {
+          "group": "after selected row",
+          "key": "Tab",
+          "name": "Export PDF",
+          "rect": [
+            196,
+            753,
+            182,
+            32
+          ],
+          "focusVisible": true
+        },
+        {
+          "group": "after selected row",
+          "key": "Tab",
+          "name": null,
+          "rect": [
+            603,
+            60,
+            163,
+            24
+          ],
+          "focusVisible": true
+        },
+        {
+          "group": "after selected row",
+          "key": "Tab",
+          "name": null,
+          "rect": [
+            774,
+            60,
+            24,
+            24
+          ],
+          "focusVisible": true
+        },
+        {
+          "group": "PDF",
+          "key": "Tab",
+          "name": null,
+          "rect": [
+            196,
+            789,
+            175.84375,
+            73
+          ],
+          "focusVisible": true
+        },
+        {
+          "group": "PDF",
+          "key": "Escape",
+          "name": null,
+          "rect": [
+            196,
+            789,
+            167.11376953125,
+            69.37579345703125
+          ],
+          "focusVisible": true
+        },
+        {
+          "group": "after Export all slides",
+          "key": "Escape",
+          "name": "Export PDF",
+          "rect": [
+            196,
+            753,
+            182,
+            32
+          ],
+          "focusVisible": true
+        },
+        {
+          "group": "after Export selected slides (1)",
+          "key": "Escape",
+          "name": "Export PDF",
+          "rect": [
+            196,
+            753,
+            182,
+            32
+          ],
+          "focusVisible": true
+        },
+        {
+          "group": "Present",
+          "key": "Escape",
+          "name": null,
+          "rect": [
+            0,
+            0,
+            820,
+            0
+          ],
+          "focusVisible": false
+        }
+      ],
+      "scroll": [
+        {
+          "viewport": [
+            0,
+            1824,
+            602
+          ],
+          "cardWidth": 344,
+          "sample": [
+            [
+              20,
+              155,
+              344,
+              160
+            ],
+            [
+              20,
+              319,
+              344,
+              160
+            ],
+            [
+              20,
+              483,
+              344,
+              160
+            ],
+            [
+              20,
+              647,
+              344,
+              160
+            ]
+          ]
+        },
+        {
+          "viewport": [
+            620,
+            1824,
+            602
+          ],
+          "cardWidth": 344,
+          "sample": [
+            [
+              20,
+              -465,
+              344,
+              160
+            ],
+            [
+              20,
+              -301,
+              344,
+              160
+            ],
+            [
+              20,
+              -137,
+              344,
+              160
+            ],
+            [
+              20,
+              27,
+              344,
+              160
+            ]
+          ]
+        }
+      ]
+    },
+    "canvasKit": {
+      "before": {
+        "A": [
+          113,
+          114,
+          168,
+          112.5
+        ],
+        "C": [
+          89,
+          254.5,
+          216,
+          112.5
+        ],
+        "B": [
+          148.5,
+          395,
+          97,
+          112.5
+        ]
+      },
+      "after": {
+        "A": [
+          83,
+          159,
+          228,
+          152
+        ],
+        "C": [
+          51,
+          323,
+          292,
+          152
+        ],
+        "B": [
+          131.5,
+          487,
+          131,
+          152
+        ]
+      },
+      "probes": [
+        {
+          "16,130": [
+            30,
+            30,
+            30
+          ],
+          "18,142": [
+            39,
+            39,
+            39
+          ],
+          "28,205": [
+            39,
+            39,
+            39
+          ],
+          "28,385": [
+            59,
+            130,
+            246
+          ],
+          "28,545": [
+            30,
+            30,
+            30
+          ],
+          "20,768": [
+            55,
+            116,
+            216
+          ]
+        },
+        {
+          "16,130": [
+            38,
+            38,
+            40
+          ],
+          "18,142": [
+            57,
+            57,
+            61
+          ],
+          "28,205": [
+            34,
+            34,
+            36
+          ],
+          "28,385": [
+            34,
+            34,
+            36
+          ],
+          "28,545": [
+            42,
+            54,
+            77
+          ],
+          "20,768": [
+            38,
+            38,
+            40
+          ]
+        }
+      ],
+      "pdf": [
+        {
+          "file": "east.pdf",
+          "artifact": "narrow-all.pdf",
+          "bytes": 1517,
+          "count": 3,
+          "mediaBoxes": [
+            [
+              0,
+              0,
+              630,
+              420
+            ],
+            [
+              0,
+              0,
+              500,
+              260
+            ],
+            [
+              0,
+              0,
+              260,
+              300
+            ]
+          ],
+          "sha256": "61d932200348ea10eae7e28e4dc27972c1ce9ea1322abea1a22d904e6ffbe0f2"
+        },
+        {
+          "file": "openpencil-export.pdf",
+          "artifact": "narrow-selected.pdf",
+          "bytes": 747,
+          "count": 1,
+          "mediaBoxes": [
+            [
+              0,
+              0,
+              260,
+              300
+            ]
+          ],
+          "sha256": "4cdade8c89aa14fe95b3b13a436b83074916c0c027cd7ab0c41d79e76efd7c06"
+        }
+      ]
+    },
+    "nativeSkia": {
+      "boxes": {
+        "A": [
+          83,
+          159,
+          228,
+          152
+        ],
+        "C": [
+          51,
+          323,
+          291.5,
+          152
+        ],
+        "B": [
+          131.5,
+          487,
+          130.5,
+          152
+        ]
+      }
+    },
+    "r54": {
+      "zoom": 0.4,
+      "visible": {
+        "C": {
+          "bounds": [
+            475,
+            714.5,
+            590.5,
+            818
+          ],
+          "area": 11954.25
+        }
+      },
+      "shown": "B",
+      "edited": "r48-b",
+      "recovered": [
+        {
+          "id": "C",
+          "edge": 0,
+          "measured": 475,
+          "expected": 474.848167539267,
+          "residual": 0.15183246073297596
+        },
+        {
+          "id": "C",
+          "edge": 1,
+          "measured": 714.5,
+          "expected": 714.3455497382199,
+          "residual": 0.15445026178008447
+        },
+        {
+          "id": "C",
+          "edge": 3,
+          "measured": 818,
+          "expected": 818.4816753926702,
+          "residual": -0.4816753926702404
+        }
+      ]
+    }
+  }
+}

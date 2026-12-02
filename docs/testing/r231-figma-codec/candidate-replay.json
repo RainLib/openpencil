@@ -1,0 +1,295 @@
+{
+  "codec": {
+    "id": "b8568c6e65e7aeafa8fdeaf378efab0be816da798bf4d608070e4ca200dad7c3",
+    "byteLength": 1119427
+  },
+  "artifactSha256": {
+    "/pkg/op_host_web.js": "23f0fcb6dd5eab1ed36b1c43cc1228b581fa206bc866d49d5dd50fa36ec1c103",
+    "/pkg/op_host_web_bg.wasm": "254c383f47343ac9083e62d0c2a84a88ba4921a98f195931ddaaefdcb273c1e0",
+    "/pkg/op_web_figma_codec.js": "a0143f4fa42643fbe279f9db635fe9cf7e076272448565f407e519339753b3da",
+    "/pkg/op_web_figma_codec_bg.wasm": "271a2f34055d53fba5e2ebc4c6052af5060bdf192aea5e3bd4ce5ba740d97cc7",
+    "/pkg/snippets/op-host-web-56f928f93d02d841/src/figma_temp_worker.js": "9d3aadaab2cb09471281d64d36942a47e9381f111329a140aa11e5ab1623796c"
+  },
+  "daemonSha256": "6b7d6ecd7f2ad1834c47eb287c29f86fb28d9d7a62cc17b6e46eb3ae3a6082c1",
+  "fixturesSha256": {
+    "fixture.fig": "4389ed32325b6e2508640c5909be2ebd33c422c2b30860af6fb1d46d5d835a41",
+    "fixture-zipped.fig": "0fdba29cddf2c86e9f364cbb09264e038ac0a5ed90cf166ff9fec27d0077b9c4",
+    "fixture-clipboard.html": "b62403bc8a19716a795cafaf5cdcbad355e9ad1a2fb40f7dfc22677f5b0441ac",
+    "fixture-expected.op": "22e100e1c22914741210ec3641a0db6aadb69d3199a44ce77901e66a88f0a81b",
+    "fixture-warnings.json": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  },
+  "lanes": {
+    "picker": {
+      "result": "pass",
+      "readyBeforeUse": true,
+      "preparedWasmBytes": 1119427,
+      "bootInstances": [
+        0,
+        0
+      ],
+      "input": {
+        "kind": "figma",
+        "accept": ".fig",
+        "trustedChange": true
+      },
+      "worker": {
+        "blobWorker": true,
+        "smallCommitReceipt": true,
+        "workerInstances": 1,
+        "mainInstances": 0,
+        "warnings": 0
+      },
+      "released": {
+        "records": 0,
+        "manifests": 0
+      },
+      "save": {
+        "downloadSha256": "7818040ec25e02db99ef733cbe6aadd52fa8cf6a1f458b2f9f2a8106c39f57ba",
+        "preserve": true,
+        "exactAuthoredDocument": true
+      },
+      "network": {
+        "offline": false,
+        "originDisconnected": false,
+        "codecLoads": 2,
+        "blockedCodec": 0,
+        "noConversionOrDocumentDelivery": true
+      }
+    },
+    "cold-open": {
+      "result": "pass",
+      "readyBeforeUse": true,
+      "preparedWasmBytes": 1119427,
+      "bootInstances": [
+        0,
+        0
+      ],
+      "input": {
+        "kind": "op",
+        "accept": ".op,.pen",
+        "trustedChange": true
+      },
+      "save": {
+        "downloadSha256": "7818040ec25e02db99ef733cbe6aadd52fa8cf6a1f458b2f9f2a8106c39f57ba",
+        "preserve": true,
+        "exactAuthoredDocument": true
+      },
+      "network": {
+        "offline": false,
+        "originDisconnected": false,
+        "codecLoads": 2,
+        "blockedCodec": 0,
+        "noConversionOrDocumentDelivery": true
+      }
+    },
+    "offline-drop": {
+      "result": "pass",
+      "readyBeforeUse": true,
+      "preparedWasmBytes": 1119427,
+      "bootInstances": [
+        0,
+        0
+      ],
+      "input": {
+        "ext": ".fig",
+        "trustedDrop": true
+      },
+      "worker": {
+        "blobWorker": true,
+        "smallCommitReceipt": true,
+        "workerInstances": 1,
+        "mainInstances": 0,
+        "warnings": 0
+      },
+      "released": {
+        "records": 0,
+        "manifests": 0
+      },
+      "save": {
+        "downloadSha256": "7818040ec25e02db99ef733cbe6aadd52fa8cf6a1f458b2f9f2a8106c39f57ba",
+        "preserve": true,
+        "exactAuthoredDocument": true
+      },
+      "network": {
+        "offline": true,
+        "originDisconnected": true,
+        "codecLoads": 2,
+        "blockedCodec": 0,
+        "noConversionOrDocumentDelivery": true
+      }
+    },
+    "worker-blocked": {
+      "result": "pass",
+      "readyBeforeUse": true,
+      "preparedWasmBytes": 1119427,
+      "bootInstances": [
+        0,
+        0
+      ],
+      "input": {
+        "ext": ".fig",
+        "trustedDrop": true
+      },
+      "fault": "worker-blocked",
+      "workerInstances": 0,
+      "mainInstances": 1,
+      "warnings": 0,
+      "save": {
+        "downloadSha256": "daaa8e56a75387a2d6369a9c845be180d1d8b760ba6f2541cb8dea2803a035be",
+        "preserve": true,
+        "exactAuthoredDocument": true
+      },
+      "network": {
+        "offline": true,
+        "originDisconnected": true,
+        "codecLoads": 2,
+        "blockedCodec": 0,
+        "noConversionOrDocumentDelivery": true
+      }
+    },
+    "storage-version": {
+      "result": "pass",
+      "readyBeforeUse": true,
+      "preparedWasmBytes": 1119427,
+      "bootInstances": [
+        0,
+        0
+      ],
+      "input": {
+        "ext": ".fig",
+        "trustedDrop": true
+      },
+      "fault": "storage-version",
+      "workerInstances": 1,
+      "mainInstances": 1,
+      "warnings": 0,
+      "save": {
+        "downloadSha256": "daaa8e56a75387a2d6369a9c845be180d1d8b760ba6f2541cb8dea2803a035be",
+        "preserve": true,
+        "exactAuthoredDocument": true
+      },
+      "network": {
+        "offline": true,
+        "originDisconnected": true,
+        "codecLoads": 2,
+        "blockedCodec": 0,
+        "noConversionOrDocumentDelivery": true
+      }
+    },
+    "offline-paste": {
+      "result": "pass",
+      "readyBeforeUse": true,
+      "preparedWasmBytes": 1119427,
+      "bootInstances": [
+        0,
+        0
+      ],
+      "events": [
+        {
+          "fixture": "first",
+          "trusted": true
+        },
+        {
+          "fixture": "second",
+          "trusted": true
+        },
+        {
+          "fixture": "malformed",
+          "trusted": true
+        }
+      ],
+      "orderedNames": [
+        "Box",
+        "Two"
+      ],
+      "separateUndo": true,
+      "malformedSwallowed": true,
+      "downloadSha256": "180776d24e487498ba828fdeb5db1cf83ae8c6cb57e093fa6588ef1efcabc995",
+      "afterUndoSha256": "7d98b08d1305669b814f03cc878ab53676ff50903e1e93fc6bb97517cb00b6ff",
+      "network": {
+        "offline": true,
+        "originDisconnected": true,
+        "codecLoads": 2,
+        "blockedCodec": 0,
+        "noConversionOrDocumentDelivery": true
+      }
+    },
+    "stale-drop": {
+      "result": "pass",
+      "readyBeforeUse": true,
+      "preparedWasmBytes": 1119427,
+      "bootInstances": [
+        0,
+        0
+      ],
+      "oldInput": {
+        "ext": ".fig",
+        "trustedDrop": true
+      },
+      "worker": {
+        "blobWorker": true,
+        "smallCommitReceipt": true,
+        "workerInstances": 1,
+        "mainInstances": 0,
+        "warnings": 0
+      },
+      "held": {
+        "records": 4,
+        "manifests": 1
+      },
+      "replacement": {
+        "ext": ".op",
+        "trustedDrop": true
+      },
+      "released": {
+        "records": 0,
+        "manifests": 0
+      },
+      "staleDiscarded": true,
+      "downloadSha256": "c61c899222dd1187b9ea5ec4e4d59d149930ce92351bcfe34e4da35fd9686981",
+      "network": {
+        "offline": false,
+        "originDisconnected": false,
+        "codecLoads": 2,
+        "blockedCodec": 0,
+        "noConversionOrDocumentDelivery": true
+      }
+    },
+    "prep-blocked-open": {
+      "result": "pass",
+      "readyBeforeUse": false,
+      "preparedWasmBytes": 0,
+      "bootInstances": [
+        0,
+        0
+      ],
+      "input": {
+        "kind": "op",
+        "accept": ".op,.pen",
+        "trustedChange": true
+      },
+      "downloadSha256": "c61c899222dd1187b9ea5ec4e4d59d149930ce92351bcfe34e4da35fd9686981",
+      "network": {
+        "offline": false,
+        "originDisconnected": false,
+        "codecLoads": 0,
+        "blockedCodec": 2,
+        "noConversionOrDocumentDelivery": true
+      }
+    }
+  },
+  "localPreview": {
+    "previewOrigin": "http://127.0.0.1:4336",
+    "verifiedFiles": {
+      "op_host_web_bg.wasm": "254c383f47343ac9083e62d0c2a84a88ba4921a98f195931ddaaefdcb273c1e0",
+      "op_web_figma_codec_bg.wasm": "271a2f34055d53fba5e2ebc4c6052af5060bdf192aea5e3bd4ce5ba740d97cc7"
+    },
+    "daemonSha256": "6b7d6ecd7f2ad1834c47eb287c29f86fb28d9d7a62cc17b6e46eb3ae3a6082c1",
+    "tubeSha256": "509ba088008bef6e90284804a45d16eb3f94429473d9e2e24c0d1d9301a9cc71",
+    "previousWasmAtFixedStage": "610dfdd6bf58f46892d4c14f295ca433535f92de9326b49789fba7e750246745",
+    "daemonVersionBeforeFirstMount": 0,
+    "daemonVersionAfterFirstMount": 1,
+    "freshChromiumMountedAndCompanionReady": true,
+    "fixturePageAndTreeIdentityUnchanged": true
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "editorSha256": "a124b72f4be8335161fb1bfbd62beb90a4ebd2b6e1e0deeb4cc7bac55b5be459",
+  "members": [
+    {
+      "index": 0,
+      "name": "Kiki",
+      "model": "r14-azure"
+    },
+    {
+      "index": 1,
+      "name": "Mochi",
+      "model": "r14-ember"
+    }
+  ],
+  "lifecycleReceipts": 10,
+  "thinkingFrames": 24,
+  "typedThinkingFrames": 0,
+  "visibleNamedProgress": {
+    "Kiki": [
+      "\u2022 Kiki \u00b7 Direction A \u00b7 Clean Blue Mobile Light \u2014 Planning\u2026",
+      "\u2022 Kiki \u00b7 Direction A \u00b7 Clean Blue Mobile Light \u2014 Validation done \u2014 0 fix(es) total"
+    ],
+    "Mochi": [
+      "\u2022 Mochi \u00b7 Direction B \u00b7 Dark Bold Mobile \u2014 Planning\u2026",
+      "\u2022 Mochi \u00b7 Direction B \u00b7 Dark Bold Mobile \u2014 Validation done \u2014 0 fix(es) total"
+    ]
+  },
+  "chatControls": [
+    {
+      "name": "AI chat \u00b7 one 390\u00d7844 mobile ...",
+      "popup": null,
+      "expanded": "false",
+      "role": "button"
+    },
+    {
+      "name": "Maximize \u00b7 AI chat",
+      "popup": null,
+      "expanded": "false",
+      "role": "button"
+    },
+    {
+      "name": "Jump to latest agent team",
+      "popup": null,
+      "expanded": null,
+      "role": "button"
+    },
+    {
+      "name": "Kiki \u00b7 Completed \u00b7 Whole-design version \u00b7 1 committed",
+      "popup": null,
+      "expanded": "false",
+      "role": "button"
+    },
+    {
+      "name": "Mochi \u00b7 Completed \u00b7 Whole-design version \u00b7 1 committed",
+      "popup": null,
+      "expanded": "false",
+      "role": "button"
+    }
+  ],
+  "liveDesigns": [
+    "Azure Library serial A",
+    "Ember Library serial B"
+  ]
+}

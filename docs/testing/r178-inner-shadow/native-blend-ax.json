@@ -1,0 +1,26 @@
+{
+  "host": "macOS native desktop",
+  "desktopSha256": "11b0150f72ec7156d964bfc2cb92a3bbceb232768dc02a3257333e1ee9fe348f",
+  "scratchFile": "NativeBlendScratch.op",
+  "delivery": "background accessibility",
+  "selectedCanvasLayer": "Inner shadow rectangle",
+  "openedDialog": "内阴影",
+  "visibleFields": {
+    "颜色": "E23F74",
+    "不透明度": "65",
+    "偏移 X": "6",
+    "偏移 Y": "13",
+    "模糊": "8"
+  },
+  "visibleInitialMode": "正常",
+  "openBlendPicker": {
+    "status": "not delivered",
+    "reason": "background_unavailable"
+  },
+  "setBlend": {
+    "requested": "滤色",
+    "visibleAfter": "正常",
+    "status": "not verified"
+  },
+  "scope": "Public readback verified selection and effect card only. Native picker, wheel, keyboard and Undo were not validated."
+}

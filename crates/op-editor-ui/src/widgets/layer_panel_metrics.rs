@@ -20,6 +20,7 @@ pub(crate) struct LayerPanelMetrics {
     pub action_target: f32,
     pub pages_max_rows: usize,
     pub touch: bool,
+    pub workbench: bool,
 }
 
 impl LayerPanelMetrics {
@@ -36,11 +37,21 @@ impl LayerPanelMetrics {
         action_target: 22.0,
         pages_max_rows: 6,
         touch: false,
+        workbench: false,
     };
 
-    pub fn for_ui(ui: &EditorUiState) -> Self {
+    pub const WORKBENCH: Self = Self {
+        workbench: true,
+        ..Self::DESKTOP
+    };
+
+    pub fn for_ui(ui: &EditorUiState, workbench: bool) -> Self {
         if !ui.touch_chrome() {
-            return Self::DESKTOP;
+            return if workbench {
+                Self::WORKBENCH
+            } else {
+                Self::DESKTOP
+            };
         }
         Self {
             section_header_height: 44.0,
@@ -55,6 +66,7 @@ impl LayerPanelMetrics {
             action_target: 44.0,
             pages_max_rows: if ui.size_class.is_compact() { 3 } else { 6 },
             touch: true,
+            workbench: false,
         }
     }
 }
@@ -131,7 +143,12 @@ pub(crate) fn layer_action_targets(row: Rect, m: LayerPanelMetrics) -> (Rect, Re
     let trailing_right = row.origin.x + row.size.x - 8.0;
     let lock_x = trailing_right - 14.0;
     let eye_x = lock_x - 22.0;
-    let y = row.origin.y + 7.0;
+    let y = row.origin.y
+        + if m.workbench {
+            (row.size.y - m.trailing_glyph_size) / 2.0
+        } else {
+            7.0
+        };
     let eye_glyph = Rect {
         origin: Point2D::new(eye_x, y),
         size: Point2D::new(m.trailing_glyph_size, m.trailing_glyph_size),
@@ -165,6 +182,14 @@ pub(crate) fn collapse_target(
     horizontal_offset: f32,
     m: LayerPanelMetrics,
 ) -> Rect {
+    if m.workbench {
+        return Rect::xywh(
+            row.origin.x + indent - 2.0 - horizontal_offset,
+            row.origin.y,
+            16.0,
+            row.size.y,
+        );
+    }
     if m.touch {
         return Rect {
             origin: Point2D::new(row.origin.x + indent - horizontal_offset, row.origin.y),
@@ -187,4 +212,19 @@ pub(crate) fn layer_node_icon_x(row: Rect, indent: f32, m: LayerPanelMetrics) ->
     } else {
         row.origin.x + indent + 18.0
     }
+}
+
+/// The tint is inset from the tree's hit band. Content indentation
+/// moves with depth, but the painted selection does not.
+pub(super) fn layer_row_chip(row: Rect, metrics: LayerPanelMetrics) -> Rect {
+    if !metrics.workbench {
+        return row;
+    }
+    let inset = 6.0_f32.min(row.size.x / 2.0);
+    Rect::xywh(
+        row.origin.x + inset,
+        row.origin.y,
+        row.size.x - 2.0 * inset,
+        row.size.y,
+    )
 }

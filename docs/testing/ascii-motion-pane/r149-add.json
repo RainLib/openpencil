@@ -1,0 +1,17 @@
+{
+  "wasm": "bfd55f67c1ab8ee9e43718785fedf6051f52752b8f60172ea02658101f446f13",
+  "daemon": "d79f17d2ed16fb86303e8579e5dd13175c4da993958b1eecbe7d99d58de3c7bd",
+  "view": [
+    1298,
+    1029,
+    2
+  ],
+  "before": "b56bb152c921fca50126025c68e14ce305cb718d9b8d25d957e9669c19a9c6be",
+  "menu": "59ed67f03cc065230d28014bb39668cca43c8e16de857e59be2aa16e9424361c",
+  "applied": {
+    "type": "shader",
+    "preset": "ascii_motion"
+  },
+  "appliedPng": "a742f3e4b09a2a176f9b53a0a35f5df2502a33a12b1b4eaddad15f3b953734aa",
+  "undo": true
+}

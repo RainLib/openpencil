@@ -7,38 +7,55 @@
 
 use super::WidgetHost;
 use op_editor_ui::widgets::host_canvas_geometry as canvas_geometry;
-use op_editor_ui::widgets::slides_panel_flow as flow;
-use op_editor_ui::widgets::{BoardChip, SlidesPanelLayout, SlidesPanelTabs};
+use op_editor_ui::widgets::SlidesPanelTabs;
+use op_editor_ui::widgets::{slides_panel_accessibility as a11y, slides_panel_flow as flow};
 use op_editor_ui::{Point2D, Rect};
+#[cfg(feature = "canvaskit")]
+use op_preview_core::presentation_host::PresentationHost;
 
-/// Everything an event or a paint needs about the panel.
-pub(in crate::widget_host) struct SlidesFrame {
-    pub(in crate::widget_host) chips: Vec<BoardChip>,
-    pub(in crate::widget_host) active: Option<usize>,
-    pub(in crate::widget_host) layout: SlidesPanelLayout,
-}
+pub(in crate::widget_host) use a11y::SlidesFrame;
 
 impl WidgetHost {
-    fn slides_panel_rect(&self, viewport_h: f32) -> Rect {
-        canvas_geometry::layer_panel_rect(&self.editor_state, viewport_h)
+    pub(in crate::widget_host) fn layer_tree_active(&self) -> bool {
+        self.editor_state.editor_ui.sidebar_open && flow::layers_tab_active(&self.editor_state)
+    }
+
+    pub(in crate::widget_host) fn slides_panel_rect(
+        &self,
+        viewport_w: f32,
+        viewport_h: f32,
+    ) -> Rect {
+        canvas_geometry::layer_panel_rect_at(&self.editor_state, viewport_w, viewport_h)
     }
 
     /// The tab row, when this document shows one and the rail is open.
     pub(in crate::widget_host) fn slides_tab_row(
         &self,
+        viewport_w: f32,
         viewport_h: f32,
     ) -> Option<SlidesPanelTabs> {
-        if !self.editor_state.editor_ui.sidebar_open {
+        if !self.editor_state.editor_ui.sidebar_open
+            && !op_editor_ui::widgets::editor_workspace::sidebar_painted(&self.editor_state)
+        {
             return None;
         }
-        flow::tab_row(&self.editor_state, self.slides_panel_rect(viewport_h))
+        flow::tab_row(
+            &self.editor_state,
+            self.slides_panel_rect(viewport_w, viewport_h),
+        )
     }
 
     /// The rail rect the Layers tree gets — the whole rail, less the tab
     /// row when one shows.
-    pub(in crate::widget_host) fn layers_content_rect(&self, viewport_h: f32) -> Rect {
-        let panel = self.slides_panel_rect(viewport_h);
-        if !self.editor_state.editor_ui.sidebar_open {
+    pub(in crate::widget_host) fn layers_content_rect(
+        &self,
+        viewport_w: f32,
+        viewport_h: f32,
+    ) -> Rect {
+        let panel = self.slides_panel_rect(viewport_w, viewport_h);
+        if !self.editor_state.editor_ui.sidebar_open
+            && !op_editor_ui::widgets::editor_workspace::sidebar_painted(&self.editor_state)
+        {
             return panel;
         }
         flow::layers_content_rect(&self.editor_state, panel)
@@ -50,13 +67,21 @@ impl WidgetHost {
         viewport_w: f32,
         viewport_h: f32,
     ) -> Option<SlidesFrame> {
-        if !self.editor_state.editor_ui.sidebar_open {
+        if !self.editor_state.editor_ui.sidebar_open
+            && !op_editor_ui::widgets::editor_workspace::sidebar_painted(&self.editor_state)
+        {
             return None;
         }
-        let panel = self.slides_panel_rect(viewport_h);
+        let panel = self.slides_panel_rect(viewport_w, viewport_h);
         let chips = flow::slides(&self.editor_state);
         self.refresh_layout_scene();
-        let layout = flow::layout(&self.editor_state, &chips, &self.layout_scene, panel)?;
+        let layout = flow::layout(
+            &self.editor_state,
+            &chips,
+            &self.layout_scene,
+            panel,
+            viewport_h,
+        )?;
         let canvas = canvas_geometry::canvas_rect(&self.editor_state, viewport_w, viewport_h);
         let active = op_editor_ui::widgets::deck_boards::active_chip_index(
             &chips,
@@ -82,11 +107,24 @@ impl WidgetHost {
             &self.editor_state,
             flow::selected_slide_count(&self.editor_state, &slides.chips),
         );
-        let mut widget = flow::widget(slides.active, &self.editor_state, &desc, actions.labels());
+        let mut widget = flow::widget(
+            slides.active,
+            &self.editor_state,
+            &desc,
+            actions.labels(),
+            &slides.layout,
+            self.now_ms,
+        );
         widget.thumbnails_supported = true;
         let mut cx = PaintCx { backend };
-        widget.paint(&mut cx, &slides.layout, &self.theme);
-        self.paint_slide_thumbnails(&mut cx, slides);
+        widget.paint(
+            &mut cx,
+            &slides.layout,
+            &self.theme,
+            &slides.chips,
+            &self.editor_state.selection.set,
+        );
+        self.paint_slide_thumbnails(&mut cx, slides, &widget);
         widget.paint_overlay(&mut cx, &slides.layout, &self.theme);
     }
 
@@ -94,18 +132,19 @@ impl WidgetHost {
         &self,
         cx: &mut op_editor_ui::widgets::PaintCx<'_>,
         slides: &SlidesFrame,
+        widget: &op_editor_ui::widgets::SlidesPanel<'_>,
     ) {
         let Some(page) = self.layout_scene.active_page() else {
             return;
         };
-        for (index, _) in slides.layout.visible_rows() {
+        for (slot, _) in slides.layout.visible_rows() {
+            let index = widget.source_index(slot);
             let Some(node) = slides.chips.get(index).and_then(|chip| page.find(&chip.id)) else {
                 continue;
             };
-            let Some(clip) = slides.layout.visible_thumb_rect(index) else {
+            let Some((thumb, clip)) = slides.layout.thumbnail_in_slot(index, slot) else {
                 continue;
             };
-            let thumb = slides.layout.thumb_rect(index);
             let bounds = node.bounds;
             if bounds.size.x <= 0.0 || bounds.size.y <= 0.0 {
                 continue;
@@ -128,6 +167,26 @@ impl WidgetHost {
 
     /// Paint just the tab row, for the frames where the layer tree owns
     /// the rest of the rail.
+    pub(in crate::widget_host) fn paint_slides_menu(
+        &mut self,
+        backend: &mut dyn op_editor_ui::RenderBackend,
+        w: f32,
+        h: f32,
+    ) {
+        if !self.editor_state.editor_ui.slides_panel.export_menu_open {
+            return;
+        }
+        let Some(slides) = self.slides_panel_frame(w, h) else {
+            return;
+        };
+        flow::paint_export_menu(
+            &mut op_editor_ui::widgets::PaintCx { backend: backend },
+            &self.editor_state,
+            &slides.layout,
+            &self.theme,
+        );
+    }
+
     pub(in crate::widget_host) fn paint_slides_tab_row(
         &self,
         backend: &mut dyn op_editor_ui::RenderBackend,
@@ -153,67 +212,60 @@ impl WidgetHost {
         viewport_h: f32,
     ) -> bool {
         let point = Point2D::new(x, y);
-        if let Some(slides) = self.slides_panel_frame(viewport_w, viewport_h) {
-            return match flow::press(&mut self.editor_state, &slides.layout, point) {
-                flow::SlidesPress::Missed => false,
-                flow::SlidesPress::Claimed(_) => {
-                    self.mark_dirty();
-                    true
-                }
-            };
-        }
-        let Some(tabs) = self.slides_tab_row(viewport_h) else {
-            return false;
-        };
-        let Some(target) = tabs.hit(point) else {
-            return false;
-        };
-        self.editor_state.editor_ui.slides_panel.pressed = Some(target);
-        self.editor_state.editor_ui.slides_panel.hover = Some(target);
-        self.mark_dirty();
-        true
+        self.dispatch_rail_pointer(point, viewport_w, viewport_h, true)
+            .0
     }
 
-    /// Track the cursor: `(owns, changed)`, like native's twin.
-    pub(in crate::widget_host) fn slides_panel_hover(
+    fn dispatch_rail_pointer(
         &mut self,
-        x: f32,
-        y: f32,
+        point: Point2D,
         viewport_w: f32,
         viewport_h: f32,
+        press: bool,
     ) -> (bool, bool) {
-        let point = Point2D::new(x, y);
-        if let Some(slides) = self.slides_panel_frame(viewport_w, viewport_h) {
-            let changed = flow::cursor_move(&mut self.editor_state, &slides.layout, point);
-            if changed {
-                self.mark_dirty();
-            }
-            let owns = slides.layout.contains_point(point)
-                || self.editor_state.editor_ui.slides_panel.drag.is_some();
-            return (owns, changed);
-        }
-        let Some(tabs) = self.slides_tab_row(viewport_h) else {
-            let changed = self.editor_state.editor_ui.slides_panel.clear_pointer();
-            if changed {
-                self.mark_dirty();
-            }
-            return (false, changed);
+        use flow::SidebarPointerSurface::*;
+        let assets = if press {
+            let hit = op_editor_ui::widgets::left_assets_panel::host_press(
+                self, point, viewport_w, viewport_h,
+            );
+            (hit, hit)
+        } else {
+            op_editor_ui::widgets::left_assets_panel::host_hover(
+                self, point, viewport_w, viewport_h,
+            )
         };
-        let changed = flow::tab_cursor_move(&mut self.editor_state, &tabs, point);
-        if changed {
+        if assets.0 {
+            return assets;
+        }
+        let frame = self.slides_panel_frame(viewport_w, viewport_h);
+        let tabs = match frame {
+            Some(_) => None,
+            None => self.slides_tab_row(viewport_w, viewport_h),
+        };
+        let surface = if let Some(frame) = &frame {
+            Slides(&frame.layout)
+        } else {
+            tabs.as_ref().map_or(Hidden, Tabs)
+        };
+        let (owns, dirty) = if press {
+            let hit = surface.press(&mut self.editor_state, point);
+            (hit, hit)
+        } else {
+            surface.hover(&mut self.editor_state, point)
+        };
+        if dirty {
             self.mark_dirty();
         }
-        (tabs.hit(point).is_some(), changed)
+        (owns, dirty || assets.1)
     }
 
-    /// Cursor-move tier for the panel. `Some(dirty)` when it claimed the
-    /// move.
+    /// Cursor-move tier returning ownership and repaint as separate signals.
+    /// Leaving the rail clears its hover without owning the new point.
     ///
     /// Above the layer-row hover below it because when the slides tab is
     /// showing there are no layer rows under the cursor, and its tab row
-    /// sits over the tree in the other tab. A live row drag keeps
-    /// ownership wherever the pointer went, so a reorder does not cancel
-    /// the moment the cursor leaves the rail.
+    /// sits over the tree in the other tab. A drag keeps capture outside
+    /// the rail, but shows and commits an insertion only inside the list.
     ///
     /// `blocked_by_overlay` covers the chat model picker as well as the
     /// floating panels. Native resolves the picker in an EARLIER tier
@@ -225,13 +277,23 @@ impl WidgetHost {
         &mut self,
         point: Point2D,
         blocked_by_overlay: bool,
-    ) -> Option<bool> {
+    ) -> (bool, bool) {
         if blocked_by_overlay {
-            return None;
+            return (false, false);
         }
-        let (owns, changed) =
-            self.slides_panel_hover(point.x, point.y, self.last_viewport_w, self.last_viewport_h);
-        owns.then_some(changed)
+        self.dispatch_rail_pointer(point, self.last_viewport_w, self.last_viewport_h, false)
+    }
+
+    /// Mouseup may arrive before a final move (including outside the canvas).
+    pub(crate) fn update_slides_release_point(&mut self, x: f32, y: f32, w: f32, h: f32) {
+        if self.track_component_placement(x, y).is_some() {
+            return;
+        }
+        if self.editor_state.editor_ui.slides_panel.drag.is_some()
+            || self.editor_state.editor_ui.left_assets.pressed.is_some()
+        {
+            self.dispatch_rail_pointer(Point2D::new(x, y), w, h, false);
+        }
     }
 
     /// Close a slides-panel gesture. Returns whether one was in flight.
@@ -240,17 +302,29 @@ impl WidgetHost {
         viewport_w: f32,
         viewport_h: f32,
     ) -> bool {
-        if self.editor_state.editor_ui.slides_panel.pressed.is_none() {
+        if op_editor_ui::widgets::left_assets_panel::host_release(self, viewport_w, viewport_h) {
+            return true;
+        }
+        let panel = self.editor_state.editor_ui.slides_panel;
+        if panel.pressed.is_none() && panel.scrollbar_grab.is_none() {
             return false;
         }
+        let mut start = None;
         let outcome = match self.slides_panel_frame(viewport_w, viewport_h) {
             Some(slides) => {
-                let outcome = flow::release(&mut self.editor_state, &slides.layout);
-                if let flow::SlidesRelease::Activate(index) = outcome {
-                    if let Some(chip) = slides.chips.get(index) {
-                        self.frame_slide_board(&chip.id.clone(), viewport_w, viewport_h);
-                    }
-                }
+                start = slides.active;
+                let outcome = flow::release(
+                    &mut self.editor_state,
+                    &slides.layout,
+                    &slides.chips,
+                    self.shift_held || self.alt_held,
+                );
+                op_editor_ui::widgets::slides_panel_framing::frame_activated_board(
+                    self,
+                    outcome,
+                    &slides.chips,
+                    (viewport_w, viewport_h),
+                );
                 if let flow::SlidesRelease::Reorder { from, to } = outcome {
                     if let Some(chip) = slides.chips.get(from) {
                         // The shared deck reorder, so the rail can never
@@ -258,21 +332,34 @@ impl WidgetHost {
                         // presentation that reads it. No collaboration
                         // gate here, unlike native's twin: the web host
                         // carries no collaboration session at all.
-                        op_editor_ui::widgets::deck_boards::apply_reorder(
-                            &mut self.editor_state,
-                            &chip.id.clone(),
-                            to,
-                        );
+                        flow::commit_reorder(&mut self.editor_state, &chip.id, to, self.now_ms);
                     }
                 }
                 outcome
             }
             None => flow::tab_release(&mut self.editor_state),
         };
+        self.finish_slides_action(outcome, viewport_w, viewport_h, start)
+    }
+
+    fn finish_slides_action(
+        &mut self,
+        outcome: flow::SlidesRelease,
+        viewport_w: f32,
+        viewport_h: f32,
+        _start: Option<usize>,
+    ) -> bool {
         match outcome {
             flow::SlidesRelease::Idle => false,
+            flow::SlidesRelease::ShowChatHistory => {
+                if flow::select_chat_history(&mut self.editor_state, self.now_ms) {
+                    self.force_rotate_layer_panel_owner();
+                    self.mark_dirty();
+                }
+                true
+            }
             flow::SlidesRelease::SelectTab(tab) => {
-                if flow::select_tab(&mut self.editor_state, tab) {
+                if flow::select_tab_at(&mut self.editor_state, tab, self.now_ms) {
                     self.force_rotate_layer_panel_owner();
                 }
                 self.mark_dirty();
@@ -282,10 +369,13 @@ impl WidgetHost {
                 #[cfg(feature = "canvaskit")]
                 {
                     let op_ck = self.op_ck.clone();
-                    let _ = self.enter_preview_from_browser(viewport_w, viewport_h, op_ck.as_ref());
+                    if self.enter_preview_from_browser(viewport_w, viewport_h, op_ck.as_ref()) {
+                        self.start_deck_from_rail(_start);
+                    }
                 }
                 #[cfg(not(feature = "canvaskit"))]
                 {
+                    let _ = (viewport_w, viewport_h);
                     self.editor_state.editor_ui.preview.mode = false;
                     self.editor_state.editor_ui.preview.warnings =
                         vec!["preview: not available in this build".to_string()];
@@ -310,29 +400,35 @@ impl WidgetHost {
         }
     }
 
-    /// Frame one board in the canvas region. Camera only.
-    fn frame_slide_board(&mut self, board_id: &str, viewport_w: f32, viewport_h: f32) {
-        self.refresh_layout_scene();
-        op_editor_ui::widgets::host_overlay_geometry::zoom_to_fit_node(
-            &mut self.editor_state,
-            &self.layout_scene,
-            board_id,
-            viewport_w,
-            viewport_h,
-        );
+    /// Route deck-local keyboard navigation after the editor's modal tiers.
+    pub(crate) fn apply_slides_key(&mut self, key: &str, shift: bool) -> bool {
+        a11y::host_key(self, key, shift)
     }
 
-    /// Wheel / trackpad scroll over the slide list.
-    pub(in crate::widget_host) fn slides_panel_scroll(
+    pub(in crate::widget_host) fn insert_left_component_ref(
         &mut self,
-        point: Point2D,
-        delta_y: f32,
-        viewport_w: f32,
-        viewport_h: f32,
-    ) -> Option<bool> {
-        let slides = self.slides_panel_frame(viewport_w, viewport_h)?;
-        flow::scroll(&mut self.editor_state, Some(&slides.layout), point, delta_y)
+        origin: &op_editor_core::editor_ui_state::left_assets::ComponentOrigin,
+        center: Point2D,
+    ) {
+        use op_editor_core::editor_ui_state::left_assets::ComponentOrigin;
+        if matches!(origin, ComponentOrigin::Linked(_))
+            && (!self.linked_pen_requires_native_save()
+                || !op_editor_core::editor_ui_state::left_assets::linked_library_pick_allowed(
+                    &self.editor_state,
+                ))
+        {
+            return;
+        }
+        self.editor_state.insert_component_origin_at(origin, center);
     }
+}
+
+impl a11y::Host for WidgetHost {
+    const ROUTES: a11y::HostRoutes<Self> = a11y::HostRoutes {
+        panel: Self::slides_panel_frame,
+        finish: Self::finish_slides_action,
+        manual_tab: false,
+    };
 }
 
 #[cfg(test)]

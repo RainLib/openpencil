@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "digest"
+require "json"
 require "open3"
 require "rexml/document"
 
@@ -26,16 +27,18 @@ legacy_sources = Dir.glob(File.join(player_dir, "app/src/{main,test}/kotlin/dev/
 raise "legacy Android package source paths remain: #{legacy_sources.join(', ')}" unless legacy_sources.empty?
 
 expected_icons = {
-  "mdpi" => [48, "e52e9f5745b538c0939f6a4ff60c73f527d75ab8e9135e3b7182ca2258f27906"],
-  "hdpi" => [72, "1754669340aa5a7e37979d9280310bb4aa914bdef0ac86fb51d9d5a9d3c90a96"],
-  "xhdpi" => [96, "c205818471d43bf5aa4c251a1e2112264f6a8987394cf87f7afa5b01076bc29c"],
-  "xxhdpi" => [144, "198eda2ebc730ee048de703d1ff90a5617b26061432834305fd34511d2cd3fb5"],
-  "xxxhdpi" => [192, "46f1a8488bfe20c19d3c8c3dca17981286b212c3c0c10c129098f9a6ecd96664"],
+  "mdpi" => 48,
+  "hdpi" => 72,
+  "xhdpi" => 96,
+  "xxhdpi" => 144,
+  "xxxhdpi" => 192,
 }.freeze
 
-canonical_icon = File.join(repo_dir, "crates/op-host-desktop/assets/icon.png")
-canonical_hash = "d4dcfe16a1cdfc2f7caaf945f84582fb02404f67024ffd6294f1d138fab67941"
-raise "canonical OpenPencil icon changed without regenerating mobile assets" unless Digest::SHA256.file(canonical_icon).hexdigest == canonical_hash
+brand = JSON.parse(File.read(File.join(repo_dir, "branding/generated-assets.json")))
+hashes = brand.fetch("sha256")
+[brand.fetch("source"), "crates/op-host-desktop/assets/icon.png"].each do |path|
+  raise "#{path} changed without regenerating brand assets" unless Digest::SHA256.file(File.join(repo_dir, path)).hexdigest == hashes.fetch(path)
+end
 
 strings_path = File.join(res_dir, "values/strings.xml")
 strings = REXML::Document.new(File.read(strings_path))
@@ -51,8 +54,9 @@ raise "application label must use app_name" unless application.attributes["andro
 raise "application icon must use the OpenPencil launcher resource" unless application.attributes["android:icon"] == "@mipmap/ic_launcher"
 raise "rounded-square icon must not be declared as roundIcon" if application.attributes["android:roundIcon"]
 
-expected_icons.each do |density, (size, expected_hash)|
+expected_icons.each do |density, size|
   path = File.join(res_dir, "mipmap-#{density}/ic_launcher.png")
+  expected_hash = hashes.fetch(path.delete_prefix(repo_dir + "/"))
   png = File.binread(path)
   raise "#{density} launcher icon is not a PNG" unless png.start_with?("\x89PNG\r\n\x1a\n".b)
 

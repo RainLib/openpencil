@@ -50,25 +50,21 @@ impl WidgetHost {
         viewport_width: f32,
         viewport_height: f32,
     ) {
-        if !self.editor_state.editor_ui.agent_settings_open {
+        let ui = &self.editor_state.editor_ui;
+        let alpha = ui.editor_chrome_motion.settings(ui.agent_settings_open);
+        if !ui.agent_settings_open && alpha <= 0.0 {
             return;
         }
         use op_editor_ui::widgets::agent_settings_panel::AgentSettingsPanel;
         let panel = AgentSettingsPanel::for_web_editor_at(&self.editor_state, self.now_ms);
         let panel_rect = panel.rect(viewport_width, viewport_height);
-        // Dim scrim behind the modal so the underlying canvas reads as
-        // "blocked." Matches the native shell's chrome.
-        backend.fill_rect(
-            Rect::xywh(0.0, 0.0, viewport_width, viewport_height),
-            op_editor_ui::Color {
-                r: 0.0,
-                g: 0.0,
-                b: 0.0,
-                a: 0.5,
-            },
-        );
         let mut cx = PaintCx { backend };
-        panel.paint(&mut cx, panel_rect);
+        panel.paint_modal(
+            &mut cx,
+            panel_rect,
+            Rect::xywh(0.0, 0.0, viewport_width, viewport_height),
+            alpha,
+        );
     }
 
     /// Menus, modals, floating panels and the top-most notices.
@@ -196,15 +192,12 @@ impl WidgetHost {
 
         // Layer context menu — right-click overlay above everything
         // painted so far (native §11).
-        if let Some(state) = self.editor_state.editor_ui.layer_context_menu.clone() {
-            use op_editor_ui::widgets::layer_context_menu::LayerContextMenu;
-            let menu = LayerContextMenu::for_state(&self.editor_state, state);
-            let menu_rect = menu.rect();
-            let mut cx = PaintCx {
-                backend: &mut *backend,
-            };
-            menu.paint(&mut cx, menu_rect);
-        }
+        op_editor_ui::widgets::editor_menus::paint_layer_menu(
+            &mut *backend,
+            &self.editor_state,
+            (viewport_width, viewport_height),
+            self.now_ms,
+        );
 
         // Path-anchor context menu — Select-tool right-click on a
         // path anchor / handle (native §11a).
@@ -238,13 +231,20 @@ impl WidgetHost {
             SceneTemplatePanel::for_editor_at(&self.editor_state, self.now_ms),
             self.scene_template_panel_rect(viewport_width, viewport_height),
         ) {
-            if let Some(scrim) = self.scene_template_scrim_rect(viewport_width, viewport_height) {
-                backend.fill_rect(scrim, op_editor_ui::widgets::SCENE_TEMPLATE_SCRIM);
-            }
             let mut cx = PaintCx {
                 backend: &mut *backend,
             };
-            panel.paint(&mut cx, panel_rect);
+            panel.paint_dialog(
+                &mut cx,
+                panel_rect,
+                self.scene_template_scrim_rect(viewport_width, viewport_height),
+            );
+            #[cfg(target_arch = "wasm32")]
+            if panel.tab() == op_editor_core::AssetCenterTab::Shaders {
+                crate::web_asset_fetch::fetch_shader_posters(
+                    panel.visible_shader_posters(panel_rect),
+                );
+            }
         }
 
         if let (Some(panel), Some(panel_rect)) = (

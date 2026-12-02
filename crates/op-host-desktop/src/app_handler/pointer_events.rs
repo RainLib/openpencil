@@ -30,8 +30,47 @@ impl DesktopApp {
     pub(super) fn on_cursor_moved(&mut self, position: PhysicalPosition<f64>) -> bool {
         self.cursor_x = position.x as f32 / self.dpi;
         self.cursor_y = position.y as f32 / self.dpi;
+        if let Some(changed) = self.drag_document_tab(self.cursor_x) {
+            // Admit the four-pixel threshold on the delivered pointer event,
+            // even if the cursor returns before a coalesced paint.
+            if changed {
+                if let Some(window) = self
+                    .window
+                    .as_ref()
+                    .filter(|_| self.document_tab_drag_started())
+                {
+                    window.set_cursor(winit::window::CursorIcon::Grabbing);
+                }
+                self.request_redraw(true);
+            }
+            return true;
+        }
+        if self.host.canvas_pan_captured() {
+            // Camera capture fixes the cursor affordance. Coalesce before
+            // layout, sidebar hit tests and cursor resolution, not after.
+            if self.pending_cursor_move.is_none() {
+                if let Some(window) = self.window.as_ref() {
+                    window.set_cursor(winit::window::CursorIcon::Grabbing);
+                }
+            }
+            self.pending_cursor_move = Some((self.cursor_x, self.cursor_y));
+            self.request_redraw(false);
+            return true;
+        }
+        // Preserve slop crossings even if the cursor comes back before the next frame.
+        if let Some(changed) = self
+            .host
+            .track_component_placement(self.cursor_x, self.cursor_y)
+        {
+            if changed {
+                self.request_redraw(true);
+            }
+            return true;
+        }
         let model_picker_open = self.host.editor_state().editor_ui.chat_model_picker.open;
-        let over_layer_panel = !model_picker_open
+        let link_captured = self.host.prototype_link_captured();
+        let over_layer_panel = !link_captured
+            && !model_picker_open
             && self.host.cursor_over_layer_panel(
                 self.cursor_x,
                 self.cursor_y,
@@ -44,7 +83,7 @@ impl DesktopApp {
             // outer ring, ahead of every panel / canvas hint. macOS keeps
             // its native decorations, so it's left untouched.
             #[cfg(not(target_os = "macos"))]
-            if !self.host.is_dragging_node() && !window.is_maximized() {
+            if !link_captured && !self.host.is_dragging_node() && !window.is_maximized() {
                 let vw = window.inner_size().width as f32 / self.dpi;
                 let vh = window.inner_size().height as f32 / self.dpi;
                 if let Some(dir) = crate::window_resize::window_resize_direction(
@@ -68,8 +107,8 @@ impl DesktopApp {
                 // only when the pointer is outside the LayerPanel and a
                 // canvas/overlay hint could need scene geometry.
                 let _ = self.host.layout_scene();
-                let viewport_w = window.inner_size().width as f32 / self.dpi;
-                let viewport_h = window.inner_size().height as f32 / self.dpi;
+                let viewport_w = self.viewport_width;
+                let viewport_h = self.viewport_height;
                 let hint =
                     self.host
                         .cursor_hint(self.cursor_x, self.cursor_y, viewport_w, viewport_h);
@@ -107,6 +146,24 @@ impl DesktopApp {
     }
 
     pub(super) fn on_left_press(&mut self, event_loop: &ActiveEventLoop) -> bool {
+        // In case the previous primary release was swallowed, discard its
+        // tentative positions before hit-testing this new press.
+        if self.cancel_document_tab_drag() {
+            self.request_redraw(true);
+        }
+        if self.host.linked_library_locate_owns_input() {
+            // The dialog owns even presses over native window chrome.
+            self.pending_cursor_move = None;
+            let handled = self.host.apply_press(
+                self.cursor_x,
+                self.cursor_y,
+                self.viewport_width,
+                self.viewport_height,
+            );
+            self.sync_native_ime();
+            self.request_redraw(handled);
+            return true;
+        }
         // Drain queued cursor move so hover state is current before press lands.
         if self.drain_pending_cursor_move() {
             self.redraw_dirty = true;
@@ -140,7 +197,7 @@ impl DesktopApp {
         } else {
             op_editor_ui::widgets::TOP_BAR_HEIGHT
         };
-        if self.cursor_y < controls_bar_h {
+        if !self.host.preview_active() && self.cursor_y < controls_bar_h {
             use op_editor_ui::widgets::{TopBar, WindowControl};
             use op_editor_ui::{Point2D, Rect};
             let tb_rect = Rect {
@@ -188,9 +245,7 @@ impl DesktopApp {
             }
             // A press on the bar that hits none of the app's
             // own buttons is a window-drag grab.
-            if self.cursor_y < op_editor_ui::widgets::TOP_BAR_HEIGHT
-                && tb.hit_test(tb_rect, p).is_none()
-            {
+            if self.host.workspace_titlebar_drag_at(tb_rect, p) {
                 if let Some(w) = self.window.as_ref() {
                     let _ = w.drag_window();
                 }
@@ -207,24 +262,18 @@ impl DesktopApp {
             self.viewport_width,
             self.viewport_height,
         );
+        self.arm_pressed_document_tab();
         // Press may focus/blur an input or reposition its caret.
         // Publish the anchor before enabling composition.
         self.sync_native_ime();
-        // TopBar fullscreen button raised an intent — toggle the
-        // real window through the shared menu-action path.
-        if self.host.editor_state().editor_ui.pending_fullscreen_toggle {
-            self.host
-                .editor_state_mut()
-                .editor_ui
-                .pending_fullscreen_toggle = false;
-            self.handle_menu_action(crate::menu::MenuAction::ToggleFullscreen, event_loop);
-        }
+        self.drain_fullscreen_toggle(event_loop);
         if self.drain_save_current_template_request() {
             self.request_redraw(true);
         }
         if let Some(text) = self.host.editor_state_mut().chat.pending_copy_text.take() {
             crate::clipboard::set_text(&text);
         }
+        crate::clipboard::drain_layer_text(&mut self.host, self.clock_start);
         // A click on the chat Send button raises
         // `pending_send` — launch the provider turn.
         if self.launch_chat_if_pending() {
@@ -241,7 +290,7 @@ impl DesktopApp {
         }
         // A click on the attach button raises
         // `pending_attachment_pick` — open the file picker.
-        if chat_attachment::drain_attachment_pick(&mut self.host) {
+        if chat_attachment::drain_attachment_pick(self) {
             self.request_redraw(true);
         }
         // #20 theme presets — drain the preset dropdown's
@@ -266,6 +315,17 @@ impl DesktopApp {
             self.host.complete_pending_missing_fonts_detection();
             self.request_redraw(true);
         }
+        self.drain_editor_file_action();
+        // Deferred press actions above can also close an input.
+        self.sync_native_ime();
+        if consumed {
+            self.request_redraw(true);
+        }
+        true
+    }
+
+    /// Flush the same queued file operations after pointer, key or semantic activation.
+    pub(crate) fn drain_editor_file_action(&mut self) -> bool {
         if let Some(action) = self
             .host
             .editor_state_mut()
@@ -273,6 +333,12 @@ impl DesktopApp {
             .pending_file_action
             .take()
         {
+            if let Some(changed) = self.dispatch_document_tab_action(action) {
+                if changed {
+                    self.request_redraw(true);
+                }
+                return true;
+            }
             // ExportImage → close source overlay + open picker dialog.
             if matches!(
                 action,
@@ -356,16 +422,19 @@ impl DesktopApp {
                     }
                 }
             }
-        }
-        // Deferred press actions above can also close an input.
-        self.sync_native_ime();
-        if consumed {
-            self.request_redraw(true);
+        } else {
+            return false;
         }
         true
     }
 
     pub(super) fn on_right_press(&mut self) {
+        if self.cancel_document_tab_drag() {
+            self.request_redraw(true);
+        }
+        if self.host.component_placement_captured() {
+            return;
+        }
         if self.drain_pending_cursor_move() {
             self.redraw_dirty = true;
         }
@@ -382,8 +451,18 @@ impl DesktopApp {
     }
 
     pub(super) fn on_middle_press(&mut self) {
+        if self.document_tab_pointer_owned()
+            || self.host.prototype_link_captured()
+            || self.host.gradient_endpoint_drag_captured()
+            || self.host.component_placement_captured()
+        {
+            return;
+        }
         if self.drain_pending_cursor_move() {
             self.redraw_dirty = true;
+        }
+        if self.arm_middle_document_tab() {
+            return;
         }
         // Middle-button drag pans regardless of the active
         // tool (TS parity: e.button === 1 starts a pan).
@@ -393,8 +472,21 @@ impl DesktopApp {
     }
 
     pub(super) fn on_middle_release(&mut self) {
+        if self.document_tab_pointer_owned()
+            || self.host.linked_library_locate_owns_input()
+            || self.host.linked_library_locate_captured()
+            || self.host.gradient_endpoint_drag_captured()
+            || self.host.component_placement_captured()
+            || self.host.prototype_link_captured()
+        {
+            return;
+        }
         if self.drain_pending_cursor_move() {
             self.redraw_dirty = true;
+        }
+        if self.release_middle_document_tab() {
+            self.request_redraw(true);
+            return;
         }
         let consumed = self
             .host
@@ -411,11 +503,29 @@ impl DesktopApp {
     /// so leaving it open would starve a queued action (an admission approval,
     /// for example) until some later unrelated click happened to close it.
     pub(super) fn on_focus_lost(&mut self) {
+        let cancelled_transform = self.host.cancel_canvas_gradient_interaction()
+            | self.host.cancel_move_selection()
+            | self.host.cancel_scale_gesture()
+            | self.host.cancel_component_placement()
+            | self.host.lose_prototype_link_capture()
+            | self.cancel_document_strip_pointer();
         if !self.collab_runtime.local_edit_in_flight() {
+            if cancelled_transform {
+                self.request_redraw(true);
+            }
             return;
         }
         self.collab_runtime.finish_local_edit(&mut self.host);
         self.request_redraw(true);
+    }
+
+    pub(super) fn on_cursor_left(&mut self) {
+        if self.host.cancel_component_placement()
+            | self.host.cancel_prototype_link()
+            | self.cancel_document_strip_pointer()
+        {
+            self.request_redraw(true);
+        }
     }
 
     /// First time the window is actually visible: re-arm the Home
@@ -437,14 +547,46 @@ impl DesktopApp {
         self.request_redraw(true);
     }
 
-    pub(super) fn on_left_release(&mut self) {
+    pub(super) fn drain_fullscreen_toggle(&mut self, event_loop: &ActiveEventLoop) {
+        if std::mem::take(
+            &mut self
+                .host
+                .editor_state_mut()
+                .editor_ui
+                .pending_fullscreen_toggle,
+        ) {
+            self.handle_menu_action(crate::menu::MenuAction::ToggleFullscreen, event_loop);
+        }
+    }
+
+    pub(super) fn on_left_release(&mut self, event_loop: &ActiveEventLoop) {
+        let locate_owned = self.host.linked_library_locate_owns_input()
+            || self.host.linked_library_locate_captured();
         // Drain pending cursor moves before release so drag-end commits final position.
         if self.drain_pending_cursor_move() {
             self.redraw_dirty = true;
         }
+        let clear_move_cursor = self.host.has_escaped_move_resize()
+            || self.host.gradient_endpoint_drag_captured()
+            || self.host.prototype_link_captured();
+        let tab_drag_changed = self.release_document_tab_drag();
         let consumed = self
             .host
-            .apply_release_with_viewport(self.viewport_width, self.viewport_height);
+            .apply_release_with_viewport(self.viewport_width, self.viewport_height)
+            | tab_drag_changed;
+        if locate_owned {
+            self.sync_native_ime();
+            self.request_redraw(consumed);
+            return;
+        }
+        if let Some(window) = self
+            .window
+            .as_ref()
+            .filter(|_| clear_move_cursor || tab_drag_changed)
+        {
+            window.set_cursor(winit::window::CursorIcon::Default);
+        }
+        self.drain_fullscreen_toggle(event_loop);
         self.collab_runtime.finish_local_edit(&mut self.host);
         self.sync_native_ime();
         // The redraw pass defers collaboration actions queued mid-gesture
@@ -464,6 +606,17 @@ impl DesktopApp {
     }
 
     pub(super) fn on_mouse_wheel(&mut self, delta: MouseScrollDelta) {
+        let (dx, dy) = match delta {
+            MouseScrollDelta::LineDelta(x, y) => (x * 16.0, y * 16.0),
+            MouseScrollDelta::PixelDelta(p) => (p.x as f32 / self.dpi, p.y as f32 / self.dpi),
+        };
+        if self.scroll_document_tab_strip(dx, dy) {
+            self.request_redraw(true);
+            return;
+        }
+        if self.document_tab_pointer_owned() {
+            return;
+        }
         // Figma-style routing: pixel-delta pans, line-delta zooms; Cmd promotes pixel→zoom for trackpad-only laptops
         // a pinch sensor.
         let consumed = match delta {
@@ -503,6 +656,9 @@ impl DesktopApp {
     }
 
     pub(super) fn on_pinch_gesture(&mut self, delta: f64) {
+        if self.document_tab_pointer_owned() {
+            return;
+        }
         let consumed = self.host.apply_pinch_gesture(
             self.cursor_x,
             self.cursor_y,

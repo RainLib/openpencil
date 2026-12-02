@@ -5,11 +5,14 @@ mod pan_gesture;
 
 use super::WidgetHostNative;
 use op_editor_ui::util::scroll_by_max;
-use op_editor_ui::widgets::motion_timeline_flow;
 use op_editor_ui::widgets::press_flow;
 use op_editor_ui::widgets::scroll_flow;
 use op_editor_ui::widgets::GitPanel;
+use op_editor_ui::widgets::{
+    editor_navigation_host::NavigationHost, motion_timeline_flow, slides_panel_accessibility,
+};
 use op_editor_ui::Point2D;
+use op_preview_core::presentation_host::PresentationHost;
 impl WidgetHostNative {
     pub(in crate::widget_host) fn refresh_agent_settings_hover_after_scroll(
         &mut self,
@@ -44,13 +47,24 @@ impl WidgetHostNative {
         viewport_height: f32,
     ) -> bool {
         use op_editor_ui::widgets::AIChatPlaceholder;
-        if self.editor_state.chat.messages.is_empty() {
-            return false;
-        }
         let point = Point2D::new(x, y);
         let Some(chat_rect) = self.ai_chat_rect(viewport_width, viewport_height) else {
             return false;
         };
+        if let Some(changed) = op_editor_ui::widgets::scroll_flow::scroll_chat_history(
+            &mut self.editor_state,
+            chat_rect,
+            point,
+            delta,
+        ) {
+            if changed {
+                self.mark_dirty();
+            }
+            return true;
+        }
+        if self.editor_state.chat.messages.is_empty() {
+            return false;
+        }
         let (body, max) = {
             // Owner-stamp: `transcript_scroll_max` resolves the cache, so a
             // rebuild here tags the slot with this host's owner (not UNOWNED),
@@ -319,22 +333,22 @@ impl WidgetHostNative {
         viewport_width: f32,
         viewport_height: f32,
     ) -> bool {
-        if !self.layers_panel_visible() {
-            return false;
-        }
-        // The slides tab owns the rail's wheel while it is on show; the
-        // layer tree only sees the event when the tree is what the rail
-        // is showing.
-        if let Some(dirty) = self.slides_panel_scroll(
+        // The current navigation surface owns the wheel before Layers.
+        let panel_width = self.last_viewport_w;
+        if let Some(dirty) = slides_panel_accessibility::host_scroll(
+            self,
             Point2D::new(x, y),
             delta_y,
-            self.last_viewport_w,
+            panel_width,
             viewport_height,
         ) {
             if dirty {
                 self.mark_dirty();
             }
             return true;
+        }
+        if !self.layers_panel_visible() {
+            return false;
         }
         let rect = self.layers_content_rect(viewport_width, viewport_height);
         let panel = self.layer_panel();
@@ -361,11 +375,10 @@ impl WidgetHostNative {
     ) -> bool {
         let rect = self.layers_content_rect(viewport_width, viewport_height);
         let panel = self.layer_panel();
-        if !scroll_flow::reveal_layer_panel_selection(&mut self.editor_state, &panel, rect) {
-            return false;
-        }
-        self.mark_dirty();
-        true
+        // This only changes Layers UI, not authored or resolved geometry.
+        // The press caller already repaints. Keeping canvas pixels resident
+        // here lets selecting an offscreen row flow into a drag immediately.
+        scroll_flow::reveal_layer_panel_selection(&mut self.editor_state, &panel, rect)
     }
 
     /// Wheel event — zoom centered at (x, y) over the canvas.
@@ -454,6 +467,9 @@ impl WidgetHostNative {
         viewport_width: f32,
         viewport_height: f32,
     ) -> bool {
+        if self.linked_library_locate_owns_input() {
+            return true;
+        }
         let cancelled = self.cancel_native_touch_gestures();
         let handled = self.apply_wheel_inner(x, y, delta_y, viewport_width, viewport_height, false);
         handled || cancelled
@@ -468,6 +484,9 @@ impl WidgetHostNative {
         viewport_width: f32,
         viewport_height: f32,
     ) -> bool {
+        if self.linked_library_locate_owns_input() {
+            return true;
+        }
         let cancelled = self.cancel_native_touch_gestures();
         let handled = self.apply_wheel_inner(x, y, delta_y, viewport_width, viewport_height, true);
         handled || cancelled
@@ -482,6 +501,79 @@ impl WidgetHostNative {
         viewport_height: f32,
         zoom_intent: bool,
     ) -> bool {
+        if self.welcome_surface()
+            && !self.welcome_modal_open()
+            && !self.landing_composer_popup_open()
+        {
+            if self.editor_state.editor_ui.welcome.step.is_none() {
+                use op_editor_ui::widgets::welcome::{history_viewport, max_history_scroll};
+                let ui = &self.editor_state.editor_ui.welcome;
+                if history_viewport(viewport_width, viewport_height, ui.history_expanded)
+                    .is_some_and(|rect| rect.contains(Point2D::new(x, y)))
+                {
+                    let max =
+                        max_history_scroll(&self.editor_state, viewport_width, viewport_height);
+                    let scroll = (ui.history_scroll - delta_y).clamp(0., max);
+                    self.editor_state.editor_ui.welcome.history_scroll = scroll;
+                    self.mark_dirty();
+                }
+                return true;
+            }
+            let max = op_editor_ui::widgets::welcome::max_scroll(
+                &self.editor_state,
+                viewport_width,
+                viewport_height,
+            );
+            let welcome = &mut self.editor_state.editor_ui.welcome;
+            welcome.scroll = (welcome.scroll - delta_y).clamp(0., max);
+            self.mark_dirty();
+            return true;
+        }
+        if self.scroll_prototype_link(
+            Point2D::new(x, y),
+            -delta_y,
+            (viewport_width, viewport_height),
+        ) {
+            return true;
+        }
+        if self.preview_active() {
+            if !self.preview_slideshow_active() {
+                if self.device_mode_active() {
+                    if !zoom_intent
+                        && !self.preview_dispatch_wheel(
+                            x,
+                            y,
+                            0.0,
+                            delta_y,
+                            viewport_width,
+                            viewport_height,
+                        )
+                    {
+                        self.apply_device_scroll(delta_y);
+                    }
+                } else if !self.preview_dispatch_wheel(
+                    x,
+                    y,
+                    0.0,
+                    delta_y,
+                    viewport_width,
+                    viewport_height,
+                ) {
+                    let mut camera = self.preview_canvas_camera();
+                    camera.zoom_at(Point2D::new(x, y), delta_y);
+                    self.editor_state.editor_ui.preview.canvas_camera = Some(camera);
+                }
+            }
+            return true;
+        }
+        if let Some(changed) = self.scroll_editor_navigation(
+            Point2D::new(x, y),
+            delta_y,
+            viewport_width,
+            viewport_height,
+        ) {
+            return changed;
+        }
         if let Some(scrolled) =
             self.scroll_home_surface(x, y, delta_y, viewport_width, viewport_height)
         {
@@ -527,6 +619,9 @@ impl WidgetHostNative {
             return true;
         }
         if self.try_scroll_icon_picker(x, y, delta_y, viewport_width, viewport_height) {
+            return true;
+        }
+        if self.primary_gradient_wheel(x, y, delta_y, viewport_width, viewport_height) {
             return true;
         }
         if self.try_scroll_scene_template_center(x, y, delta_y, viewport_width, viewport_height) {
@@ -595,6 +690,14 @@ impl WidgetHostNative {
             }
         }
         // Route inspector scroll before the canvas.
+        if op_editor_ui::widgets::comment_sidebar::host_scroll(
+            self,
+            Point2D::new(x, y),
+            -delta_y,
+            (viewport_width, viewport_height),
+        ) {
+            return true;
+        }
         if self.try_scroll_property_panel(x, y, delta_y, viewport_width, viewport_height) {
             return true;
         }
@@ -623,30 +726,16 @@ impl WidgetHostNative {
         ) {
             return true;
         }
-        // A device frame owns every wheel over the canvas. Branch on
-        // mode, not cached geometry, so missing geometry fails closed.
-        if self.device_mode_active() && self.over_canvas(x, y, viewport_width, viewport_height) {
-            if !zoom_intent {
-                if self.preview_dispatch_wheel(x, y, 0.0, delta_y, viewport_width, viewport_height)
-                {
-                    return true;
-                }
-                self.apply_device_scroll(delta_y);
-            }
-            return true;
-        }
-        // Canvas-mode preview preserves its existing runtime-first routing.
-        if self.preview.is_some()
-            && self.preview_dispatch_wheel(x, y, 0.0, delta_y, viewport_width, viewport_height)
-        {
-            return true;
-        }
         if !self.over_canvas(x, y, viewport_width, viewport_height) {
             return false;
         }
         let (cx0, cy0, _cw, _ch) = self.canvas_region(viewport_width, viewport_height);
         let cursor = Point2D::new(x - cx0, y - cy0);
-        self.editor_state.viewport.zoom_at(cursor, delta_y);
+        self.editor_state.editor_ui.slide_camera = None;
+        let range = self.editor_state.canvas_zoom_range();
+        self.editor_state
+            .viewport
+            .zoom_at_in_range(cursor, delta_y, range);
         self.note_viewport_zoom_gesture();
         // Viewport-only changes do not invalidate the layout scene.
         true

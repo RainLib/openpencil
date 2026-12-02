@@ -20,8 +20,8 @@ use crate::settings_payload::{
     builtin_agent_from_payload, builtin_agent_to_payload, dedupe_builtin_agents,
     image_gen_profile_from_payload, image_gen_profile_to_payload, migrate_mcp_cli_flags,
     next_builtin_agent_id, next_image_gen_profile_id, openverse_oauth_to_payload, str_to_theme,
-    theme_to_str, BuiltinAgentPayload, ImageGenProfilePayload, OpenverseOAuthPayload,
-    RecentFilePayload,
+    theme_to_str, BuiltinAgentPayload, CanvasPreferencesPayload, ImageGenProfilePayload,
+    OpenverseOAuthPayload, RecentFilePayload,
 };
 use op_i18n::Locale;
 use serde::{Deserialize, Serialize};
@@ -59,13 +59,14 @@ pub struct Fingerprint {
     theme: ThemeMode,
     locale: Locale,
     port: u16,
-    cli: [bool; 13],
+    cli: [bool; 14],
     mcp_lean_profile: bool,
     images_adv: bool,
     openverse_client_id: String,
     openverse_client_secret: String,
     openverse_credential_owner: Option<String>,
     auto_update_enabled: bool,
+    canvas: CanvasPreferencesPayload,
     experimental_features_enabled: bool,
     connected: [bool; 8],
     builtin_agents: Vec<BuiltinAgentConfig>,
@@ -93,6 +94,7 @@ pub fn fingerprint(state: &EditorState) -> Fingerprint {
         openverse_client_secret: eui.agent_settings.openverse_client_secret.clone(),
         openverse_credential_owner: eui.agent_settings.openverse_credential_owner.clone(),
         auto_update_enabled: eui.agent_settings.auto_update_enabled,
+        canvas: CanvasPreferencesPayload::capture(&eui.agent_settings),
         experimental_features_enabled: eui.agent_settings.experimental_features_enabled,
         connected: eui.agent_settings.connected,
         builtin_agents: eui.agent_settings.builtin_agents.clone(),
@@ -182,6 +184,8 @@ struct SettingsPayload {
     openverse_credential_owner: Option<String>,
     #[serde(default)]
     auto_update_enabled: Option<bool>,
+    #[serde(flatten)]
+    canvas: CanvasPreferencesPayload,
     #[serde(default)]
     experimental_features_enabled: Option<bool>,
     /// Per-provider connect state, indexed by `AgentProvider::ALL`.
@@ -267,6 +271,7 @@ fn to_payload(state: &EditorState) -> SettingsPayload {
         openverse_oauth: openverse_oauth_to_payload(&eui.agent_settings),
         openverse_credential_owner: eui.agent_settings.openverse_credential_owner.clone(),
         auto_update_enabled: Some(eui.agent_settings.auto_update_enabled),
+        canvas: CanvasPreferencesPayload::capture(&eui.agent_settings),
         experimental_features_enabled: Some(eui.agent_settings.experimental_features_enabled),
         connected: Some(eui.agent_settings.connected.to_vec()),
         // Skip auto-imported (e.g. Zode) agents: their source file is the
@@ -353,6 +358,7 @@ fn apply_payload_with_options(
     if let Some(b) = payload.auto_update_enabled {
         eui.agent_settings.auto_update_enabled = b;
     }
+    payload.canvas.apply_to(&mut eui.agent_settings);
     if let Some(b) = payload.experimental_features_enabled {
         eui.agent_settings.experimental_features_enabled = b;
     }

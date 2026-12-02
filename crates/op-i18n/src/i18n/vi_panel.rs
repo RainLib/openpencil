@@ -6,6 +6,25 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "editorRail.browser" => "Trình duyệt",
+        "editorRail.browserSidebar" => "Thanh bên trình duyệt",
+        "editorRail.openBrowserSidebar" => "Mở trong thanh bên",
+        "effects.addInnerShadow" => "Bóng trong",
+        "effects.offset" => "Độ lệch",
+        "settings.system.snapToPixelGrid" => "Bám vào lưới pixel",
+        "settings.system.snapToObjects" => "Bám vào đối tượng",
+        "settings.system.fitBrowserOnActivate" => "Di chuyển và thu phóng canvas khi kích hoạt trình duyệt",
+        "layerMenu.openSettings" => "Mở cài đặt…",
+        "componentVariants.create" => "Tạo biến thể",
+        "componentVariants.title" => "Thuộc tính biến thể",
+        "componentVariants.insert" => "Chèn bản thể liên kết",
+        "componentVariants.text" => "Văn bản của bản thể",
+        "componentVariants.previewTheme" => "Xem trước chủ đề canvas",
+        "componentVariants.any" => "Bất kỳ",
+        "effects.addAscii" => "ASCII",
+        "effects.addDispersion" => "Tán sắc màu",
+        "effects.addGlass" => "Kính nền",
+        "effects.shader" => "Hiệu ứng shader",
         "imagePanel.searchPlaceholder" => "Tìm hình ảnh…",
         "imagePanel.searching" => "Đang tìm…",
         "imagePanel.noResults" => "Không có kết quả",
@@ -617,6 +636,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "htmlImport.warn.snapshot.tainted_images" => {
             "{{count}} ảnh bị nhiễm CORS, giữ dưới dạng URL từ xa, không khả dụng."
         }
+        "htmlImport.warn.snapshot.svg_rasterized" => "Một số SVG được nhập dưới dạng ảnh.",
+        "htmlImport.warn.snapshot.svg_unavailable" => "Không thể chụp một số SVG.",
         "htmlImport.warn.snapshot.invalid_rect" => {
             "Một nút ảnh chụp có khung chữ nhật bị thiếu hoặc không hợp lệ đã bị loại bỏ."
         }
@@ -683,7 +704,28 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "assetCenter.style.importEmpty" => "Tệp này rỗng, hoặc quá ngắn để là một hướng dẫn phong cách.",
         "assetCenter.style.importNotText" => "Tệp này không đọc được dưới dạng văn bản Markdown.",
         "assetCenter.style.importTooLarge" => "Tệp này lớn hơn 512 KB.",
-        "leftPanel.tab.chat" => "Agent",
+        "topbar.home" => "Trang chủ",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.documentTabs" => "Thẻ tài liệu",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.moreDocumentTabs" => "Hiện thêm thẻ tài liệu",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.nextDocumentTab" => "Chuyển sang tài liệu tiếp theo",
+        "leftPanel.tab.chat" => "Trò chuyện",
+        "leftPanel.tab.components" => "Thành phần",
+        "leftPanel.tab.libraries" => "Thư viện",
+        "leftAssets.search" => "Tìm thành phần",
+        "leftAssets.document" => "Trong tài liệu này",
+        "leftAssets.noOrigins" => "Chọn một phần tử để tạo thành phần.",
+        "leftAssets.noMatches" => "Không có thành phần phù hợp",
+        "leftAssets.builtIn" => "Bộ UI tích hợp",
+        "leftAssets.imported" => "Bộ UI đã nhập",
+        "leftAssets.noImported" => "Chưa có bộ UI nào được nhập",
+        "leftAssets.browse" => "Duyệt tất cả bộ UI",
+        "leftAssets.import" => "Nhập bộ UI",
+        "leftAssets.kitsAreCopies" => "Mục trong bộ UI được chèn dưới dạng bản sao.",
+        "leftAssets.insertInstance" => "Chèn bản thể: {{name}}",
+        "leftAssets.browseKit" => "Mở bộ UI: {{name}}",
         "slidesPanel.tabSlides" => "Trang chiếu",
         "slidesPanel.tabCards" => "Thẻ",
         "slidesPanel.present" => "Trình chiếu",
@@ -705,6 +747,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "settings.system.heroTitle" => "Tuỳ chọn hệ thống",
         "settings.system.heroSubtitle" => "Giao diện, cập nhật và hành vi canvas của bản cài này.",
         "settings.system.appearance" => "Giao diện",
+        "settings.system.showPixelGrid" => "Hiện lưới pixel",
+        "settings.system.scrollWheelZoom" => "Dùng con lăn chuột để thu phóng",
         "settings.system.appearanceLight" => "Sáng",
         "settings.system.appearanceDark" => "Tối",
         "settings.system.pencilCursor" => "Con trỏ bút",
@@ -718,7 +762,9 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "tooltip.topbar.import" => "Nhập",
         "tooltip.topbar.language" => "Ngôn ngữ",
         "tooltip.topbar.collaboration" => "Cộng tác",
+        "tooltip.topbar.shareLive" => "Chia sẻ phiên trực tiếp",
         "tooltip.topbar.preview" => "Xem trước",
+        "tooltip.topbar.startPresentation" => "Bắt đầu trình chiếu",
         "tooltip.topbar.exitPreview" => "Thoát xem trước",
         "tooltip.topbar.account" => "Tài khoản",
         "settings.agents.providerRollMore" => "và {{count}} nhà cung cấp khác",

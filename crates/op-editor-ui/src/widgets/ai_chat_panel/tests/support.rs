@@ -5,11 +5,6 @@
 
 use super::super::*;
 
-/// Y-coordinate of the textarea's vertical center.
-pub(in crate::widgets) fn textarea_center_y() -> f32 {
-    AI_CHAT_HEIGHT - INPUT_BASE_HEIGHT + 1.0 + INPUT_AREA_HEIGHT / 2.0
-}
-
 /// Y-coordinate of the bottom toolbar's vertical center.
 pub(in crate::widgets) fn toolbar_center_y() -> f32 {
     AI_CHAT_HEIGHT - INPUT_BASE_HEIGHT + 1.0 + INPUT_AREA_HEIGHT + INPUT_TOOLBAR_HEIGHT / 2.0
@@ -23,6 +18,14 @@ pub(in crate::widgets) fn seed_available_model(s: &mut EditorState) {
             "gpt-5",
             "GPT-5",
         ));
+}
+
+/// Exercise the legacy toolbar still used outside the professional dock.
+pub(in crate::widgets) fn legacy_footer_panel(state: &EditorState) -> AIChatPlaceholder<'_> {
+    let mut panel = AIChatPlaceholder::from_editor(state);
+    panel.editor_column = false;
+    panel.workbench = false;
+    panel
 }
 
 // Shared paint-assertion infrastructure — also used by the

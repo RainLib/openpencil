@@ -183,6 +183,14 @@ fn layer_right_press_does_not_dirty_canvas_layout_scene() {
     assert_eq!(host.editor_state().selection.anchor, NodeId::new("n1"));
     assert!(host.editor_state().editor_ui.layer_context_menu.is_some());
     assert!(
+        host.editor_state()
+            .editor_ui
+            .editor_menus
+            .copy_as
+            .html_available,
+        "known supported content still exposes HTML"
+    );
+    assert!(
         !host.editor_state_dirty,
         "right-clicking a layer row should not invalidate canvas layout"
     );
@@ -258,6 +266,7 @@ fn node_drag_smart_guides_do_not_refresh_layout_scene_on_each_move() {
             ["n10", "n11", "n12"],
         ),
     );
+    host.editor_state_mut().editor_ui.sidebar_open = false;
     let viewport_w = 1440.0;
     let viewport_h = 900.0;
     let (cx0, cy0, _cw, _ch) = host.canvas_region(viewport_w, viewport_h);

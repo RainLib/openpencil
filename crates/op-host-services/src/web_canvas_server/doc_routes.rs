@@ -5,6 +5,191 @@
 //! cap.
 
 use super::*;
+use op_editor_core::SelectionState;
+
+/// Read only a relative shader within the current local document's grant.
+/// This is never a generic filesystem or URL proxy.
+pub(super) fn read_shader_source(body: &str, state: &WebCanvasState) -> WebReply {
+    let glsl = (|| {
+        let path = state.current_path.as_deref()?;
+        let request: serde_json::Value = serde_json::from_str(body).ok()?;
+        crate::doc_io::read_project_shader_source(path, request.get("source")?.as_str()?)
+    })();
+    match glsl {
+        Some(glsl) => WebReply {
+            status: "200 OK",
+            body: serde_json::json!({"glsl":glsl}).to_string(),
+        },
+        None => WebReply {
+            status: "404 Not Found",
+            body: crate::mcp_serve::rest_error_body("Shader file not found in the document folder"),
+        },
+    }
+}
+
+#[cfg(test)]
+mod shader_source_tests {
+    use super::*;
+
+    #[test]
+    fn local_shader_route_reads_only_adjacent_files_without_editing() {
+        let root = std::env::temp_dir().join(format!("op-shader-route-{}", std::process::id()));
+        let project = root.join("project");
+        std::fs::create_dir_all(&project).unwrap();
+        let file = project.join("test.op");
+        let source = "void main() { gl_FragColor = vec4(1.0); }";
+        std::fs::write(&file, "{}").unwrap();
+        std::fs::write(project.join("near.glsl"), source).unwrap();
+        std::fs::write(root.join("outside.glsl"), source).unwrap();
+        let mut state = WebCanvasState::new(EditorState::new(), 3100);
+        state.current_path = Some(file);
+        let before = state.editor.doc.clone();
+        let version = state.version;
+        let mut request = |source| {
+            handle_web_canvas_request(
+                "POST",
+                "/api/file/shader-source",
+                &serde_json::json!({"source":source}).to_string(),
+                &mut state,
+            )
+        };
+        let reply = request("./near.glsl");
+        assert_eq!(reply.status, "200 OK");
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&reply.body).unwrap()["glsl"],
+            source
+        );
+        assert_eq!(request("../outside.glsl").status, "404 Not Found");
+        assert_eq!(
+            request("https://example.invalid/remote.glsl").status,
+            "404 Not Found"
+        );
+        assert_eq!(state.editor.doc, before);
+        assert_eq!(state.version, version);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+}
+
+impl WebCanvasState {
+    /// Capture the current MCP mirror under the document lock. Do not infer
+    /// selection from the incoming file or ask the browser to reassert it
+    /// after the write: a separate client may already have cleared it.
+    pub(super) fn file_update_selection(
+        &self,
+        file_bound_edit: bool,
+    ) -> Option<FileUpdateSelection> {
+        (file_bound_edit
+            && self.mode.allows_local_file_routes()
+            && self.current_path.is_some()
+            && !self.collab_session_is_active()
+            && !self.editor.selection.is_empty())
+        .then(|| FileUpdateSelection {
+            page: active_page_id(&self.editor).map(str::to_owned),
+            selection: self.editor.selection.clone(),
+        })
+    }
+
+    pub(super) fn refresh_project_images(&mut self) -> std::io::Result<()> {
+        self.project_images = Default::default();
+        if let Some(path) = self.current_path.as_deref() {
+            let loaded = crate::doc_io::project_images::load_project_images(
+                &self.editor.doc,
+                path,
+                self.asset_root.as_deref(),
+            )?;
+            self.project_images = loaded.images;
+        }
+        Ok(())
+    }
+}
+
+pub(super) struct FileUpdateSelection {
+    page: Option<String>,
+    selection: SelectionState,
+}
+
+impl FileUpdateSelection {
+    pub(super) fn restore(self, editor: &mut EditorState) {
+        // A revision can reorder pages, so compare stable page ids rather
+        // than indices. Only ids that actually resolve in that page survive.
+        if self.page.as_deref() != active_page_id(editor) {
+            return;
+        }
+        let mut selection = self.selection;
+        let mut surviving = std::collections::HashSet::new();
+        op_editor_core::walkers::collect_ids(editor.active_children(), &mut surviving);
+        selection.set.retain(|id| surviving.contains(id));
+        if !selection.set.contains(&selection.anchor) {
+            selection.anchor = selection.set.last().cloned().unwrap_or_default();
+        }
+        editor.selection = selection;
+    }
+}
+
+fn active_page_id(editor: &EditorState) -> Option<&str> {
+    let pages = editor.doc.pages.as_deref()?;
+    pages
+        .get(
+            editor
+                .ui
+                .active_page_index
+                .min(pages.len().saturating_sub(1)),
+        )
+        .map(|page| page.id.as_str())
+}
+
+/// The editor gets bindings with the exact version of the document they
+/// belong to. The ordinary (potentially cross-origin) MCP read stays lean.
+pub(super) fn document_reply(state: &WebCanvasState, include_project: bool) -> WebReply {
+    #[derive(serde::Serialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Snapshot<'a> {
+        document: &'a jian_ops_schema::PenDocument,
+        version: u64,
+        active_page_index: usize,
+        preserve_authored_geometry: bool,
+        scenario: Option<&'a str>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        project_images:
+            Option<&'a std::collections::BTreeMap<String, jian_ops_schema::node::ImageSrc>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        project_file_name: Option<&'a str>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pen_file: Option<linked_pen_routes::PenSnapshot<'a>>,
+    }
+
+    let project_file_name = include_project
+        .then_some(state.current_path.as_deref())
+        .flatten()
+        .and_then(std::path::Path::file_name)
+        .and_then(std::ffi::OsStr::to_str);
+    let snapshot = Snapshot {
+        document: &state.editor.doc,
+        version: state.version,
+        active_page_index: state.editor.ui.active_page_index,
+        preserve_authored_geometry: state.editor.editor_ui.preserve_authored_geometry,
+        scenario: state.editor.editor_ui.scenario.map(|scene| scene.as_str()),
+        project_images: if include_project {
+            state.project_images.as_map()
+        } else {
+            None
+        },
+        project_file_name,
+        pen_file: include_project
+            .then(|| linked_pen_routes::snapshot(state))
+            .flatten(),
+    };
+    match serde_json::to_string(&snapshot) {
+        Ok(body) => WebReply {
+            status: "200 OK",
+            body,
+        },
+        Err(error) => WebReply {
+            status: "500 Internal Server Error",
+            body: crate::mcp_serve::rest_error_body(&error.to_string()),
+        },
+    }
+}
 
 pub(super) fn open_recent_file(body: &str, state: &mut WebCanvasState) -> WebReply {
     // Swapping the open document out from under a live session would leave the
@@ -50,8 +235,8 @@ pub(super) fn open_recent_file(body: &str, state: &mut WebCanvasState) -> WebRep
         };
     }
     let path = PathBuf::from(&path_s);
-    match crate::mcp_serve::load_editor_state(&path) {
-        Ok(mut next) => {
+    match linked_pen_routes::load_bound_file(&path, state.mode) {
+        Ok((mut next, binding)) => {
             preserve_web_canvas_preferences(&state.editor, &mut next);
             set_file_name_display(&mut next, &path);
             let now = std::time::SystemTime::now()
@@ -60,7 +245,14 @@ pub(super) fn open_recent_file(body: &str, state: &mut WebCanvasState) -> WebRep
                 .unwrap_or(0);
             next.editor_ui.touch_recent_file(path_s, now);
             state.editor = next;
+            if state.current_path.as_ref() != Some(&path) {
+                state.asset_root = None;
+            }
             state.current_path = Some(path);
+            state.pen_binding = binding;
+            if let Err(error) = state.refresh_project_images() {
+                eprintln!("[open] project images unavailable: {error}");
+            }
             state.version += 1;
             WebReply {
                 status: "200 OK",
@@ -93,6 +285,9 @@ pub(super) fn open_recent_file(body: &str, state: &mut WebCanvasState) -> WebRep
 /// tenant, which never has a path) answers the same way.
 pub(super) fn unbind_current_file(state: &mut WebCanvasState) -> WebReply {
     let unbound = state.current_path.take().is_some();
+    state.pen_binding = None;
+    state.asset_root = None;
+    state.project_images = Default::default();
     if unbound {
         state.editor.editor_ui.file_name_display = None;
     }
@@ -137,6 +332,10 @@ pub(super) fn preserve_web_canvas_preferences(previous: &EditorState, next: &mut
 #[path = "doc_routes_hosted_tests.rs"]
 mod hosted_tests;
 
+#[cfg(test)]
+#[path = "file_update_selection_tests.rs"]
+mod file_update_selection_tests;
+
 pub(super) fn set_file_name_display(state: &mut EditorState, path: &std::path::Path) {
     state.editor_ui.file_name_display = path.file_name().map(|n| n.to_string_lossy().into_owned());
 }
@@ -169,11 +368,6 @@ pub(super) fn apply_selection_sync(body: &str, state: &mut WebCanvasState) -> We
         .map(op_editor_core::NodeId::new)
         .collect();
     let editor = &mut state.editor;
-    editor.selection.anchor = node_ids
-        .last()
-        .cloned()
-        .unwrap_or(op_editor_core::NodeId::NONE);
-    editor.selection.set = node_ids;
     if let Some(page_id) = parsed
         .as_ref()
         .and_then(|v| v.get("activePageId"))
@@ -188,6 +382,13 @@ pub(super) fn apply_selection_sync(body: &str, state: &mut WebCanvasState) -> We
             let _ = editor.set_active_page(index);
         }
     }
+    // Switching the page clears selection. A coalesced renderer update
+    // carries the new page's selection and must apply it after that reset.
+    editor.selection.anchor = node_ids
+        .last()
+        .cloned()
+        .unwrap_or(op_editor_core::NodeId::NONE);
+    editor.selection.set = node_ids;
     WebReply {
         status: "200 OK",
         body: r#"{"ok":true}"#.to_string(),

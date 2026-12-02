@@ -1,16 +1,11 @@
-//! Body of the `mount_ck` entry point.
-//! Builds the `CkInner` shell and installs the web editor's DOM listeners.
-//! The `#[wasm_bindgen]` export stays in the `canvaskit` spine.
+//! Build the `CkInner` shell and attach the DOM listeners for the wasm entry point.
 
 use wasm_bindgen::prelude::*;
 
 use super::backend::init_backend;
-use super::inner::{
-    dispatch_a11y_dom_event, run_late_init_recovery, start_bootstrap_reset, CkInner,
-    BOOTSTRAP_RESET_RETRIES,
-};
+use super::inner::{dispatch_a11y_dom_event, CkInner};
+use crate::bundled_library::{self, Mode};
 
-/// See [`super::mount_ck`] — the `#[wasm_bindgen]` export delegates here.
 pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
     use crate::listener::{add_listener, now_ms_perf, now_unix_secs, Listener};
     use std::cell::RefCell;
@@ -21,6 +16,7 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
     console_error_panic_hook::set_once();
 
     let window = web_sys::window().ok_or_else(|| JsValue::from_str("mount_ck: no window"))?;
+    let mode = bundled_library::page_mode(&window)?;
     // dsh-openpencil #2: the host starts sending `op-bridge/init` the moment
     // this iframe is created and retries only ~20x over ~10 s, while
     // `init_backend` below downloads + instantiates ~24 MB of wasm
@@ -30,7 +26,9 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
     // `op-bridge/listening` (the host responds by resending init) and buffers
     // inbound messages until the full `install` replays them once this shell
     // exists.
-    crate::vscode_bridge::install_early();
+    if !mode.library() {
+        crate::vscode_bridge::install_early();
+    }
     let document = window
         .document()
         .ok_or_else(|| JsValue::from_str("mount_ck: no document"))?;
@@ -49,48 +47,18 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
     let logical_h = (dev_h / dpr).round().max(1.0) as u32;
 
     let mut host = crate::widget_host::WidgetHost::new();
-    // The editor opens on its canvas, not on a chat panel: the AI panel
-    // starts as its compact input bar and expands on click. Applied here
-    // rather than in `WidgetHost::new` because that constructor is also
-    // every widget test's fixture — this is the mount-time policy, not
-    // the host's resting state.
-    host.editor_state_mut().chat.minimize();
-    // Embed-host flag from the page URL (`?embed=vscode` in the VS Code
-    // plugin iframe): parsed before the first paint so embedded chrome
-    // never flashes in.
-    let search = window.location().search().unwrap_or_default();
-    host.editor_state_mut().editor_ui.embed = op_editor_core::EmbedHost::from_query(&search);
-    host.editor_state_mut().editor_ui.host_owns_chat =
-        crate::web_settings::host_owns_chat_from_query(&search);
-    let credential_load = crate::web_settings::load_into(host.editor_state_mut());
-    // Whether the daemon holds an opened file decides Home vs canvas below;
-    // ask now so the answer overlaps the CanvasKit download.
-    crate::studio_web::probe_bound_file(host.editor_state().editor_ui.embed);
-    crate::web_generator_runner::probe_capability();
-    // Theme is device-level, so it is resolved from its own unpartitioned key
-    // rather than from the partition blob just loaded. On a browser that has
-    // never run the split build this adopts the blob's theme and writes the
-    // device key, so an existing choice carries over instead of resetting.
-    crate::web_settings::theme::apply_after_load(
-        host.editor_state_mut(),
-        credential_load.payload_theme(),
-    );
-    // A managed embedding host may impose its current color scheme. Apply it
-    // after the user's stored theme but still before the synchronous first
-    // paint, so the iframe never flashes the wrong theme. The theme module
-    // retains the underlying user preference for every persistence path.
-    if let Some(theme) = crate::web_settings::theme::host_theme_from_query(&search) {
-        crate::web_settings::theme::set_host_override(host.editor_state_mut(), theme);
-    }
-    if let Some(locale) = crate::web_settings::host_locale_from_query(&search) {
-        host.editor_state_mut()
-            .editor_ui
-            .set_host_locale_override(Some(locale));
-    }
-    // The anon-partition locale is synchronously known now. Start its catalog
-    // XHR before CanvasKit's ~24 MB initialization so the two downloads overlap;
-    // the host-side prefetch directly claims the existing asset registry because
-    // the normal request queue is not drained until the first repaint.
+    let credential_load = match mode {
+        Mode::Library { locale } => {
+            // Await trusted archive and never mount on a bad response. No
+            // settings partition, credentials or daemon state are loaded.
+            host.replace_editor_state(bundled_library::load(locale).await?);
+            None
+        }
+        Mode::Standard { .. } => Some(super::mount_daemon::prepare(&window, &mut host)),
+    };
+    host.editor_state_mut().editor_ui.browser_library_menu = mode.menu();
+    // Start loading the chosen locale before CanvasKit initialization. The
+    // asset registry is not normally drained until the first repaint.
     let initial_locale = host.editor_state().editor_ui.effective_locale();
     let initial_catalog = crate::web_asset_fetch::prefetch_initial_catalog(initial_locale);
     let backend = init_backend(&canvas_id, dpr, logical_w, logical_h).await?;
@@ -98,22 +66,56 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
     // file, per the persisted entry-surface preference. An embedding host
     // (the VS Code plugin) and a daemon serving an opened file (`--file`)
     // open on the canvas. Still ahead of the first paint.
-    crate::studio_web::apply_entry_surface(host.editor_state_mut());
+    if !mode.library() {
+        crate::studio_web::apply_entry_surface(host.editor_state_mut());
+    }
     if let Some(catalog) = initial_catalog {
         // The XHR itself owns the three-second timeout. Success installs the
         // target catalog; failure leaves the stored locale in place so its first
-        // paint uses the embedded English fallback without blocking mount.
+        // paint uses the synchronous English fallback without blocking mount.
         let _ = catalog.await;
+    }
+    if let Mode::Library { locale } = mode {
+        let title = op_i18n::translate(locale, "bundledLibrary.title");
+        document.set_title(title);
+        host.editor_state_mut().editor_ui.file_name_display = Some(title.to_owned());
     }
     // Set the OpCk for preview text measurement before any paint.
     host.set_op_ck(backend.op_ck());
+    let measure_ck = backend.op_ck().clone();
+    let line_ck = measure_ck.clone();
+    let wrap_ck = measure_ck.clone();
+    host.set_canvas_text_advance(
+        move |run, family, size, weight, italic| {
+            measure_ck.measure_text_family_styled(run, family, size, i32::from(weight), italic)
+        },
+        move |text, family, size| {
+            super::measure::editor_canvas_line_box(&line_ck, text, family, size)
+        },
+        move |text, family, size, width| {
+            let flat = wrap_ck
+                .measure_canvas_emergency_ranges(text, family, size, width)
+                .to_vec();
+            if flat.is_empty() || flat.len() % 2 != 0 {
+                return None;
+            }
+            Some(
+                flat.chunks_exact(2)
+                    .map(|pair| pair[0] as usize..pair[1] as usize)
+                    .collect(),
+            )
+        },
+    );
     host.mark_editor_state_dirty();
-    let settings_fingerprint = credential_load.initial_settings_fingerprint(host.editor_state());
-    let credential_fingerprint = credential_load.initial_fingerprint(host.editor_state());
+    let settings_fingerprint = credential_load
+        .as_ref()
+        .and_then(|load| load.initial_settings_fingerprint(host.editor_state()));
+    let credential_fingerprint = credential_load
+        .as_ref()
+        .map(|load| load.initial_fingerprint(host.editor_state()));
     let initial_credential_json = credential_load
-        .loaded
-        .then(|| crate::web_settings::server_credentials_json(host.editor_state()))
-        .flatten();
+        .filter(|load| load.loaded)
+        .and_then(|_| crate::web_settings::server_credentials_json(host.editor_state()));
     // Hidden ARIA DOM mirror (#57) — created next to the canvas, refreshed
     // after every paint so screen readers can read the opaque GPU surface.
     let a11y = crate::a11y_dom::A11yDomMirror::create(&canvas);
@@ -123,83 +125,70 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
     let video_overlay = crate::video_overlay::VideoOverlayLayer::create(&canvas)
         .ok_or_else(|| JsValue::from_str("mount_ck: document unavailable for video preview"))?;
     let inner = Rc::new(RefCell::new(CkInner {
+        #[cfg(target_arch = "wasm32")]
+        goodies_video: super::goodies_video::GoodiesVideo::new(backend.op_ck()),
         backend,
         host,
         settings_fingerprint,
         credential_fingerprint,
         canvas: canvas.clone(),
+        mac_shortcuts: window
+            .navigator()
+            .platform()
+            .is_ok_and(|p| p.starts_with("Mac")),
         a11y,
         ime,
         video_overlay,
+        live_browser: None,
+        mode,
+        bundled_comments: mode
+            .library()
+            .then(crate::bundled_library::comments::Binding::default),
     }));
-    // Reset the credential-sync queue BEFORE the first repaint and before the
-    // rAF coalescer is installed below. `repaint` calls
-    // `web_credential_sync::credential_changed` whenever a credential edit
-    // lands, so the reset must precede any repaint wiring — otherwise an early
-    // repaint could queue a change that a later reset silently wipes. This is a
-    // pure state reset (no daemon request), so it is safe ahead of the bridge
-    // init gate; the daemon-facing policy fetch (`start`) still waits for it.
-    crate::web_credential_sync::reset();
-    // A `fileBound` answer slower than the CanvasKit download is applied
-    // when it lands.
-    crate::studio_web::adopt_bound_file_answer(&inner);
+    {
+        let owner = Rc::downgrade(&inner);
+        inner.borrow_mut().host.layer_copy_receipt = Some(Rc::new(move |epoch, format| {
+            let Some(inner) = owner.upgrade() else {
+                return;
+            };
+            let mut inner = inner.borrow_mut();
+            if inner.host.document_epoch() == epoch {
+                let ui = &mut inner.host.editor_state_mut().editor_ui;
+                ui.editor_menus
+                    .copy_feedback
+                    .confirm(format, now_ms_perf(), ui.reduced_motion);
+                crate::repaint_coalescer::request();
+            }
+        }));
+    }
+    if !mode.library() {
+        super::mount_daemon::attach_before_repaint(&inner, &canvas);
+    }
     {
         let mut b = inner.borrow_mut();
         let _ = b.resize_to_window(&window)?;
-        // The CanvasKit backend accepts runtime font bytes, so the browser
-        // shell supports user font import — flip the flag the shared picker
-        // reads to paint the Imported group + "Import font…" row (#Phase 4).
-        b.host.editor_state_mut().editor_ui.font_import_supported = true;
-        // Same for the Styles tab's DESIGN.md import: a hidden `<input
-        // type=file>` is a file dialog for this purpose, so the box paints its
-        // "choose file" button alongside the paste area rather than offering
-        // the paste route alone.
-        b.host
-            .editor_state_mut()
-            .editor_ui
-            .style_import_file_picker_supported = true;
-        // Online / hub-served mode: a `?tenant=` page URL means the hub is
-        // serving this editor at its own origin, so its `/mcp-tokens`
-        // portal page is reachable. Reveal the "MCP Tokens" row in the
-        // signed-in account dropdown. Self-hosted serve-web (no tenant) and
-        // native desktop leave this false so the row never appears there.
-        b.host.editor_state_mut().editor_ui.account_mcp_tokens_entry =
-            crate::daemon_base::tenant_param().is_some();
+        if mode.library() {
+            let (w, h) = b.backend.logical_size();
+            if let Some(viewport) = op_editor_ui::widgets::bundled_catalog::opening_viewport(
+                b.host.editor_state(),
+                w,
+                h,
+            ) {
+                b.host.editor_state_mut().viewport = viewport;
+            } else {
+                b.host.fit_content_to_viewport(w, h);
+            }
+        } else {
+            super::mount_daemon::enable_standard_controls(&mut b.host);
+        }
         // First frame paints synchronously so the shell is visible immediately
         // (no one-frame blank). Subsequent input-driven repaints coalesce
         // through the rAF installed below.
         b.repaint();
     }
-    // Route every input-driven repaint through one rAF (see `repaint_coalescer`):
-    // the paint closure borrows the shell and re-arms if it is momentarily
-    // borrowed when the frame fires. Installed AFTER the synchronous first frame
-    // (so it stays the first paint) and before the DOM listeners below, which
-    // are the only callers of `request()`.
-    {
-        let inner_for_paint = inner.clone();
-        crate::repaint_coalescer::install(Rc::new(move || {
-            if let Ok(mut b) = inner_for_paint.try_borrow_mut() {
-                // Advance the clock on the FRAME, not only on DOM events.
-                // Animations are driven by `now_ms`, and a self-sustaining
-                // animation repaints without any input: leaving the clock
-                // frozen here makes `is_active(now_ms)` answer `true`
-                // forever, so the frame loop spins at the refresh rate and
-                // the animation never actually progresses. The desktop host
-                // sets the clock once per frame for the same reason.
-                b.host.set_clocks(
-                    crate::listener::now_ms_perf(),
-                    crate::listener::now_unix_secs(),
-                );
-                b.repaint();
-                drop(b);
-                crate::preview_pump::ensure(&inner_for_paint);
-                crate::web_fonts::drain_font_requests(&inner_for_paint);
-                crate::bundled_fonts_web::drain_pending_apply(&inner_for_paint);
-                crate::web_fonts::drain_missing_fonts_detection(&inner_for_paint);
-            } else {
-                crate::repaint_coalescer::request();
-            }
-        }));
+    super::mount_frame::install(&inner);
+    if mode.library() {
+        super::mount_frame::pump_bundled_comments(&inner);
     }
     if op_editor_ui::image_runtime::has_pending_decodes() {
         crate::repaint_coalescer::request();
@@ -210,121 +199,21 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
     if let Ok(mut b) = inner.try_borrow_mut() {
         b.host.begin_bundled_font_loading();
     }
-    crate::web_fonts::drain_font_requests(&inner);
+    if !mode.library() {
+        crate::web_fonts::drain_font_requests(&inner);
+    }
     crate::web_fonts::drain_missing_fonts_detection(&inner);
     // Fetch the app-shipped design fonts the wasm bundle omits (async; releases
     // the gate above and repaints once every request has settled).
     crate::bundled_fonts_web::load_bundled_fonts_at_mount(&inner);
     // Re-register any user-imported fonts persisted in IndexedDB (async; repaints
     // when the read lands so their text re-shapes with the imported typeface).
-    crate::web_fonts::load_imported_fonts_at_mount(&inner);
+    if !mode.library() {
+        crate::web_fonts::load_imported_fonts_at_mount(&inner);
+    }
 
-    // ---- daemon bootstrap: startup sequence ----
-    //
-    // The `SyncController` (gate + wire client + push single-flight) is shared
-    // with the postMessage bridge, so both observe/mutate one instance. Build
-    // it FIRST so the bridge listener installs before any daemon service.
-    let sync_controller: crate::live_sync_glue::SharedSync =
-        Rc::new(RefCell::new(crate::live_sync_glue::SyncController::new()));
-    // 1. Install the bridge listener + observer BEFORE any daemon request, so an
-    //    Init / OpenDocument arriving during bootstrap is never missed. The
-    //    early phase (`install_early` above) already buffered anything that
-    //    arrived during the wasm download; `install` replays it here.
-    crate::vscode_bridge::install(&inner, sync_controller.clone());
-    // 2. Inside a webview iframe, await the host's Init (token) with a 2s
-    //    fallback (proceed as a direct open on timeout). A standalone browser
-    //    tab is a direct open and continues immediately.
-    let is_iframe = crate::vscode_bridge::in_iframe(&window);
-    if is_iframe {
-        crate::vscode_bridge::await_init(&window, 2000).await;
-    }
-    // 3. Only now start the daemon-dependent services — in managed mode the
-    //    token is present so their requests carry the auth header.
-    crate::web_credential_sync::start();
-    if let Some(json) = initial_credential_json {
-        crate::web_credential_sync::credential_changed(json);
-    }
-    // Populate the chat model picker from the daemon's `/api/ai/models`
-    // catalog (best-effort; async, repaints when the response lands).
-    crate::web_chat::fetch_models(&inner);
-    // Pull the brand-logo catalog (omitted from the wasm bundle) from the daemon
-    // in the background so the icon picker / figma can resolve simple-icons.
-    crate::iconify_web::fetch_brand_catalog(&inner);
-    // Mirror the daemon's agent-indicator registry so design runs paint
-    // their agent borders / badges / reveal animations on web too.
-    crate::agent_indicator_sync::start(&inner);
-    // Device-login relay: seed `account_ui_available` + any session the
-    // daemon restored (shared with the desktop GUI), then drive login
-    // flows through the daemon's `/api/auth/*` proxy.
-    crate::web_auth_sync::start(&inner);
-    // Collaboration relay. Starts here rather than inside the sync-reset
-    // completion because it neither reads nor writes the document — it drives
-    // `editor_ui.collab` only — and the panel should report availability as
-    // soon as the daemon can answer, not one bootstrap later.
-    crate::collab_sync::start(&inner);
-    // 4. Reset the daemon's transient sync document, THEN emit the managed
-    //    `ready` reply and start the live-sync ticks. The reset must complete
-    //    FIRST for two reasons:
-    //      * The 400 ms pull tick must not run before the reset (in BOTH
-    //        managed + direct paths) or it pulls the pre-reset state.
-    //      * `ready` must be serialized after the reset (managed path): the
-    //        host opens a document as soon as it sees `ready`, and an open push
-    //        landing before the bootstrap reset would be clobbered when the
-    //        reset resets the daemon to `--file` content and the next pull tick
-    //        pulls that over the just-opened canvas. `ready` is therefore posted
-    //        from the reset-completion callback here, never from `handle_init`.
-    //    Managed mode issues the reset with the token (attached automatically by
-    //    the `live_sync` helper); direct open issues the same reset — replacing
-    //    the fetch removed from index.html — but never emits `ready` (no bridge).
-    {
-        let base = crate::daemon_base::daemon_base();
-        // Captured before the fallback reset is issued: `true` only when the
-        // host's `init` (token) had ALREADY landed, so the fallback reset below
-        // is itself tokened and authoritative. `false` covers both a standalone
-        // tab and a managed webview whose `init` is still in flight.
-        let managed = crate::live_sync::bridge_token().is_some();
-        let inner_for_sync = inner.clone();
-        let inner_for_ready = inner.clone();
-        let inner_for_hook = inner.clone();
-        let base_for_recovery = base.clone();
-        let sync_for_start = sync_controller.clone();
-        // Single guarded completion (guarded so `start_bootstrap_reset`'s retry
-        // path can never double-emit or double-start): start the live-sync ticks,
-        // then settle `ready`. Readiness is decided from the LIVE token, NOT the
-        // `managed` flag captured before the reset was issued — a slow host's
-        // `init` can land anywhere in the reset's round-trip (up to ~30s with the
-        // XHR timeout + one retry). Three cases close the window from both sides:
-        //   * token present since capture -> the fallback reset was tokened, so
-        //     emit `ready` directly (fast path, no extra reset).
-        //   * token arrived DURING the (unmanaged) reset's round-trip -> re-run
-        //     the managed recovery inline (tokened reset -> `ready`).
-        //   * token still absent -> register the one-shot LATE_INIT_HOOK so a
-        //     later `init` runs the same recovery (see `handle_init`).
-        // The hook is registered ONLY here, after the fallback reset completed,
-        // so the recovery reset can't interleave with it; a standalone tab
-        // (`!is_iframe`) never receives an `init`, so it registers nothing.
-        let done = std::rc::Rc::new(std::cell::Cell::new(false));
-        let complete: std::rc::Rc<dyn Fn()> = {
-            let done = done.clone();
-            std::rc::Rc::new(move || {
-                if done.replace(true) {
-                    return;
-                }
-                crate::live_sync_glue::start(&inner_for_sync, sync_for_start.clone());
-                if managed {
-                    crate::vscode_bridge::emit_ready(&inner_for_ready);
-                } else if crate::live_sync::bridge_token().is_some() {
-                    run_late_init_recovery(base_for_recovery.clone(), inner_for_ready.clone());
-                } else if is_iframe {
-                    let inner_hook = inner_for_hook.clone();
-                    let base_hook = base_for_recovery.clone();
-                    crate::vscode_bridge::register_late_init_hook(move || {
-                        run_late_init_recovery(base_hook.clone(), inner_hook.clone());
-                    });
-                }
-            })
-        };
-        start_bootstrap_reset(base, complete, BOOTSTRAP_RESET_RETRIES);
+    if !mode.library() {
+        super::mount_daemon::start(&inner, &window, initial_credential_json).await;
     }
 
     let mut listeners: Vec<Listener> = Vec::new();
@@ -367,9 +256,15 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
         }
     }
 
+    let node_drag_pointer = super::node_drag_pointer::NodeDragPointer::install(
+        &canvas_target,
+        &win_target,
+        &mut listeners,
+    )?;
     // mousedown → press / right-press
     {
         let inner = inner.clone();
+        let node_drag_pointer = node_drag_pointer.clone();
         add_listener::<MouseEvent, _, _>(
             &canvas_target,
             "mousedown",
@@ -387,14 +282,49 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                 let Ok(mut b) = inner.try_borrow_mut() else {
                     return;
                 };
+                if (b.host.component_placement_captured() || b.host.prototype_link_captured())
+                    && !matches!(action, MousePressAction::PrimaryPress)
+                {
+                    return;
+                }
+                if matches!(action, MousePressAction::MiddlePan)
+                    && (b.host.gradient_endpoint_drag_captured()
+                        || b.host.editor_state().svg_path_control_drag_active()
+                        || op_editor_core::inner_shadow::shader_control_dragging(
+                            b.host.editor_state(),
+                        ))
+                {
+                    return;
+                }
                 b.host.set_modifier_shift(evt.shift_key());
                 b.host.set_modifier_alt(evt.alt_key());
+                b.host.set_modifier_direct_select(
+                    (evt.meta_key() || evt.ctrl_key()) && !evt.alt_key(),
+                );
                 b.host.set_clocks(now_ms_perf(), now_unix_secs());
                 let (w, h) = b.backend.logical_size();
-                let (x, y) =
-                    b.event_offset_to_logical(evt.offset_x() as f32, evt.offset_y() as f32);
+                let offset = [evt.offset_x(), evt.offset_y()];
+                node_drag_pointer.press(
+                    evt.time_stamp(),
+                    offset,
+                    matches!(action, MousePressAction::PrimaryPress)
+                        && evt.buttons() == 1
+                        && !b.host.is_preview_active(),
+                );
+                let (x, y) = b.event_offset_to_logical(offset[0] as f32, offset[1] as f32);
+                let gradient_point = node_drag_pointer
+                    .gradient_press()
+                    .map(|(px, py)| b.event_offset_to_logical(px, py));
+                let run_settings_active = |ui: &op_editor_core::editor_ui_state::EditorUiState| {
+                    ui.run_settings.visible(ui.parallel_agents_picker_open)
+                };
+                let run_settings_was_active = run_settings_active(&b.host.editor_state().editor_ui);
+                let rail_menu_was_active = b.host.editor_rail_menu_active();
                 let consumed = match action {
-                    MousePressAction::PrimaryPress => b.host.apply_press(x, y, w, h),
+                    MousePressAction::PrimaryPress => {
+                        b.host
+                            .apply_press_with_gradient_point(x, y, w, h, gradient_point)
+                    }
                     MousePressAction::MiddlePan => {
                         let started = b.host.apply_pan_press(x, y, w, h);
                         b.host.set_space_pan(started);
@@ -403,28 +333,48 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                     MousePressAction::ContextPress => b.host.apply_right_press(x, y, w, h),
                     MousePressAction::Ignore => false,
                 };
+                let canvas_control_pressed = b.host.prototype_link_captured()
+                    || (matches!(action, MousePressAction::PrimaryPress)
+                        && (b.host.editor_state().svg_path_control_drag_active()
+                            || op_editor_core::inner_shadow::shader_control_dragging(
+                                b.host.editor_state(),
+                            )));
+                if canvas_control_pressed {
+                    if let Some(id) = node_drag_pointer.pointer_id() {
+                        let _ = b.canvas.set_pointer_capture(id);
+                    }
+                }
+                // Modal controls own focus, including an ignored press on a
+                // disabled row. Canvas' default mousedown would blur the
+                // semantic option or the search IME without a state change.
+                let run_settings_owns_press = matches!(action, MousePressAction::PrimaryPress)
+                    && (run_settings_was_active
+                        || run_settings_active(&b.host.editor_state().editor_ui));
+                let rail_menu_owns_press = matches!(
+                    action,
+                    MousePressAction::PrimaryPress | MousePressAction::ContextPress
+                ) && (rail_menu_was_active
+                    || b.host.editor_rail_menu_active());
+                if run_settings_owns_press || rail_menu_owns_press || canvas_control_pressed {
+                    evt.prevent_default();
+                }
                 if consumed {
                     crate::repaint_coalescer::request();
+                }
+                #[cfg(target_arch = "wasm32")]
+                if b.daemon_bound() {
+                    crate::web_shader_catalog::submit_copy(&inner, b.host.editor_state_mut());
                 }
                 // Release the borrow before draining: a Send / Stop / New Chat
                 // button press raised a chat flag; an icon-picker Load-more
                 // press queued a remote search. Both drains re-borrow `inner`
                 // (mirrors the skia mount's post-press drain points).
+                let daemon_bound = b.daemon_bound();
                 drop(b);
-                crate::studio_web::drain_home_replace_confirm(&inner);
-                crate::web_chat::drain_chat_flags(&inner);
-                crate::studio_web::ensure_workspace_pump(&inner);
-                crate::web_image_panel::drain_image_jobs(&inner);
-                crate::web_builtin_model_discovery::drain_pending_builtin_model_discovery(&inner);
-                crate::iconify_web::drain_iconify_request(&inner);
-                crate::codegen_web::drain_codegen_flags(&inner);
-                crate::web_design_md::drain_design_md_action(&inner);
-                crate::web_style_import::drain_pending_style_import(&inner);
-                crate::dom_io::drain_pending_file_action(&inner);
-                crate::dom_io::drain_pending_attachment_pick(&inner);
-                crate::dom_io::drain_pending_kit_io(&inner);
-                crate::theme_preset_io::drain_pending_theme_preset_io(&inner);
-                crate::web_fonts::drain_font_requests(&inner);
+                super::mount_daemon::drain_pointer(&inner);
+                if daemon_bound {
+                    crate::web_fonts::drain_font_requests(&inner);
+                }
                 crate::web_fonts::drain_missing_fonts_detection(&inner);
             },
         )?;
@@ -441,43 +391,17 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
             },
         )?;
     }
-    // mousemove → cursor move / drag
-    {
-        let inner = inner.clone();
-        add_listener::<MouseEvent, _, _>(
-            &canvas_target,
-            "mousemove",
-            &mut listeners,
-            move |evt| {
-                {
-                    let Ok(mut b) = inner.try_borrow_mut() else {
-                        return;
-                    };
-                    b.host.set_modifier_shift(evt.shift_key());
-                    b.host.set_modifier_alt(evt.alt_key());
-                    b.host.set_clocks(now_ms_perf(), now_unix_secs());
-                    let (x, y) =
-                        b.event_offset_to_logical(evt.offset_x() as f32, evt.offset_y() as f32);
-                    if b.host.apply_cursor_move(x, y) {
-                        crate::repaint_coalescer::request();
-                    }
-                    let cursor = b.host.motion_timeline_cursor_css(x, y);
-                    let style = b.canvas.style();
-                    if style.get_property_value("cursor").ok().as_deref() != Some(cursor) {
-                        let _ = style.set_property("cursor", cursor);
-                    }
-                }
-                // Landing on a top-bar button owes a repaint once its
-                // tooltip's dwell expires, and no further DOM event is
-                // coming to carry it. Arm the rAF pump after the borrow
-                // is released so it can read the host it just updated.
-                crate::tooltip_pump::ensure(&inner);
-            },
-        )?;
-    }
-    // Window-level mouseup → release. A text selection or canvas drag can
-    // leave the canvas before the button is released; listening only on the
-    // canvas would strand the drag state until a later in-canvas mouseup.
+    super::mount_canvas_motion::install(
+        &inner,
+        &canvas_target,
+        &win_target,
+        &node_drag_pointer,
+        &mut listeners,
+    )?;
+    add_listener::<web_sys::Event, _, _>(&win_target, "fullscreenchange", &mut listeners, |_| {
+        crate::repaint_coalescer::request();
+    })?;
+    // Window-level mouseup ends captured gestures even outside the canvas.
     {
         let inner = inner.clone();
         add_listener::<MouseEvent, _, _>(&win_target, "mouseup", &mut listeners, move |evt| {
@@ -488,18 +412,89 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                 evt.prevent_default();
             }
             let Ok(mut b) = inner.try_borrow_mut() else {
+                if evt.button() == 0 {
+                    node_drag_pointer.release();
+                }
                 return;
             };
             b.host.set_modifier_shift(evt.shift_key());
             b.host.set_modifier_alt(evt.alt_key());
             b.host.set_clocks(now_ms_perf(), now_unix_secs());
             let (w, h) = b.backend.logical_size();
+            let white_drag = b.host.gradient_endpoint_drag_captured();
+            let link = b.host.prototype_link_captured();
+            let clear_move_cursor =
+                evt.button() == 0 && (b.host.has_escaped_move_resize() || white_drag || link);
+            if evt.button() == 0 {
+                let bounds = b.canvas.get_bounding_client_rect();
+                let client = [evt.client_x(), evt.client_y()];
+                let origin = [bounds.left(), bounds.top()];
+                let precise =
+                    node_drag_pointer.release_sample(evt.time_stamp(), client, origin, link);
+                node_drag_pointer.release();
+                let (x, y) = b.event_offset_to_logical(
+                    client[0] as f32 - origin[0] as f32,
+                    client[1] as f32 - origin[1] as f32,
+                );
+                let (sx, sy) = precise.map_or((x, y), |(px, py)| b.event_offset_to_logical(px, py));
+                if link {
+                    b.host.update_prototype_link(sx, sy);
+                } else if b.host.is_preview_active() {
+                    b.host.preview_slideshow_release_point(x, y, w, h);
+                } else {
+                    if b.host.update_canvas_gradient_drag(sx, sy).is_none()
+                        && !b.host.update_move_selection(sx, sy)
+                        && !b.host.update_scale_gesture(sx, sy)
+                        && !b.host.update_svg_path_control_drag(sx, sy)
+                    {
+                        b.host.update_rotation_drag(sx, sy);
+                    }
+                    b.host.update_slides_release_point(x, y, w, h);
+                }
+            } else if b.host.is_preview_active()
+                || white_drag
+                || link
+                || b.host.editor_state().svg_path_control_drag_active()
+                || b.host.component_placement_captured()
+                || op_editor_core::inner_shadow::shader_control_dragging(b.host.editor_state())
+            {
+                return; // middle-button release does not end a captured primary gesture
+            }
             let was_middle = evt.button() == 1;
+            use op_editor_core::SlidesPanelTarget::{ExportAllSlides, ExportSelectedSlides};
+            let slides_pdf = !was_middle
+                && matches!(
+                    b.host.editor_state().editor_ui.slides_panel.pressed,
+                    Some(ExportAllSlides | ExportSelectedSlides),
+                );
             if b.host.apply_release_with_viewport(w, h) {
                 crate::repaint_coalescer::request();
             }
+            if clear_move_cursor {
+                let _ = b.canvas.style().remove_property("cursor");
+            }
             if was_middle {
                 b.host.set_space_pan(false);
+            }
+            let kit_io = b.daemon_bound()
+                && b.host
+                    .editor_state()
+                    .editor_ui
+                    .component_browser_kit_request
+                    .is_some();
+            let pen_pick = b.daemon_bound() && b.host.has_pending_web_pen_pick();
+            if slides_pdf || kit_io || pen_pick {
+                // The rail queues PDF on release, after the press drain.
+                drop(b);
+                if slides_pdf {
+                    crate::dom_io::drain_pending_file_action(&inner);
+                }
+                if kit_io {
+                    crate::dom_io::drain_pending_kit_io(&inner);
+                }
+                if pen_pick {
+                    crate::dom_io::drain_pending_web_pen_pick(&inner);
+                }
             }
         })?;
     }
@@ -507,8 +502,6 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
     {
         let inner = inner.clone();
         add_listener::<WheelEvent, _, _>(&canvas_target, "wheel", &mut listeners, move |evt| {
-            use crate::event::pointer::{classify_wheel_intent, WheelIntent};
-
             evt.prevent_default();
             let Ok(mut b) = inner.try_borrow_mut() else {
                 return;
@@ -520,39 +513,13 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
             modifiers.set(op_editor_ui::Modifiers::CTRL, evt.ctrl_key());
             modifiers.set(op_editor_ui::Modifiers::CMD, evt.meta_key());
             modifiers.set(op_editor_ui::Modifiers::ALT, evt.alt_key());
-            let consumed = match classify_wheel_intent(
-                evt.delta_x() as f32,
-                evt.delta_y() as f32,
+            let consumed = b.host.apply_browser_wheel(
+                op_editor_ui::Point2D::new(x, y),
+                op_editor_ui::Point2D::new(evt.delta_x() as f32, evt.delta_y() as f32),
+                (w, h),
                 evt.delta_mode(),
-                w,
-                h,
                 modifiers,
-            ) {
-                WheelIntent::Zoom {
-                    scroll_delta_y,
-                    canvas_delta_y,
-                } => {
-                    // A Studio LongPage workspace pans the page on a plain
-                    // wheel; a modified wheel still zooms.
-                    let zoom_modifier = evt.ctrl_key() || evt.meta_key() || evt.alt_key();
-                    b.host.apply_workspace_long_page_wheel(
-                        x,
-                        y,
-                        scroll_delta_y,
-                        zoom_modifier,
-                        w,
-                        h,
-                    ) || b.host.apply_wheel_with_canvas_delta(
-                        x,
-                        y,
-                        scroll_delta_y,
-                        canvas_delta_y,
-                        w,
-                        h,
-                    )
-                }
-                WheelIntent::Pan { dx, dy } => b.host.apply_pan_gesture(x, y, dx, dy, w, h),
-            };
+            );
             if consumed {
                 crate::repaint_coalescer::request();
             }
@@ -577,7 +544,7 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                 move |_evt| {
                     if let Ok(b) = inner.try_borrow() {
                         if let Some(ime) = b.ime.as_ref() {
-                            ime.clear();
+                            ime.begin_composition();
                         }
                     }
                 },
@@ -594,11 +561,20 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                         return;
                     };
                     b.host.set_clocks(now_ms_perf(), now_unix_secs());
+                    let search_commit = b
+                        .ime
+                        .as_ref()
+                        .and_then(|ime| ime.finish_editor_search_composition());
+                    if search_commit == Some(false) {
+                        return;
+                    }
                     let committed = evt.data().unwrap_or_default();
                     let ime_evt = crate::event::ime::composition_end(committed);
                     let consumed = b.host.apply_ime(&ime_evt);
-                    if let Some(ime) = b.ime.as_ref() {
-                        ime.clear();
+                    if search_commit.is_none() {
+                        if let Some(ime) = b.ime.as_ref() {
+                            ime.clear();
+                        }
                     }
                     if consumed {
                         crate::repaint_coalescer::request();
@@ -635,7 +611,11 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                     // The buffer is a throwaway: never read, always cleared,
                     // so it cannot accumulate across keystrokes.
                     if let Some(ime) = b.ime.as_ref() {
-                        ime.clear();
+                        if ime.is_editor_search() {
+                            evt.prevent_default();
+                        } else {
+                            ime.clear();
+                        }
                     }
                     if consumed {
                         crate::repaint_coalescer::request();
@@ -643,8 +623,7 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                     // Enter is not an `insertText`, but a send can still be
                     // queued by a field reacting to the inserted text.
                     drop(b);
-                    crate::web_chat::drain_chat_flags(&inner);
-                    crate::web_image_panel::drain_image_jobs(&inner);
+                    super::mount_daemon::drain_text(&inner);
                 },
             )?;
         }
@@ -667,6 +646,38 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
     }
 
     crate::dom_io::register_io_listeners(&inner, &canvas, &win_target, &mut listeners)?;
+    if mode.library() {
+        let teardown = inner.clone();
+        add_listener::<web_sys::Event, _, _>(
+            &win_target,
+            "beforeunload",
+            &mut listeners,
+            move |evt| {
+                if teardown.try_borrow().is_ok_and(|b| {
+                    b.host
+                        .editor_state()
+                        .bundled_comment_status()
+                        .is_some_and(|status| status.has_unsaved_edits())
+                }) {
+                    evt.prevent_default();
+                }
+            },
+        )?;
+        let inner = inner.clone();
+        add_listener::<web_sys::Event, _, _>(&win_target, "focus", &mut listeners, move |_| {
+            let Ok(mut b) = inner.try_borrow_mut() else {
+                return;
+            };
+            let state = b.host.editor_state_mut();
+            if !state
+                .bundled_comment_status()
+                .is_some_and(|status| status.has_unsaved_edits())
+            {
+                state.request_bundled_comment_refresh();
+                crate::repaint_coalescer::request();
+            }
+        })?;
+    }
 
     // Retain the shell + its listeners for the page lifetime. (A future
     // WebShell-style handle can own these for explicit teardown; leaking keeps

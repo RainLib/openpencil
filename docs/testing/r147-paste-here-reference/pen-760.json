@@ -1,0 +1,231 @@
+{
+  "view": [760,760,2],
+  "browser": "Chrome/158.0.8127.37",
+  "offlineBeforeActions": true,
+  "empty": {
+    "before": {"tag":"BUTTON","role":null,"label":"Layers"},
+    "menu": {
+      "point": [486,410],
+      "box": [488,405,160,73],
+      "items": [{"name":"Paste here","box":[492,409,152,28]},{"name":"Settings","box":[492,446,152,28]}],
+      "hit": {"tag":"DIV","insideCanvas":true,"label":null},
+      "selection": []
+    },
+    "idle": {
+      "box": [492,409,152,28],
+      "state": {"ariaDisabled":null,"dataDisabled":false,"disabled":false,"highlighted":false,"hover":false,"color":"rgb(244, 244, 245)","background":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"auto"},
+      "focus": {"tag":"DIV","role":"menu","label":"Paste here\nSettings"},
+      "swatch": [39,39,42],
+      "ax": {"role":"menuitem","name":"Paste here","properties":{"focusable":true}}
+    },
+    "hover": {
+      "box": [492,409,152,28],
+      "state": {"ariaDisabled":null,"dataDisabled":false,"disabled":false,"highlighted":true,"hover":true,"color":"rgb(255, 255, 255)","background":"rgb(59, 130, 246)","opacity":"1","pointerEvents":"auto"},
+      "focus": {"tag":"DIV","role":"menuitem","label":"Paste here"},
+      "swatch": [59,130,246],
+      "ax": {"role":"menuitem","name":"Paste here","properties":{"focusable":true,"focused":true}}
+    },
+    "after": {"menus":0,"focus":{"tag":"BODY","role":null,"label":null},"outline":[],"toasts":[],"clipboard":[{"method":"read","types":[],"activation":true}]}
+  },
+  "drawn": [
+    {
+      "tool": "Rectangle",
+      "drag": [[467,206],[541,252]],
+      "label": "Rectangle",
+      "attempts": 1,
+      "events": [{"type":"pointerdown","trusted":true,"at":[467,206],"key":null,"button":0,"modifiers":0,"label":null},{"type":"pointerup","trusted":true,"at":[541,252],"key":null,"button":0,"modifiers":0,"label":null}]
+    },
+    {
+      "tool": "Rectangle",
+      "drag": [[592,290],[637,320]],
+      "label": "Rectangle",
+      "attempts": 1,
+      "events": [{"type":"pointerdown","trusted":true,"at":[592,290],"key":null,"button":0,"modifiers":0,"label":null},{"type":"pointerup","trusted":true,"at":[637,320],"key":null,"button":0,"modifiers":0,"label":null}]
+    },
+    {
+      "tool": "Frame",
+      "drag": [[469,552],[581,638]],
+      "label": "Frame 1",
+      "attempts": 1,
+      "events": [{"type":"pointerdown","trusted":true,"at":[469,552],"key":null,"button":0,"modifiers":0,"label":null},{"type":"pointerup","trusted":true,"at":[581,638],"key":null,"button":0,"modifiers":0,"label":null}]
+    }
+  ],
+  "frame": {"type":"frame","id":"lgV3q","x":63,"y":172,"name":"Frame 1","clip":true,"width":112,"height":86,"fill":"#FFFFFF","layout":"none"},
+  "cases": {
+    "single": {
+      "seed": {
+        "point": [504,229],
+        "before": [2],
+        "during": [2],
+        "nodes": [{"type":"rectangle","id":"Djx1F","x":61,"y":-174,"fill":"#CCCCCC","width":74,"height":46}],
+        "clipboard": [{"method":"write","types":[["text/html","text/plain"]],"activation":true}]
+      },
+      "before": {
+        "outline": [{"row":0,"label":"Frame 1","level":1,"selected":false},{"row":1,"label":"Rectangle","level":1,"selected":false},{"row":2,"label":"Rectangle","level":1,"selected":false}],
+        "focus": {"tag":"BODY","role":null,"label":null},
+        "sourceInk": [467,206,74,46],
+        "origin": [406,380],
+        "zoom": "100%",
+        "selectedContainer": null
+      },
+      "menu": {
+        "point": [501,422],
+        "box": [503,417,160,73],
+        "items": [{"name":"Paste here","box":[507,421,152,28]},{"name":"Settings","box":[507,458,152,28]}],
+        "hit": {"tag":"DIV","insideCanvas":true,"label":null},
+        "selection": []
+      },
+      "idle": {
+        "box": [507,421,152,28],
+        "state": {"ariaDisabled":null,"dataDisabled":false,"disabled":false,"highlighted":false,"hover":false,"color":"rgb(244, 244, 245)","background":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"auto"},
+        "focus": {"tag":"DIV","role":"menu","label":"Paste here\nSettings"},
+        "swatch": [39,39,42],
+        "ax": {"role":"menuitem","name":"Paste here","properties":{"focusable":true}}
+      },
+      "hover": {
+        "box": [507,421,152,28],
+        "state": {"ariaDisabled":null,"dataDisabled":false,"disabled":false,"highlighted":true,"hover":true,"color":"rgb(255, 255, 255)","background":"rgb(59, 130, 246)","opacity":"1","pointerEvents":"auto"},
+        "focus": {"tag":"DIV","role":"menuitem","label":"Paste here"},
+        "swatch": [59,130,246],
+        "ax": {"role":"menuitem","name":"Paste here","properties":{"focusable":true,"focused":true}}
+      },
+      "activation": {"path":"pointer","point":[583,435]},
+      "firstVisible": {"menus":1,"focus":{"tag":"DIV","role":"menuitem","label":"Paste here"},"selection":[0]},
+      "after": {
+        "outline": [
+          {"row":0,"label":"Rectangle","level":1,"selected":true},
+          {"row":1,"label":"Frame 1","level":1,"selected":false},
+          {"row":2,"label":"Rectangle","level":1,"selected":false},
+          {"row":3,"label":"Rectangle","level":1,"selected":false}
+        ],
+        "focus": {"tag":"BODY","role":null,"label":null},
+        "menus": 0,
+        "zoom": "100%",
+        "sourceInk": [467,206,74,46],
+        "clipboard": [{"method":"read","types":[["text/html","text/plain"]],"activation":true}],
+        "toasts": ["Failed to load font “Inter” from https://fonts.gstatic.com/s/inter/v20/UcCo3FwrK3iLTfvlaQc78lA2.ttf"]
+      },
+      "selectedCopy": {
+        "point": [197,163],
+        "before": [0],
+        "during": [0],
+        "nodes": [{"type":"rectangle","id":"pLZIa","x":95,"y":42,"fill":"#CCCCCC","width":74,"height":46}],
+        "clipboard": [{"method":"write","types":[["text/html","text/plain"]],"activation":true}]
+      },
+      "placement": {"selectedIds":["pLZIa"],"parent":null,"levels":[1],"cursorDoc":[95,42],"unionTopLeft":[95,42],"docsBefore":[[61,-174]],"docsAfter":[[95,42]],"worldOffset":[34,216]},
+      "originalsWhilePasted": [{"type":"rectangle","id":"Djx1F","x":61,"y":-174,"fill":"#CCCCCC","width":74,"height":46}],
+      "undo": {
+        "selectionBeforeUndo": [0],
+        "outline": [{"row":0,"label":"Frame 1","level":1,"selected":false},{"row":1,"label":"Rectangle","level":1,"selected":false},{"row":2,"label":"Rectangle","level":1,"selected":false}],
+        "focus": {"tag":"BODY","role":null,"label":null},
+        "zoom": "100%"
+      }
+    },
+    "selectedContainer": {
+      "seed": {
+        "point": [504,229],
+        "before": [2],
+        "during": [2],
+        "nodes": [{"type":"rectangle","id":"Djx1F","x":61,"y":-174,"fill":"#CCCCCC","width":74,"height":46}],
+        "clipboard": [{"method":"write","types":[["text/html","text/plain"]],"activation":true}]
+      },
+      "before": {
+        "outline": [{"row":0,"label":"Frame 1","level":1,"selected":true},{"row":1,"label":"Rectangle","level":1,"selected":false},{"row":2,"label":"Rectangle","level":1,"selected":false}],
+        "focus": {"tag":"DIV","role":"treeitem","label":"Frame 1"},
+        "sourceInk": [467,206,74,46],
+        "origin": [406,380],
+        "zoom": "100%",
+        "selectedContainer": "lgV3q"
+      },
+      "menu": {
+        "point": [662,585],
+        "box": [500,580,160,73],
+        "items": [{"name":"Paste here","box":[504,584,152,28]},{"name":"Settings","box":[504,621,152,28]}],
+        "hit": {"tag":"DIV","insideCanvas":true,"label":null},
+        "selection": []
+      },
+      "idle": {
+        "box": [504,584,152,28],
+        "state": {"ariaDisabled":null,"dataDisabled":false,"disabled":false,"highlighted":false,"hover":false,"color":"rgb(244, 244, 245)","background":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"auto"},
+        "focus": {"tag":"DIV","role":"menu","label":"Paste here\nSettings"},
+        "swatch": [39,39,42],
+        "ax": {"role":"menuitem","name":"Paste here","properties":{"focusable":true}}
+      },
+      "hover": {
+        "box": [504,584,152,28],
+        "state": {"ariaDisabled":null,"dataDisabled":false,"disabled":false,"highlighted":true,"hover":true,"color":"rgb(255, 255, 255)","background":"rgb(59, 130, 246)","opacity":"1","pointerEvents":"auto"},
+        "focus": {"tag":"DIV","role":"menuitem","label":"Paste here"},
+        "swatch": [59,130,246],
+        "ax": {"role":"menuitem","name":"Paste here","properties":{"focusable":true,"focused":true}}
+      },
+      "activation": {"path":"pointer","point":[580,598]},
+      "firstVisible": {"menus":1,"focus":{"tag":"DIV","role":"menuitem","label":"Paste here"},"selection":[0]},
+      "after": {
+        "outline": [
+          {"row":0,"label":"Rectangle","level":1,"selected":true},
+          {"row":1,"label":"Frame 1","level":1,"selected":false},
+          {"row":2,"label":"Rectangle","level":1,"selected":false},
+          {"row":3,"label":"Rectangle","level":1,"selected":false}
+        ],
+        "focus": {"tag":"BODY","role":null,"label":null},
+        "menus": 0,
+        "zoom": "100%",
+        "sourceInk": [467,206,74,46],
+        "clipboard": [{"method":"read","types":[["text/html","text/plain"]],"activation":true}],
+        "toasts": []
+      },
+      "selectedCopy": {
+        "point": [197,163],
+        "before": [0],
+        "during": [0],
+        "nodes": [{"type":"rectangle","id":"w3x09","x":256,"y":205,"fill":"#CCCCCC","width":74,"height":46}],
+        "clipboard": [{"method":"write","types":[["text/html","text/plain"]],"activation":true}]
+      },
+      "placement": {"selectedIds":["w3x09"],"parent":null,"levels":[1],"cursorDoc":[256,205],"unionTopLeft":[256,205],"docsBefore":[[61,-174]],"docsAfter":[[256,205]],"worldOffset":[195,379]},
+      "originalsWhilePasted": [{"type":"rectangle","id":"Djx1F","x":61,"y":-174,"fill":"#CCCCCC","width":74,"height":46}],
+      "undo": {
+        "selectionBeforeUndo": [0],
+        "outline": [{"row":0,"label":"Frame 1","level":1,"selected":false},{"row":1,"label":"Rectangle","level":1,"selected":false},{"row":2,"label":"Rectangle","level":1,"selected":false}],
+        "focus": {"tag":"BODY","role":null,"label":null},
+        "zoom": "100%"
+      }
+    }
+  },
+  "notSynced": false,
+  "network": {"publicGets":48,"pageScripts":["/_next/static/chunks/app/(editor)/page-de931e5f62c3b46b.js"],"blocked":15,"applicationOrProviderRequestsDelivered":0},
+  "trusted": [
+    {"type":"click","trusted":true,"at":[26,196],"key":null,"button":0,"modifiers":0,"label":"Sidebar"},
+    {"type":"click","trusted":true,"at":[270,79],"key":null,"button":0,"modifiers":0,"label":"Layers"},
+    {"type":"contextmenu","trusted":true,"at":[486,410],"key":null,"button":2,"modifiers":0,"label":null},
+    {"type":"click","trusted":true,"at":[568,423],"key":null,"button":0,"modifiers":0,"label":"Paste here"},
+    {"type":"click","trusted":true,"at":[412,284],"key":null,"button":0,"modifiers":0,"label":"Rectangle"},
+    {"type":"click","trusted":true,"at":[412,240],"key":null,"button":0,"modifiers":0,"label":"Move"},
+    {"type":"click","trusted":true,"at":[412,284],"key":null,"button":0,"modifiers":0,"label":"Rectangle"},
+    {"type":"click","trusted":true,"at":[412,240],"key":null,"button":0,"modifiers":0,"label":"Move"},
+    {"type":"click","trusted":true,"at":[412,392],"key":null,"button":0,"modifiers":0,"label":"Frame"},
+    {"type":"click","trusted":true,"at":[412,240],"key":null,"button":0,"modifiers":0,"label":"Move"},
+    {"type":"contextmenu","trusted":true,"at":[525,595],"key":null,"button":2,"modifiers":0,"label":null},
+    {"type":"click","trusted":true,"at":[615,291],"key":null,"button":0,"modifiers":0,"label":"Copy\n⌘C"},
+    {"type":"contextmenu","trusted":true,"at":[504,229],"key":null,"button":2,"modifiers":0,"label":null},
+    {"type":"click","trusted":true,"at":[594,242],"key":null,"button":0,"modifiers":0,"label":"Copy\n⌘C"},
+    {"type":"contextmenu","trusted":true,"at":[501,422],"key":null,"button":2,"modifiers":0,"label":null},
+    {"type":"click","trusted":true,"at":[583,435],"key":null,"button":0,"modifiers":0,"label":"Paste here"},
+    {"type":"contextmenu","trusted":true,"at":[197,163],"key":null,"button":2,"modifiers":0,"label":"Rectangle"},
+    {"type":"click","trusted":true,"at":[287,176],"key":null,"button":0,"modifiers":0,"label":"Copy\n⌘C"},
+    {"type":"contextmenu","trusted":true,"at":[504,229],"key":null,"button":2,"modifiers":0,"label":null},
+    {"type":"click","trusted":true,"at":[594,242],"key":null,"button":0,"modifiers":0,"label":"Copy\n⌘C"},
+    {"type":"click","trusted":true,"at":[197,163],"key":null,"button":0,"modifiers":0,"label":"Rectangle"},
+    {"type":"keydown","trusted":true,"at":null,"key":"z","button":null,"modifiers":4,"label":"Rectangle"},
+    {"type":"contextmenu","trusted":true,"at":[504,229],"key":null,"button":2,"modifiers":0,"label":null},
+    {"type":"click","trusted":true,"at":[594,242],"key":null,"button":0,"modifiers":0,"label":"Copy\n⌘C"},
+    {"type":"click","trusted":true,"at":[197,163],"key":null,"button":0,"modifiers":0,"label":"Frame 1"},
+    {"type":"contextmenu","trusted":true,"at":[662,585],"key":null,"button":2,"modifiers":0,"label":null},
+    {"type":"click","trusted":true,"at":[580,598],"key":null,"button":0,"modifiers":0,"label":"Paste here"},
+    {"type":"contextmenu","trusted":true,"at":[197,163],"key":null,"button":2,"modifiers":0,"label":"Rectangle"},
+    {"type":"click","trusted":true,"at":[287,176],"key":null,"button":0,"modifiers":0,"label":"Copy\n⌘C"},
+    {"type":"contextmenu","trusted":true,"at":[504,229],"key":null,"button":2,"modifiers":0,"label":null},
+    {"type":"click","trusted":true,"at":[594,242],"key":null,"button":0,"modifiers":0,"label":"Copy\n⌘C"},
+    {"type":"click","trusted":true,"at":[197,163],"key":null,"button":0,"modifiers":0,"label":"Rectangle"},
+    {"type":"keydown","trusted":true,"at":null,"key":"z","button":null,"modifiers":4,"label":"Rectangle"}
+  ]
+}

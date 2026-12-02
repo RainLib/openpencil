@@ -1,0 +1,49 @@
+{
+  "version": "1.0",
+  "children": [
+    {
+      "type": "rectangle", "id": "visible-a", "name": "Visible A",
+      "x": 72, "y": 140, "width": 160, "height": 109,
+      "fill": [
+        {"type": "solid", "color": "#CCDAF4", "opacity": 0.8},
+        {"type": "solid", "color": "#107384"}
+      ]
+    },
+    {
+      "type": "rectangle", "id": "visible-b", "name": "Visible B",
+      "x": 276, "y": 175, "width": 181, "height": 140,
+      "fill": [
+        {"type": "solid", "color": "#FFB4C5", "opacity": 0.56},
+        {"type": "solid", "color": "#652457"}
+      ]
+    },
+    {
+      "type": "rectangle", "id": "hidden-rect", "name": "Hidden Rectangle",
+      "x": 72, "y": 330, "width": 160, "height": 109, "visible": false,
+      "fill": [
+        {"type": "solid", "color": "#292945", "opacity": 0.37},
+        {"type": "solid", "color": "#4093A0"}
+      ]
+    },
+    {
+      "type": "rectangle", "id": "locked-rect", "name": "Locked Rectangle",
+      "x": 276, "y": 363, "width": 160, "height": 109, "locked": true,
+      "fill": [{"type": "solid", "color": "#D7EAB8"}]
+    },
+    {
+      "type": "group", "id": "skip-group", "name": "Skipped Group",
+      "children": [
+        {
+          "type": "rectangle", "id": "group-child", "name": "Unselected child",
+          "x": 154, "y": 545, "width": 105, "height": 83,
+          "fill": [{"type": "solid", "color": "#676788"}]
+        }
+      ]
+    },
+    {
+      "type": "text", "id": "unsupported-text", "name": "Unsupported Text",
+      "x": 422, "y": 535, "content": "Synthetic draft sample", "fontSize": 21,
+      "fill": [{"type": "solid", "color": "#EAEADE"}]
+    }
+  ]
+}

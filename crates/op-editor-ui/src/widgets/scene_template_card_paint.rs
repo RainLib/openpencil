@@ -40,7 +40,7 @@ use crate::widgets::button::paint_button_feedback_wash;
 use crate::widgets::canvas_viewport_image::{
     has_cached_image_bytes, note_pending_decode, required_raster_edge, store_remote_image_bytes,
 };
-use crate::widgets::scene_template_previews::scene_template_preview;
+use crate::widgets::scene_template_previews::{scene_template_preview, TemplatePreview};
 use crate::widgets::text_metrics::{fit_chrome, measure_chrome};
 use crate::widgets::PaintCx;
 use crate::{Color, ImageDrawMode, Point2D, Rect};
@@ -151,13 +151,28 @@ impl SceneTemplatePanel<'_> {
             .stroke_round_rect(block, PREVIEW_RADIUS, self.theme.border, 1.0);
     }
 
-    fn paint_card_picture(
+    pub(in crate::widgets) fn paint_card_picture(
         &self,
         cx: &mut PaintCx<'_>,
         picture: Rect,
         template: &'static SceneTemplateDefinition,
     ) {
-        let Some(asset) = scene_template_preview(&template.id) else {
+        self.paint_preview_image(
+            cx,
+            picture,
+            scene_template_preview(&template.id),
+            ImageDrawMode::Fill,
+        );
+    }
+
+    pub(in crate::widgets) fn paint_preview_image(
+        &self,
+        cx: &mut PaintCx<'_>,
+        picture: Rect,
+        asset: Option<TemplatePreview>,
+        mode: ImageDrawMode,
+    ) {
+        let Some(asset) = asset else {
             cx.backend.fill_rect(picture, self.theme.muted);
             return;
         };
@@ -187,7 +202,7 @@ impl SceneTemplatePanel<'_> {
             return;
         }
         cx.backend
-            .draw_image_with_mode(picture, image_id, encoded, ImageDrawMode::Fill);
+            .draw_image_with_mode(picture, image_id, encoded, mode);
     }
 
     /// Equal stripes of the template's own colours.

@@ -16,8 +16,8 @@ use op_editor_host_core::settings_payload::{
     builtin_agent_from_payload, builtin_agent_to_payload, dedupe_builtin_agents,
     image_gen_profile_from_payload, image_gen_profile_to_payload, migrate_mcp_cli_flags,
     next_builtin_agent_id, next_image_gen_profile_id, openverse_oauth_to_payload, str_to_theme,
-    theme_to_str, BuiltinAgentPayload, ImageGenProfilePayload, OpenverseOAuthPayload,
-    RecentFilePayload,
+    theme_to_str, BuiltinAgentPayload, CanvasPreferencesPayload, ImageGenProfilePayload,
+    OpenverseOAuthPayload, RecentFilePayload,
 };
 use serde::{Deserialize, Serialize};
 
@@ -84,6 +84,9 @@ pub(super) fn reset_account_scoped_settings(state: &mut EditorState) {
     eui.agent_settings.openverse_client_id = defaults.openverse_client_id;
     eui.agent_settings.openverse_client_secret = defaults.openverse_client_secret;
     eui.agent_settings.auto_update_enabled = defaults.auto_update_enabled;
+    CanvasPreferencesPayload::default().apply_to(&mut eui.agent_settings);
+    eui.agent_settings.scroll_wheel_zoom = defaults.scroll_wheel_zoom;
+    eui.agent_settings.fit_browser_on_activate = defaults.fit_browser_on_activate;
     eui.agent_settings.experimental_features_enabled = defaults.experimental_features_enabled;
     eui.agent_settings.builtin_agents = defaults.builtin_agents;
     eui.agent_settings.next_builtin_agent_id = defaults.next_builtin_agent_id;
@@ -210,9 +213,12 @@ pub(crate) struct Fingerprint {
     theme: ThemeMode,
     locale: Locale,
     port: u16,
-    cli: [bool; 13],
+    cli: [bool; 14],
     images_adv: bool,
     auto_update_enabled: bool,
+    canvas: CanvasPreferencesPayload,
+    scroll_wheel_zoom: bool,
+    fit_browser_on_activate: bool,
     experimental_features_enabled: bool,
     recent_files: Vec<RecentFile>,
     entry_surface: op_editor_core::EntrySurface,
@@ -257,6 +263,12 @@ struct SettingsPayload {
     openverse_oauth: Option<OpenverseOAuthPayload>,
     #[serde(default)]
     auto_update_enabled: Option<bool>,
+    #[serde(flatten)]
+    canvas: CanvasPreferencesPayload,
+    #[serde(default)]
+    scroll_wheel_zoom: Option<bool>,
+    #[serde(default)]
+    fit_browser_on_activate: Option<bool>,
     #[serde(default)]
     experimental_features_enabled: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -292,6 +304,9 @@ pub(crate) fn fingerprint(state: &EditorState) -> Fingerprint {
         cli: eui.agent_settings.mcp_cli_enabled,
         images_adv: eui.agent_settings.images_advanced_open,
         auto_update_enabled: eui.agent_settings.auto_update_enabled,
+        canvas: CanvasPreferencesPayload::capture(&eui.agent_settings),
+        scroll_wheel_zoom: eui.agent_settings.scroll_wheel_zoom,
+        fit_browser_on_activate: eui.agent_settings.fit_browser_on_activate,
         experimental_features_enabled: eui.agent_settings.experimental_features_enabled,
         recent_files: eui.recent_files.clone(),
         entry_surface: eui.entry_surface,
@@ -378,6 +393,9 @@ fn to_payload(state: &EditorState) -> SettingsPayload {
         images_advanced_open: Some(eui.agent_settings.images_advanced_open),
         openverse_oauth: None,
         auto_update_enabled: Some(eui.agent_settings.auto_update_enabled),
+        canvas: CanvasPreferencesPayload::capture(&eui.agent_settings),
+        scroll_wheel_zoom: Some(eui.agent_settings.scroll_wheel_zoom),
+        fit_browser_on_activate: Some(eui.agent_settings.fit_browser_on_activate),
         experimental_features_enabled: Some(eui.agent_settings.experimental_features_enabled),
         builtin_agents: None,
         image_gen_profiles: None,
@@ -444,6 +462,9 @@ fn apply_payload(state: &mut EditorState, payload: SettingsPayload) {
     if let Some(enabled) = payload.auto_update_enabled {
         eui.agent_settings.auto_update_enabled = enabled;
     }
+    payload.canvas.apply_to(&mut eui.agent_settings);
+    eui.agent_settings.scroll_wheel_zoom = payload.scroll_wheel_zoom.unwrap_or_default();
+    eui.agent_settings.fit_browser_on_activate = payload.fit_browser_on_activate.unwrap_or(true);
     if let Some(enabled) = payload.experimental_features_enabled {
         eui.agent_settings.experimental_features_enabled = enabled;
     }
@@ -586,6 +607,9 @@ fn str_to_locale(s: &str) -> Option<Locale> {
     })
 }
 
+#[cfg(test)]
+#[path = "web_settings_mcp_tests.rs"]
+mod mcp_tests;
 #[cfg(test)]
 #[path = "web_settings_tests.rs"]
 mod tests;

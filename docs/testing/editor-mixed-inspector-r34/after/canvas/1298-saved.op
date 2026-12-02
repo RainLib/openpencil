@@ -1,0 +1,111 @@
+{
+  "version": "1.1",
+  "name": "R34 Mixed Inspector",
+  "pages": [
+    {
+      "id": "inspector",
+      "name": "Text & shapes",
+      "children": [
+        {
+          "type": "frame",
+          "id": "panel-board",
+          "name": "Frame 1",
+          "x": 0.0,
+          "y": 0.0,
+          "width": 546.0,
+          "height": 346.0,
+          "layout": "none",
+          "clipContent": true,
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#FFFFFF"
+            }
+          ],
+          "children": [
+            {
+              "type": "text",
+              "id": "studio-text",
+              "name": "Text",
+              "x": 68.0,
+              "y": 97.0,
+              "content": "Studio notes",
+              "fontSize": 22.0,
+              "letterSpacing": 0.0,
+              "lineHeight": 1.5,
+              "textGrowth": "auto",
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#000000"
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "id": "studio-rect",
+              "name": "Rectangle",
+              "x": 287.0,
+              "y": 130.0,
+              "opacity": 0.65,
+              "width": 126.0,
+              "height": 105.0,
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#B6BDC8"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "studio-review",
+              "name": "Review copy",
+              "x": 160.0,
+              "y": 242.0,
+              "width": 92.0,
+              "content": "Review copy",
+              "fontFamily": "Inter",
+              "fontSize": 22.0,
+              "lineHeight": 1.5,
+              "textGrowth": "fixed-width",
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#111827"
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "id": "studio-spare",
+              "name": "Unselected",
+              "x": 378.0,
+              "y": 271.0,
+              "width": 92.0,
+              "height": 32.0,
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#F9B75F"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "backgroundColor": "#18181B"
+    },
+    {
+      "id": "untouched-r34",
+      "name": "Untouched page",
+      "children": [],
+      "backgroundColor": "#20202A"
+    }
+  ],
+  "children": [],
+  "editorMeta": {
+    "activePageIndex": 0,
+    "preserveAuthoredGeometry": false
+  }
+}

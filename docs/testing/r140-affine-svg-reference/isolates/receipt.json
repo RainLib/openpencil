@@ -1,0 +1,198 @@
+{
+  "fixture": {"name":"affine-isolates.svg","bytes":1454,"sha256":"0dce14bbbe848fe1556b2cad50239c30267e6db6b85e848ef5d85207256ba072"},
+  "view": [760,760,2],
+  "pen": {
+    "browser": "Chrome/158.0.8127.37",
+    "freshSignedOut": true,
+    "initialLayerCount": 0,
+    "offlineBeforeChooser": true,
+    "chooser": {"mode":"selectMultiple","events":[{"kind":"input","trusted":true,"files":[["affine-isolates.svg","image/svg+xml",1454]]},{"kind":"change","trusted":true,"files":[["affine-isolates.svg","image/svg+xml",1454]]}]},
+    "nameObserved": true,
+    "notSyncedVisible": true,
+    "zoom": "100%",
+    "markers": [[291,311,8,8],[513,441,8,8]],
+    "artworkOrigin": [291,311],
+    "cropOwnership": [true,true,true,true,true,true,true,true,true],
+    "copies": {
+      "box-gradient": {
+        "target": [359,349],
+        "canvasTarget": true,
+        "menu": "Copy\n⌘C",
+        "types": ["text/html","text/plain"],
+        "nodes": [
+          {
+            "type": "path",
+            "id": "gVi0a",
+            "x": 19,
+            "y": 20,
+            "geometry": "M0 0l98 0 0 35-98 0 0-35z",
+            "fill": {
+              "type": "gradient",
+              "gradientType": "linear",
+              "enabled": true,
+              "rotation": -133.69584228379867,
+              "size": {"height":0.6866552360311251},
+              "colors": [{"color":"#1641e9","position":0},{"color":"#f7be37","position":0.42},{"color":"#16bb6e","position":1}],
+              "center": {"x":0.4982432,"y":0.4875435}
+            },
+            "width": 98,
+            "height": 35
+          }
+        ]
+      },
+      "box-shape": {
+        "target": [463,354],
+        "canvasTarget": true,
+        "menu": "Copy\n⌘C",
+        "types": ["text/html","text/plain"],
+        "nodes": [
+          {
+            "type": "path",
+            "id": "f34Lo",
+            "x": 140.94784545898438,
+            "y": 17,
+            "geometry": "M14.05216 0l48.21591 22.48308-14.05214 30.135-48.21593-22.48308 14.05216-30.135z",
+            "fill": {
+              "type": "gradient",
+              "gradientType": "linear",
+              "enabled": true,
+              "rotation": -143.6224412457859,
+              "size": {"height":0.6420259120799271},
+              "colors": [{"color":"#1641e9","position":0},{"color":"#f7be37","position":0.42},{"color":"#16bb6e","position":1}],
+              "center": {"x":0.5212836950684179,"y":0.46991016651704554}
+            },
+            "width": 62.26806640625,
+            "height": 52.618080139160156
+          }
+        ]
+      },
+      "user-shape": {
+        "target": [398,415],
+        "canvasTarget": true,
+        "menu": "Copy\n⌘C",
+        "types": ["text/html","text/plain"],
+        "nodes": [
+          {
+            "type": "path",
+            "id": "RUdOM",
+            "x": 59.95320129394531,
+            "y": 76,
+            "geometry": "M9.0468 0l84.52167 34.14888-9.04682 22.3916-84.52165-34.14888 9.0468-22.3916z",
+            "fill": {
+              "type": "gradient",
+              "gradientType": "linear",
+              "enabled": true,
+              "rotation": -138.19498070619608,
+              "size": {"height":0.8783002532868225},
+              "colors": [{"color":"#1641e9","position":0},{"color":"#f7be37","position":0.42},{"color":"#16bb6e","position":1}],
+              "center": {"x":0.4701433666590401,"y":0.4471320246869668}
+            },
+            "width": 93.56846618652344,
+            "height": 56.54048156738281
+          }
+        ]
+      }
+    },
+    "trusted": [
+      {"type":"click","trusted":true,"at":[26,304],"button":0,"label":"Primitives"},
+      {"type":"click","trusted":true,"at":[137,449],"button":0,"label":"Import Image or SVG…"},
+      {"type":"click","trusted":true,"at":[433,243],"button":0,"label":null},
+      {"type":"click","trusted":true,"at":[433,243],"button":0,"label":null},
+      {"type":"contextmenu","trusted":true,"at":[359,349],"button":2,"label":null},
+      {"type":"click","trusted":true,"at":[444,320],"button":0,"label":"Copy\n⌘C"},
+      {"type":"click","trusted":true,"at":[433,243],"button":0,"label":null},
+      {"type":"contextmenu","trusted":true,"at":[463,354],"button":2,"label":null},
+      {"type":"click","trusted":true,"at":[548,320],"button":0,"label":"Copy\n⌘C"},
+      {"type":"click","trusted":true,"at":[433,243],"button":0,"label":null},
+      {"type":"contextmenu","trusted":true,"at":[398,415],"button":2,"label":null},
+      {"type":"click","trusted":true,"at":[483,323],"button":0,"label":"Copy\n⌘C"}
+    ],
+    "network": {"publicGets":47,"pageScripts":["/_next/static/chunks/app/(editor)/page-de931e5f62c3b46b.js"],"blocked":15,"applicationOrProviderRequestsDelivered":0}
+  },
+  "chromium": {
+    "browser": "Chrome/158.0.8127.37",
+    "viewport": [0,0,230,138],
+    "viewBox": [0,0,230,138],
+    "paths": {
+      "box-gradient-path": {"local":[19,20,98,35],"screen":[19,20,98,35],"ctm":[1,0,0,1,0,0]},
+      "box-shape-path": {"local":[0,0,76,35],"screen":[140.94793701171875,17,62.26763916015625,52.61802673339844],"ctm":[0.6344154401216242,0.2958327781804873,-0.40148736880567354,0.8609924409009404,155,17]},
+      "user-shape-path": {"local":[0,0,86,35],"screen":[59.953250885009766,76,93.56883239746094,56.54063415527344],"ctm":[0.982814832786909,0.39708296758570555,-0.2584785708921405,0.639756912704969,69,76]}
+    },
+    "gradients": {
+      "box-gradient": {
+        "href": null,
+        "units": "objectBoundingBox",
+        "line": [[0.07999999821186066,0.17000000178813934],[0.8999999761581421,0.75]],
+        "transform": [0.6953994327825567,0.43453379288095006,-0.1271806284696731,0.2035315511651591,0.21589059784355824,0.18096732797694542],
+        "stops": [[0,"#1641e9"],[0.42,"#f7be37"],[1,"#16bb6e"]]
+      },
+      "box-shape": {"href":null,"units":"objectBoundingBox","line":[[0.20000000298023224,0.2199999988079071],[0.8199999928474426,0.6600000262260437]],"transform":[1,0,0,1,0,0],"stops":[[0,"#1641e9"],[0.42,"#f7be37"],[1,"#16bb6e"]]},
+      "user-shape": {"href":null,"units":"userSpaceOnUse","line":[[9,5],[70,25]],"transform":[1,0,0,1,0,0],"stops":[[0,"#1641e9"],[0.42,"#f7be37"],[1,"#16bb6e"]]}
+    }
+  },
+  "comparison": {
+    "box-gradient": {
+      "chromiumBox": [19,20,98,35],
+      "penBox": [19,20,98,35],
+      "boxError": 0,
+      "stopsMatch": true,
+      "svgGeometricEndsCss": [[43.49038072723219,28.7615638142352],[92.14373074276702,45.36437381042519]],
+      "svgPaintEquivalentBoxLine": [[0.530032284289928,0.2973115221860127],[0.4662341592814923,0.6777152670899986]],
+      "penBoxLine": [[0.25001140000000005,0.25036249999999993],[0.746475,0.7247245000000001]],
+      "penEndsCss": [[43.50111720000001,28.7626875],[92.15455,45.3653575]],
+      "geometricEndError": 0.010819257232981272,
+      "samples": [
+        {"css":[24.75,37.75],"chromium":[124,189,86],"pen":[53,82,209],"svgT":0.7386375527060537,"penT":0.05687123390336303,"svgPrediction":[123,188,85],"penPrediction":[52,82,209]},
+        {"css":[41.75,27.25],"chromium":[22,65,233],"pen":[22,65,233],"svgT":-0.10280950257594576,"penT":-0.06229718575880543,"svgPrediction":[22,65,233],"penPrediction":[22,65,233]},
+        {"css":[41.75,48.25],"chromium":[22,187,110],"pen":[200,189,66],"svgT":1.4313115305361688,"penT":0.5413506802661556,"svgPrediction":[22,187,110],"penPrediction":[200,189,67]},
+        {"css":[68.25,37.75],"chromium":[197,189,67],"pen":[207,190,65],"svgT":0.5482955271426134,"penT":0.5242544592409261,"svgPrediction":[197,189,67],"penPrediction":[207,189,65]},
+        {"css":[90.75,27.25],"chromium":[22,65,233],"pen":[230,190,59],"svgT":-0.3172177612566025,"penT":0.4641804703685644,"svgPrediction":[22,65,233],"penPrediction":[230,190,59]},
+        {"css":[90.75,48.25],"chromium":[22,187,110],"pen":[22,187,110],"svgT":1.2169032718555124,"penT":1.0678283363935255,"svgPrediction":[22,187,110],"penPrediction":[22,187,110]},
+        {"css":[107.25,40.25],"chromium":[192,189,68],"pen":[22,187,110],"svgT":0.5602775122706759,"penT":1.0151505369439129,"svgPrediction":[193,189,68],"penPrediction":[22,187,110]}
+      ],
+      "maxChannelError": {"penVsChromium":208,"chromiumVsSvgPrediction":1,"penVsCopiedGeometry":1}
+    },
+    "box-shape": {
+      "chromiumBox": [140.94793701171875,17,62.26763916015625,52.61802673339844],
+      "penBox": [140.94784545898438,17,62.26806640625,52.618080139160156],
+      "boxError": 0.00042724609375,
+      "stopsMatch": true,
+      "svgGeometricEndsCss": [[161.55166211048996,28.126300054362673],[185.26241129557403,55.32522475052155]],
+      "svgPaintEquivalentBoxLine": [[0.4206007561765481,0.18026948375152801],[0.6219664626584688,0.7595514839833886]],
+      "penBoxLine": [[0.3308897598745344,0.21145423722366896],[0.7116776302623014,0.7283660958104221]],
+      "penEndsCss": [[161.551711,28.126315999999996],[185.2626354,55.325225599999996]],
+      "geometricEndError": 0.0002241044259676528,
+      "samples": [
+        {"css":[150.75,33.25],"chromium":[53,82,209],"pen":[22,65,233],"svgT":0.05710099366139053,"penT":-0.03814052426614652,"svgPrediction":[53,82,209],"penPrediction":[22,65,233]},
+        {"css":[163.25,28.25],"chromium":[31,70,225],"pen":[37,73,221],"svgT":0.018223238131130054,"penT":0.0281433162336433,"svgPrediction":[32,70,225],"penPrediction":[37,73,221]},
+        {"css":[154.75,46.25],"chromium":[227,190,60],"pen":[199,163,93],"svgT":0.47201312839258286,"penT":0.33103023907393875,"svgPrediction":[227,190,60],"penPrediction":[199,164,93]},
+        {"css":[172.25,43.25],"chromium":[202,189,66],"pen":[208,189,64],"svgT":0.5346672888696364,"penT":0.51915910464492,"svgPrediction":[203,189,66],"penPrediction":[209,189,64]},
+        {"css":[187.25,39.25],"chromium":[198,189,67],"pen":[159,188,76],"svgT":0.5465554913430333,"penT":0.6463654576803057,"svgPrediction":[198,189,67],"penPrediction":[159,189,76]},
+        {"css":[178.75,57.75],"chromium":[22,187,110],"pen":[37,188,107],"svgT":1.0149807588819124,"penT":0.9611688166295101,"svgPrediction":[22,187,110],"penPrediction":[37,187,106]},
+        {"css":[190.25,54.75],"chromium":[22,187,110],"pen":[22,187,110],"svgT":1.0260464310818405,"penT":1.060282545437827,"svgPrediction":[22,187,110],"penPrediction":[22,187,110]}
+      ],
+      "maxChannelError": {"penVsChromium":39,"chromiumVsSvgPrediction":1,"penVsCopiedGeometry":1}
+    },
+    "user-shape": {
+      "chromiumBox": [59.953250885009766,76,93.56883239746094,56.54063415527344],
+      "penBox": [59.95320129394531,76,93.56846618652344,56.54048156738281],
+      "boxError": 0.0003662109375,
+      "stopsMatch": true,
+      "svgGeometricEndsCss": [[76.55294064062147,82.7725312717962],[131.3350740227801,119.78973054862362]],
+      "svgPaintEquivalentBoxLine": [[0.11866094410776051,0.2050881369194978],[0.8216255876259569,0.6891760073694454]],
+      "penBoxLine": [[0.17740686988460558,0.11978178841523957],[0.7628798634334746,0.774482260958694]],
+      "penEndsCss": [[76.55288999999999,82.77252],[131.3347,119.78960000000001]],
+      "geometricEndError": 0.0003740227801074525,
+      "samples": [
+        {"css":[69.75,89.25],"chromium":[25,67,230],"pen":[44,77,215],"svgT":0.0059703590377017356,"penT":0.04205026302775867,"svgPrediction":[25,67,230],"penPrediction":[45,78,215]},
+        {"css":[86.75,88.25],"chromium":[113,115,161],"pen":[110,114,163],"svgT":0.1695337125704931,"penT":0.1649320729369266,"svgPrediction":[113,115,161],"penPrediction":[110,114,163]},
+        {"css":[81.25,101.75],"chromium":[168,146,118],"pen":[195,161,96],"svgT":0.27147387463348815,"penT":0.3229625051164865,"svgPrediction":[167,146,118],"penPrediction":[195,161,96]},
+        {"css":[106.75,104.25],"chromium":[191,189,68],"pen":[190,189,69],"svgT":0.5638292834951973,"penT":0.5673274932222553,"svgPrediction":[191,189,69],"penPrediction":[190,189,69]},
+        {"css":[128.75,105.25],"chromium":[99,188,91],"pen":[115,188,87],"svgT":0.8024613404779043,"penT":0.7607870215817469,"svgPrediction":[99,188,91],"penPrediction":[115,188,87]},
+        {"css":[123.25,118.75],"chromium":[59,188,101],"pen":[54,188,102],"svgT":0.9044015025408987,"penT":0.9188174537613069,"svgPrediction":[59,187,101],"penPrediction":[53,187,102]},
+        {"css":[139.75,119.75],"chromium":[22,187,110],"pen":[22,187,110],"svgT":1.0863136939380864,"penT":1.0676647421085514,"svgPrediction":[22,187,110],"penPrediction":[22,187,110]}
+      ],
+      "maxChannelError": {"penVsChromium":27,"chromiumVsSvgPrediction":1,"penVsCopiedGeometry":1}
+    }
+  }
+}

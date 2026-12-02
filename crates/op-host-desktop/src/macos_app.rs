@@ -7,6 +7,18 @@
 //! "OpenPencil" and the Dock tile gets the brand icon. A packaged
 //! `.app` carries them in its bundle, so this is a dev-run nicety.
 
+#[cfg(target_os = "macos")]
+#[path = "macos_traffic_lights.rs"]
+mod traffic_lights;
+
+/// Re-pin after AppKit lays out its titlebar on resize, focus or fullscreen exit.
+pub fn sync_traffic_lights(window: &winit::window::Window) {
+    #[cfg(target_os = "macos")]
+    traffic_lights::sync(window);
+    #[cfg(not(target_os = "macos"))]
+    let _ = window;
+}
+
 /// Set the running app's Dock name + icon. macOS only; a no-op
 /// elsewhere. Call once at startup, on the main thread.
 #[cfg(target_os = "macos")]

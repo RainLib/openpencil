@@ -1,0 +1,510 @@
+{
+  "base": "043a480cec61306cb6eee93d53ab2b196451ce87",
+  "pen": [
+    {
+      "viewport": {
+        "w": 1298,
+        "h": 1029,
+        "dpr": 2
+      },
+      "emptyClipboardUnchanged": true,
+      "cases": {
+        "root": {
+          "gesture": "pointer",
+          "source": {
+            "id": "zDeVH",
+            "x": -188,
+            "y": -334,
+            "width": 45,
+            "height": 38,
+            "rotation": 0,
+            "fill": "#e54937"
+          },
+          "target": {
+            "id": "SmKPw",
+            "x": -99,
+            "y": -247.00000000000003,
+            "width": 53,
+            "height": 59,
+            "rotation": -90,
+            "fill": "#305dd9"
+          },
+          "replacement": {
+            "id": "U0fQsE",
+            "x": -158,
+            "y": -247.00000000000003,
+            "width": 45,
+            "height": 38,
+            "rotation": 0,
+            "fill": "#e54937"
+          },
+          "visualCorner": [
+            -158.0,
+            -247.0
+          ],
+          "selectedIndex": 5,
+          "focusedIndex": 6,
+          "sourceUnchanged": true,
+          "targetRestoredByOneUndo": true
+        },
+        "nested": {
+          "gesture": "enter",
+          "source": {
+            "id": "AQgLU",
+            "x": 55,
+            "y": 27,
+            "width": 41,
+            "height": 33,
+            "rotation": -90,
+            "fill": "#178c57"
+          },
+          "target": {
+            "id": "UMScF",
+            "x": 67,
+            "y": 104,
+            "width": 54,
+            "height": 53,
+            "rotation": 0,
+            "fill": "#aa3ddd"
+          },
+          "replacement": {
+            "id": "X605O",
+            "x": 100,
+            "y": 104,
+            "width": 41,
+            "height": 33,
+            "rotation": -90,
+            "fill": "#178c57"
+          },
+          "visualCorner": [
+            67,
+            104
+          ],
+          "selectedIndex": 2,
+          "focusedIndex": 3,
+          "sourceUnchanged": true,
+          "targetRestoredByOneUndo": true
+        },
+        "straight": {
+          "gesture": "enter",
+          "source": {
+            "id": "zDeVH",
+            "x": -188,
+            "y": -334,
+            "width": 45,
+            "height": 38,
+            "rotation": 0,
+            "fill": "#e54937"
+          },
+          "target": {
+            "id": "SmKPw",
+            "x": -155,
+            "y": -250.00000000000003,
+            "width": 53,
+            "height": 59,
+            "rotation": 0,
+            "fill": "#305dd9"
+          },
+          "replacement": {
+            "id": "T0dI5F",
+            "x": -155,
+            "y": -250.00000000000003,
+            "width": 45,
+            "height": 38,
+            "rotation": 0,
+            "fill": "#e54937"
+          },
+          "visualCorner": [
+            -155,
+            -250.0
+          ],
+          "selectedIndex": 5,
+          "focusedIndex": 6,
+          "sourceUnchanged": true,
+          "targetRestoredByOneUndo": true
+        },
+        "rotated-both": {
+          "gesture": "pointer",
+          "source": {
+            "id": "AQgLU",
+            "x": 55,
+            "y": 27,
+            "width": 41,
+            "height": 33,
+            "rotation": -90,
+            "fill": "#178c57"
+          },
+          "target": {
+            "id": "UMScF",
+            "x": 67.5,
+            "y": 157.5,
+            "width": 54,
+            "height": 53,
+            "rotation": -270,
+            "fill": "#aa3ddd"
+          },
+          "replacement": {
+            "id": "jUMOC",
+            "x": 100.5,
+            "y": 103.5,
+            "width": 41,
+            "height": 33,
+            "rotation": -90,
+            "fill": "#178c57"
+          },
+          "visualCorner": [
+            67.5,
+            103.5
+          ],
+          "selectedIndex": 2,
+          "focusedIndex": 3,
+          "sourceUnchanged": true,
+          "targetRestoredByOneUndo": true
+        }
+      }
+    },
+    {
+      "viewport": {
+        "w": 820,
+        "h": 760,
+        "dpr": 2
+      },
+      "emptyClipboardUnchanged": true,
+      "cases": {
+        "root": {
+          "gesture": "enter",
+          "source": {
+            "id": "nZNaG",
+            "x": -188,
+            "y": -334,
+            "width": 45,
+            "height": 38,
+            "rotation": 0,
+            "fill": "#e54937"
+          },
+          "target": {
+            "id": "d7I2Yk",
+            "x": -99,
+            "y": -247.00000000000003,
+            "width": 53,
+            "height": 59,
+            "rotation": -90,
+            "fill": "#305dd9"
+          },
+          "replacement": {
+            "id": "RZ2vG",
+            "x": -158,
+            "y": -247.00000000000003,
+            "width": 45,
+            "height": 38,
+            "rotation": 0,
+            "fill": "#e54937"
+          },
+          "visualCorner": [
+            -158.0,
+            -247.0
+          ],
+          "selectedIndex": 5,
+          "focusedIndex": 6,
+          "sourceUnchanged": true,
+          "targetRestoredByOneUndo": true
+        },
+        "nested": {
+          "gesture": "pointer",
+          "source": {
+            "id": "P1wh2G",
+            "x": 55,
+            "y": 27,
+            "width": 41,
+            "height": 33,
+            "rotation": -90,
+            "fill": "#178c57"
+          },
+          "target": {
+            "id": "td9ky",
+            "x": 67,
+            "y": 104,
+            "width": 54,
+            "height": 53,
+            "rotation": 0,
+            "fill": "#aa3ddd"
+          },
+          "replacement": {
+            "id": "rMTNh",
+            "x": 100,
+            "y": 104,
+            "width": 41,
+            "height": 33,
+            "rotation": -90,
+            "fill": "#178c57"
+          },
+          "visualCorner": [
+            67,
+            104
+          ],
+          "selectedIndex": 2,
+          "focusedIndex": 3,
+          "sourceUnchanged": true,
+          "targetRestoredByOneUndo": true
+        },
+        "straight": {
+          "gesture": "pointer",
+          "source": {
+            "id": "nZNaG",
+            "x": -188,
+            "y": -334,
+            "width": 45,
+            "height": 38,
+            "rotation": 0,
+            "fill": "#e54937"
+          },
+          "target": {
+            "id": "d7I2Yk",
+            "x": -155,
+            "y": -250.00000000000003,
+            "width": 53,
+            "height": 59,
+            "rotation": 0,
+            "fill": "#305dd9"
+          },
+          "replacement": {
+            "id": "wIQv1",
+            "x": -155,
+            "y": -250.00000000000003,
+            "width": 45,
+            "height": 38,
+            "rotation": 0,
+            "fill": "#e54937"
+          },
+          "visualCorner": [
+            -155,
+            -250.0
+          ],
+          "selectedIndex": 5,
+          "focusedIndex": 6,
+          "sourceUnchanged": true,
+          "targetRestoredByOneUndo": true
+        },
+        "rotated-both": {
+          "gesture": "enter",
+          "source": {
+            "id": "P1wh2G",
+            "x": 55,
+            "y": 27,
+            "width": 41,
+            "height": 33,
+            "rotation": -90,
+            "fill": "#178c57"
+          },
+          "target": {
+            "id": "td9ky",
+            "x": 67.5,
+            "y": 157.5,
+            "width": 54,
+            "height": 53,
+            "rotation": -270,
+            "fill": "#aa3ddd"
+          },
+          "replacement": {
+            "id": "Crit1",
+            "x": 100.5,
+            "y": 103.5,
+            "width": 41,
+            "height": 33,
+            "rotation": -90,
+            "fill": "#178c57"
+          },
+          "visualCorner": [
+            67.5,
+            103.5
+          ],
+          "selectedIndex": 2,
+          "focusedIndex": 3,
+          "sourceUnchanged": true,
+          "targetRestoredByOneUndo": true
+        }
+      }
+    }
+  ],
+  "canvasKit": {
+    "1298-root": {
+      "viewport": {
+        "w": 1298,
+        "h": 1029,
+        "dpr": 2,
+        "scale": 1,
+        "dark": true
+      },
+      "sourceRow": "4254204349154410",
+      "cloneRow": "3912065822564744",
+      "zoom": 100,
+      "rasterVisibleBounds": {
+        "before": [
+          689,
+          383,
+          748,
+          435
+        ],
+        "after": [
+          689,
+          383,
+          734,
+          420
+        ]
+      },
+      "singleUndoRedo": true,
+      "clipboardHostCalls": 0,
+      "input": {
+        "type": "mousedown",
+        "x": 287,
+        "y": 405,
+        "trusted": true
+      },
+      "newId": "n100",
+      "origin": [
+        102.0,
+        141.0
+      ],
+      "sameSavedIdAfterColdOpen": true,
+      "coldEditX": 103.0
+    },
+    "1298-nested": {
+      "viewport": {
+        "w": 1298,
+        "h": 1029,
+        "dpr": 2,
+        "scale": 1,
+        "dark": true
+      },
+      "sourceRow": "2511088604172858",
+      "cloneRow": "3175542864576552",
+      "zoom": 100,
+      "rasterVisibleBounds": {
+        "before": [
+          679,
+          648,
+          733,
+          700
+        ],
+        "after": [
+          679,
+          648,
+          712,
+          688
+        ]
+      },
+      "singleUndoRedo": true,
+      "clipboardHostCalls": 0,
+      "input": {
+        "type": "keydown",
+        "key": "Enter",
+        "trusted": true
+      },
+      "newId": "n101",
+      "origin": [
+        68.0,
+        110.0
+      ],
+      "sameSavedIdAfterColdOpen": true,
+      "coldEditX": 69.0
+    },
+    "820-root": {
+      "viewport": {
+        "w": 820,
+        "h": 760,
+        "dpr": 2,
+        "scale": 1,
+        "dark": true
+      },
+      "sourceRow": "2297326875851414",
+      "cloneRow": "2298169286057660",
+      "zoom": 100,
+      "rasterVisibleBounds": {
+        "before": [
+          450,
+          248,
+          509,
+          301
+        ],
+        "after": [
+          450,
+          248,
+          495,
+          286
+        ]
+      },
+      "singleUndoRedo": true,
+      "clipboardHostCalls": 0,
+      "input": {
+        "type": "keydown",
+        "key": "Enter",
+        "trusted": true
+      },
+      "newId": "n102",
+      "origin": [
+        102.0,
+        141.0
+      ],
+      "sameSavedIdAfterColdOpen": true,
+      "coldEditX": 103.0
+    },
+    "820-nested": {
+      "viewport": {
+        "w": 820,
+        "h": 760,
+        "dpr": 2,
+        "scale": 1,
+        "dark": true
+      },
+      "sourceRow": "4339204891045662",
+      "cloneRow": "2810036350537640",
+      "zoom": 100,
+      "rasterVisibleBounds": {
+        "before": [
+          440,
+          513,
+          494,
+          566
+        ],
+        "after": [
+          440,
+          513,
+          473,
+          554
+        ]
+      },
+      "singleUndoRedo": true,
+      "clipboardHostCalls": 0,
+      "input": {
+        "type": "mousedown",
+        "x": 287,
+        "y": 473,
+        "trusted": true
+      },
+      "newId": "n103",
+      "origin": [
+        68.0,
+        110.0
+      ],
+      "sameSavedIdAfterColdOpen": true,
+      "coldEditX": 69.0
+    }
+  },
+  "fileSave": {
+    "actualRequests": [
+      {
+        "path": "/api/file/save",
+        "status": 200
+      }
+    ],
+    "matchesDisk": true
+  },
+  "productDisabled": [
+    "820-empty",
+    "820-cross-group",
+    "820-locked-target",
+    "820-locked-parent",
+    "820-locked-source",
+    "820-deleted-source"
+  ]
+}

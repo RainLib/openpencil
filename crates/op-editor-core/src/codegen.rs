@@ -245,6 +245,10 @@ pub struct CodegenState {
     /// codegen-export drain (Task 5) which pops a save dialog + writes the
     /// generated code (single file, or a .zip when there are image assets).
     pub pending_download: bool,
+    /// Local Design Inspector controls. They are separate from AI generation.
+    pub design_markup_open: bool,
+    pub design_markup_plain: bool,
+    pub pending_markup_download: Option<String>,
     /// Set by Export AI Bundle; drained by the desktop codegen-export drain
     /// which writes a structure-bundle .zip.
     pub pending_export_bundle: bool,
@@ -278,6 +282,9 @@ impl Default for CodegenState {
             pending_generate: false,
             pending_regenerate: false,
             pending_download: false,
+            design_markup_open: false,
+            design_markup_plain: false,
+            pending_markup_download: None,
             pending_export_bundle: false,
             pending_cancel: false,
         }

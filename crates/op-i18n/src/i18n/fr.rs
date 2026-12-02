@@ -2,6 +2,13 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "editorRail.note" => "Note",
+        "canvasChat.new" => "Nouveau",
+        "canvasChat.inspectFrame" => "Examiner le cadre {{frame}}.",
+        "canvasChat.inspectFrameVariables" => "Examiner le cadre {{frame}} et les variables.",
+        "canvasChat.activity" => "Afficher ou masquer l’activité de l’agent",
+        "canvasChat.history" => "Historique des conversations",
+        "canvasNote.sendToAgent" => "Envoyer à l’agent",
         "common.rename" => "Renommer",
         "common.duplicate" => "Dupliquer",
         "common.delete" => "Supprimer",
@@ -308,6 +315,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "ai.loadingModels" => "Chargement des modèles...",
         "ai.noModelsConnected" => "Aucun modèle connecté",
         "ai.searchModels" => "Rechercher des modèles...",
+        "ai.chooseModel" => "Choisir un modèle",
+        "ai.models" => "Modèles",
         "ai.noModelsFound" => "Aucun modèle trouvé",
         "ai.quickAction.loginScreen" => "Concevoir un écran de connexion mobile",
         "ai.quickAction.loginScreenPrompt" => "Concevez un écran de connexion mobile moderne avec un champ e-mail, un champ mot de passe, un bouton de connexion et des options de connexion sociale",

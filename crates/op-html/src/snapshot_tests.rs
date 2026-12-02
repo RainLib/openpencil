@@ -282,6 +282,38 @@ fn inline_svg_image_fills_its_box_and_keeps_percentage_radius() {
     ));
 }
 
+#[test]
+fn isolated_svg_raster_keeps_css_opacity_but_composited_page_crop_does_not_repeat_it() {
+    let image = |kind, y| {
+        serde_json::json!({
+            "kind":"image", "tag":"svg", "svgCapture":kind,
+            "src":"data:image/png;base64,iVBORw0KGgo=",
+            "rect":{"x":0,"y":y,"w":24,"h":10}, "styles":{"opacity":"0.45"}
+        })
+    };
+    let json = serde_json::json!({"version":1,"root":{
+        "kind":"element","tag":"div","rect":{"x":0,"y":0,"w":60,"h":40},
+        "children":[image("isolated-raster",0),image("rasterized",20)]
+    }});
+    let result = import_snapshot(&json.to_string(), &HtmlImportOptions::default());
+    let PenNode::Frame(root) = &result.nodes[0] else {
+        panic!()
+    };
+    let opacity_at = |y| {
+        root.children.as_ref().unwrap().iter().find_map(|node| {
+            let PenNode::Image(image) = node else {
+                return None;
+            };
+            (image.base.y == Some(y)).then(|| match &image.base.opacity {
+                Some(NumberOrExpression::Number(value)) => *value,
+                _ => 1.0,
+            })
+        })
+    };
+    assert_eq!(opacity_at(0.0), Some(0.45));
+    assert_eq!(opacity_at(20.0), Some(1.0));
+}
+
 /// The extractor omits computed values that equal the CSS initial value, so
 /// the importer must read a missing property as that default rather than as
 /// "unknown".
@@ -696,87 +728,8 @@ fn a_pre_block_keeps_the_captured_width_instead_of_hugging() {
     assert_eq!(text.text_growth, Some(TextGrowth::Auto));
 }
 
-/// The avatar-stack idiom: static flex items overlapped by a negative margin
-/// and ordered by `z-index` alone. CSS honours `z-index` on a flex item, so
-/// the first one declared paints on top.
-#[test]
-fn z_index_on_static_flex_items_is_honoured() {
-    let json = r#"{
-      "version": 1,
-      "root": {
-        "kind": "element", "tag": "div",
-        "rect": { "x": 0, "y": 0, "w": 100, "h": 40 },
-        "styles": { "display": "flex" },
-        "children": [
-          { "kind": "element", "tag": "span",
-            "rect": { "x": 0, "y": 0, "w": 40, "h": 40 },
-            "styles": { "z-index": "3" }, "children": [] },
-          { "kind": "element", "tag": "b",
-            "rect": { "x": 28, "y": 0, "w": 40, "h": 40 },
-            "styles": { "z-index": "2" }, "children": [] },
-          { "kind": "element", "tag": "i",
-            "rect": { "x": 56, "y": 0, "w": 40, "h": 40 },
-            "styles": { "z-index": "1" }, "children": [] }
-        ]
-      }
-    }"#;
-    let result = import_snapshot(json, &HtmlImportOptions::default());
-    let PenNode::Frame(root) = &result.nodes[0] else {
-        panic!()
-    };
-    let names: Vec<_> = root
-        .children
-        .as_ref()
-        .unwrap()
-        .iter()
-        .map(|node| match node {
-            PenNode::Frame(frame) => frame.base.name.clone().unwrap_or_default(),
-            _ => String::new(),
-        })
-        .collect();
-    assert_eq!(names, ["span", "b", "i"], "z-index orders flex items");
-    // The very same children under a block parent keep document order,
-    // because there a static box's z-index is inert.
-    let block = json.replace("\"display\": \"flex\"", "\"position\": \"static\"");
-    let result = import_snapshot(&block, &HtmlImportOptions::default());
-    let PenNode::Frame(root) = &result.nodes[0] else {
-        panic!()
-    };
-    let names: Vec<_> = root
-        .children
-        .as_ref()
-        .unwrap()
-        .iter()
-        .map(|node| match node {
-            PenNode::Frame(frame) => frame.base.name.clone().unwrap_or_default(),
-            _ => String::new(),
-        })
-        .collect();
-    assert_eq!(names, ["i", "b", "span"]);
-}
-
-/// The page's own backdrop travels with the capture, so an element pick out
-/// of a dark-theme page does not land on a white canvas.
-#[test]
-fn page_background_fills_the_root_frame() {
-    let json = r#"{
-      "version": 1,
-      "background": "rgb(13, 17, 23)",
-      "root": {
-        "kind": "element", "tag": "table",
-        "rect": { "x": 0, "y": 0, "w": 100, "h": 100 },
-        "children": []
-      }
-    }"#;
-    let result = import_snapshot(json, &HtmlImportOptions::default());
-    let PenNode::Frame(root) = &result.nodes[0] else {
-        panic!()
-    };
-    assert!(matches!(
-        root.container.fill.as_deref(),
-        Some([jian_ops_schema::style::PenFill::Solid(body)]) if body.color == "#0d1117"
-    ));
-}
+#[path = "snapshot_paint_tests.rs"]
+mod paint;
 
 #[test]
 fn bad_version_and_bad_json_warn_not_panic() {

@@ -21,6 +21,9 @@
 
 mod adapter;
 mod authored_geometry;
+mod blend_modes;
+mod canvas_stroke_geometry;
+mod canvas_text_metrics;
 mod editor_meta;
 mod editor_meta_error;
 mod editor_meta_family;
@@ -34,6 +37,7 @@ mod layout_repair;
 mod layout_scene;
 mod legacy_payload_repair;
 mod library;
+mod open_segment_cap;
 mod table_default_snapshot;
 // Only the real-shaper (`skia-measure`) build benefits from caching; the
 // estimate backend is already cheap, so the module is gated to avoid dead code
@@ -49,9 +53,11 @@ mod image_drop_scene_tests;
 #[cfg(feature = "skia-measure")]
 mod measure_cache;
 mod path_bounds;
+mod pen_glsl_payload;
 #[cfg(test)]
 mod property_edit_scene_tests;
 mod scene_cache;
+mod shader_effects;
 mod shader_motion;
 mod shader_preset;
 #[cfg(test)]
@@ -82,6 +88,11 @@ mod widget_payload_tests;
 pub mod payload;
 pub mod variables;
 
+pub use blend_modes::blend_mode_to_scene;
+pub use canvas_stroke_geometry::CanvasStrokeGeometry;
+pub use canvas_text_metrics::{
+    CanvasTextMeasure, CanvasTextMeasureRequest, CanvasTextMeasurement, CanvasTextWidth,
+};
 /// Build a paint-only, layout-resolved `LayoutScene` from an
 /// `EditorState`. Reuses the same jian `LayoutEngine` + `SkiaMeasure`
 /// flex pass as the canonical `.op` loader (via
@@ -100,9 +111,11 @@ pub use layout_scene::{
     pen_document_to_layout_scene_for_preview_with_measure,
     pen_document_to_layout_scene_with_geometry_mode,
 };
+pub use open_segment_cap::OpenSegmentOutline;
 /// Skips the layout-scene rebuild when the document / active theme / active page
 /// are unchanged — the hosts hold one and drive `refresh_layout_scene` through it.
 pub use scene_cache::SceneBuildCache;
+pub use shader_effects::shader_preserves_effect_coverage;
 
 pub use adapter::pages::layout_measure_backend;
 
@@ -112,6 +125,8 @@ pub use adapter::{
     build_var_table, pen_document_to_payload, pen_document_to_payload_preserving_geometry,
     pen_document_to_payload_with_measure, root_authored_origin, root_available_size, LoadedDoc,
 };
+#[cfg(target_os = "macos")]
+pub use editor_meta::top_level_source_field;
 pub use editor_meta::{
     apply_editor_meta, apply_editor_meta_or_legacy_fallback, extract_editor_meta,
     extract_editor_meta_with_report, write_source_with_current_schema,
@@ -126,8 +141,9 @@ pub use library::{
     merge_library_into_state, merge_library_src_into_state, LibraryMergeError, LibraryMergeReport,
 };
 pub use payload::{
-    load_canonical, normalize_video_alias, write_normalized_source_with_current_schema, DocPayload,
-    NodePayload, NormalizedWriteError, PagePayload, StrokePayload,
+    load_canonical, load_canonical_with_compatibility, load_catalog_shader_example,
+    normalize_video_alias, write_normalized_source_with_current_schema, DocPayload, NodePayload,
+    NormalizedWriteError, PagePayload, PenDevImportDiagnostic, PenDevImportIssue, StrokePayload,
 };
 pub use variables::{var_table_from_payload, var_table_to_payload, VarTablePayload};
 

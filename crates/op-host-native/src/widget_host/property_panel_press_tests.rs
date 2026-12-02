@@ -6,8 +6,111 @@ use op_editor_ui::widgets::property_panel_action::CodegenAction;
 use op_editor_ui::widgets::{PropertyPanel, PropertyPanelAction};
 use op_editor_ui::Point2D;
 
+#[path = "component_variants_host_tests.rs"]
+mod component_variants_host_tests;
+
 const VIEWPORT_W: f32 = 1200.0;
 const VIEWPORT_H: f32 = 800.0;
+
+#[test]
+fn native_runtime_effect_compiles_sksl_not_raw_webgl1_glsl() {
+    let glsl = r"#version 100
+precision mediump float;
+uniform vec2 uResolution;
+uniform float uTime;
+uniform sampler2D uBackdrop;
+void main() {
+  vec4 previous = texture2D(uBackdrop, gl_FragCoord.xy / uResolution);
+  gl_FragColor = vec4(previous.rg, uTime, 1.0);
+}";
+    let sksl = "half4 main(float2 p) { return half4(1, 0, 0, 1); }";
+    assert!(skia_safe::RuntimeEffect::make_for_shader(glsl, None).is_err());
+    assert!(skia_safe::RuntimeEffect::make_for_shader(sksl, None).is_ok());
+}
+
+#[test]
+fn native_shader_source_uses_skia_and_preserves_the_previous_fill_if_rejected() {
+    use jian_ops_schema::style::{PenFill, ShaderUniformValue};
+    use op_editor_ui::widgets::property_panel_shader_model::ShaderSourceChoice;
+
+    let mut host = WidgetHostNative::new();
+    seed(
+        &mut host,
+        r##"{"version":"1.0.0","children":[{
+        "type":"rectangle","id":"shape","x":10,"y":20,"width":240,"height":180,
+        "fill":[{"type":"solid","color":"#5090ff"}]
+    }]}"##,
+    );
+    host.editor_state_mut()
+        .set_single_selection(NodeId::new("shape"));
+    host.apply_property_action(PropertyPanelAction::SetShaderSource {
+        index: 0,
+        source: ShaderSourceChoice::Custom,
+    });
+    let read = |host: &WidgetHostNative| {
+        let fill = &op_editor_core::fills::node_fills(host.editor_state().selected_node().unwrap())
+            .unwrap()[0];
+        let PenFill::Shader(body) = fill else {
+            panic!("expected shader");
+        };
+        body.clone()
+    };
+    let old = read(&host);
+    let focus = PropertyFocus::ShaderSource(0);
+    let point = point_for_focus(&host, focus);
+    assert!(host.apply_press(point.x, point.y, VIEWPORT_W, VIEWPORT_H));
+    assert_eq!(host.editor_state().ui.property_focus, Some(focus));
+    assert!(host.apply_select_all());
+    assert!(host.apply_input_paste("half4 main(float2 p) { return unknown; }"));
+    assert!(host.apply_send());
+    assert_eq!(read(&host), old);
+    assert_eq!(host.editor_state().history.past.len(), 1);
+    assert!(host
+        .editor_state()
+        .editor_ui
+        .shader_fill_notice
+        .as_ref()
+        .unwrap()
+        .message
+        .contains("unknown"));
+
+    let code = "// Preserve newlines on paste.\nuniform float gain;\nuniform half4 tint;\nhalf4 main(float2 p) { return tint * half(gain); }";
+    let point = point_for_focus(&host, focus);
+    assert!(host.apply_press(point.x, point.y, VIEWPORT_W, VIEWPORT_H));
+    assert!(host.apply_select_all());
+    assert!(host.apply_input_paste(code));
+    assert!(host.apply_send());
+    assert_eq!(read(&host).sksl.as_deref(), Some(code));
+    let rail = host.property_rect(VIEWPORT_W, VIEWPORT_H);
+    assert!(host.apply_wheel(
+        rail.origin.x + rail.size.x / 2.0,
+        rail.origin.y + rail.size.y / 2.0,
+        -180.0,
+        VIEWPORT_W,
+        VIEWPORT_H,
+    ));
+    let point = point_for_focus(&host, PropertyFocus::ShaderUniform(0, 0));
+    assert!(host.apply_press(point.x, point.y, VIEWPORT_W, VIEWPORT_H));
+    assert!(host.apply_select_all());
+    assert!(host.apply_input_paste("0.65"));
+    assert!(host.apply_send());
+    let edited = read(&host);
+    assert_eq!(
+        edited.uniforms.as_ref().unwrap()["gain"],
+        ShaderUniformValue::Float(0.65)
+    );
+    assert!(host.apply_undo());
+    assert!(!read(&host).uniforms.unwrap().contains_key("gain"));
+    assert!(host.apply_redo());
+    assert_eq!(read(&host), edited);
+    let saved = serde_json::to_string(&host.editor_state().doc).unwrap();
+    let mut reopened = WidgetHostNative::new();
+    seed(&mut reopened, &saved);
+    reopened
+        .editor_state_mut()
+        .set_single_selection(NodeId::new("shape"));
+    assert_eq!(read(&reopened), edited);
+}
 
 #[test]
 fn task9_effect_actions_dispatch_background_blur_and_visibility() {

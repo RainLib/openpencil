@@ -3,7 +3,7 @@
 //! `app_handler.rs` spine to keep it under the 800-line cap; pure code
 //! motion.
 
-use crate::{chat_session, image_drop_host, persistence, DesktopApp};
+use crate::{chat_session, image_drop_host, DesktopApp};
 use std::path::PathBuf;
 use winit::dpi::{PhysicalPosition, PhysicalSize};
 use winit::event_loop::ActiveEventLoop;
@@ -35,6 +35,7 @@ impl DesktopApp {
     }
 
     pub(super) fn on_resized(&mut self, event_loop: &ActiveEventLoop, size: PhysicalSize<u32>) {
+        self.interrupt_document_tab_strip();
         if let Some(ctx) = self.ctx.as_mut() {
             if let Err(err) = ctx.resize(size.width, size.height) {
                 eprintln!("openpencil-desktop: resize failed: {err}");
@@ -44,8 +45,9 @@ impl DesktopApp {
         } else {
             self.try_init_render_context(event_loop);
         }
-        self.viewport_width = size.width as f32 / self.dpi;
+        self.window_content_width = size.width as f32 / self.dpi;
         self.viewport_height = size.height as f32 / self.dpi;
+        self.update_browser_viewport();
         // Re-lay-out the preview runtime (if active) against the
         // new canvas region so the live scene tracks the resize.
         self.host
@@ -69,6 +71,9 @@ impl DesktopApp {
             self.host.editor_state_mut().editor_ui.window_fullscreen = fullscreen;
             self.host.mark_editor_state_dirty();
         }
+        if let Some(window) = self.window.as_ref() {
+            crate::macos_app::sync_traffic_lights(window);
+        }
         self.request_redraw(true);
     }
 
@@ -82,6 +87,9 @@ impl DesktopApp {
     }
 
     pub(super) fn on_hovered_file(&mut self, path: &std::path::Path) {
+        if self.host.linked_library_locate_owns_input() {
+            return;
+        }
         // A file is being dragged over the window — show the
         // full-canvas drop overlay so the target is obvious.
         if !self.host.editor_state().editor_ui.file_drop_active {
@@ -114,6 +122,9 @@ impl DesktopApp {
     }
 
     pub(super) fn on_dropped_file(&mut self, path: PathBuf) {
+        if self.host.linked_library_locate_owns_input() {
+            return;
+        }
         // Resolve the release position BEFORE tearing down the hover
         // state — it is what decides fill-a-node vs insert-a-node.
         let drop_point = self
@@ -155,13 +166,7 @@ impl DesktopApp {
         } else if op_host_services::doc_io::is_supported_html_import(&path) {
             let _ = self.begin_html_import(path);
         } else if op_host_services::doc_io::is_supported_document(&path) {
-            if persistence::open_path(
-                &mut self.host,
-                path,
-                &mut self.current_path,
-                self.window.as_ref(),
-            ) {
-                self.mark_document_saved();
+            if self.open_document_tab(path) {
                 self.request_redraw(true);
             }
         } else {
@@ -173,16 +178,18 @@ impl DesktopApp {
     }
 
     pub(super) fn on_scale_factor_changed(&mut self, scale_factor: f64) {
+        self.interrupt_document_tab_strip();
         self.dpi = scale_factor as f32;
         if let Some(backend) = self.backend.as_mut() {
-            backend.set_dpi(scale_factor as f32);
+            backend.backend_mut().set_dpi(scale_factor as f32);
         }
         // Logical = physical / dpi; refresh to keep input + paint coords in sync after a DPI flip.
         if let Some(window) = self.window.as_ref() {
             let size = window.inner_size();
-            self.viewport_width = size.width as f32 / self.dpi;
+            self.window_content_width = size.width as f32 / self.dpi;
             self.viewport_height = size.height as f32 / self.dpi;
         }
+        self.update_browser_viewport();
         self.request_redraw(true);
     }
 }

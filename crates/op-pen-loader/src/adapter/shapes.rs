@@ -12,6 +12,9 @@ pub(super) fn frame_to_payload(n: &FrameNode, _rects: &BTreeMap<String, [f32; 4]
         n.container.stroke.as_ref(),
         n.container.corner_radius.as_ref(),
     );
+    if op_editor_core::canvas_note::has_intrinsic_radius(n) {
+        p.corner_radius = op_editor_core::canvas_note::INTRINSIC_RADIUS as f32;
+    }
     let child_text_center = text_child_center_context(&n.base, &n.container, _rects);
     p.children = n
         .children
@@ -150,6 +153,7 @@ pub(super) fn line_to_payload(n: &LineNode) -> NodePayload {
             width: 1.0,
             sides: None,
             align: 0,
+            pattern: None,
         });
     }
     p
@@ -184,7 +188,7 @@ pub(super) fn path_to_payload(n: &PathNode) -> NodePayload {
     p.w = sizing_to_f32(&n.width);
     p.h = sizing_to_f32(&n.height);
     assign_first_fill(&mut p, n.fill.as_deref());
-    p.stroke = stroke_to_payload(n.stroke.as_ref());
+    p.stroke = crate::style_payload::path_stroke_to_payload(n);
     p.svg_path = n.d.clone();
     if let Some(anchors) = &n.anchors {
         // `points` is the path's anchor polyline — kept 1:1 with the
@@ -255,7 +259,7 @@ pub(super) fn text_to_payload(n: &TextNode) -> NodePayload {
 /// when the JSON type is a string, even with numeric contents).
 /// Parse numeric keywords first, then fall back to lucide-style
 /// named weights. Stays in sync with `jian_core::layout::resolve_weight`.
-fn resolve_font_weight(w: Option<&FontWeight>) -> u16 {
+pub(crate) fn resolve_font_weight(w: Option<&FontWeight>) -> u16 {
     match w {
         Some(FontWeight::Number(n)) => *n as u16,
         Some(FontWeight::Keyword(s)) => {

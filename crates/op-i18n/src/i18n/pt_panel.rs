@@ -6,6 +6,25 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "editorRail.browser" => "Navegador",
+        "editorRail.browserSidebar" => "Barra lateral do navegador",
+        "editorRail.openBrowserSidebar" => "Abrir na barra lateral",
+        "effects.addInnerShadow" => "Sombra interna",
+        "effects.offset" => "Deslocamento",
+        "settings.system.snapToPixelGrid" => "Ajustar à grade de pixels",
+        "settings.system.snapToObjects" => "Ajustar a objetos",
+        "settings.system.fitBrowserOnActivate" => "Deslocar e ajustar o zoom da tela ao ativar o navegador",
+        "layerMenu.openSettings" => "Abrir configurações…",
+        "componentVariants.create" => "Criar variantes",
+        "componentVariants.title" => "Propriedades de variante",
+        "componentVariants.insert" => "Inserir instância vinculada",
+        "componentVariants.text" => "Texto da instância",
+        "componentVariants.previewTheme" => "Prévia do tema da tela",
+        "componentVariants.any" => "Qualquer",
+        "effects.addAscii" => "ASCII",
+        "effects.addDispersion" => "Dispersão cromática",
+        "effects.addGlass" => "Vidro de fundo",
+        "effects.shader" => "Efeito de shader",
         "imagePanel.searchPlaceholder" => "Pesquisar imagens…",
         "imagePanel.searching" => "Pesquisando…",
         "imagePanel.noResults" => "Nenhum resultado",
@@ -619,6 +638,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "htmlImport.warn.snapshot.tainted_images" => {
             "{{count}} imagens contaminadas por CORS, mantidas como URLs remotas, estão indisponíveis."
         }
+        "htmlImport.warn.snapshot.svg_rasterized" => "Alguns SVGs foram importados como imagens.",
+        "htmlImport.warn.snapshot.svg_unavailable" => "Não foi possível capturar alguns SVGs.",
         "htmlImport.warn.snapshot.invalid_rect" => {
             "Um nó da captura com retângulo ausente ou inválido foi descartado."
         }
@@ -687,7 +708,28 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "assetCenter.style.importEmpty" => "Esse arquivo está vazio ou é curto demais para ser um guia de estilo.",
         "assetCenter.style.importNotText" => "Esse arquivo não pode ser lido como texto Markdown.",
         "assetCenter.style.importTooLarge" => "Esse arquivo tem mais de 512 KB.",
-        "leftPanel.tab.chat" => "Agent",
+        "topbar.home" => "Início",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.documentTabs" => "Abas de documento",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.moreDocumentTabs" => "Mostrar mais abas de documento",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.nextDocumentTab" => "Ir para o próximo documento",
+        "leftPanel.tab.chat" => "Chat",
+        "leftPanel.tab.components" => "Componentes",
+        "leftPanel.tab.libraries" => "Bibliotecas",
+        "leftAssets.search" => "Buscar componentes",
+        "leftAssets.document" => "Neste documento",
+        "leftAssets.noOrigins" => "Selecione um elemento para criar um componente.",
+        "leftAssets.noMatches" => "Nenhum componente correspondente",
+        "leftAssets.builtIn" => "Kits de UI integrados",
+        "leftAssets.imported" => "Kits de UI importados",
+        "leftAssets.noImported" => "Nenhum kit de UI importado",
+        "leftAssets.browse" => "Explorar todos os kits de UI",
+        "leftAssets.import" => "Importar kit de UI",
+        "leftAssets.kitsAreCopies" => "Os itens dos kits de UI são inseridos como cópias.",
+        "leftAssets.insertInstance" => "Inserir instância: {{name}}",
+        "leftAssets.browseKit" => "Explorar kit: {{name}}",
         "slidesPanel.tabSlides" => "Slides",
         "slidesPanel.tabCards" => "Cartões",
         "slidesPanel.present" => "Apresentar",
@@ -709,6 +751,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "settings.system.heroTitle" => "Preferências do sistema",
         "settings.system.heroSubtitle" => "Aparência, atualizações e comportamento do canvas nesta instalação.",
         "settings.system.appearance" => "Aparência",
+        "settings.system.showPixelGrid" => "Mostrar grade de pixels",
+        "settings.system.scrollWheelZoom" => "Usar a roda do mouse para aplicar zoom",
         "settings.system.appearanceLight" => "Claro",
         "settings.system.appearanceDark" => "Escuro",
         "settings.system.pencilCursor" => "Cursor de lápis",
@@ -722,7 +766,9 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "tooltip.topbar.import" => "Importar",
         "tooltip.topbar.language" => "Idioma",
         "tooltip.topbar.collaboration" => "Colaboração",
+        "tooltip.topbar.shareLive" => "Compartilhar sessão ao vivo",
         "tooltip.topbar.preview" => "Visualização",
+        "tooltip.topbar.startPresentation" => "Iniciar apresentação",
         "tooltip.topbar.exitPreview" => "Sair da visualização",
         "tooltip.topbar.account" => "Conta",
         "settings.agents.providerRollMore" => "e mais {{count}}",

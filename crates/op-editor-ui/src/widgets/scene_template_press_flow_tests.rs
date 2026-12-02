@@ -3,7 +3,7 @@ use crate::widgets::SCENE_TEMPLATE_CLOSE_HOVER;
 use op_editor_core::scene_template_catalog::TemplateScene;
 use op_editor_core::{EditorState, SceneFilter};
 
-use crate::widgets::scene_template_panel::test_rects::MEDIUM as PANEL;
+use crate::widgets::scene_template_panel::test_rects::{MEDIUM as PANEL, MEDIUM_VIEWPORT};
 
 fn open_state() -> EditorState {
     let mut state = EditorState::default();
@@ -27,7 +27,7 @@ fn a_press_on_the_scrim_dismisses_the_gallery() {
     let mut state = open_state();
     let outside = Point2D::new(PANEL.origin.x - 10.0, PANEL.origin.y - 10.0);
     assert_eq!(
-        press_scene_template_center(&mut state, PANEL, outside, 0),
+        press_scene_template_center(&mut state, PANEL, outside, MEDIUM_VIEWPORT, 0),
         Some(true)
     );
     assert!(!state.editor_ui.scene_template_center.open);
@@ -38,7 +38,7 @@ fn a_press_falls_through_when_the_gallery_is_closed() {
     let mut state = EditorState::default();
     let anywhere = Point2D::new(PANEL.origin.x + 10.0, PANEL.origin.y + 10.0);
     assert_eq!(
-        press_scene_template_center(&mut state, PANEL, anywhere, 0),
+        press_scene_template_center(&mut state, PANEL, anywhere, MEDIUM_VIEWPORT, 0),
         None
     );
 }
@@ -49,7 +49,7 @@ fn a_press_on_empty_panel_space_is_swallowed() {
     // Between the header text and the close button: inside, but not a control.
     let inside = Point2D::new(PANEL.origin.x + 300.0, PANEL.origin.y + 20.0);
     assert_eq!(
-        press_scene_template_center(&mut state, PANEL, inside, 0),
+        press_scene_template_center(&mut state, PANEL, inside, MEDIUM_VIEWPORT, 0),
         Some(false),
         "swallowed without a state change"
     );
@@ -60,7 +60,7 @@ fn the_close_button_closes_the_panel() {
     let mut state = open_state();
     let close = point_in(SceneTemplatePanel::close_rect(PANEL));
     assert_eq!(
-        press_scene_template_center(&mut state, PANEL, close, 0),
+        press_scene_template_center(&mut state, PANEL, close, MEDIUM_VIEWPORT, 0),
         Some(true)
     );
     assert!(!state.editor_ui.scene_template_center.open);
@@ -80,7 +80,7 @@ fn selecting_a_scene_filters_and_resets_scroll_and_hover() {
         .expect("slides chip");
 
     assert_eq!(
-        press_scene_template_center(&mut state, PANEL, point_in(rect), 0),
+        press_scene_template_center(&mut state, PANEL, point_in(rect), MEDIUM_VIEWPORT, 0),
         Some(true)
     );
     let center = &state.editor_ui.scene_template_center;
@@ -114,7 +114,7 @@ fn choosing_a_card_requests_an_open_and_closes_the_panel() {
         .expect("a card rect");
 
     assert_eq!(
-        press_scene_template_center(&mut state, PANEL, point_in(rect), 0),
+        press_scene_template_center(&mut state, PANEL, point_in(rect), MEDIUM_VIEWPORT, 0),
         Some(true)
     );
     let center = &mut state.editor_ui.scene_template_center;
@@ -204,7 +204,7 @@ fn choosing_a_saved_template_requests_its_user_id() {
         .expect("the saved card is the first card");
 
     assert_eq!(
-        press_scene_template_center(&mut state, PANEL, point_in(rect), 0),
+        press_scene_template_center(&mut state, PANEL, point_in(rect), MEDIUM_VIEWPORT, 0),
         Some(true)
     );
     assert!(!state.editor_ui.scene_template_center.open);
@@ -237,7 +237,7 @@ fn deleting_a_saved_template_removes_it_from_memory_and_queues_the_delete() {
     hover_scene_template_center(&mut state, PANEL, point_in(rect));
     let delete = SceneTemplatePanel::template_delete_rect(rect);
     assert_eq!(
-        press_scene_template_center(&mut state, PANEL, point_in(delete), 0),
+        press_scene_template_center(&mut state, PANEL, point_in(delete), MEDIUM_VIEWPORT, 0),
         Some(true)
     );
     assert!(

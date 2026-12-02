@@ -1,0 +1,605 @@
+{
+  "date": "2026-11-28",
+  "webPackage": {
+    "source": "0ce8fda176312dbeb4601ed756638bcbf7ca31d6",
+    "artifact": "target/web-package/op_host_web_bg.wasm",
+    "sha256": "55cc8bc09cb4973a4289b028de028df66a3519241b904f8a885c94703089b4ae",
+    "uncompressedBytes": 17835222,
+    "gzipBytes": 6259872,
+    "gzipCeilingBytes": 6291456,
+    "gzipSlackBytes": 31584,
+    "envImports": 0,
+    "sameFixedRustTarget": true,
+    "browserSmokePassed": true,
+    "daemonSha256": "d06018c55a355992e70211d702ba6b07d05d907c246d3670a6fc826fab2e9efe",
+    "canvasKitSha256": "2abfa191f92f0aee6e0c8e3ff9612294a7721a40761216867c1c059e7993c9d3"
+  },
+  "browser": "Chrome/158.0.8127.37",
+  "r79": {
+    "narrow-dark": {
+      "file": [13, 12, 40, 28],
+      "projects": [97, 12, 28, 28],
+      "inspector": [774, 60, 24, 24],
+      "negativeX": [54, 96, 133.5, 145],
+      "keyboard": {"fileTabs": 2, "fileReturn": "43540", "projectsTabs": 3},
+      "projectsHoverRgb": [42, 42, 44],
+      "unchangedRightClusterAndSidebarPixels": true
+    },
+    "narrow-light": {
+      "file": [13, 12, 40, 28],
+      "projects": [97, 12, 28, 28],
+      "inspector": [774, 60, 24, 24],
+      "negativeX": [54, 96, 133.5, 145],
+      "keyboard": {"fileTabs": 2, "fileReturn": "43540", "projectsTabs": 3},
+      "projectsHoverRgb": [231, 231, 231],
+      "unchangedRightClusterAndSidebarPixels": true
+    },
+    "wide-dark": {
+      "file": [13, 12, 40, 28],
+      "projects": [97, 12, 28, 28],
+      "inspector": [1252, 60, 24, 24],
+      "negativeX": [54, 96, 133.5, 145],
+      "keyboard": {"fileTabs": 2, "fileReturn": "43540", "projectsTabs": 3},
+      "projectsHoverRgb": [42, 42, 44],
+      "unchangedRightClusterAndSidebarPixels": true
+    },
+    "wide-light": {
+      "file": [13, 12, 40, 28],
+      "projects": [97, 12, 28, 28],
+      "inspector": [1252, 60, 24, 24],
+      "negativeX": [54, 96, 133.5, 145],
+      "keyboard": {"fileTabs": 2, "fileReturn": "43540", "projectsTabs": 3},
+      "projectsHoverRgb": [231, 231, 231],
+      "unchangedRightClusterAndSidebarPixels": true
+    }
+  },
+  "r80": {
+    "wide": {
+      "view": [1298, 1029, 2],
+      "start": [
+        {"id": "3010", "name": "Sidebar", "role": "button", "expanded": null, "pressed": "true", "tab": 0, "selected": null, "shortcut": null, "box": [398, 316.5, 28, 28]},
+        {"id": "3000", "name": "Toolbar", "role": "toolbar", "expanded": null, "pressed": null, "tab": 0, "selected": null, "shortcut": null, "box": [394, 312.5, 36, 404]},
+        {
+          "id": "71004",
+          "name": "Move",
+          "role": "button",
+          "expanded": null,
+          "pressed": "true",
+          "tab": 0,
+          "selected": null,
+          "shortcut": "V",
+          "parent": "3000",
+          "box": [398, 360.5, 28, 28]
+        },
+        {
+          "id": "71002",
+          "name": "Rectangle",
+          "role": "button",
+          "expanded": null,
+          "pressed": "false",
+          "tab": 0,
+          "selected": null,
+          "shortcut": "R",
+          "parent": "3000",
+          "box": [398, 404.5, 28, 28]
+        },
+        {
+          "id": "71000",
+          "name": "Primitives",
+          "role": "button",
+          "expanded": "false",
+          "pressed": null,
+          "tab": 0,
+          "selected": null,
+          "shortcut": null,
+          "parent": "3000",
+          "box": [398, 432.5, 28, 12]
+        },
+        {
+          "id": "71005",
+          "name": "Pen",
+          "role": "button",
+          "expanded": null,
+          "pressed": "false",
+          "tab": 0,
+          "selected": null,
+          "shortcut": "P",
+          "parent": "3000",
+          "box": [398, 448.5, 28, 28]
+        },
+        {
+          "id": "71006",
+          "name": "Text",
+          "role": "button",
+          "expanded": null,
+          "pressed": "false",
+          "tab": 0,
+          "selected": null,
+          "shortcut": "T",
+          "parent": "3000",
+          "box": [398, 480.5, 28, 28]
+        },
+        {
+          "id": "71007",
+          "name": "Frame",
+          "role": "button",
+          "expanded": null,
+          "pressed": "false",
+          "tab": 0,
+          "selected": null,
+          "shortcut": "F",
+          "parent": "3000",
+          "box": [398, 512.5, 28, 28]
+        },
+        {
+          "id": "71009",
+          "name": "Comment mode",
+          "role": "button",
+          "expanded": null,
+          "pressed": "false",
+          "tab": 0,
+          "selected": null,
+          "shortcut": "C",
+          "parent": "3000",
+          "box": [398, 544.5, 28, 28]
+        },
+        {
+          "id": "71008",
+          "name": "Hand",
+          "role": "button",
+          "expanded": null,
+          "pressed": "false",
+          "tab": 0,
+          "selected": null,
+          "shortcut": "H",
+          "parent": "3000",
+          "box": [398, 576.5, 28, 28]
+        },
+        {
+          "id": "71010",
+          "name": "Variables",
+          "role": "button",
+          "expanded": null,
+          "pressed": "false",
+          "tab": 0,
+          "selected": null,
+          "shortcut": null,
+          "parent": "3000",
+          "box": [398, 608.5, 28, 28]
+        },
+        {
+          "id": "43206",
+          "name": "Find layers",
+          "role": "button",
+          "expanded": "false",
+          "pressed": null,
+          "tab": 0,
+          "selected": null,
+          "shortcut": null,
+          "parent": "3000",
+          "box": [398, 640.5, 28, 28]
+        },
+        {
+          "id": "43205",
+          "name": "Command palette",
+          "role": "button",
+          "expanded": "false",
+          "pressed": null,
+          "tab": 0,
+          "selected": null,
+          "shortcut": null,
+          "parent": "3000",
+          "box": [398, 684.5, 28, 28]
+        }
+      ],
+      "end": [
+        {"id": "3010", "name": "Sidebar", "role": "button", "expanded": null, "pressed": "false", "tab": 0, "selected": null, "shortcut": null, "box": [12, 316.5, 28, 28]},
+        {"id": "3000", "name": "Toolbar", "role": "toolbar", "expanded": null, "pressed": null, "tab": 0, "selected": null, "shortcut": null, "box": [8, 312.5, 36, 404]},
+        {
+          "id": "71004",
+          "name": "Move",
+          "role": "button",
+          "expanded": null,
+          "pressed": "true",
+          "tab": 0,
+          "selected": null,
+          "shortcut": "V",
+          "parent": "3000",
+          "box": [12, 360.5, 28, 28]
+        },
+        {
+          "id": "71002",
+          "name": "Rectangle",
+          "role": "button",
+          "expanded": null,
+          "pressed": "false",
+          "tab": 0,
+          "selected": null,
+          "shortcut": "R",
+          "parent": "3000",
+          "box": [12, 404.5, 28, 28]
+        },
+        {
+          "id": "71000",
+          "name": "Primitives",
+          "role": "button",
+          "expanded": "false",
+          "pressed": null,
+          "tab": 0,
+          "selected": null,
+          "shortcut": null,
+          "parent": "3000",
+          "box": [12, 432.5, 28, 12]
+        },
+        {
+          "id": "71005",
+          "name": "Pen",
+          "role": "button",
+          "expanded": null,
+          "pressed": "false",
+          "tab": 0,
+          "selected": null,
+          "shortcut": "P",
+          "parent": "3000",
+          "box": [12, 448.5, 28, 28]
+        },
+        {
+          "id": "71006",
+          "name": "Text",
+          "role": "button",
+          "expanded": null,
+          "pressed": "false",
+          "tab": 0,
+          "selected": null,
+          "shortcut": "T",
+          "parent": "3000",
+          "box": [12, 480.5, 28, 28]
+        },
+        {
+          "id": "71007",
+          "name": "Frame",
+          "role": "button",
+          "expanded": null,
+          "pressed": "false",
+          "tab": 0,
+          "selected": null,
+          "shortcut": "F",
+          "parent": "3000",
+          "box": [12, 512.5, 28, 28]
+        },
+        {
+          "id": "71009",
+          "name": "Comment mode",
+          "role": "button",
+          "expanded": null,
+          "pressed": "false",
+          "tab": 0,
+          "selected": null,
+          "shortcut": "C",
+          "parent": "3000",
+          "box": [12, 544.5, 28, 28]
+        },
+        {
+          "id": "71008",
+          "name": "Hand",
+          "role": "button",
+          "expanded": null,
+          "pressed": "false",
+          "tab": 0,
+          "selected": null,
+          "shortcut": "H",
+          "parent": "3000",
+          "box": [12, 576.5, 28, 28]
+        },
+        {
+          "id": "71010",
+          "name": "Variables",
+          "role": "button",
+          "expanded": null,
+          "pressed": "false",
+          "tab": 0,
+          "selected": null,
+          "shortcut": null,
+          "parent": "3000",
+          "box": [12, 608.5, 28, 28]
+        },
+        {
+          "id": "43206",
+          "name": "Find layers",
+          "role": "button",
+          "expanded": "false",
+          "pressed": null,
+          "tab": 0,
+          "selected": null,
+          "shortcut": null,
+          "parent": "3000",
+          "box": [12, 640.5, 28, 28]
+        },
+        {
+          "id": "43205",
+          "name": "Command palette",
+          "role": "button",
+          "expanded": "false",
+          "pressed": null,
+          "tab": 0,
+          "selected": null,
+          "shortcut": null,
+          "parent": "3000",
+          "box": [12, 684.5, 28, 28]
+        }
+      ],
+      "samples": {"surface": [39, 39, 42], "active": [46, 46, 50], "outline": [63, 63, 70], "band": [55, 57, 63], "hover": [55, 55, 58], "unhovered": [39, 39, 42]},
+      "camera": {
+        "mask": {"left": 460, "top": 100, "right": 1278, "bottom": 879},
+        "expanded": {"C": {"bounds": [478, 371.5, 1029, 657.5], "area": 157586}},
+        "closed": {"C": {"bounds": [478, 371.5, 1029, 657.5], "area": 157586}}
+      },
+      "escape": {"focus": "71000", "menu": [50, 432.5, 185.875, 206]},
+      "keyboardMove": {"focus": "71004", "pressed": "true"},
+      "edit": {
+        "from": [726.8800000000001, 596.8199999999999],
+        "to": [784.8800000000001, 640.8199999999999],
+        "added": {"id": "n100", "type": "ellipse", "width": 52.631591796875, "height": 39.9273681640625},
+        "oneUndo": true
+      },
+      "trustedInputCounts": {"pointermove": 23, "pointerdown": 12, "pointerup": 12, "focusin": 9, "keydown": 12}
+    },
+    "narrow": {
+      "view": [820, 900, 2],
+      "start": [
+        {"id": "3010", "name": "Sidebar", "role": "button", "expanded": null, "pressed": "true", "tab": 0, "selected": null, "shortcut": null, "box": [398, 252, 28, 28]},
+        {"id": "3000", "name": "Toolbar", "role": "toolbar", "expanded": null, "pressed": null, "tab": 0, "selected": null, "shortcut": null, "box": [394, 248, 36, 404]},
+        {"id": "71004", "name": "Move", "role": "button", "expanded": null, "pressed": "true", "tab": 0, "selected": null, "shortcut": "V", "parent": "3000", "box": [398, 296, 28, 28]},
+        {
+          "id": "71002",
+          "name": "Rectangle",
+          "role": "button",
+          "expanded": null,
+          "pressed": "false",
+          "tab": 0,
+          "selected": null,
+          "shortcut": "R",
+          "parent": "3000",
+          "box": [398, 340, 28, 28]
+        },
+        {
+          "id": "71000",
+          "name": "Primitives",
+          "role": "button",
+          "expanded": "false",
+          "pressed": null,
+          "tab": 0,
+          "selected": null,
+          "shortcut": null,
+          "parent": "3000",
+          "box": [398, 368, 28, 12]
+        },
+        {"id": "71005", "name": "Pen", "role": "button", "expanded": null, "pressed": "false", "tab": 0, "selected": null, "shortcut": "P", "parent": "3000", "box": [398, 384, 28, 28]},
+        {
+          "id": "71006",
+          "name": "Text",
+          "role": "button",
+          "expanded": null,
+          "pressed": "false",
+          "tab": 0,
+          "selected": null,
+          "shortcut": "T",
+          "parent": "3000",
+          "box": [398, 416, 28, 28]
+        },
+        {
+          "id": "71007",
+          "name": "Frame",
+          "role": "button",
+          "expanded": null,
+          "pressed": "false",
+          "tab": 0,
+          "selected": null,
+          "shortcut": "F",
+          "parent": "3000",
+          "box": [398, 448, 28, 28]
+        },
+        {
+          "id": "71009",
+          "name": "Comment mode",
+          "role": "button",
+          "expanded": null,
+          "pressed": "false",
+          "tab": 0,
+          "selected": null,
+          "shortcut": "C",
+          "parent": "3000",
+          "box": [398, 480, 28, 28]
+        },
+        {
+          "id": "71008",
+          "name": "Hand",
+          "role": "button",
+          "expanded": null,
+          "pressed": "false",
+          "tab": 0,
+          "selected": null,
+          "shortcut": "H",
+          "parent": "3000",
+          "box": [398, 512, 28, 28]
+        },
+        {
+          "id": "71010",
+          "name": "Variables",
+          "role": "button",
+          "expanded": null,
+          "pressed": "false",
+          "tab": 0,
+          "selected": null,
+          "shortcut": null,
+          "parent": "3000",
+          "box": [398, 544, 28, 28]
+        },
+        {
+          "id": "43206",
+          "name": "Find layers",
+          "role": "button",
+          "expanded": "false",
+          "pressed": null,
+          "tab": 0,
+          "selected": null,
+          "shortcut": null,
+          "parent": "3000",
+          "box": [398, 576, 28, 28]
+        },
+        {
+          "id": "43205",
+          "name": "Command palette",
+          "role": "button",
+          "expanded": "false",
+          "pressed": null,
+          "tab": 0,
+          "selected": null,
+          "shortcut": null,
+          "parent": "3000",
+          "box": [398, 620, 28, 28]
+        }
+      ],
+      "end": [
+        {"id": "3010", "name": "Sidebar", "role": "button", "expanded": null, "pressed": "false", "tab": 0, "selected": null, "shortcut": null, "box": [12, 252, 28, 28]},
+        {"id": "3000", "name": "Toolbar", "role": "toolbar", "expanded": null, "pressed": null, "tab": 0, "selected": null, "shortcut": null, "box": [8, 248, 36, 404]},
+        {"id": "71004", "name": "Move", "role": "button", "expanded": null, "pressed": "true", "tab": 0, "selected": null, "shortcut": "V", "parent": "3000", "box": [12, 296, 28, 28]},
+        {
+          "id": "71002",
+          "name": "Rectangle",
+          "role": "button",
+          "expanded": null,
+          "pressed": "false",
+          "tab": 0,
+          "selected": null,
+          "shortcut": "R",
+          "parent": "3000",
+          "box": [12, 340, 28, 28]
+        },
+        {
+          "id": "71000",
+          "name": "Primitives",
+          "role": "button",
+          "expanded": "false",
+          "pressed": null,
+          "tab": 0,
+          "selected": null,
+          "shortcut": null,
+          "parent": "3000",
+          "box": [12, 368, 28, 12]
+        },
+        {"id": "71005", "name": "Pen", "role": "button", "expanded": null, "pressed": "false", "tab": 0, "selected": null, "shortcut": "P", "parent": "3000", "box": [12, 384, 28, 28]},
+        {"id": "71006", "name": "Text", "role": "button", "expanded": null, "pressed": "false", "tab": 0, "selected": null, "shortcut": "T", "parent": "3000", "box": [12, 416, 28, 28]},
+        {
+          "id": "71007",
+          "name": "Frame",
+          "role": "button",
+          "expanded": null,
+          "pressed": "false",
+          "tab": 0,
+          "selected": null,
+          "shortcut": "F",
+          "parent": "3000",
+          "box": [12, 448, 28, 28]
+        },
+        {
+          "id": "71009",
+          "name": "Comment mode",
+          "role": "button",
+          "expanded": null,
+          "pressed": "false",
+          "tab": 0,
+          "selected": null,
+          "shortcut": "C",
+          "parent": "3000",
+          "box": [12, 480, 28, 28]
+        },
+        {"id": "71008", "name": "Hand", "role": "button", "expanded": null, "pressed": "false", "tab": 0, "selected": null, "shortcut": "H", "parent": "3000", "box": [12, 512, 28, 28]},
+        {
+          "id": "71010",
+          "name": "Variables",
+          "role": "button",
+          "expanded": null,
+          "pressed": "false",
+          "tab": 0,
+          "selected": null,
+          "shortcut": null,
+          "parent": "3000",
+          "box": [12, 544, 28, 28]
+        },
+        {
+          "id": "43206",
+          "name": "Find layers",
+          "role": "button",
+          "expanded": "false",
+          "pressed": null,
+          "tab": 0,
+          "selected": null,
+          "shortcut": null,
+          "parent": "3000",
+          "box": [12, 576, 28, 28]
+        },
+        {
+          "id": "43205",
+          "name": "Command palette",
+          "role": "button",
+          "expanded": "false",
+          "pressed": null,
+          "tab": 0,
+          "selected": null,
+          "shortcut": null,
+          "parent": "3000",
+          "box": [12, 620, 28, 28]
+        }
+      ],
+      "samples": {"surface": [39, 39, 42], "active": [46, 46, 50], "outline": [63, 63, 70], "band": [55, 57, 63], "hover": [55, 55, 58], "unhovered": [39, 39, 42]},
+      "camera": {
+        "mask": {"left": 460, "top": 100, "right": 800, "bottom": 750},
+        "expanded": {"A": {"bounds": [609.5, 294, 701, 355], "area": 5581.5}, "B": {"bounds": [561.5, 310, 599, 353.5], "area": 1631.25}, "C": {"bounds": [478, 431.5, 551, 468.5], "area": 2701}},
+        "closed": {"A": {"bounds": [609.5, 294, 701, 355], "area": 5581.5}, "B": {"bounds": [561.5, 310, 599, 353.5], "area": 1631.25}, "C": {"bounds": [478, 431.5, 551, 468.5], "area": 2701}}
+      },
+      "escape": {"focus": "71000", "menu": [50, 368, 185.875, 206]},
+      "keyboardMove": {"focus": "71004", "pressed": "true"},
+      "edit": {"from": [459.20000000000005, 522], "to": [517.2, 566], "added": {"id": "n100", "type": "ellipse", "width": 397.26025390625, "height": 301.369873046875}, "oneUndo": true},
+      "trustedInputCounts": {"pointermove": 23, "pointerdown": 12, "pointerup": 12, "focusin": 9, "keydown": 12}
+    }
+  },
+  "r63Normal": {
+    "wide-dark": {
+      "view": [1298, 1029, 2],
+      "holds": [
+        {"firstMs": 577.8, "submits": 20, "duplicate": 0, "outsideRaf": 1, "settledBox": [1134.259765625, 46, 155.740234375, 28, 8]},
+        {"firstMs": 552, "submits": 20, "duplicate": 0, "outsideRaf": 0, "settledBox": [1134.259765625, 46, 155.740234375, 28, 8]}
+      ],
+      "pressBeforeAndAfterTip": {"early": {"entry": 27, "prePress": {"submits": 1, "outsideRaf": 0, "duplicate": 0}}, "after-tip": {"entry": 28, "prePress": {"submits": 20, "outsideRaf": 0, "duplicate": 0}}},
+      "shortAndOutsideNegative": true,
+      "keyboardPlayAndEditUndoPass": true
+    },
+    "narrow-light": {
+      "view": [820, 900, 2],
+      "holds": [
+        {"firstMs": 568.2, "submits": 20, "duplicate": 0, "outsideRaf": 1, "settledBox": [656.259765625, 46, 155.740234375, 28, 8]},
+        {"firstMs": 549.4, "submits": 20, "duplicate": 0, "outsideRaf": 0, "settledBox": [656.259765625, 46, 155.740234375, 28, 8]}
+      ],
+      "pressBeforeAndAfterTip": {"early": {"entry": 28, "prePress": {"submits": 1, "outsideRaf": 0, "duplicate": 0}}, "after-tip": {"entry": 28, "prePress": {"submits": 20, "outsideRaf": 0, "duplicate": 0}}},
+      "shortAndOutsideNegative": true,
+      "keyboardPlayAndEditUndoPass": true
+    }
+  },
+  "homeTutorialPhoto": {
+    "browser": "Chrome/158.0.8127.37",
+    "hash": "55cc8bc09cb4973a4289b028de028df66a3519241b904f8a885c94703089b4ae",
+    "path": "/pkg/assets/home_examples/coffee-demo.jpg",
+    "route": "File → Drafting table",
+    "viewport": [1400, 1050, 2],
+    "beforeRequests": 0,
+    "requests": 1,
+    "status": 200,
+    "mime": "application/octet-stream",
+    "sourceBytes": 31394,
+    "photoSha256": "ff6d5d1b5209602e5841c8b3d6128ce13335e2f74c7d87056e79e06d5e4c55c8",
+    "optics": {"changed": 18906, "box": [1678, 1489, 1797, 1648], "uniqueColors": 13109}
+  },
+  "nativeSkia": {"source": "9419a1f1e", "slidesPassed": 11, "playTooltipPassed": 1},
+  "sharedRust": {"source": "d86f955b4", "topBarPassed": 61, "r80RailPassed": 2}
+}

@@ -6,6 +6,25 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "editorRail.browser" => "Browser",
+        "editorRail.browserSidebar" => "Bilah samping browser",
+        "editorRail.openBrowserSidebar" => "Buka di bilah samping",
+        "effects.addInnerShadow" => "Bayangan dalam",
+        "effects.offset" => "Ofset",
+        "settings.system.snapToPixelGrid" => "Jepret ke kisi piksel",
+        "settings.system.snapToObjects" => "Jepret ke objek",
+        "settings.system.fitBrowserOnActivate" => "Geser dan perbesar kanvas saat browser diaktifkan",
+        "layerMenu.openSettings" => "Buka pengaturan…",
+        "componentVariants.create" => "Buat varian",
+        "componentVariants.title" => "Properti varian",
+        "componentVariants.insert" => "Sisipkan instans tertaut",
+        "componentVariants.text" => "Teks instans",
+        "componentVariants.previewTheme" => "Pratinjau tema kanvas",
+        "componentVariants.any" => "Apa saja",
+        "effects.addAscii" => "ASCII",
+        "effects.addDispersion" => "Dispersi warna",
+        "effects.addGlass" => "Kaca latar",
+        "effects.shader" => "Efek shader",
         "imagePanel.searchPlaceholder" => "Cari gambar…",
         "imagePanel.searching" => "Mencari…",
         "imagePanel.noResults" => "Tidak ada hasil",
@@ -595,6 +614,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "htmlImport.warn.snapshot.tainted_images" => {
             "{{count}} gambar ternoda CORS, dipertahankan sebagai URL jarak jauh, tidak tersedia."
         }
+        "htmlImport.warn.snapshot.svg_rasterized" => "Sebagian SVG diimpor sebagai gambar.",
+        "htmlImport.warn.snapshot.svg_unavailable" => "Sebagian SVG tidak dapat ditangkap.",
         "htmlImport.warn.snapshot.invalid_rect" => {
             "Node cuplikan dengan kotak batas yang hilang atau tidak valid dibuang."
         }
@@ -661,7 +682,28 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "assetCenter.style.importEmpty" => "Berkas itu kosong, atau terlalu pendek untuk menjadi panduan gaya.",
         "assetCenter.style.importNotText" => "Berkas itu tidak terbaca sebagai teks Markdown.",
         "assetCenter.style.importTooLarge" => "Berkas itu lebih besar dari 512 KB.",
-        "leftPanel.tab.chat" => "Agent",
+        "topbar.home" => "Beranda",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.documentTabs" => "Tab dokumen",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.moreDocumentTabs" => "Tampilkan lebih banyak tab dokumen",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.nextDocumentTab" => "Beralih ke dokumen berikutnya",
+        "leftPanel.tab.chat" => "Obrolan",
+        "leftPanel.tab.components" => "Komponen",
+        "leftPanel.tab.libraries" => "Pustaka",
+        "leftAssets.search" => "Cari komponen",
+        "leftAssets.document" => "Dalam dokumen ini",
+        "leftAssets.noOrigins" => "Pilih elemen untuk membuat komponen.",
+        "leftAssets.noMatches" => "Tidak ada komponen yang cocok",
+        "leftAssets.builtIn" => "Kit UI bawaan",
+        "leftAssets.imported" => "Kit UI yang diimpor",
+        "leftAssets.noImported" => "Belum ada kit UI yang diimpor",
+        "leftAssets.browse" => "Jelajahi semua kit UI",
+        "leftAssets.import" => "Impor kit UI",
+        "leftAssets.kitsAreCopies" => "Item kit UI disisipkan sebagai salinan.",
+        "leftAssets.insertInstance" => "Sisipkan instans: {{name}}",
+        "leftAssets.browseKit" => "Jelajahi kit: {{name}}",
         "slidesPanel.tabSlides" => "Slide",
         "slidesPanel.tabCards" => "Kartu",
         "slidesPanel.present" => "Presentasikan",
@@ -683,6 +725,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "settings.system.heroTitle" => "Preferensi sistem",
         "settings.system.heroSubtitle" => "Tampilan, pembaruan, dan perilaku kanvas untuk pemasangan ini.",
         "settings.system.appearance" => "Tampilan",
+        "settings.system.showPixelGrid" => "Tampilkan kisi piksel",
+        "settings.system.scrollWheelZoom" => "Gunakan roda gulir untuk memperbesar atau memperkecil",
         "settings.system.appearanceLight" => "Terang",
         "settings.system.appearanceDark" => "Gelap",
         "settings.system.pencilCursor" => "Kursor pensil",
@@ -696,7 +740,9 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "tooltip.topbar.import" => "Impor",
         "tooltip.topbar.language" => "Bahasa",
         "tooltip.topbar.collaboration" => "Kolaborasi",
+        "tooltip.topbar.shareLive" => "Bagikan sesi langsung",
         "tooltip.topbar.preview" => "Pratinjau",
+        "tooltip.topbar.startPresentation" => "Mulai presentasi",
         "tooltip.topbar.exitPreview" => "Keluar dari pratinjau",
         "tooltip.topbar.account" => "Akun",
         "settings.agents.providerRollMore" => "dan {{count}} lainnya",

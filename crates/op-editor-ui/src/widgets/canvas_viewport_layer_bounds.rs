@@ -8,8 +8,11 @@
 //! imported value cannot turn into an unbounded or NaN allocation hint.
 
 use super::OverlayTransform;
-use crate::layout_scene::{Effect, NodeKind, SceneNode, SceneStrokeAlign};
+use crate::layout_scene::{Effect, NodeKind, SceneEffectStage, SceneNode, SceneStrokeAlign};
 use crate::{Point2D, Rect};
+
+#[path = "canvas_viewport_layer_bounds/pen_effects.rs"]
+pub(super) mod pen_effects;
 
 /// Skia's practical Gaussian support is three sigma on either side. Both
 /// scene blur radii and drop-shadow blur values are converted to sigma by
@@ -20,6 +23,33 @@ const DEVICE_EDGE_PAD: f32 = 1.0;
 const MIN_LAYER_EXTENT: f32 = 1.0;
 
 type BoundsResult = Result<Option<Rect>, ()>;
+
+/// Stable logical bounds for effect coordinates. Unlike an allocation hint,
+/// this does not change with the viewport clip or partial repaint region.
+pub(super) fn ordered_node_bounds(
+    node: &SceneNode,
+    origin: Point2D,
+    zoom: f32,
+    hidden: Option<&str>,
+) -> Option<Rect> {
+    let bounds = subtree_visual_bounds(node, false, hidden).ok()??;
+    doc_to_world_rect(bounds, origin, zoom).ok()
+}
+
+/// Stable, node-local visual extent of an ordered shader plan, including
+/// repeated ordinary filter outsets. The caller applies the root transform.
+pub fn ordered_effect_visual_bounds(node: &SceneNode) -> Option<Rect> {
+    if node.effect_stack.is_empty() {
+        return None;
+    }
+    ordered_node_bounds(node, Point2D::ZERO, 1.0, None)
+}
+
+/// Document-space paint extent for a detached cache, including shadows,
+/// Gaussian support and the node's own transform.
+pub fn cached_subtree_visual_bounds(node: &SceneNode) -> Option<Rect> {
+    subtree_visual_bounds(node, true, None).ok()?
+}
 
 /// Bounds for a node-level blend layer. The caller has already installed the
 /// root node's transform, so only descendant transforms are folded into this
@@ -110,13 +140,46 @@ fn subtree_visual_bounds(
         .map(|bounds| stroke_visual_bounds(node, bounds))
         .transpose()?;
 
-    for child in &node.children {
-        visual = union_results(Ok(visual), subtree_visual_bounds(child, true, hidden_id))?;
+    // The painter clips descendants before applying this node's effects.
+    // A positive clipped artboard already bounds its children. Walking an
+    // entire website here just to reject an offscreen board (or each pan
+    // strip) repeats work without changing any pixels.
+    if !(node.clip_content && own_bounds.is_some() && node.bounds.size.min_element() > 0.0) {
+        for child in &node.children {
+            let mut child = subtree_visual_bounds(child, true, hidden_id)?;
+            if !node.effect_stack.is_empty() && node.clip_content {
+                child = child
+                    .zip(own_bounds)
+                    .and_then(|(child, own)| intersect_rects(child, own));
+            }
+            visual = union_options(visual, child)?;
+        }
     }
 
     // The painter currently casts outer shadows only for shapes whose
     // silhouette can be represented by its rounded-rect/ellipse primitive.
-    if matches!(
+    if !node.effect_stack.is_empty() {
+        for stage in &node.effect_stack {
+            match stage {
+                SceneEffectStage::Ordinary(Effect::Blur(blur)) => {
+                    visual = visual
+                        .map(|b| outset_rect(b, blur.radius * FILTER_OUTSET_PER_RADIUS))
+                        .transpose()?;
+                }
+                SceneEffectStage::Ordinary(Effect::DropShadow(shadow)) if !shadow.inner => {
+                    let shifted = visual
+                        .map(|b| {
+                            translate_rect(b, shadow.offset_x, shadow.offset_y).and_then(|b| {
+                                outset_rect(b, shadow.blur.max(0.0) * FILTER_OUTSET_PER_RADIUS)
+                            })
+                        })
+                        .transpose()?;
+                    visual = union_options(visual, shifted)?;
+                }
+                _ => {}
+            }
+        }
+    } else if matches!(
         node.kind,
         NodeKind::Frame | NodeKind::Rect | NodeKind::Ellipse
     ) {
@@ -146,7 +209,7 @@ fn subtree_visual_bounds(
 
     // Layer blur captures shadows, own paint, and every descendant, so its
     // filter support expands the completed union rather than only own bounds.
-    for effect in &node.effects {
+    for effect in node.effects.iter().filter(|_| node.effect_stack.is_empty()) {
         match effect {
             Effect::Blur(blur) => {
                 if !blur.radius.is_finite() {
@@ -169,6 +232,14 @@ fn subtree_visual_bounds(
         }
     }
 
+    apply_node_transform(node, visual, apply_root_transform)
+}
+
+fn apply_node_transform(
+    node: &SceneNode,
+    mut visual: Option<Rect>,
+    apply_root_transform: bool,
+) -> BoundsResult {
     let transformed = node.flip_x || node.flip_y || node.rotation.abs() > f32::EPSILON;
     if apply_root_transform && transformed {
         if !node.rotation.is_finite() {
@@ -495,6 +566,46 @@ mod tests {
     }
 
     #[test]
+    fn clipped_board_bounds_do_not_include_offscreen_descendants() {
+        let mut root = rect("board", Rect::xywh(0.0, 0.0, 100.0, 100.0));
+        root.kind = NodeKind::Frame;
+        root.clip_content = true;
+        root.children
+            .push(rect("overflow", Rect::xywh(1_000.0, 0.0, 200.0, 250.0)));
+        let cull = Rect::xywh(1_020.0, 0.0, 100.0, 100.0);
+        assert!(!subtree_intersects_cull(
+            &root,
+            Point2D::ZERO,
+            1.0,
+            cull,
+            None,
+            &[]
+        ));
+        root.clip_content = false;
+        assert!(subtree_intersects_cull(
+            &root,
+            Point2D::ZERO,
+            1.0,
+            cull,
+            None,
+            &[]
+        ));
+        root.clip_content = true;
+        root.effects.push(Effect::Blur(BlurEffect { radius: 30.0 }));
+        assert!(
+            subtree_intersects_cull(
+                &root,
+                Point2D::ZERO,
+                1.0,
+                Rect::xywh(120.0, 10.0, 20.0, 20.0),
+                None,
+                &[],
+            ),
+            "own blur is allowed past the child clip"
+        );
+    }
+
+    #[test]
     fn shadow_and_layer_blur_expand_completed_subtree() {
         let mut node = rect("effects", Rect::xywh(10.0, 10.0, 20.0, 20.0));
         node.effects = vec![
@@ -504,6 +615,7 @@ mod tests {
                 blur: 8.0,
                 color: Color::BLACK,
                 inner: false,
+                blend_mode: Default::default(),
             }),
             Effect::Blur(BlurEffect { radius: 4.0 }),
         ];
@@ -529,6 +641,7 @@ mod tests {
             blur: 0.0,
             color: Color::BLACK,
             inner: false,
+            blend_mode: Default::default(),
         })];
         node
     }

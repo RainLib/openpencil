@@ -1,0 +1,59 @@
+{
+  "editorSha256": "e486cb2a8aa44d4164297b7630bec5abd55bca31ed2bbda613f4a8395dc42b2a",
+  "firstCandidateGzip": 6293979,
+  "editorGzip": 6286758,
+  "gzipLimit": 6291456,
+  "headroom": 4698,
+  "envImports": {
+    "editor": 0,
+    "figma": 0
+  },
+  "figmaPreparedFingerprint": "e0b08455f29dba23a6b89259fe9b3679f4b583a81ef67f18c32c695df9f14010",
+  "samePackage": {
+    "canvasVariants": "passed",
+    "motionPresetSamples": "passed",
+    "variantRulesAndOverrides": "passed",
+    "componentsAndPlacement": "passed",
+    "crossPageComponents": "passed",
+    "nativePenRoundTrip": "passed"
+  },
+  "native": {
+    "canvasVariantPaintAndInput": "passed",
+    "realSkiaShaderTestsPassed": 10,
+    "fullHostSuite": {
+      "passed": 1146,
+      "failed": 14,
+      "ignored": 6,
+      "failureNames": [
+        "widget_host::chat_design_hover_tests::chat_control_hover_and_lower_cleanup_happen_in_the_same_move",
+        "widget_host::chat_design_hover_tests::cursor_move_tracks_quick_action_card_hover",
+        "widget_host::chat_design_hover_tests::picker_tests::model_picker_without_visible_bounds_closes_and_releases_layer_panel",
+        "widget_host::input_tests::chat_panel::ai_chat_streaming_attachment_click_does_not_open_picker",
+        "widget_host::input_tests::chat_panel::pinned_sessions_new_chat_click_keeps_old_draft_and_queues_existing_abort",
+        "widget_host::input_tests::chrome_overlays::status_bar_fit_command_frames_content_in_viewport",
+        "widget_host::input_tests::scene_hover::canvas_node_selection_does_not_dirty_canvas_layout_scene",
+        "widget_host::input_tests::selection_drag::layer_context_group_preserves_multi_selection_and_groups",
+        "widget_host::input_tests::selection_drag::layer_drag_below_activation_threshold_is_a_click_not_a_reorder",
+        "widget_host::input_tests::selection_drag::layer_drag_to_reorder_commits_on_release_with_threshold_move",
+        "widget_host::instance_panel_tests::fill_history_tests::native_compound_instance_alignment_undo_redo_preserves_each_history_state",
+        "widget_host::panel_history_tests::add_page_via_click_is_undoable",
+        "widget_host::touch_panel_gesture_tests::desktop_font_picker_keeps_immediate_mouse_selection",
+        "widget_host::workspace::tests::the_chat_tab_pins_the_chat_into_the_left_rail"
+      ]
+    }
+  },
+  "sdkStubCheck": "passed",
+  "coreUnitTestsBeforeAssetTransport": {
+    "editorCorePassed": 1775,
+    "editorUiPassed": 2375,
+    "loaderPassed": 308,
+    "loaderIgnored": 2
+  },
+  "stablePreviews": {
+    "4329": "dcebf4f0014d0cd867198021b71202874a391bbb86f10782aa9c93f3d46d80a5",
+    "4336": "254c383f47343ac9083e62d0c2a84a88ba4921a98f195931ddaaefdcb273c1e0"
+  },
+  "fixedCargoTarget": "target",
+  "fixedWasmStaging": "target/web-package-build",
+  "newWorktrees": 0
+}

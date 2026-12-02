@@ -1,0 +1,106 @@
+[
+  {
+    "viewport": {
+      "width": 1298,
+      "height": 1029,
+      "dpr": 2,
+      "scale": 1,
+      "dark": true,
+      "backing": 2596
+    },
+    "boardOrigin": [
+      329,
+      229
+    ],
+    "sidebar": null,
+    "layersTab": null,
+    "chatTab": null,
+    "slidesTab": null,
+    "collapseInspector": null,
+    "tree": {
+      "id": 1000,
+      "label": "Layers",
+      "pressed": null
+    },
+    "canvas": {
+      "id": 4000,
+      "label": "Canvas",
+      "pressed": null
+    },
+    "toolbar": {
+      "id": 3000,
+      "label": "Toolbar",
+      "pressed": null
+    },
+    "chat": {
+      "id": 7000,
+      "label": "AI 聊天",
+      "pressed": null
+    },
+    "inspector": {
+      "id": 2000,
+      "label": "Rect",
+      "pressed": null
+    },
+    "header": {
+      "id": 5000,
+      "label": "Title bar",
+      "pressed": null
+    },
+    "status": {
+      "id": 6000,
+      "label": "Zoom controls",
+      "pressed": null
+    }
+  },
+  {
+    "viewport": {
+      "width": 820,
+      "height": 760,
+      "dpr": 2,
+      "scale": 1,
+      "dark": true,
+      "backing": 1640
+    },
+    "sidebar": null,
+    "layersTab": null,
+    "chatTab": null,
+    "slidesTab": null,
+    "collapseInspector": null,
+    "tree": {
+      "id": 1000,
+      "label": "Layers",
+      "pressed": null
+    },
+    "canvas": {
+      "id": 4000,
+      "label": "Canvas",
+      "pressed": null
+    },
+    "toolbar": {
+      "id": 3000,
+      "label": "Toolbar",
+      "pressed": null
+    },
+    "chat": {
+      "id": 7000,
+      "label": "AI 聊天",
+      "pressed": null
+    },
+    "inspector": {
+      "id": 2000,
+      "label": "Rect",
+      "pressed": null
+    },
+    "header": {
+      "id": 5000,
+      "label": "Title bar",
+      "pressed": null
+    },
+    "status": {
+      "id": 6000,
+      "label": "Zoom controls",
+      "pressed": null
+    }
+  }
+]

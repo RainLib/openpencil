@@ -81,8 +81,15 @@ pub struct PropertyLabels {
     pub fill_rule_nonzero: &'static str,
     pub fill_rule_evenodd: &'static str,
     pub effects_add_shadow: &'static str,
+    pub effects_drop_shadow: &'static str,
+    pub effects_add_inner_shadow: &'static str,
     pub effects_add_layer_blur: &'static str,
     pub effects_add_background_blur: &'static str,
+    pub effects_add_ascii: &'static str,
+    pub effects_add_dispersion: &'static str,
+    pub effects_add_glass: &'static str,
+    pub effects_shader: &'static str,
+    pub effects_shader_kind: &'static str,
     pub export: &'static str,
     pub fill_width: &'static str,
     pub fill_height: &'static str,
@@ -142,8 +149,15 @@ impl PropertyLabels {
             fill_rule_nonzero: pick("fill.ruleNonzero", "Nonzero"),
             fill_rule_evenodd: pick("fill.ruleEvenodd", "Even-odd"),
             effects_add_shadow: pick("effects.addShadow", "Shadow"),
+            effects_drop_shadow: pick("effects.dropShadow", "Drop shadow"),
+            effects_add_inner_shadow: pick("effects.addInnerShadow", "Inner Shadow"),
             effects_add_layer_blur: pick("effects.addLayerBlur", "Layer blur"),
             effects_add_background_blur: pick("effects.addBackgroundBlur", "Background blur"),
+            effects_add_ascii: pick("effects.addAscii", "ASCII"),
+            effects_add_dispersion: pick("effects.addDispersion", "Chromatic dispersion"),
+            effects_add_glass: pick("effects.addGlass", "Backdrop glass"),
+            effects_shader: pick("effects.shader", "Shader effect"),
+            effects_shader_kind: pick("fill.shader", "Shader"),
             export: pick("export.title", "Export"),
             fill_width: pick("layout.fillWidth", "Fill Width"),
             fill_height: pick("layout.fillHeight", "Fill Height"),
@@ -476,7 +490,7 @@ pub fn paint_position_section(
         origin: Point2D::new(x + PAD_X + half_w + 8.0, y),
         size: Point2D::new(half_w, INPUT_HEIGHT),
     };
-    let x_value = snapshot.x.to_string();
+    let x_value = crate::util::format_canvas_geometry_number(snapshot.x);
     paint_input_with_prefix_focused_state(
         cx,
         theme,
@@ -489,7 +503,7 @@ pub fn paint_position_section(
         edit.input_at(PropertyFocus::PositionX),
         edit.now_ms,
     );
-    let y_value = snapshot.y.to_string();
+    let y_value = crate::util::format_canvas_geometry_number(snapshot.y);
     paint_input_with_prefix_focused_state(
         cx,
         theme,
@@ -616,7 +630,7 @@ pub fn paint_size_section(
     // Sizing mode and the numeric editor are complementary. Fill / Hug
     // stays selected below while this row exposes the resolved snapshot
     // size; committing a number replaces that axis with fixed sizing.
-    let w_value = snapshot.width.to_string();
+    let w_value = crate::util::format_canvas_geometry_number(snapshot.width);
     paint_input_with_prefix_focused_state(
         cx,
         theme,
@@ -629,7 +643,7 @@ pub fn paint_size_section(
         edit.input_at(PropertyFocus::SizeW),
         edit.now_ms,
     );
-    let h_value = snapshot.height.to_string();
+    let h_value = crate::util::format_canvas_geometry_number(snapshot.height);
     paint_input_with_prefix_focused_state(
         cx,
         theme,

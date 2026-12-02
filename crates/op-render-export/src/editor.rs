@@ -2,16 +2,18 @@
 
 use std::path::Path;
 
+use jian_ops_schema::node::PenNode;
 use op_editor_core::motion_export::{MotionExportFormat, MotionExportRequest};
 use op_editor_core::scene_template_catalog::TemplateScene;
 use op_editor_core::walkers::find_node;
 use op_editor_core::{EditorState, ExportFormat, HomeFamily};
+use op_editor_ui::layout_scene::LayoutScene;
 
 use crate::motion::{export_motion_bytes, MotionExportOptions, MotionFormat};
 use crate::pdf::{render_deck_pdf_boards_bytes, render_deck_pdf_bytes, render_pdf_bytes};
 use crate::{
-    render_node_on_page_raster_bytes, render_node_svg_bytes, render_page_raster_bytes,
-    render_svg_bytes, ExportError, RasterFormat,
+    render_file_page_png, render_node_on_page_raster_bytes, render_page_raster_bytes, ExportError,
+    RasterFormat,
 };
 
 /// Scope captured when the shell drains an export action.
@@ -56,14 +58,14 @@ pub fn export_editor_state(
     state: &EditorState,
     scope: &EditorExportScope,
 ) -> Result<ExportArtifact, ExportError> {
-    let (mime_type, bytes) = match scope {
-        EditorExportScope::DeckBoards(boards) => (
+    let (mime_type, bytes) = crate::with_editor_fonts(state, || match scope {
+        EditorExportScope::DeckBoards(boards) => Ok((
             "application/pdf",
             render_deck_pdf_boards_bytes(state, boards)?,
-        ),
-        EditorExportScope::Configured => render_configured(state)?,
-        EditorExportScope::Motion(request) => render_motion(state, request)?,
-    };
+        )),
+        EditorExportScope::Configured => render_configured(state),
+        EditorExportScope::Motion(request) => render_motion(state, request),
+    })?;
     Ok(ExportArtifact {
         file_name: default_export_file_name(state, scope),
         mime_type,
@@ -85,12 +87,21 @@ fn render_motion(
     state: &EditorState,
     request: &MotionExportRequest,
 ) -> Result<(&'static str, Vec<u8>), ExportError> {
+    render_motion_checked(state, request, |_, _| Ok(()))
+}
+
+pub(crate) fn render_motion_checked(
+    state: &EditorState,
+    request: &MotionExportRequest,
+    check: impl FnOnce(&LayoutScene, &PenNode) -> Result<(), ExportError>,
+) -> Result<(&'static str, Vec<u8>), ExportError> {
     let root = op_editor_core::NodeId::new_opt(request.root_id.clone())
         .and_then(|id| find_node(state.active_children(), &id))
         .ok_or_else(|| ExportError::NodeNotFoundOnActivePage {
             node_id: request.root_id.clone(),
         })?;
     let scene = op_pen_loader::editor_state_to_active_page_export_layout_scene(state);
+    check(&scene, root)?;
     let (format, mime) = match request.format {
         MotionExportFormat::Gif => (MotionFormat::Gif, "image/gif"),
         MotionExportFormat::Apng => (MotionFormat::Apng, "image/apng"),
@@ -137,6 +148,9 @@ fn render_configured(state: &EditorState) -> Result<(&'static str, Vec<u8>), Exp
         .then(|| state.selection.anchor.as_str());
     let scale = state.editor_ui.export_scale;
     match format {
+        ExportFormat::Png if single_node.is_none() => {
+            Ok(("image/png", render_file_page_png(state, page, scale)?))
+        }
         ExportFormat::Png => Ok((
             "image/png",
             render_raster(page, single_node, RasterFormat::Png, scale)?,
@@ -149,13 +163,7 @@ fn render_configured(state: &EditorState) -> Result<(&'static str, Vec<u8>), Exp
             "image/webp",
             render_raster(page, single_node, RasterFormat::Webp, scale)?,
         )),
-        ExportFormat::Svg => {
-            let bytes = match single_node {
-                Some(id) => render_node_svg_bytes(&scene, id)?,
-                None => render_svg_bytes(&scene)?,
-            };
-            Ok(("image/svg+xml", bytes))
-        }
+        ExportFormat::Svg => Ok(("image/svg+xml", crate::svg_file::render(state, scene)?)),
         ExportFormat::Pdf => unreachable!("PDF returned before active-page scene construction"),
     }
 }

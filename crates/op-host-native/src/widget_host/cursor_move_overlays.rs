@@ -31,6 +31,33 @@ impl WidgetHostNative {
     ) -> Option<bool> {
         let (x, y) = (ctx.x, ctx.y);
         let over_topmost = ctx.over_topmost;
+        let point = Point2D::new(x, y);
+        let size = (self.last_viewport_w, self.last_viewport_h);
+        let feedback_point = if over_topmost {
+            Point2D::splat(-1.0)
+        } else {
+            point
+        };
+        let feedback = op_editor_ui::widgets::layer_copy_feedback::hover(
+            &mut self.editor_state,
+            size,
+            feedback_point,
+            self.now_ms,
+        );
+        if feedback {
+            self.mark_dirty();
+            ctx.upper_hover_changed = true;
+        }
+        if !over_topmost
+            && op_editor_ui::widgets::layer_copy_feedback::contains(
+                &self.editor_state,
+                size,
+                point,
+                self.now_ms,
+            )
+        {
+            return Some(feedback | self.clear_chat_and_lower_hover());
+        }
         let chat_or_picker_owns_point = ctx.chat_or_picker_owns_point;
         // Path-anchor context menu is painted above Git and Chat. An unchanged
         // row still owns the point, so return without falling into the model
@@ -49,22 +76,18 @@ impl WidgetHostNative {
                 return Some(true);
             }
         }
-        if let Some(state) = self
-            .editor_state
-            .editor_ui
-            .layer_context_menu
-            .clone()
-            .filter(|_| !over_topmost)
+        if let Some((over_menu, menu_hover_changed)) = (!over_topmost)
+            .then(|| {
+                op_editor_ui::widgets::editor_menus::hover_layer_menu(
+                    &mut self.editor_state,
+                    Point2D::new(x, y),
+                    (self.last_viewport_w, self.last_viewport_h),
+                    self.now_ms,
+                )
+            })
+            .flatten()
         {
-            use op_editor_ui::widgets::layer_context_menu::LayerContextMenu;
-            let menu = LayerContextMenu::for_state(&self.editor_state, state.clone());
-            let over_menu = menu.rect().contains(Point2D::new(x, y));
-            let new_hover = menu.hovered_row_at(Point2D::new(x, y));
-            let menu_hover_changed = new_hover != state.menu.hover;
             if menu_hover_changed {
-                let mut next = state;
-                next.menu.hover = new_hover;
-                self.editor_state.editor_ui.layer_context_menu = Some(next);
                 self.mark_dirty();
             }
             if over_menu {
@@ -353,18 +376,17 @@ impl WidgetHostNative {
         let point = ctx.point;
         let over_topmost = ctx.over_topmost;
         let chat_or_picker_owns_point = ctx.chat_or_picker_owns_point;
-        // StatusBar paints and presses above Chat. Preserve its hover/cursor
-        // ownership before the model picker globally truncates lower layers.
+        // Match the paint tier. The floating composer can cover these controls.
         if let Some(status_rect) = self.status_bar_rect(self.last_viewport_w, self.last_viewport_h)
         {
             let point = Point2D::new(x, y);
-            let over_status = !over_topmost && status_rect.contains(point);
-            let new_hover = if over_topmost {
-                None
-            } else {
-                op_editor_ui::widgets::StatusBar::for_editor(&self.editor_state)
-                    .control_at(status_rect, point)
-            };
+            let (over_status, new_hover) = op_editor_ui::widgets::StatusBar::editor_pointer(
+                &self.editor_state,
+                status_rect,
+                point,
+                (self.last_viewport_w, self.last_viewport_h),
+                over_topmost,
+            );
             let status_hover_changed = new_hover != self.editor_state.editor_ui.statusbar_hover;
             if status_hover_changed {
                 self.editor_state.editor_ui.statusbar_hover = new_hover;
@@ -430,7 +452,6 @@ impl WidgetHostNative {
         // clear stale lower highlights, and stop before constructing the base
         // chat/property/canvas probes.
         if self.editor_state.editor_ui.chat_model_picker.open {
-            use op_editor_ui::widgets::ai_chat_model_picker::{model_picker_hit, SelectHit};
             let Some(picker) =
                 self.chat_model_picker_rect(self.last_viewport_w, self.last_viewport_h)
             else {
@@ -440,16 +461,11 @@ impl WidgetHostNative {
                 self.mark_dirty();
                 return Some(true);
             };
-            let new_hover = match model_picker_hit(
-                &self.editor_state.editor_ui.chat_model_picker,
+            let new_hover = op_editor_ui::widgets::ai_chat_model_picker::composer::catalog_hover(
+                &self.editor_state,
                 picker,
                 Point2D::new(x, y),
-                &self.editor_state.chat.available_models,
-                self.editor_state.editor_ui.chat_model_picker_input.text(),
-            ) {
-                SelectHit::Row(index) => Some(index),
-                SelectHit::Inside | SelectHit::Outside => None,
-            };
+            );
             let hover_changed = new_hover != self.editor_state.editor_ui.chat_model_picker.hover;
             if hover_changed {
                 self.editor_state.editor_ui.chat_model_picker.hover = new_hover;

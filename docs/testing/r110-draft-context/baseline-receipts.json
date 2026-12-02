@@ -1,0 +1,146 @@
+[
+  {
+    "digest": "037ad3f2f61a3247572dcb0370249302cf4e4794a2d7b0cf5ffd4b30757fcfd0",
+    "view": [
+      820,
+      900,
+      2
+    ],
+    "theme": "dark",
+    "chipChanged": 0,
+    "trace": {
+      "before": {"dock": [20,844,551,44],"selected": ["r82-box"],"focus": {"id": "op-ime-input","left": "182px","top": "874px","transform": ""}},
+      "after-backspace": {"dock": [20,844,551,44],"selected": ["r82-box"],"focus": {"id": "op-ime-input","left": "182px","top": "874px","transform": ""}},
+      "typing-with-label": {"dock": [20,844,551,44],"selected": ["r82-box"],"focus": {"id": "op-ime-input","left": "221px","top": "874px","transform": ""}},
+      "clear-after-typing": {"dock": [90.5,844,639,44],"selected": [],"focus": {"id": "","left": "221px","top": "874px","transform": ""}}
+    },
+    "events": [
+      {"t": "pointerdown","key": null,"trusted": true},
+      {"t": "pointerup","key": null,"trusted": true},
+      {"t": "pointerdown","key": null,"trusted": true},
+      {"t": "pointerup","key": null,"trusted": true},
+      {"t": "pointerdown","key": null,"trusted": true},
+      {"t": "pointerup","key": null,"trusted": true},
+      {"t": "keydown","key": "Backspace","trusted": true},
+      {"t": "beforeinput","key": null,"trusted": true},
+      {"t": "keyup","key": "Backspace","trusted": true},
+      {"t": "beforeinput","key": null,"trusted": true},
+      {"t": "input","key": null,"trusted": true},
+      {"t": "pointerdown","key": null,"trusted": true},
+      {"t": "pointerup","key": null,"trusted": true},
+      {"t": "keydown","key": "Escape","trusted": true},
+      {"t": "keyup","key": "Escape","trusted": true}
+    ],
+    "blockedAiReads": [
+      ["GET","/api/ai/models"]
+    ]
+  },
+  {
+    "digest": "037ad3f2f61a3247572dcb0370249302cf4e4794a2d7b0cf5ffd4b30757fcfd0",
+    "view": [
+      820,
+      900,
+      2
+    ],
+    "theme": "light",
+    "chipChanged": 0,
+    "trace": {
+      "before": {"dock": [20,844,551,44],"selected": ["r82-box"],"focus": {"id": "op-ime-input","left": "182px","top": "874px","transform": ""}},
+      "after-backspace": {"dock": [20,844,551,44],"selected": ["r82-box"],"focus": {"id": "op-ime-input","left": "182px","top": "874px","transform": ""}},
+      "typing-with-label": {"dock": [20,844,551,44],"selected": ["r82-box"],"focus": {"id": "op-ime-input","left": "221px","top": "874px","transform": ""}},
+      "clear-after-typing": {"dock": [90.5,844,639,44],"selected": [],"focus": {"id": "","left": "221px","top": "874px","transform": ""}}
+    },
+    "events": [
+      {"t": "pointerdown","key": null,"trusted": true},
+      {"t": "pointerup","key": null,"trusted": true},
+      {"t": "pointerdown","key": null,"trusted": true},
+      {"t": "pointerup","key": null,"trusted": true},
+      {"t": "pointerdown","key": null,"trusted": true},
+      {"t": "pointerup","key": null,"trusted": true},
+      {"t": "keydown","key": "Backspace","trusted": true},
+      {"t": "beforeinput","key": null,"trusted": true},
+      {"t": "keyup","key": "Backspace","trusted": true},
+      {"t": "beforeinput","key": null,"trusted": true},
+      {"t": "input","key": null,"trusted": true},
+      {"t": "pointerdown","key": null,"trusted": true},
+      {"t": "pointerup","key": null,"trusted": true},
+      {"t": "keydown","key": "Escape","trusted": true},
+      {"t": "keyup","key": "Escape","trusted": true}
+    ],
+    "blockedAiReads": [
+      ["GET","/api/ai/models"]
+    ]
+  },
+  {
+    "digest": "037ad3f2f61a3247572dcb0370249302cf4e4794a2d7b0cf5ffd4b30757fcfd0",
+    "view": [
+      1298,
+      1029,
+      2
+    ],
+    "theme": "dark",
+    "chipChanged": 0,
+    "trace": {
+      "before": {"dock": [215,973,639,44],"selected": ["r82-box"],"focus": {"id": "op-ime-input","left": "377px","top": "1003px","transform": ""}},
+      "after-backspace": {"dock": [215,973,639,44],"selected": ["r82-box"],"focus": {"id": "op-ime-input","left": "377px","top": "1003px","transform": ""}},
+      "typing-with-label": {"dock": [215,973,639,44],"selected": ["r82-box"],"focus": {"id": "op-ime-input","left": "416px","top": "1003px","transform": ""}},
+      "clear-after-typing": {"dock": [329.5,973,639,44],"selected": [],"focus": {"id": "","left": "416px","top": "1003px","transform": ""}}
+    },
+    "events": [
+      {"t": "pointerdown","key": null,"trusted": true},
+      {"t": "pointerup","key": null,"trusted": true},
+      {"t": "pointerdown","key": null,"trusted": true},
+      {"t": "pointerup","key": null,"trusted": true},
+      {"t": "pointerdown","key": null,"trusted": true},
+      {"t": "pointerup","key": null,"trusted": true},
+      {"t": "keydown","key": "Backspace","trusted": true},
+      {"t": "beforeinput","key": null,"trusted": true},
+      {"t": "keyup","key": "Backspace","trusted": true},
+      {"t": "beforeinput","key": null,"trusted": true},
+      {"t": "input","key": null,"trusted": true},
+      {"t": "pointerdown","key": null,"trusted": true},
+      {"t": "pointerup","key": null,"trusted": true},
+      {"t": "keydown","key": "Escape","trusted": true},
+      {"t": "keyup","key": "Escape","trusted": true}
+    ],
+    "blockedAiReads": [
+      ["GET","/api/ai/models"]
+    ]
+  },
+  {
+    "digest": "037ad3f2f61a3247572dcb0370249302cf4e4794a2d7b0cf5ffd4b30757fcfd0",
+    "view": [
+      1298,
+      1029,
+      2
+    ],
+    "theme": "light",
+    "chipChanged": 0,
+    "trace": {
+      "before": {"dock": [215,973,639,44],"selected": ["r82-box"],"focus": {"id": "op-ime-input","left": "377px","top": "1003px","transform": ""}},
+      "after-backspace": {"dock": [215,973,639,44],"selected": ["r82-box"],"focus": {"id": "op-ime-input","left": "377px","top": "1003px","transform": ""}},
+      "typing-with-label": {"dock": [215,973,639,44],"selected": ["r82-box"],"focus": {"id": "op-ime-input","left": "416px","top": "1003px","transform": ""}},
+      "clear-after-typing": {"dock": [329.5,973,639,44],"selected": [],"focus": {"id": "","left": "416px","top": "1003px","transform": ""}}
+    },
+    "events": [
+      {"t": "pointerdown","key": null,"trusted": true},
+      {"t": "pointerup","key": null,"trusted": true},
+      {"t": "pointerdown","key": null,"trusted": true},
+      {"t": "pointerup","key": null,"trusted": true},
+      {"t": "pointerdown","key": null,"trusted": true},
+      {"t": "pointerup","key": null,"trusted": true},
+      {"t": "keydown","key": "Backspace","trusted": true},
+      {"t": "beforeinput","key": null,"trusted": true},
+      {"t": "keyup","key": "Backspace","trusted": true},
+      {"t": "beforeinput","key": null,"trusted": true},
+      {"t": "input","key": null,"trusted": true},
+      {"t": "pointerdown","key": null,"trusted": true},
+      {"t": "pointerup","key": null,"trusted": true},
+      {"t": "keydown","key": "Escape","trusted": true},
+      {"t": "keyup","key": "Escape","trusted": true}
+    ],
+    "blockedAiReads": [
+      ["GET","/api/ai/models"]
+    ]
+  }
+]

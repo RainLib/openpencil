@@ -39,7 +39,7 @@ fn screen_at(host: &WidgetHostNative, doc_x: f32, doc_y: f32) -> (f32, f32) {
 #[test]
 fn a_drop_over_the_hint_label_targets_the_placeholder_frame() {
     let mut host = seed(PLACEHOLDER);
-    let (x, y) = screen_at(&host, 430.0, 250.0);
+    let (x, y) = screen_at(&host, 462.0, 250.0);
     assert_eq!(
         host.image_drop_target_at(x, y, VIEWPORT_W, VIEWPORT_H),
         Some(NodeId::new("slot"))
@@ -60,7 +60,7 @@ fn a_drop_over_bare_canvas_has_no_target_but_still_maps_to_a_doc_point() {
     assert_eq!(point, (1000.0, 700.0));
 }
 
-/// The canvas origin moves with the sidebar, so a point over the rail is not
+/// The sidebar covers the stage, so a point over the rail is not
 /// a canvas point at all — dropping there must not fill anything.
 #[test]
 fn a_drop_over_the_left_rail_is_not_a_canvas_drop() {
@@ -83,7 +83,7 @@ fn a_drop_over_the_left_rail_is_not_a_canvas_drop() {
 fn preview_mode_refuses_drop_targets() {
     let mut host = seed(PLACEHOLDER);
     host.editor_state_mut().editor_ui.preview.mode = true;
-    let (x, y) = screen_at(&host, 430.0, 250.0);
+    let (x, y) = screen_at(&host, 462.0, 250.0);
     assert_eq!(
         host.image_drop_target_at(x, y, VIEWPORT_W, VIEWPORT_H),
         None

@@ -309,10 +309,15 @@ impl DesktopApp {
                     // snapshot cannot rename over the milestone afterward.
                     match self.git_session.tracked_file().map(|p| p.to_path_buf()) {
                         Some(path) => {
-                            match op_host_services::doc_io::save_to_path(
-                                self.host.editor_state(),
-                                &path,
-                            ) {
+                            let written =
+                                self.save_active_linked_pen_at(&path).unwrap_or_else(|| {
+                                    self.guard_linked_library_target(&path)?;
+                                    persistence::save_canonical_target(
+                                        self.host.editor_state(),
+                                        &path,
+                                    )
+                                });
+                            match written {
                                 Ok(()) => {
                                     self.mark_document_saved();
                                     // Stage, then guard against an empty

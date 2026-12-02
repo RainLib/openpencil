@@ -5,7 +5,10 @@
 //! Split out of `property_panel.rs` to keep both files under the
 //! openpencil 800-line cap.
 
-use super::{action_wash_rect, PropertyPanel, PropertyPanelAction};
+use super::{
+    action_wash_rect, shape::ShapeLayout, shape_paint, shape_style, PropertyPanel,
+    PropertyPanelAction,
+};
 use crate::widgets::button::paint_button_feedback_wash;
 use crate::widgets::property_panel_sections as sections;
 use crate::widgets::{LayoutBox, LayoutCx, PaintCx, Widget, WidgetId};
@@ -30,35 +33,27 @@ impl Widget for PropertyPanel {
 
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
         let rect = self.begin_density_paint(cx.backend, rect);
-        cx.backend.fill_rect(rect, self.theme.card);
-        cx.backend.fill_rect(
-            Rect {
-                origin: rect.origin,
-                size: Point2D::new(1.0, rect.size.y),
-            },
-            self.theme.border,
-        );
+        let floating = self.density_scale <= 1.0;
+        if floating {
+            crate::widgets::editor_panel_chrome::begin_card(cx.backend, rect, 14.0);
+            cx.backend
+                .fill_rect(rect, self.theme.editor_panel_colors().0);
+        } else {
+            cx.backend.fill_rect(rect, self.theme.card);
+            cx.backend.fill_rect(
+                Rect {
+                    origin: rect.origin,
+                    size: Point2D::new(1.0, rect.size.y),
+                },
+                self.theme.border,
+            );
+        }
 
         let x = rect.origin.x;
         let w = rect.size.x;
         // The Design / Code tab strip is pinned to the panel top —
         // painted fixed, above (and never scrolled with) the section
         // content.
-        let tab_bottom = sections::paint_tab_strip(
-            cx,
-            &self.theme,
-            &self.labels,
-            sections::TabStripState {
-                active: self.tab,
-                hover: self.tab_hover,
-                show_interact: self.snapshot.widget.is_some(),
-                show_code: self.code_tab_available,
-                touch_controls: self.density_scale > 1.0,
-            },
-            x,
-            rect.origin.y,
-            w,
-        );
         let edit_ctx = sections::EditContext {
             focus: self.focus,
             draft: self.draft.as_str(),
@@ -67,6 +62,35 @@ impl Widget for PropertyPanel {
             select_all: self.select_all,
             now_ms: self.now_ms,
         };
+        if let Some(pane) = self.ascii_motion_layout(rect) {
+            pane.paint(cx, self, &edit_ctx);
+            self.end_card(cx, rect, floating);
+            return;
+        }
+        let tab_bottom = if self.content_sized() || self.aggregate_move_alignment() {
+            self.paint_shape_header(cx, rect, &edit_ctx);
+            rect.origin.y + self.base_pinned_height()
+        } else {
+            sections::paint_tab_strip(
+                cx,
+                &self.theme,
+                &self.labels,
+                sections::TabStripState {
+                    active: self.tab,
+                    hover: self.tab_hover,
+                    show_interact: self.snapshot.widget.is_some(),
+                    show_code: self.code_tab_available,
+                    touch_controls: self.density_scale > 1.0,
+                },
+                x,
+                rect.origin.y,
+                w,
+            )
+        };
+        if self.paint_scale_if_any(cx, rect, &edit_ctx) {
+            self.end_card(cx, rect, floating);
+            return;
+        }
         let caps = self.capabilities();
         if matches!(self.tab, op_editor_core::PropertyTab::Code) {
             crate::widgets::property_panel_code::paint_code_panel_in_panel_with_locale_pressed_and_touch(
@@ -79,7 +103,7 @@ impl Widget for PropertyPanel {
                 self.codegen_pressed,
                 self.density_scale > 1.0,
             );
-            self.end_density_paint(cx.backend);
+            self.end_card(cx, rect, floating);
             return;
         }
         if self.page_only {
@@ -98,13 +122,16 @@ impl Widget for PropertyPanel {
                 rect,
             );
             cx.backend.restore();
-            self.end_density_paint(cx.backend);
+            self.end_card(cx, rect, floating);
             return;
         }
+        if let (Some(browser), Some(area)) = (&self.browser, self.browser_rect(rect)) {
+            browser.paint(cx, &self.theme, area);
+        }
+        let tab_bottom = tab_bottom + self.browser_height();
         // Section content scrolls below the pinned tab strip; clip it
         // so a scrolled-up section can't paint over the tabs or bleed
-        // onto the neighbouring rail. Overlays (fill / export pickers)
-        // anchor to `scrolled` — the same shifted rect the layout
+        // onto the neighbouring rail. Overlays anchor to `scrolled`,
         // walker uses (it adds `TAB_HEIGHT`), so paint + hit-test of
         // the sections agree.
         cx.backend.save();
@@ -113,170 +140,200 @@ impl Widget for PropertyPanel {
             size: Point2D::new(w, (rect.origin.y + rect.size.y - tab_bottom).max(0.0)),
         });
         let scroll = self.effective_scroll(rect);
-        let scrolled = Rect {
-            origin: Point2D::new(rect.origin.x, rect.origin.y - scroll),
-            size: rect.size,
-        };
-        // First section sits just below the pinned tab strip:
-        // `tab_bottom - scroll` == `scrolled.origin.y + TAB_HEIGHT`,
-        // matching the layout walker's `+= TAB_HEIGHT` step.
-        let mut y = tab_bottom - scroll;
-        y = sections::paint_node_header(cx, &self.theme, &self.snapshot, x, y, w);
-        if self.visible_sections().create_component {
-            y = crate::widgets::property_panel_instance::paint_component_block(
+        let scrolled = self.scrolled_rect(rect);
+        // Paint and hit testing share the scrolled origin, including when
+        // Move alignment replaces the ordinary aggregate header.
+        let shape_layout = ShapeLayout::new(scrolled, self.visible_sections());
+        let mut y;
+        let flex_section_y;
+        if let Some(layout) = &shape_layout {
+            self.paint_shape_prefix(cx, layout, &edit_ctx);
+            y = layout.styles;
+            flex_section_y = layout.flex;
+        } else {
+            y = self.paint_aggregate_start(cx, scrolled, tab_bottom - scroll, &edit_ctx);
+            if self.visible_sections().create_component {
+                y = crate::widgets::property_panel_instance::paint_component_block(
+                    cx,
+                    &self.theme,
+                    &self.labels,
+                    self.visible_sections().component_button,
+                    &self.instance_component_options,
+                    self.instance_component_target.as_deref(),
+                    tab_bottom,
+                    rect.origin.y + rect.size.y,
+                    x,
+                    y,
+                    w,
+                );
+            }
+            y = crate::widgets::property_panel_variants::paint(
                 cx,
                 &self.theme,
-                &self.labels,
-                self.visible_sections().component_button,
-                &self.instance_component_options,
-                self.instance_component_target.as_deref(),
-                tab_bottom,
-                rect.origin.y + rect.size.y,
+                &self.component_variants,
+                &edit_ctx,
+                self.locale,
                 x,
                 y,
                 w,
             );
-        }
-        y = sections::paint_position_section(
-            cx,
-            &self.theme,
-            &self.snapshot,
-            &edit_ctx,
-            &self.labels,
-            self.snapshot.has_corner_radius,
-            self.corner_expand_open,
-            x,
-            y,
-            w,
-        );
-        let flex_section_y = y;
-        if caps.flex_layout {
-            y = crate::widgets::property_panel_flex::paint_flex_section(
+            let visible = self.visible_sections();
+            if let Some(section) = super::path_context::section(scrolled, visible) {
+                super::path_context::paint(cx, self, section, &edit_ctx);
+            }
+            if let Some(section) = super::path_alignment::section(scrolled, visible) {
+                super::path_alignment::paint(cx, self, section);
+                y = section.bottom();
+            }
+            y = sections::paint_position_section(
                 cx,
                 &self.theme,
                 &self.snapshot,
                 &edit_ctx,
                 &self.labels,
-                self.locale,
-                self.padding_edit_mode,
-                self.density_scale > 1.0,
+                self.snapshot.has_corner_radius,
+                self.corner_expand_open,
                 x,
                 y,
                 w,
             );
+            flex_section_y = caps.flex_layout.then_some(y);
+            if caps.flex_layout {
+                y = crate::widgets::property_panel_flex::paint_flex_section(
+                    cx,
+                    &self.theme,
+                    &self.snapshot,
+                    &edit_ctx,
+                    &self.labels,
+                    self.locale,
+                    self.padding_edit_mode,
+                    self.density_scale > 1.0,
+                    x,
+                    y,
+                    w,
+                );
+            }
+            if caps.size_options {
+                y = sections::paint_size_section(
+                    cx,
+                    &self.theme,
+                    &self.snapshot,
+                    &edit_ctx,
+                    &self.labels,
+                    self.size_flags,
+                    self.snapshot.can_clip_content,
+                    self.density_scale > 1.0,
+                    x,
+                    y,
+                    w,
+                );
+            }
+            if self.snapshot.icon.is_some() {
+                y = crate::widgets::property_panel_icon::paint_icon_section(
+                    cx,
+                    &self.theme,
+                    &self.snapshot,
+                    self.locale,
+                    x,
+                    y,
+                    w,
+                );
+            }
+            if caps.text && self.snapshot.text.is_some() {
+                y = crate::widgets::property_panel_text::paint_text_section(
+                    cx,
+                    &self.theme,
+                    &self.snapshot,
+                    &edit_ctx,
+                    self.locale,
+                    self.density_scale > 1.0,
+                    x,
+                    y,
+                    w,
+                );
+            }
+            if self.snapshot.widget.is_some() {
+                y = crate::widgets::property_panel_widget::paint_widget_section(
+                    cx,
+                    &self.theme,
+                    &self.snapshot,
+                    &edit_ctx,
+                    self.locale,
+                    x,
+                    y,
+                    w,
+                );
+            }
+            if caps.image && self.snapshot.is_image_node {
+                y = crate::widgets::property_panel_image_node::paint_image_node_section(
+                    cx,
+                    &self.theme,
+                    &self.snapshot,
+                    self.image_panel_view
+                        .as_ref()
+                        .and_then(|v| v.warning.as_ref()),
+                    self.locale,
+                    x,
+                    y,
+                    w,
+                );
+            }
+            if caps.image && self.snapshot.video.is_some() {
+                y = crate::widgets::property_panel_video::paint_video_section(
+                    cx,
+                    &self.theme,
+                    &self.snapshot,
+                    &edit_ctx,
+                    self.locale,
+                    x,
+                    y,
+                    w,
+                );
+            }
+            if self.snapshot.generator.is_some() {
+                y = crate::widgets::property_panel_generator::paint_generator_section(
+                    cx,
+                    &self.theme,
+                    &self.snapshot,
+                    &edit_ctx,
+                    self.locale,
+                    x,
+                    y,
+                    w,
+                );
+            }
+            if let Some(profile) = self.path_appearance {
+                let section = super::path_appearance::Section::new(scrolled, y, profile);
+                super::path_appearance::paint(cx, self, section, &edit_ctx);
+                y = section.bottom();
+            } else if caps.opacity {
+                y = sections::paint_layer_section(
+                    cx,
+                    &self.theme,
+                    &self.snapshot,
+                    &self.labels,
+                    &edit_ctx,
+                    !self.is_multi,
+                    self.density_scale > 1.0,
+                    self.locale,
+                    x,
+                    y,
+                    w,
+                );
+            }
         }
-        if caps.size_options {
-            y = sections::paint_size_section(
-                cx,
-                &self.theme,
-                &self.snapshot,
-                &edit_ctx,
-                &self.labels,
-                self.size_flags,
-                self.snapshot.can_clip_content,
-                self.density_scale > 1.0,
-                x,
-                y,
-                w,
-            );
-        }
-        if self.snapshot.icon.is_some() {
-            y = crate::widgets::property_panel_icon::paint_icon_section(
-                cx,
-                &self.theme,
-                &self.snapshot,
-                self.locale,
-                x,
-                y,
-                w,
-            );
-        }
-        if caps.text && self.snapshot.text.is_some() {
-            y = crate::widgets::property_panel_text::paint_text_section(
-                cx,
-                &self.theme,
-                &self.snapshot,
-                &edit_ctx,
-                self.locale,
-                self.density_scale > 1.0,
-                x,
-                y,
-                w,
-            );
-        }
-        if self.snapshot.widget.is_some() {
-            y = crate::widgets::property_panel_widget::paint_widget_section(
-                cx,
-                &self.theme,
-                &self.snapshot,
-                &edit_ctx,
-                self.locale,
-                x,
-                y,
-                w,
-            );
-        }
-        if caps.image && self.snapshot.is_image_node {
-            y = crate::widgets::property_panel_image_node::paint_image_node_section(
-                cx,
-                &self.theme,
-                &self.snapshot,
-                self.image_panel_view
-                    .as_ref()
-                    .and_then(|v| v.warning.as_ref()),
-                self.locale,
-                x,
-                y,
-                w,
-            );
-        }
-        if caps.image && self.snapshot.video.is_some() {
-            y = crate::widgets::property_panel_video::paint_video_section(
-                cx,
-                &self.theme,
-                &self.snapshot,
-                &edit_ctx,
-                self.locale,
-                x,
-                y,
-                w,
-            );
-        }
-        if self.snapshot.generator.is_some() {
-            y = crate::widgets::property_panel_generator::paint_generator_section(
-                cx,
-                &self.theme,
-                &self.snapshot,
-                &edit_ctx,
-                self.locale,
-                x,
-                y,
-                w,
-            );
-        }
-        if caps.opacity {
-            y = sections::paint_layer_section(
-                cx,
-                &self.theme,
-                &self.snapshot,
-                &self.labels,
-                &edit_ctx,
-                !self.is_multi,
-                self.density_scale > 1.0,
-                self.locale,
-                x,
-                y,
-                w,
-            );
-        }
-        if caps.fill {
+        if let Some(mixed) = &self.mixed {
+            y = super::mixed::paint_fill_summary(cx, self, mixed, rect, y);
+        } else if shape_layout.is_some() {
+            y = shape_style::paint_fill(cx, self, rect, y, &edit_ctx);
+        } else if caps.fill {
             y = sections::paint_fill_section(
                 cx,
                 &self.theme,
                 &self.snapshot,
                 &edit_ctx,
                 &self.labels,
-                self.fill_type,
+                self.primary_linear_editor,
                 self.fill_type_picker.open,
                 self.fill_variable_ref.as_deref(),
                 self.color_variable_count > 0 || self.fill_variable_ref.is_some(),
@@ -287,9 +344,54 @@ impl Widget for PropertyPanel {
                 w,
             );
         }
+        if let Some(typography) = shape_layout.as_ref().and_then(ShapeLayout::typography) {
+            typography.paint(cx, self, &edit_ctx);
+            y = typography.bottom();
+        }
+        if let (Some(typography), Some(mixed)) = (
+            shape_layout
+                .as_ref()
+                .and_then(ShapeLayout::mixed_typography),
+            &self.mixed,
+        ) {
+            if let Some(stroke) = shape_layout.as_ref().and_then(ShapeLayout::mixed_stroke) {
+                stroke.paint(cx, self, &mixed.stroke, &edit_ctx);
+            }
+            typography.paint(cx, self, mixed, &edit_ctx);
+            y = typography.bottom();
+        }
+        if let Some(profile) = self
+            .shape
+            .filter(|profile| !profile.note && !profile.text() && !profile.mixed())
+        {
+            if profile.has_stroke {
+                shape_paint::button_icon(
+                    cx,
+                    &self.theme,
+                    shape_style::stroke_remove(rect, y),
+                    crate::widgets::icons::Icon::Minus,
+                    true,
+                );
+                y += shape_style::STYLE_TOP_INSET;
+            } else {
+                shape_paint::header_label(cx, &self.theme, rect, y, self.labels.stroke);
+                shape_paint::button_icon(
+                    cx,
+                    &self.theme,
+                    shape_style::plus(rect, y),
+                    crate::widgets::icons::Icon::Plus,
+                    true,
+                );
+                y += super::shape::COLLAPSED;
+                shape_paint::divider(cx, &self.theme, rect, y);
+            }
+        }
         let stroke_section_y = y;
-        if caps.stroke {
-            y = crate::widgets::property_panel_stroke::paint_stroke_section(
+        if let Some(profile) = &self.path_stroke {
+            y = super::path_stroke::paint_section(cx, self, profile, rect, y, &edit_ctx);
+        } else if caps.stroke && self.shape.is_none_or(|profile| profile.has_stroke) {
+            let open_cap = self.open_stroke_cap.is_some();
+            let (bottom, cap_row) = crate::widgets::property_panel_stroke::paint_stroke_section(
                 cx,
                 &self.theme,
                 &self.snapshot,
@@ -301,9 +403,29 @@ impl Widget for PropertyPanel {
                 y,
                 w,
                 self.stroke_edit_mode,
+                open_cap,
             );
+            y = bottom;
+            if let Some(row) = cap_row {
+                row.paint(cx, self);
+            }
         }
-        if caps.effects {
+        if shape_layout.is_some() && caps.effects && self.snapshot.effects.is_empty() {
+            shape_paint::header_label(cx, &self.theme, rect, y, self.labels.effects);
+            shape_paint::button_icon(
+                cx,
+                &self.theme,
+                shape_style::plus(rect, y),
+                crate::widgets::icons::Icon::Plus,
+                true,
+            );
+            y += super::shape::COLLAPSED;
+            shape_paint::divider(cx, &self.theme, rect, y);
+        } else if caps.effects {
+            if shape_layout.is_some() {
+                y += shape_style::STYLE_TOP_INSET;
+            }
+            super::path_stroke::paint_effect_focus(cx, self, rect, y);
             y = sections::paint_effects_section(
                 cx,
                 &self.theme,
@@ -316,7 +438,7 @@ impl Widget for PropertyPanel {
                 w,
             );
         }
-        if caps.interactions {
+        if caps.interactions && shape_layout.is_none() {
             y = crate::widgets::property_panel_motion::paint_motion_section(
                 cx,
                 &self.theme,
@@ -339,7 +461,10 @@ impl Widget for PropertyPanel {
                 w,
             );
         }
-        if caps.export {
+        if shape_layout.is_some() {
+            shape_style::paint_code_and_export(cx, self, rect, y);
+            self.paint_shape_scroll(cx, rect, scroll);
+        } else if caps.export {
             let _ = sections::paint_export_section(
                 cx,
                 &self.theme,
@@ -403,24 +528,24 @@ impl Widget for PropertyPanel {
         }
         // Effects "+" add-menu overlay.
         if self.effect_add_picker_open {
-            if let Some(add_rect) = self.effect_add_button_rect(scrolled) {
+            if let Some(menu) = self.effect_add_menu_rect_logical(rect) {
                 crate::widgets::property_panel_effects::paint_effect_add_menu(
                     cx,
                     &self.theme,
                     &self.labels,
-                    add_rect,
+                    menu,
                     self.effect_add_menu_hover,
+                    self.effect_add_options(),
                 );
             }
         }
         // Interactions section's dropdown menu.
         if caps.interactions && self.interaction_menu_open {
-            if let Some((menu, rows)) = self.interaction_menu_layout(rect) {
+            if let Some(menu) = self.interaction_menu_layout(rect) {
                 crate::widgets::property_panel_interactions::paint_interaction_menu(
                     cx,
                     &self.theme,
-                    menu,
-                    &rows,
+                    &menu,
                     self.interaction_menu_hover,
                 );
             }
@@ -435,22 +560,39 @@ impl Widget for PropertyPanel {
                 &self.snapshot.effects,
                 &self.snapshot.fills,
                 fi,
+                self.fill_type_picker_shader_sources,
             ) {
+                let viewport = self.scrolling_viewport(rect);
                 let active = self
                     .snapshot
                     .fills
                     .get(fi)
                     .map(|f| f.fill_type)
                     .unwrap_or(self.fill_type);
-                sections::paint_fill_type_picker(
-                    cx,
-                    &self.theme,
-                    action_rect,
-                    crate::widgets::property_panel_fill::fill_type_picker_viewport(rect),
-                    &self.fill_type_picker,
-                    active,
-                    self.locale,
-                );
+                if self.fill_type_picker_shader_sources {
+                    use crate::widgets::property_panel_shader_gallery as gallery;
+                    gallery::paint(
+                        cx,
+                        &self.theme,
+                        gallery::popup_rect(action_rect, viewport),
+                        self.fill_type_picker.hover,
+                        self.snapshot
+                            .fills
+                            .get(fi)
+                            .and_then(|f| f.shader.as_ref())
+                            .and_then(|s| s.choice),
+                    );
+                } else {
+                    sections::paint_fill_type_picker(
+                        cx,
+                        &self.theme,
+                        action_rect,
+                        viewport,
+                        &self.fill_type_picker,
+                        active,
+                        self.locale,
+                    );
+                }
             }
         }
         if caps.text && self.font_picker.open {
@@ -490,7 +632,18 @@ impl Widget for PropertyPanel {
         // the gear. Anchored off the flex section's body top (after its
         // header), matching the y the action-rect walker passes to
         // `push_flex_action_rects`.
-        if caps.flex_layout && self.padding_mode_popover_open {
+        let frame_details = shape_layout.as_ref().and_then(|layout| layout.frame_flex);
+        if let Some(details) = frame_details.filter(|_| self.padding_mode_popover_open) {
+            details.paint_popup(
+                cx,
+                &self.theme,
+                self.locale,
+                self.padding_edit_mode,
+                self.padding_mode_popover_hover,
+            );
+        } else if let Some(flex_section_y) =
+            flex_section_y.filter(|_| self.padding_mode_popover_open)
+        {
             crate::widgets::property_panel_flex::paint_padding_mode_popover(
                 cx,
                 &self.theme,
@@ -503,7 +656,7 @@ impl Widget for PropertyPanel {
                 self.density_scale > 1.0,
             );
         }
-        if caps.stroke && self.stroke_mode_popover_open {
+        if caps.stroke && self.stroke_mode_popover_open && self.shape.is_none_or(|p| p.has_stroke) {
             crate::widgets::property_panel_stroke::paint_stroke_mode_popover(
                 cx,
                 &self.theme,
@@ -516,8 +669,6 @@ impl Widget for PropertyPanel {
                 self.density_scale > 1.0,
             );
         }
-        // Export-section inline select popups — painted last so the
-        // scale / format dropdown overlays sit above every section.
         if caps.export && (self.export_scale_picker_open || self.export_format_picker_open) {
             sections::paint_export_picker(
                 cx,
@@ -549,8 +700,12 @@ impl Widget for PropertyPanel {
             );
         }
         self.paint_compositing_picker(cx, rect);
+        super::mixed_stroke_edges::paint_popup(self, cx, rect);
+        if let Some(menu) = self.variant_dropdown_layout(rect) {
+            menu.paint(cx, &self.theme);
+        }
         cx.backend.restore();
-        self.end_density_paint(cx.backend);
+        self.end_card(cx, rect, floating);
     }
 
     fn access_node(&self) -> accesskit::Node {
@@ -565,12 +720,22 @@ impl Widget for PropertyPanel {
 }
 
 impl PropertyPanel {
+    fn end_card(&self, cx: &mut PaintCx<'_>, rect: Rect, floating: bool) {
+        if floating {
+            crate::widgets::editor_panel_chrome::end_card(cx.backend, rect, 14.0, &self.theme);
+        }
+        self.end_density_paint(cx.backend);
+    }
+
     /// Paint inspector overlays that are allowed to extend out of the
     /// right rail. Hosts call this late in their composition pass so
     /// the image-fill / search / generate popovers sit above floating
     /// canvas controls.
     pub fn paint_overlays(&self, cx: &mut PaintCx<'_>, rect: Rect) {
-        if self.page_only {
+        if self.paint_scale_overlay_if_any(cx, rect) {
+            return;
+        }
+        if self.page_only || self.ascii_motion.is_some() {
             return;
         }
         let caps = self.capabilities();

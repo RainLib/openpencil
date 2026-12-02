@@ -93,6 +93,23 @@ pub(super) fn build_raster_download(body: &str, fallback: &EditorState) -> Resul
         editor.selection.set = vec![editor.selection.anchor.clone()];
     }
     let scene = op_pen_loader::editor_state_to_active_page_export_layout_scene(&editor);
+    if selected_node_id.is_none() && format == crate::export::RasterFormat::Png {
+        use crate::export::ExportError;
+
+        let page = scene.active_page().ok_or(ExportError::NoActivePage)?;
+        let bytes =
+            crate::export::render_file_page_png(&editor, page, scale).map_err(
+                |error| match error {
+                    ExportError::PageEmpty { .. } => ExportError::NothingToExport,
+                    other => other,
+                },
+            )?;
+        return Ok(RasterDownload {
+            file_name,
+            mime,
+            bytes,
+        });
+    }
     let tmp = tmp_export_path(ext);
     let result = match selected_node_id {
         Some(id) => crate::export::export_node_raster(&scene, &id, &tmp, format, scale),
@@ -263,6 +280,10 @@ pub(super) fn export_editor_from_value(
     let loaded =
         op_pen_loader::load_canonical(&src).map_err(|e| WebCanvasError::Document(e.to_string()))?;
     let mut editor = EditorState::from_document(loaded.value);
+    if let Some(images) = body.and_then(|body| body.get("projectImages")) {
+        editor.project_images =
+            op_editor_core::project_images::ProjectImages::from_wire(images.clone());
+    }
     if let Some(meta) = editor_meta {
         op_pen_loader::apply_editor_meta(&mut editor, meta);
     }
@@ -312,43 +333,102 @@ pub(super) fn save_current_file(body: &str, state: &mut WebCanvasState) -> WebRe
             body: crate::mcp_serve::rest_error_body("No file path is bound to this web session"),
         };
     };
-    match save_editor_from_body(body, &state.editor, &path) {
-        Ok(next) => {
-            state.editor = next;
-            state.version += 1;
-            let file_name = path
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_else(|| "untitled.op".to_string());
-            WebReply {
-                status: "200 OK",
-                body: serde_json::json!({
-                    "ok": true,
-                    "version": state.version,
-                    "fileName": file_name,
-                })
-                .to_string(),
-            }
+    let payload = match crate::mcp_serve::parse_borrowed_document_envelope(body) {
+        Ok(payload) => payload,
+        Err(error) => return save_error_reply(WebCanvasError::BadRequest(error.to_string())),
+    };
+    // A Save must not replace newer AI/MCP commits with a browser snapshot
+    // captured between version probes. Check under the same state lock as
+    // the save and install, before loading the document or touching the file.
+    if payload
+        .base_version
+        .is_some_and(|base| base != state.version)
+    {
+        return version_conflict_reply(state.version);
+    }
+    let selection =
+        state.file_update_selection(payload.file_bound_edit && payload.base_version.is_some());
+    if state
+        .pen_binding
+        .as_ref()
+        .is_some_and(|bound| !bound.is_path_current(&path))
+    {
+        return linked_pen_routes::session_error_reply(
+            crate::doc_io::linked_pen::LinkedPenSessionError::ExternalChange(path),
+        );
+    }
+    let linked = state
+        .pen_binding
+        .as_mut()
+        .and_then(|binding| binding.session.as_mut());
+    if linked.is_some() && (!payload.file_bound_edit || payload.base_version.is_none()) {
+        return linked_pen_routes::forbidden();
+    }
+    let next = match editor_from_save_payload(payload, &state.editor, &path) {
+        Ok(next) => next,
+        Err(error) => return save_error_reply(error),
+    };
+    if let Some(session) = linked {
+        let destination = session.path().to_owned();
+        if let Err(error) = session.save(&next, &destination) {
+            return linked_pen_routes::session_error_reply(error);
         }
-        Err(e) => WebReply {
-            status: e.http_status(),
-            body: crate::mcp_serve::rest_error_body(&format!("save failed: {e}")),
-        },
+    } else {
+        if let Err(error) = crate::doc_io::linked_pen::guard_canonical_target(&path) {
+            return linked_pen_routes::session_error_reply(error);
+        }
+        if let Err(error) = crate::doc_io::save_to_path(&next, &path) {
+            return save_error_reply(error.into());
+        }
+    }
+    finish_file_save(state, &path, next, selection)
+}
+
+fn finish_file_save(
+    state: &mut WebCanvasState,
+    path: &std::path::Path,
+    mut next: EditorState,
+    selection: Option<doc_routes::FileUpdateSelection>,
+) -> WebReply {
+    if let Some(selection) = selection {
+        selection.restore(&mut next);
+    }
+    state.editor = next;
+    state.version += 1;
+    let file_name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "untitled.op".to_string());
+    WebReply {
+        status: "200 OK",
+        body: serde_json::json!({
+            "ok": true,
+            "version": state.version,
+            "fileName": file_name,
+        })
+        .to_string(),
     }
 }
 
-pub(super) fn save_editor_from_body(
-    body: &str,
+fn save_error_reply(error: WebCanvasError) -> WebReply {
+    WebReply {
+        status: error.http_status(),
+        body: crate::mcp_serve::rest_error_body(&format!("save failed: {error}")),
+    }
+}
+
+fn editor_from_save_payload(
+    payload: crate::mcp_serve::BorrowedDocumentEnvelope<'_>,
     previous: &EditorState,
     path: &std::path::Path,
 ) -> Result<EditorState> {
-    let (doc, active_page_index, editor_meta) = document_and_active_page_from_body(body)?;
+    let (doc, editor_meta) = load_save_document(payload.document_json)?;
     let mut next = previous.clone();
     next.replace_document(doc);
     if let Some(meta) = editor_meta {
         op_pen_loader::apply_editor_meta(&mut next, meta);
     }
-    if let Some(index) = active_page_index {
+    if let Some(index) = payload.active_page_index {
         let page_count = next
             .doc
             .pages
@@ -356,23 +436,19 @@ pub(super) fn save_editor_from_body(
             .map(|pages| pages.len())
             .unwrap_or(1)
             .max(1);
-        next.ui.active_page_index = index.min(page_count - 1);
+        next.ui.active_page_index = (index as usize).min(page_count - 1);
     }
     set_file_name_display(&mut next, path);
-    crate::doc_io::save_to_path(&next, path)?;
     Ok(next)
 }
 
-pub(super) fn document_and_active_page_from_body(
-    body: &str,
+pub(super) fn load_save_document(
+    document_json: Option<&str>,
 ) -> Result<(
     jian_ops_schema::PenDocument,
-    Option<usize>,
     Option<op_pen_loader::EditorMeta>,
 )> {
-    let parsed = crate::mcp_serve::parse_borrowed_document_envelope(body)
-        .map_err(|e| WebCanvasError::BadRequest(e.to_string()))?;
-    let Some(doc_json) = parsed.document_json else {
+    let Some(doc_json) = document_json else {
         return Err(WebCanvasError::BadRequest("missing document".into()));
     };
     if !doc_json.trim_start().starts_with('{') {
@@ -386,6 +462,5 @@ pub(super) fn document_and_active_page_from_body(
     for w in &loaded.warnings {
         eprintln!("openpencil-desktop --serve-web: schema warning: {w:?}");
     }
-    let active_page_index = parsed.active_page_index.map(|value| value as usize);
-    Ok((loaded.value, active_page_index, editor_meta))
+    Ok((loaded.value, editor_meta))
 }

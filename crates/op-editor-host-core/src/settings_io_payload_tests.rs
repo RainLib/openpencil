@@ -7,19 +7,73 @@
 use super::*;
 
 #[test]
+fn pixel_grid_preference_round_trips_and_legacy_settings_default_on() {
+    let mut state = EditorState::new();
+    assert!(state.editor_ui.agent_settings.show_pixel_grid);
+    let before = fingerprint(&state);
+    state.editor_ui.agent_settings.show_pixel_grid = false;
+    assert_ne!(fingerprint(&state), before);
+
+    let wire = serde_json::to_value(to_payload(&state)).unwrap();
+    assert_eq!(wire["show_pixel_grid"].as_bool(), Some(false));
+    super::settings_io_checked::validate_payload_fields(&wire).unwrap();
+    let mut restored = EditorState::new();
+    apply_payload(&mut restored, serde_json::from_value(wire).unwrap());
+    assert!(!restored.editor_ui.agent_settings.show_pixel_grid);
+
+    apply_payload(
+        &mut restored,
+        serde_json::from_str(r#"{"version":1}"#).unwrap(),
+    );
+    assert!(restored.editor_ui.agent_settings.show_pixel_grid);
+}
+
+#[test]
+fn snapping_preferences_round_trip_independently_outside_the_document() {
+    let mut state = EditorState::new();
+    let before = fingerprint(&state);
+    let authored = state.doc.clone();
+    for (pixel, objects) in [(false, true), (true, false)] {
+        state.editor_ui.agent_settings.snap_to_pixel_grid = pixel;
+        state.editor_ui.agent_settings.snap_to_objects = objects;
+        assert_ne!(fingerprint(&state), before);
+        let wire = serde_json::to_value(to_payload(&state)).unwrap();
+        assert_eq!(wire["snap_to_pixel_grid"].as_bool(), Some(pixel));
+        assert_eq!(wire["snap_to_objects"].as_bool(), Some(objects));
+        super::settings_io_checked::validate_payload_fields(&wire).unwrap();
+        let mut restored = EditorState::new();
+        apply_payload(&mut restored, serde_json::from_value(wire).unwrap());
+        assert_eq!(restored.editor_ui.agent_settings.snap_to_pixel_grid, pixel);
+        assert_eq!(restored.editor_ui.agent_settings.snap_to_objects, objects);
+        assert!(restored.editor_ui.agent_settings.show_pixel_grid);
+    }
+    apply_payload(
+        &mut state,
+        serde_json::from_str(r#"{"version":1}"#).unwrap(),
+    );
+    assert!(state.editor_ui.agent_settings.snap_to_pixel_grid);
+    assert!(state.editor_ui.agent_settings.snap_to_objects);
+    assert_eq!(state.doc, authored);
+    assert!(!state.history.can_undo());
+}
+
+#[test]
 fn eleven_cli_mcp_payload_keeps_its_toggles_and_leaves_zcode_off() {
     let payload: SettingsPayload = serde_json::from_str(
         r#"{"version":1,"mcp_cli_enabled":[true,false,true,false,true,false,true,true,false,true,false]}"#,
     )
     .unwrap();
     let mut dst = EditorState::new();
-    dst.editor_ui.agent_settings.mcp_cli_enabled = [true; 13];
+    dst.editor_ui.agent_settings.mcp_cli_enabled = [true; 14];
 
     apply_payload(&mut dst, payload);
 
     assert_eq!(
         dst.editor_ui.agent_settings.mcp_cli_enabled,
-        [true, false, true, false, true, false, true, true, false, true, false, false, false]
+        [
+            true, false, true, false, true, false, true, true, false, true, false, false, false,
+            false
+        ]
     );
 }
 
@@ -35,7 +89,10 @@ fn eight_cli_mcp_payload_drops_gemini_without_shifting_later_clis() {
 
     assert_eq!(
         dst.editor_ui.agent_settings.mcp_cli_enabled,
-        [true, false, false, true, false, true, true, false, false, false, false, false, false]
+        [
+            true, false, false, true, false, true, true, false, false, false, false, false, false,
+            false
+        ]
     );
 }
 

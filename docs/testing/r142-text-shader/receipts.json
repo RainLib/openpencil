@@ -1,0 +1,341 @@
+{
+  "gzip": 6216958,
+  "envImports": 0,
+  "control": {
+    "view": [
+      1100,
+      760,
+      2
+    ],
+    "artifacts": {
+      "wasm": "4dcb3bed58322c1b5182dc91338f9367a8eb40ba01f1ef2b6caef576101997b0",
+      "server": "8b6813ca3c010cc48120a3a1d507c1c91054643bc14d473a906a5dff191c7199"
+    },
+    "mode": "control",
+    "control": "mixed layer selection stays unchanged"
+  },
+  "wide": {
+    "view": [
+      1100,
+      760,
+      2
+    ],
+    "artifacts": {
+      "wasm": "653796e7086d9abfe38fc493d88fe5fad4aa2b35eae89af7756ce34a8d1a0870",
+      "server": "c35ad7ea5d095dd5a96588fb2365df863ccc90979a359dedbf6bea9c32d065ad"
+    },
+    "mode": "candidate",
+    "pointer": {
+      "label": "Add Shader Fill · Iridescent Glass",
+      "trace": [
+        {
+          "at": [
+            131,
+            464.875
+          ],
+          "tag": "CANVAS"
+        }
+      ],
+      "selection": [
+        "r142-ink",
+        "r142-solid"
+      ]
+    },
+    "live": {
+      "glyphs": {
+        "changed": 3312,
+        "blank": 68270,
+        "blankChanged": 0,
+        "inkChanged": 2658,
+        "distinctSolidInkOutput": 2298
+      },
+      "rectangle": {
+        "changed": 3303,
+        "blank": 0,
+        "blankChanged": 0,
+        "inkChanged": 0,
+        "distinctSolidInkOutput": 0
+      }
+    },
+    "animatedInk": 798,
+    "undo": {
+      "glyphs": {
+        "changed": 0,
+        "blank": 68270,
+        "blankChanged": 0,
+        "inkChanged": 0,
+        "distinctSolidInkOutput": 1
+      },
+      "rectangle": {
+        "changed": 0,
+        "blank": 0,
+        "blankChanged": 0,
+        "inkChanged": 0,
+        "distinctSolidInkOutput": 0
+      }
+    },
+    "inspector": {
+      "name": "Text",
+      "selected": [
+        "r142-ink"
+      ],
+      "png": "55fca664801bc7fac23b3f213c40af081a857f7b7698a24da08ff14b5f4d8b52",
+      "visibleLabels": [
+        "Goodies",
+        "Preview",
+        "Design",
+        "Text"
+      ]
+    },
+    "save": {
+      "status": 200,
+      "sha256": "2cba226baa1d3eded7f83f4fbd7de4f46cf6dab687dbb8e24c196bf3099d5440"
+    },
+    "cold": {
+      "glyphs": {
+        "changed": 3312,
+        "blank": 68270,
+        "blankChanged": 0,
+        "inkChanged": 2656,
+        "distinctSolidInkOutput": 2243
+      },
+      "rectangle": {
+        "changed": 3302,
+        "blank": 0,
+        "blankChanged": 0,
+        "inkChanged": 0,
+        "distinctSolidInkOutput": 0
+      }
+    }
+  },
+  "narrow": {
+    "view": [
+      760,
+      760,
+      2
+    ],
+    "artifacts": {
+      "wasm": "653796e7086d9abfe38fc493d88fe5fad4aa2b35eae89af7756ce34a8d1a0870",
+      "server": "c35ad7ea5d095dd5a96588fb2365df863ccc90979a359dedbf6bea9c32d065ad"
+    },
+    "mode": "candidate",
+    "pointer": {
+      "label": "Add Shader Fill · Iridescent Glass",
+      "trace": [
+        {
+          "at": [
+            131,
+            369.25
+          ],
+          "tag": "CANVAS"
+        }
+      ],
+      "selection": [
+        "r142-ink",
+        "r142-solid"
+      ]
+    },
+    "live": {
+      "glyphs": {
+        "changed": 3309,
+        "blank": 68270,
+        "blankChanged": 0,
+        "inkChanged": 2658,
+        "distinctSolidInkOutput": 2243
+      },
+      "rectangle": {
+        "changed": 3301,
+        "blank": 0,
+        "blankChanged": 0,
+        "inkChanged": 0,
+        "distinctSolidInkOutput": 0
+      }
+    },
+    "animatedInk": 2489,
+    "undo": {
+      "glyphs": {
+        "changed": 0,
+        "blank": 68270,
+        "blankChanged": 0,
+        "inkChanged": 0,
+        "distinctSolidInkOutput": 1
+      },
+      "rectangle": {
+        "changed": 0,
+        "blank": 0,
+        "blankChanged": 0,
+        "inkChanged": 0,
+        "distinctSolidInkOutput": 0
+      }
+    },
+    "inspector": {
+      "name": "Text",
+      "bounds": [
+        531,
+        52,
+        752,
+        752
+      ],
+      "selected": [
+        "r142-ink"
+      ],
+      "png": "569a1619ae7790ec6b96bc26aaf1685f70b6aae5c73d3377b6ad27203b197a35",
+      "visibleLabels": [
+        "Goodies",
+        "Preview",
+        "Design",
+        "Text"
+      ]
+    },
+    "uniformEdit": {
+      "point": [
+        641.5,
+        688
+      ],
+      "applied": {
+        "sphere": [
+          0.5,
+          0.5,
+          0.25,
+          1
+        ]
+      },
+      "oneUndo": true
+    },
+    "save": {
+      "status": 200,
+      "sha256": "2cba226baa1d3eded7f83f4fbd7de4f46cf6dab687dbb8e24c196bf3099d5440"
+    },
+    "cold": {
+      "glyphs": {
+        "changed": 3312,
+        "blank": 68270,
+        "blankChanged": 0,
+        "inkChanged": 2654,
+        "distinctSolidInkOutput": 2239
+      },
+      "rectangle": {
+        "changed": 3302,
+        "blank": 0,
+        "blankChanged": 0,
+        "inkChanged": 0,
+        "distinctSolidInkOutput": 0
+      }
+    }
+  },
+  "native": {
+    "desktop": "e1cf5585b9fecba8517c6a18fbcabc7b05a06955788e0dde8e156575d3a03c11",
+    "nativeOsInput": false,
+    "lanes": {
+      "wide": {
+        "file": "2cba226baa1d3eded7f83f4fbd7de4f46cf6dab687dbb8e24c196bf3099d5440",
+        "png": "d35143143856a9a76e3864ccc565f88f347164e14d239d504e58fb049b8a00f8",
+        "pixels": {
+          "glyphs": {
+            "changed": 5328,
+            "blank": 60882,
+            "blankChanged": 0,
+            "inkChanged": 4754,
+            "distinctSolidInkOutput": 3961
+          },
+          "rectangle": {
+            "changed": 3301,
+            "blank": 0,
+            "blankChanged": 0,
+            "inkChanged": 0,
+            "distinctSolidInkOutput": 0
+          }
+        }
+      },
+      "narrow": {
+        "file": "2cba226baa1d3eded7f83f4fbd7de4f46cf6dab687dbb8e24c196bf3099d5440",
+        "png": "d35143143856a9a76e3864ccc565f88f347164e14d239d504e58fb049b8a00f8",
+        "pixels": {
+          "glyphs": {
+            "changed": 5328,
+            "blank": 60882,
+            "blankChanged": 0,
+            "inkChanged": 4754,
+            "distinctSolidInkOutput": 3961
+          },
+          "rectangle": {
+            "changed": 3301,
+            "blank": 0,
+            "blankChanged": 0,
+            "inkChanged": 0,
+            "distinctSolidInkOutput": 0
+          }
+        }
+      }
+    }
+  },
+  "referenceSize": {
+    "bundle-sha256": "653796e7086d9abfe38fc493d88fe5fad4aa2b35eae89af7756ce34a8d1a0870",
+    "before-r128": false,
+    "before-text-fills": false,
+    "viewport": [
+      1298,
+      1029,
+      2
+    ],
+    "mixed-text": {
+      "selection-before": [
+        "Unsupported Text",
+        "Visible A"
+      ],
+      "screenshots": {
+        "mixed-text-before.png": "da010edade48cb89dde7696645503d234a78e2b0749335f331f81fd736865b36",
+        "mixed-text-applied.png": "f5d8514fc6db4bd8bc810be3123bdf4b40dc1aff8dcdd17f9d78f71ea4ee4258",
+        "mixed-text-undo.png": "583430f0610125bf3cc3b5b9e9b642edbbb700d74657fc9ccfb0d7f19342093b"
+      },
+      "gallery-action": "Add Shader Fill · Iridescent Glass",
+      "pointer": [
+        true,
+        170,
+        622
+      ],
+      "selection-after": [
+        "Unsupported Text",
+        "Visible A"
+      ],
+      "new-fills": {
+        "visible-a": [
+          {
+            "type": "shader",
+            "preset": "iridescent_glass"
+          },
+          {
+            "type": "solid",
+            "color": "#CCDAF4",
+            "opacity": 0.8
+          },
+          {
+            "type": "solid",
+            "color": "#107384"
+          }
+        ],
+        "unsupported-text": [
+          {
+            "type": "shader",
+            "preset": "iridescent_glass"
+          },
+          {
+            "type": "solid",
+            "color": "#EAEADE"
+          }
+        ]
+      },
+      "undo": "original document and same selection"
+    }
+  },
+  "preview": {
+    "base": "http://127.0.0.1:4320",
+    "wasm": "653796e7086d9abfe38fc493d88fe5fad4aa2b35eae89af7756ce34a8d1a0870",
+    "document": "2cba226baa1d3eded7f83f4fbd7de4f46cf6dab687dbb8e24c196bf3099d5440",
+    "liveVersion": 0,
+    "savedDocumentUnchanged": true,
+    "board": "R142 Text Shader",
+    "chrome": "Chrome/158.0.8127.37",
+    "png": "5004a029b3e55ef046a2962c0aa84a506d0788ccb5b2a07d3e30a82d3ba569fa"
+  }
+}

@@ -18,12 +18,15 @@ use super::widget_props::{node_bindings_slot, write_widget_number, write_widget_
 use super::{WidgetNumberField, WidgetTextField};
 use crate::command::{EffectField, NodeFlag, StrokeSide};
 use crate::fills::{set_primary_fill_hex, set_primary_stroke_hex};
+use crate::inner_shadow::{self, EffectInspectorKind};
 use crate::node_id::NodeId;
 use crate::pen_node_ext::PenNodeExt;
 use crate::state::EditorState;
 use crate::walkers::find_node_mut;
 use jian_ops_schema::node::{BoolOrExpression, FontWeight, PenNode, TextContent};
-use jian_ops_schema::style::{BlurBody, PenEffect, PenStroke, ShadowBody, StrokeThickness};
+use jian_ops_schema::style::{
+    BlendMode, BlurBody, PenEffect, PenStroke, ShadowBody, StrokeThickness,
+};
 
 impl EditorState {
     /// `SetNodeRotation` — write rotation (degrees) on a node.
@@ -186,6 +189,7 @@ impl EditorState {
                         cap: None,
                         dash_pattern: None,
                         dash_offset: None,
+                        dash_placement: None,
                         fill: None,
                     });
                 }
@@ -231,6 +235,7 @@ impl EditorState {
                     cap: None,
                     dash_pattern: None,
                     dash_offset: None,
+                    dash_placement: None,
                     fill: None,
                 });
             }
@@ -255,6 +260,40 @@ impl EditorState {
             return false;
         };
         set_primary_fill_hex(node, hex)
+    }
+
+    pub(crate) fn cmd_replace_node_fill(
+        &mut self,
+        node_id: &NodeId,
+        index: usize,
+        fill: jian_ops_schema::style::PenFill,
+    ) -> bool {
+        use crate::fills::{node_fills, node_fills_mut};
+        use jian_ops_schema::style::PenFill;
+        if !node_id.is_real() || !self.is_editable(node_id) {
+            return false;
+        }
+        let Some(node) = find_node_mut(self.active_children_mut(), node_id) else {
+            return false;
+        };
+        // Do not create an empty fill list if the requested layer is absent.
+        let Some(previous) = node_fills(node).and_then(|fills| fills.get(index)) else {
+            return false;
+        };
+        if *previous == fill {
+            return false;
+        }
+        let clear_solid_binding = index == 0
+            && matches!(previous, PenFill::Solid(_))
+            && !matches!(fill, PenFill::Solid(_));
+        if let Some(slot) = node_fills_mut(node).and_then(|fills| fills.get_mut(index)) {
+            *slot = fill;
+            if clear_solid_binding {
+                self.ui.variables.fill_refs.remove(node_id);
+            }
+            return true;
+        }
+        false
     }
 
     /// `SetNodeName` — rename a node by id. Rejects whitespace-only
@@ -396,6 +435,7 @@ impl EditorState {
             "shadow" => PenEffect::Shadow(ShadowBody {
                 inner: None,
                 visible: None,
+                blend_mode: None,
                 offset_x: 4.0,
                 offset_y: 4.0,
                 blur: 8.0,
@@ -410,6 +450,20 @@ impl EditorState {
                 radius: 10.0,
                 visible: None,
             }),
+            "shader"
+            | "shader_ascii"
+            | "shader_dispersion"
+            | "shader_glass"
+            | crate::ascii_motion::ADD_KIND => {
+                PenEffect::Shader(jian_ops_schema::style::ShaderEffectBody {
+                    pen_shader: None,
+                    preset: (kind != "shader")
+                        .then(|| kind.trim_start_matches("shader_").to_owned()),
+                    visible: None,
+                    sksl: None,
+                    uniforms: None,
+                })
+            }
             _ => return false,
         };
         let Some(node) = find_node_mut(self.active_children_mut(), node_id) else {
@@ -446,6 +500,78 @@ impl EditorState {
         if effects.is_empty() {
             *slot = None;
         }
+        true
+    }
+
+    pub(crate) fn cmd_move_node_effect(&mut self, node_id: &NodeId, from: u32, to: u32) -> bool {
+        if !node_id.is_real() || from == to {
+            return false;
+        }
+        let Some(effects) = find_node_mut(self.active_children_mut(), node_id)
+            .and_then(node_effects_slot)
+            .and_then(Option::as_mut)
+        else {
+            return false;
+        };
+        let (from, to) = (from as usize, to as usize);
+        if from >= effects.len() || to >= effects.len() {
+            return false;
+        }
+        let effect = effects.remove(from);
+        effects.insert(to, effect);
+        true
+    }
+
+    fn can_write_indexed_effect(&self, node_id: &NodeId) -> bool {
+        node_id.is_real() && self.is_editable(node_id) && inner_shadow::effect_edits_allowed(self)
+    }
+
+    pub(crate) fn cmd_set_effect_kind(
+        &mut self,
+        node_id: &NodeId,
+        index: u32,
+        kind: EffectInspectorKind,
+    ) -> bool {
+        if !self.can_write_indexed_effect(node_id) {
+            return false;
+        }
+        let Some(node) = find_node_mut(self.active_children_mut(), node_id) else {
+            return false;
+        };
+        let index = index as usize;
+        let Some(next) = kind.replacement(node, index) else {
+            return false;
+        };
+        let Some(effect) = node_effects_slot(node)
+            .and_then(Option::as_mut)
+            .and_then(|effects| effects.get_mut(index))
+        else {
+            return false;
+        };
+        *effect = next;
+        true
+    }
+
+    pub(crate) fn cmd_set_effect_blend_mode(
+        &mut self,
+        node_id: &NodeId,
+        index: u32,
+        mode: BlendMode,
+    ) -> bool {
+        if !self.can_write_indexed_effect(node_id) {
+            return false;
+        }
+        let Some(PenEffect::Shadow(shadow)) = find_node_mut(self.active_children_mut(), node_id)
+            .and_then(node_effects_slot)
+            .and_then(Option::as_mut)
+            .and_then(|effects| effects.get_mut(index as usize))
+        else {
+            return false;
+        };
+        if inner_shadow::same_blend_mode(shadow.blend_mode.as_ref(), &mode) {
+            return false;
+        }
+        shadow.blend_mode = inner_shadow::sparse_blend_mode(mode);
         true
     }
 
@@ -508,6 +634,7 @@ impl EditorState {
         match effect {
             PenEffect::Shadow(body) => body.visible = Some(visible),
             PenEffect::Blur(body) | PenEffect::BackgroundBlur(body) => body.visible = Some(visible),
+            PenEffect::Shader(body) => body.visible = Some(visible),
         }
         true
     }

@@ -11,9 +11,9 @@ pub use super::git_panel::{
     MergeResolveFile, MergeResolveState,
 };
 pub use super::groups::{
-    AssetCenterTab, CustomPrompt, DesignMdPanelState, PreviewState, PromptCenterFocus,
-    PromptCenterState, PromptFilter, SaveNameDialogState, SceneFilter, SceneTemplateCenterState,
-    SceneTemplateFocus, SizeToggleState, StyleImportState,
+    AssetCenterFocus, AssetCenterTab, CustomPrompt, DesignMdPanelState, PreviewState,
+    PromptCenterFocus, PromptCenterState, PromptFilter, SaveNameDialogState, SceneFilter,
+    SceneTemplateCenterState, SceneTemplateFocus, SizeToggleState, StyleImportState,
 };
 pub use super::home::share_recipe::{
     sanitize_share_text, MakeSameStage, ShareRecipe, SHARE_BRIEF_MAX_CHARS, SHARE_REDACTED,
@@ -32,8 +32,8 @@ pub use super::pickers::{
     PageRenameState, PreviewDeviceKind, VariableRowFocus,
 };
 pub use super::slides_panel_state::{
-    LeftPanelTab, SlidesDrag, SlidesPanelState, SlidesPanelTarget, CHAT_TAB_MIN_WIDTH,
-    LAYER_PANEL_MAX_WIDTH, LAYER_PANEL_MIN_WIDTH,
+    LeftPanelTab, SlidesDrag, SlidesLanding, SlidesPanelState, SlidesPanelTarget,
+    SlidesReorderScope, CHAT_TAB_MIN_WIDTH, LAYER_PANEL_MAX_WIDTH, LAYER_PANEL_MIN_WIDTH,
 };
 pub use super::workspace::{
     WorkspaceHit, WorkspacePhase, WorkspaceState, WorkspaceView, WORKSPACE_DECK_STRIP_H,

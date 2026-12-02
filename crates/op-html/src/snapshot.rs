@@ -4,12 +4,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use jian_ops_schema::constraints::{Constraints, HConstraint, VConstraint};
 use jian_ops_schema::node::base::{NumberOrExpression, PenNodeBase};
 use jian_ops_schema::node::container::{ContainerProps, CornerRadius, LayoutMode};
-use jian_ops_schema::node::image::{ImageFitMode, ImageNode};
-use jian_ops_schema::node::path::{PathFillRule, PathNode};
 use jian_ops_schema::node::text::TextAlign;
-use jian_ops_schema::node::{FrameNode, ImageSrc, PenNode};
+use jian_ops_schema::node::{FrameNode, PenNode};
 use jian_ops_schema::sizing::SizingBehavior;
-use jian_ops_schema::style::{BlendMode, PenFill, SolidFillBody};
+use jian_ops_schema::style::{PenFill, SolidFillBody};
 use serde_json::{Map, Value};
 
 use crate::color::parse_css_color;
@@ -20,6 +18,10 @@ use crate::{
     MAX_OUTPUT_NODES,
 };
 
+#[path = "snapshot_bounds.rs"]
+mod bounds;
+#[path = "snapshot_media.rs"]
+mod media;
 #[path = "snapshot_stack.rs"]
 mod snapshot_stack;
 #[path = "snapshot_text.rs"]
@@ -132,8 +134,8 @@ fn import_snapshot_inner(
         .get("background")
         .and_then(Value::as_str)
         .and_then(parse_css_color);
-    let root_node = context
-        .map_element(root, root_rect, None, Some(title))
+    let picked = object.get("scope").and_then(Value::as_str) == Some("element");
+    let root_node = bounds::map_root(&mut context, root, root_rect, title, picked)
         .ok_or(SnapshotError::RootConversionFailed)?;
     if object
         .get("truncated")
@@ -248,7 +250,12 @@ impl<'a> SnapshotCtx<'a> {
             return None;
         };
         match object.get("kind").and_then(Value::as_str) {
-            Some("element") => self.map_element(object, rect, Some(parent_rect), None),
+            Some("element") => self.map_element(
+                object,
+                bounds::element_rect(object, rect),
+                Some(parent_rect),
+                None,
+            ),
             Some("text") => self.map_text(object, rect, parent_rect),
             // A captured `<svg>` carries both shapes: the image serialization
             // every importer understands and, when the capture could reduce it
@@ -260,22 +267,6 @@ impl<'a> SnapshotCtx<'a> {
                 None
             }
         }
-    }
-
-    /// Prefer native path geometry, fall back to the image serialization.
-    ///
-    /// The fallback is what keeps a missing or empty `d` from dropping the
-    /// node: a captured `<svg>` always carries `src` too, so "no usable path
-    /// data" degrades to exactly the image node this importer produced before
-    /// vectorization existed rather than silently losing the icon.
-    fn map_vector_or_image(
-        &mut self,
-        object: &Map<String, Value>,
-        rect: Rect,
-        parent_rect: Rect,
-    ) -> Option<PenNode> {
-        self.map_vector(object, rect, parent_rect)
-            .or_else(|| self.map_image(object, rect, parent_rect))
     }
 
     fn map_element(
@@ -365,6 +356,16 @@ impl<'a> SnapshotCtx<'a> {
             })
             .unwrap_or_default();
         let children = snapshot_stack::to_front_to_back(ordered);
+        if !children.is_empty() || root_name.is_some() {
+            base.role = Some(
+                op_editor_core::browser_import::ImportLayout::from_css(
+                    styles.get("display").map_or("", String::as_str),
+                    styles.get("flex-direction").map_or("", String::as_str),
+                )
+                .role()
+                .into(),
+            );
+        }
         self.text_fill_override = saved_text_fill;
         Some(PenNode::Frame(FrameNode {
             base,
@@ -382,155 +383,6 @@ impl<'a> SnapshotCtx<'a> {
             gestures: None,
             route: None,
             screen: None,
-        }))
-    }
-
-    fn map_image(
-        &mut self,
-        object: &Map<String, Value>,
-        rect: Rect,
-        parent_rect: Rect,
-    ) -> Option<PenNode> {
-        let id = self.allocate_id()?;
-        let styles = style_map(object);
-        let visual = self.container_from_styles(&styles, rect, false);
-        let object_fit = match styles.get("object-fit").map(String::as_str) {
-            Some("cover") => Some(ImageFitMode::Crop),
-            Some("contain") => Some(ImageFitMode::Fit),
-            // A snapshot only records `object-fit` when it differs from the
-            // CSS initial value, and an `<svg>` / `<canvas>` node has no such
-            // property at all: both mean "paint into the whole box".
-            _ => Some(ImageFitMode::Fill),
-        };
-        let blend_mode = match styles
-            .get("mix-blend-mode")
-            .and_then(|value| crate::mapper::map_blend_mode(value))
-        {
-            Some(BlendMode::Normal) | None => None,
-            Some(mode) => Some(mode),
-        };
-        if styles
-            .get("mix-blend-mode")
-            .is_some_and(|value| crate::mapper::map_blend_mode(value).is_none())
-        {
-            self.warn_once(ImportWarning::ImageMixBlendModeUnsupported);
-        }
-        if object
-            .get("tainted")
-            .and_then(Value::as_bool)
-            .unwrap_or(false)
-        {
-            self.tainted_images += 1;
-        }
-        let mut base = self.base(
-            id,
-            object
-                .get("tag")
-                .and_then(Value::as_str)
-                .map(str::to_string)
-                .or_else(|| Some("img".into())),
-            rect,
-            Some(parent_rect),
-        );
-        base.blend_mode = blend_mode;
-        Some(PenNode::Image(ImageNode {
-            limits: Default::default(),
-            base,
-            src: ImageSrc::from(
-                object
-                    .get("src")
-                    .and_then(Value::as_str)
-                    .unwrap_or_default(),
-            ),
-            object_fit,
-            width: Some(SizingBehavior::Number(rect.w)),
-            height: Some(SizingBehavior::Number(rect.h)),
-            corner_radius: visual.corner_radius,
-            effects: visual.effects,
-            exposure: None,
-            contrast: None,
-            saturation: None,
-            temperature: None,
-            tint: None,
-            highlights: None,
-            shadows: None,
-            image_prompt: None,
-            image_search_query: None,
-            video: None,
-            state: None,
-            bindings: None,
-            events: None,
-            lifecycle: None,
-            semantics: None,
-            gestures: None,
-            route: None,
-        }))
-    }
-
-    /// An inline `<svg>` the capture reduced to a single filled path.
-    ///
-    /// Skia has no SVG codec, so the data-URI image the capture falls back to
-    /// paints as an undecodable placeholder — which is what turned every
-    /// icon button into an empty box. A `path` node is painted natively, and
-    /// the renderer fits path data to the node box *by its bounds*, so the
-    /// node has to be the artwork's own bounding box (`vectorRect`) rather
-    /// than the element's used box (`rect`, which is what the image fallback
-    /// needs). An `<svg>` sized larger than its art — an icon in a padded
-    /// button, or Material's full-viewBox sizing rect — differs between the
-    /// two by exactly the amount the glyph would be stretched.
-    fn map_vector(
-        &mut self,
-        object: &Map<String, Value>,
-        rect: Rect,
-        parent_rect: Rect,
-    ) -> Option<PenNode> {
-        let data = object.get("d").and_then(Value::as_str)?.trim().to_string();
-        if data.is_empty() {
-            return None;
-        }
-        let rect = Rect::from_field(object, "vectorRect")
-            .filter(|rect| rect.w > 0.0 && rect.h > 0.0)
-            .unwrap_or(rect);
-        let id = self.allocate_id()?;
-        let styles = style_map(object);
-        let mut base = self.base(id, Some("svg".into()), rect, Some(parent_rect));
-        // Opacity only, deliberately: `rect` came out of the capture's root
-        // CTM, which already carries every transform between the artwork and
-        // the page. Re-applying the element's CSS `transform` on top would
-        // rotate geometry that is already in its final place. (The capture
-        // only vectorizes an axis-aligned CTM, so there is no rotation left to
-        // carry either way.)
-        self.apply_opacity(&mut base, &styles);
-        let fill = object
-            .get("fill")
-            .and_then(Value::as_str)
-            .and_then(parse_css_color)
-            .map(|color| vec![solid_fill(color)]);
-        let fill_rule = match object.get("fillRule").and_then(Value::as_str) {
-            Some("evenodd") => Some(PathFillRule::Evenodd),
-            _ => None,
-        };
-        Some(PenNode::Path(PathNode {
-            base,
-            icon_id: None,
-            d: Some(data),
-            anchors: None,
-            closed: None,
-            fill_rule,
-            mask: None,
-            width: Some(SizingBehavior::Number(rect.w)),
-            height: Some(SizingBehavior::Number(rect.h)),
-            limits: Default::default(),
-            fill,
-            stroke: None,
-            effects: None,
-            state: None,
-            bindings: None,
-            events: None,
-            lifecycle: None,
-            semantics: None,
-            gestures: None,
-            route: None,
         }))
     }
 
@@ -797,3 +649,7 @@ mod tests;
 #[cfg(test)]
 #[path = "snapshot_inline_tests.rs"]
 mod inline_tests;
+
+#[cfg(test)]
+#[path = "snapshot_svg_tests.rs"]
+mod svg_tests;

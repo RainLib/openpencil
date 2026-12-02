@@ -393,3 +393,53 @@ fn an_open_write_barrier_still_switches_the_active_page() {
         "an open barrier must apply the requested page switch"
     );
 }
+
+#[test]
+fn modify_stream_reports_the_read_frame_and_only_committed_edits() {
+    let state = Mutex::new(modify_target_state());
+    let provider = ScriptedProvider {
+        response: MODIFY_RESPONSE.into(),
+    };
+    let stream = |barrier: Option<&crate::web_canvas_server::WriteBarrier>| {
+        let mut out = Vec::new();
+        stream_modify_route(
+            &mut out,
+            modify_plan(),
+            &provider,
+            &state,
+            &SseHub::default(),
+            barrier,
+        )
+        .unwrap();
+        String::from_utf8(out)
+            .unwrap()
+            .lines()
+            .filter_map(|l| serde_json::from_str::<Value>(l.strip_prefix("data: ")?).ok())
+            .collect::<Vec<_>>()
+    };
+    let barrier = crate::web_canvas_server::WriteBarrier::default();
+    barrier.close();
+    assert!(!stream(Some(&barrier))
+        .iter()
+        .any(|e| e["canvasModify"]["phase"] == "committed"));
+    let events = stream(None);
+    let identity = events
+        .iter()
+        .position(|e| e["agent"]["name"].is_string() && e["agent"]["color"].is_string())
+        .unwrap();
+    let inspect = events
+        .iter()
+        .position(|e| e["canvasModify"] == serde_json::json!({"phase":"inspect","target":"n217"}))
+        .unwrap();
+    let edit = events
+        .iter()
+        .position(|e| {
+            e["canvasModify"] == serde_json::json!({"phase":"committed","target":"n217","added":[]})
+        })
+        .unwrap();
+    let done = events
+        .iter()
+        .position(|e| e["done"].as_bool() == Some(true))
+        .unwrap();
+    assert!(identity < inspect && inspect < edit && edit < done);
+}

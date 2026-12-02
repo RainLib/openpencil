@@ -1,0 +1,79 @@
+{
+  "commits": [
+    "fafe6efa2",
+    "f27b7d53e"
+  ],
+  "scope": "Recorded provider response, real CanvasKit editor and scratch daemon. No QuiverAI charge or desktop OS input.",
+  "browser": {
+    "wasmSha256": "468b085419fe05feec73d5fe018960eee9072061df4af7ebe77e1b4d1a5ca0fe",
+    "size": [
+      1298,
+      1029,
+      2
+    ],
+    "canvasColorSamples": {
+      "252,130,93": 2740,
+      "39,169,187": 3045,
+      "34,84,126": 2165
+    },
+    "hoverKeepsIme": true,
+    "explicitRequests": 2,
+    "busyRejectsDuplicate": true,
+    "keyboardSameDraft": true,
+    "failedRequestLeftDocumentUntouched": true,
+    "oneUndoAndRedo": true,
+    "dragCssPx": [
+      16,
+      12
+    ],
+    "generated": {
+      "id": "n4",
+      "children": [
+        {
+          "id": "n3",
+          "type": "path"
+        },
+        {
+          "id": "n2",
+          "type": "path"
+        },
+        {
+          "id": "n1",
+          "type": "ellipse"
+        }
+      ]
+    },
+    "save": {
+      "status": 200,
+      "sha256": "320f426b1972b20cf2a62689dbcb6d78f2c0ab73976bc22fceb7544f7d8214a0"
+    },
+    "blockedExternalOrUnneeded": [
+      "GET /api/ai/models"
+    ],
+    "reopened": true,
+    "unconfiguredSvgDisabled": true
+  },
+  "rust": {
+    "svgCore": 24,
+    "svgUi": 69,
+    "svgHostServices": 17,
+    "svgWeb": 4,
+    "composerUi": 2,
+    "composerWeb": 1,
+    "desktopResultDelivery": 1,
+    "total": 118
+  },
+  "bundle": {
+    "gzipBytes": 6283402,
+    "gzipCeilingBytes": 6291456,
+    "envImports": 0
+  },
+  "imageMenuRegression": {
+    "narrowDarkEmptyTrustedInputs": 98,
+    "wideLightConfiguredTrustedInputs": 110
+  },
+  "previousPreview": {
+    "port": 4314,
+    "wasmSha256": "d35371e0bf07d7a6ea9e9b9618848b6a7f490733e766796b2e9f6431b46d5b42"
+  }
+}

@@ -27,22 +27,43 @@ fn send_allows_attachment_only_chat_turn() {
 }
 
 #[test]
-fn attachment_button_queues_web_file_picker_like_native() {
+fn composer_context_plus_requires_explicit_attachment_choice() {
     let mut host = WidgetHost::new();
+    host.editor_state.editor_ui.home.hide();
+    host.editor_state.editor_ui.sidebar_open = false;
     let viewport_w = 1440.0;
     let viewport_h = 900.0;
     let chat_rect = host
         .ai_chat_rect(viewport_w, viewport_h)
         .expect("chat panel visible");
-    // Footer right cluster: ⚡ speed | 📎 attach | ↑ send (the inert palette
-    // slot is gone). The 📎 attach icon centres at `size.x - 60`.
-    let attach = Point2D::new(
-        chat_rect.origin.x + chat_rect.size.x - 60.0,
-        chat_rect.origin.y + chat_rect.size.y - 19.0,
-    );
 
-    assert!(host.apply_click(attach.x, attach.y, viewport_w, viewport_h));
+    let panel = op_editor_ui::widgets::AIChatPlaceholder::from_editor(&host.editor_state);
+    let plus = (0..chat_rect.size.x as i32)
+        .map(|x| {
+            Point2D::new(
+                chat_rect.origin.x + x as f32,
+                chat_rect.origin.y + chat_rect.size.y - 19.0,
+            )
+        })
+        .find(|point| {
+            panel.hit_test(chat_rect, *point)
+                == Some(op_editor_ui::widgets::AIChatHit::ToggleComposerContext)
+        })
+        .expect("floating Add to context trigger");
+
+    assert!(host.apply_press(plus.x, plus.y, viewport_w, viewport_h));
+    assert!(!host.editor_state.chat.pending_attachment_pick);
+    assert!(op_editor_ui::accessibility_regions::composer_context_a11y::open(&host.editor_state));
+    assert!(host.apply_enter(false));
+    assert!(!host.editor_state.chat.pending_attachment_pick);
+    assert!(host.apply_press(
+        plus.x + 100.0,
+        chat_rect.origin.y + chat_rect.size.y - 141.0,
+        viewport_w,
+        viewport_h
+    ));
     assert!(host.editor_state.chat.pending_attachment_pick);
+    assert!(host.editor_state.chat.pending_send.is_none());
 }
 
 #[test]

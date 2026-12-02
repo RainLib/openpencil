@@ -1,0 +1,59 @@
+{
+  "mode": "baseline",
+  "artifacts": {
+    "wasm": "4dcb3bed58322c1b5182dc91338f9367a8eb40ba01f1ef2b6caef576101997b0",
+    "daemon": "d4840283d5e3d2b497e781b24eec70283fe17a5fcb0653d8d3388bab9ea17525"
+  },
+  "lanes": {
+    "760": {
+      "view": [
+        760,
+        760,
+        2
+      ],
+      "baseline": {
+        "root": {
+          "id": 71003,
+          "name": "Canvas",
+          "role": "menu",
+          "disabled": false,
+          "box": [
+            488,
+            405,
+            160.40625,
+            36
+          ]
+        },
+        "rows": [
+          "Settings"
+        ],
+        "unchanged": true
+      }
+    },
+    "1298": {
+      "view": [
+        1298,
+        1029,
+        2
+      ],
+      "baseline": {
+        "root": {
+          "id": 71003,
+          "name": "Canvas",
+          "role": "menu",
+          "disabled": false,
+          "box": [
+            833,
+            551,
+            160.40625,
+            36
+          ]
+        },
+        "rows": [
+          "Settings"
+        ],
+        "unchanged": true
+      }
+    }
+  }
+}

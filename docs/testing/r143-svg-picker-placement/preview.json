@@ -1,0 +1,19 @@
+{
+  "base": "http://127.0.0.1:4321",
+  "wasm": "ecbbe6d68a9df01b4d51606eb61bbcb6fa320f0e5c8c8839074dd2bb1812823e",
+  "document": "3cb79392467dba34b6ca665078fca43d2fd40350714f86e6e901b2bb991ac467",
+  "liveVersion": 0,
+  "savedDocumentUnchanged": true,
+  "boards": [
+    "Editable · Text shader",
+    "Editable · Inter Bold",
+    "SVG · Linear placement",
+    "SVG · Affine cases"
+  ],
+  "found": [
+    512,
+    1008
+  ],
+  "png": "6bb3060eef812963cf7091b5caefec59918d063dea887d60f7889f4e97ebbb2f",
+  "chrome": "Chrome/158.0.8127.37"
+}

@@ -8,6 +8,7 @@ use op_editor_core::text_script::needs_complex_shaping;
 use op_editor_ui::{Point2D, TextBaselineRequest, TextLayout};
 
 use super::shaped_text::ShapedRun;
+use super::text_runs::{RunKey, Segment};
 use super::NativeBackend;
 
 pub(super) fn draw_text_runs(layout: &TextLayout) -> &[jian_core::render::TextRun] {
@@ -110,8 +111,11 @@ impl NativeBackend {
                 },
             );
         }
-        self.font_resolver
-            .measure_text(text, font_size, Some(family), weight, italic)
+        let key = RunKey::new(text, family, font_size, weight, italic);
+        jian_skia::with_font_lock(|| {
+            self.text_runs
+                .with_run(key, &self.font_resolver, |run| run.width)
+        })
     }
 
     /// Family-aware width at the default weight/upright — the measurement
@@ -185,8 +189,8 @@ impl NativeBackend {
     #[tracing::instrument(skip(self, canvas, layout))]
     pub fn draw_text(&mut self, canvas: &skia_safe::Canvas, layout: &TextLayout, origin: Point2D) {
         self.visit_text(layout, origin, |operation| match operation {
-            TextPaint::Glyphs(text, font, paint, position) => {
-                canvas.draw_str(text, position, font, paint);
+            TextPaint::Glyphs(segment, paint, position) => {
+                canvas.draw_str(&segment.text, position, &segment.font, paint);
             }
             TextPaint::Paragraph(paragraph, position, _) => paragraph.paint(canvas, position),
         });
@@ -202,7 +206,8 @@ impl NativeBackend {
         let mut result = Vec::new();
         let mut complete = true;
         self.visit_text(layout, origin, |operation| match operation {
-            TextPaint::Glyphs(text, font, paint, position) => {
+            TextPaint::Glyphs(segment, paint, position) => {
+                let (text, font) = (&segment.text, &segment.font);
                 let glyphs = font.str_to_glyphs_vec(text);
                 let mut positions = vec![skia_safe::Point::default(); glyphs.len()];
                 font.get_pos(&glyphs, &mut positions, Some(position.into()));
@@ -270,15 +275,13 @@ impl NativeBackend {
                     );
                     continue;
                 }
-                let segments = self.font_resolver.segment_text(
+                let key = RunKey::new(
                     run.content.as_str(),
-                    Some(&run.font_family),
+                    &run.font_family,
+                    run.font_size,
                     run.font_weight,
                     italic,
                 );
-                if segments.is_empty() {
-                    continue;
-                }
                 let mut paint = skia_safe::Paint::new(
                     skia_safe::Color4f::new(
                         f32::from(jc.r()) / 255.0,
@@ -297,37 +300,27 @@ impl NativeBackend {
                 let want_bold = run.font_weight >= 600;
                 let mut x = origin.x + run.origin.x;
                 let y = origin.y + run.origin.y;
-                for segment in segments {
-                    let mut font = skia_safe::Font::new(&segment.typeface, run.font_size);
-                    if segment.synthetic_italic {
-                        font.set_skew_x(jian_skia::SYNTHETIC_ITALIC_SKEW);
-                    }
-                    if want_bold && segment.synthetic_bold {
-                        paint.set_style(skia_safe::PaintStyle::StrokeAndFill);
-                        paint.set_stroke_width(run.font_size * 0.06);
-                    } else {
-                        paint.set_style(skia_safe::PaintStyle::Fill);
-                        paint.set_stroke_width(0.0);
-                    }
-                    visit(TextPaint::Glyphs(&segment.text, &font, &paint, (x, y)));
-                    let (mut advance, _) = font.measure_str(&segment.text, None);
-                    if segment.synthetic_bold {
-                        advance *= jian_skia::SYNTHETIC_BOLD_WIDTH_FACTOR;
-                    }
-                    x += advance;
-                }
+                self.text_runs
+                    .with_run(key, &self.font_resolver, |resolved| {
+                        for segment in &resolved.segments {
+                            if want_bold && segment.synthetic_bold {
+                                paint.set_style(skia_safe::PaintStyle::StrokeAndFill);
+                                paint.set_stroke_width(run.font_size * 0.06);
+                            } else {
+                                paint.set_style(skia_safe::PaintStyle::Fill);
+                                paint.set_stroke_width(0.0);
+                            }
+                            visit(TextPaint::Glyphs(segment, &paint, (x, y)));
+                            x += segment.advance;
+                        }
+                    });
             }
         });
     }
 }
 
 enum TextPaint<'a> {
-    Glyphs(
-        &'a str,
-        &'a skia_safe::Font,
-        &'a skia_safe::Paint,
-        (f32, f32),
-    ),
+    Glyphs(&'a Segment, &'a skia_safe::Paint, (f32, f32)),
     Paragraph(
         &'a mut skia_safe::textlayout::Paragraph,
         (f32, f32),

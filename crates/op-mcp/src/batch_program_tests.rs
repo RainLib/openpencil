@@ -468,10 +468,10 @@ fn root_frame_batch_replaces_only_preexisting_empty_starters() {
             .iter()
             .filter_map(|root| root.base().name.as_deref())
             .collect::<Vec<_>>(),
-        ["A", "B", "C"]
+        ["C", "B", "A"]
     );
     assert_eq!(
-        (roots[0].base().x, roots[0].base().y),
+        (roots[2].base().x, roots[2].base().y),
         (Some(30.0), Some(40.0))
     );
 }
@@ -496,7 +496,7 @@ fn a_later_batch_does_not_consume_the_previous_batchs_empty_screen_shells() {
     let (envelope, cmd) = call_operations(&state, program);
     assert!(envelope.get("errors").is_none(), "{envelope}");
     assert!(state.apply(cmd.expect("first batch")));
-    assert_eq!(root_names(&state), ["Home", "A", "B"]);
+    assert_eq!(root_names(&state), ["B", "A", "Home"]);
 
     // A and B are still empty — the model fills them in later batches.
     let program = "c=I(null, {type:'frame', name:'C'})\nd=I(null, {type:'frame', name:'D'})";
@@ -505,7 +505,7 @@ fn a_later_batch_does_not_consume_the_previous_batchs_empty_screen_shells() {
     assert!(state.apply(cmd.expect("second batch")));
     assert_eq!(
         root_names(&state),
-        ["Home", "A", "B", "C", "D"],
+        ["D", "C", "B", "A", "Home"],
         "an earlier batch's empty shells must survive the next batch"
     );
 }

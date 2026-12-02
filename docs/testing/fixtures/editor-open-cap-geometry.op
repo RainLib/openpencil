@@ -1,0 +1,33 @@
+{
+  "version": "1.1",
+  "name": "R56 Open Cap Geometry",
+  "children": [],
+  "pages": [
+    {"id":"r56-page","name":"Open segment control","backgroundColor":"#18181B","children":[
+      {"type":"frame","id":"r56-board","name":"Cap Board","x":0,"y":0,"width":252,"height":240,
+        "layout":"none","clipContent":true,"fill":[{"type":"solid","color":"#FFFFFF"}],"children":[
+          {"type":"path","id":"r56-path","name":"Open Horizontal","x":50,"y":56,"width":142,"height":1,
+            "closed":false,"d":"M12 -5 L154 -5",
+            "stroke":{"align":"center","thickness":24,"cap":"none","fill":[{"type":"solid","color":"#000000"}]}},
+          {"type":"line","id":"r56-line","name":"Open Diagonal","x":53,"y":108,"x2":105,"y2":68,
+            "stroke":{"align":"center","thickness":24,"cap":"none","fill":[{"type":"solid","color":"#000000"}]}},
+          {"type":"path","id":"r56-unset","name":"Unset Cap","x":30,"y":216,"width":48,"height":1,
+            "closed":false,"d":"M0 0L48 0",
+            "stroke":{"align":"center","thickness":10,"fill":[{"type":"solid","color":"#000000"}]}},
+          {"type":"path","id":"r56-closed","name":"Closed Control","x":205,"y":100,"width":28,"height":22,
+            "closed":true,"d":"M0 0L28 0L14 22Z",
+            "stroke":{"align":"center","thickness":6,"cap":"none","fill":[{"type":"solid","color":"#000000"}]}},
+          {"type":"path","id":"r56-multi","name":"Multi Control","x":205,"y":147,"width":28,"height":22,
+            "closed":false,"d":"M0 0L14 22L28 0",
+            "stroke":{"align":"center","thickness":6,"cap":"none","fill":[{"type":"solid","color":"#000000"}]}},
+          {"type":"path","id":"r56-curve","name":"Curve Control","x":205,"y":194,"width":28,"height":22,
+            "closed":false,"d":"M0 0Q14 44 28 0",
+            "stroke":{"align":"center","thickness":6,"cap":"none","fill":[{"type":"solid","color":"#000000"}]}},
+          {"type":"rectangle","id":"r56-marker","name":"Calibration Marker","x":12,"y":12,"width":6,"height":6,
+            "fill":[{"type":"solid","color":"#E720AD"}]}
+        ]}
+    ]},
+    {"id":"r56-other","name":"Unchanged page","backgroundColor":"#20202A","children":[]}
+  ],
+  "editorMeta":{"activePageIndex":0}
+}

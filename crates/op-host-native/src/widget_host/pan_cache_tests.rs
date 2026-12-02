@@ -16,6 +16,7 @@ fn seed_red_rect(host: &mut WidgetHostNative) {
         .value;
     let mut state = op_editor_core::EditorState::from_document(doc);
     state.chat.minimize();
+    state.editor_ui.sidebar_open = false;
     *host.editor_state_mut() = state;
     host.mark_paint_dirty_for_test();
 }
@@ -60,6 +61,34 @@ fn fonts_stable_since(generation: u64) -> bool {
         eprintln!("pan_cache test inconclusive: font generation churned mid-test");
     }
     stable
+}
+
+#[test]
+fn chrome_hover_keeps_the_canvas_cache_and_a_captured_pan_crosses_it() {
+    let _indicator_guard = crate::agent_indicator_test_support::read();
+    let mut host = WidgetHostNative::new();
+    seed_red_rect(&mut host);
+    let mut backend = NativeBackend::with_dpi(1.0);
+    host.set_now_ms(1_000);
+    let _ = paint_frame(&mut host, &mut backend);
+    assert!(host.apply_pan_press(155.0, 158.0));
+    assert!(host.apply_cursor_move(150.0, 148.0));
+    let _ = paint_frame(&mut host, &mut backend);
+    let builds = host.pan_cache_builds_for_test();
+    let fonts0 = jian_skia::font_generation();
+    let start = host.editor_state().viewport;
+    assert!(host.apply_cursor_move(80.0, 18.0));
+    assert_eq!(host.editor_state().viewport.pan_x, start.pan_x - 70.0);
+    assert_eq!(host.editor_state().viewport.pan_y, start.pan_y - 130.0);
+    let _ = paint_frame(&mut host, &mut backend);
+    if !fonts_stable_since(fonts0) {
+        return;
+    }
+    assert_eq!(host.pan_cache_builds_for_test(), builds);
+    host.apply_release_with_viewport(W as f32, H as f32);
+    // The top bar may now claim hover, but it paints outside the canvas.
+    host.apply_cursor_move(13.0, 14.0);
+    assert!(host.pan_cache_resident_for_test());
 }
 
 #[test]
@@ -261,6 +290,7 @@ fn progressive_restore_converges_to_direct_paint_quality() {
         .value;
     let mut state = op_editor_core::EditorState::from_document(doc);
     state.chat.minimize();
+    state.editor_ui.sidebar_open = false;
     *host.editor_state_mut() = state;
     host.mark_paint_dirty_for_test();
     let mut backend = NativeBackend::with_dpi(1.0);
@@ -462,6 +492,7 @@ fn animated_shader_requests_frames_and_bypasses_the_pan_cache() {
         .value;
     let mut state = op_editor_core::EditorState::from_document(doc);
     state.chat.minimize();
+    state.editor_ui.sidebar_open = false;
     let mut host = WidgetHostNative::new();
     *host.editor_state_mut() = state;
     host.mark_paint_dirty_for_test();

@@ -1,0 +1,117 @@
+{
+  "view": [
+    1298,
+    900,
+    2
+  ],
+  "route": "add-menu",
+  "tool": "Rectangle",
+  "choice": "Inner Shadow",
+  "rect": [
+    [
+      390,
+      260
+    ],
+    [
+      622,
+      460
+    ]
+  ],
+  "node": null,
+  "panels": {
+    "before": "Effects",
+    "after": "Effects\nInner Shadow",
+    "popup": {
+      "box": [
+        802,
+        620.5,
+        262,
+        157
+      ],
+      "labels": "Inner Shadow\nnormal\nColor\n%\nOffset\nX\nY\nBlur",
+      "inputs": [
+        {
+          "label": "",
+          "box": [
+            874,
+            681.5,
+            121,
+            24
+          ],
+          "tag": "INPUT",
+          "role": null,
+          "value": "000000"
+        },
+        {
+          "label": "",
+          "box": [
+            996,
+            681.5,
+            56,
+            24
+          ],
+          "tag": "INPUT",
+          "role": null,
+          "value": "25"
+        },
+        {
+          "label": "",
+          "box": [
+            874,
+            711.5,
+            86,
+            24
+          ],
+          "tag": "INPUT",
+          "role": null,
+          "value": "0"
+        },
+        {
+          "label": "",
+          "box": [
+            966,
+            711.5,
+            86,
+            24
+          ],
+          "tag": "INPUT",
+          "role": null,
+          "value": "4"
+        },
+        {
+          "label": "",
+          "box": [
+            874,
+            741.5,
+            178,
+            24
+          ],
+          "tag": "INPUT",
+          "role": null,
+          "value": "4"
+        }
+      ]
+    }
+  },
+  "samples": {
+    "topInner": [
+      171,
+      171,
+      171
+    ],
+    "center": [
+      204,
+      204,
+      204
+    ],
+    "leftOuter": [
+      24,
+      24,
+      27
+    ]
+  },
+  "screenshot": "b9028f6c2f946bb4f1efc72355d1746d6365497221890761b114b06ef370e47c",
+  "publicAssetGets": 48,
+  "browser": "Chrome/158.0.8127.37",
+  "offlineBeforeDrawing": true
+}

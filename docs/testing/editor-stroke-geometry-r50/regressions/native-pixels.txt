@@ -1,0 +1,19 @@
+   Compiling op-pen-loader v0.8.6 (/Users/will/orca/workspaces/openpencil/op-pen-workspace-rebuild/crates/op-pen-loader)
+   Compiling op-editor-ui v0.8.6 (/Users/will/orca/workspaces/openpencil/op-pen-workspace-rebuild/crates/op-editor-ui)
+   Compiling op-image-enrich v0.8.6 (/Users/will/orca/workspaces/openpencil/op-pen-workspace-rebuild/crates/op-image-enrich)
+   Compiling op-collab-host v0.8.6 (/Users/will/orca/workspaces/openpencil/op-pen-workspace-rebuild/crates/op-collab-host)
+   Compiling op-mcp v0.8.6 (/Users/will/orca/workspaces/openpencil/op-pen-workspace-rebuild/crates/op-mcp)
+   Compiling op-orchestrator v0.8.6 (/Users/will/orca/workspaces/openpencil/op-pen-workspace-rebuild/crates/op-orchestrator)
+   Compiling op-preview-core v0.8.6 (/Users/will/orca/workspaces/openpencil/op-pen-workspace-rebuild/crates/op-preview-core)
+   Compiling op-host-native v0.8.6 (/Users/will/orca/workspaces/openpencil/op-pen-workspace-rebuild/crates/op-host-native)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 17.45s
+     Running tests/stroke_geometry_canvas.rs (target/debug/deps/stroke_geometry_canvas-7391aae877ad6cf0)
+
+running 1 test
+1298 × 1029 @1x real Skia Join + one Undo and reopen PASS
+1298 × 1029 @2x real Skia Join + one Undo and reopen PASS
+820 × 700 @1x real Skia Join + one Undo and reopen PASS
+820 × 700 @2x real Skia Join + one Undo and reopen PASS
+test centered_join_edit_undo_and_reopen_change_real_pixels_at_both_widths_and_dprs ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.40s

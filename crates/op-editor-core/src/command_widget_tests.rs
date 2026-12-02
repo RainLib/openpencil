@@ -94,19 +94,16 @@ fn insert_node_builds_a_select_and_tabs_container() {
     let mut s = state_with(vec![]);
     assert!(s.apply(insert("select", 240, 40)));
     assert!(s.apply(insert("tabs", 320, 200)));
-    let PenNode::Select(sel) = &s.active_children()[0] else {
+    let [tabs_node @ PenNode::Tabs(tabs), PenNode::Select(sel)] = s.active_children() else {
         panic!("expected a Select node");
     };
     assert_eq!(sel.placeholder.as_deref(), Some("Select\u{2026}"));
     assert_eq!(sel.options.as_deref(), Some(&[][..]));
-    let PenNode::Tabs(tabs) = &s.active_children()[1] else {
-        panic!("expected a Tabs node");
-    };
     assert_eq!(tabs.tabs.as_deref(), Some(&[][..]));
     // Tabs is a container — it must start with an (empty) children vec
     // so a follow-up reparent / panel insert has a slot.
     assert!(tabs.children.is_some());
-    assert!(s.active_children()[1].is_container());
+    assert!(tabs_node.is_container());
 }
 
 #[test]

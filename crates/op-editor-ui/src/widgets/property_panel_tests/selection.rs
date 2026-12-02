@@ -20,10 +20,10 @@ fn for_selection_with_real_node_builds_snapshot() {
     assert_eq!(panel.snapshot.kind, "Text");
     assert_eq!(panel.snapshot.name, "Title");
     // Title node bounds: (60, 60, 240, 28).
-    assert_eq!(panel.snapshot.x, 60);
-    assert_eq!(panel.snapshot.y, 60);
-    assert_eq!(panel.snapshot.width, 240);
-    assert_eq!(panel.snapshot.height, 28);
+    assert_eq!(panel.snapshot.x, 60.0);
+    assert_eq!(panel.snapshot.y, 60.0);
+    assert_eq!(panel.snapshot.width, 240.0);
+    assert_eq!(panel.snapshot.height, 28.0);
 }
 
 #[test]
@@ -62,9 +62,35 @@ fn scene_aware_panel_reports_resolved_fill_and_hug_dimensions() {
 
     let panel = PropertyPanel::for_selection_with_scene(&state, &scene)
         .expect("scene-aware fill/hug panel");
-    assert_eq!((panel.snapshot.width, panel.snapshot.height), (390, 710));
+    assert_eq!(
+        (panel.snapshot.width, panel.snapshot.height),
+        (390.0, 710.0)
+    );
     assert!(panel.snapshot.size_fill_width);
     assert!(panel.snapshot.size_hug_height);
+}
+
+#[test]
+fn authored_fractional_width_wins_over_the_rounded_layout_box() {
+    let mut state = state_from(
+        r#"{"version":"1.0.0","children":[{"type":"text","id":"t",
+          "x":17.25,"y":-12.75,"width":67.99,"textGrowth":"fixed-width",
+          "content":"alignment"}]}"#,
+    );
+    state.set_single_selection(NodeId::new("t"));
+    let mut child = SceneNode::leaf("t", NodeKind::Text);
+    child.bounds = Rect::xywh(17.0, -13.0, 68.0, 38.0);
+    let scene = LayoutScene {
+        pages: vec![ScenePage {
+            id: "p1".into(),
+            name: "Page 1".into(),
+            children: vec![child],
+        }],
+        active_page_index: 0,
+    };
+    let panel = PropertyPanel::for_selection_with_scene(&state, &scene).unwrap();
+    assert_eq!((panel.snapshot.x, panel.snapshot.y), (17.25, -12.75));
+    assert_eq!((panel.snapshot.width, panel.snapshot.height), (67.99, 38.0));
 }
 
 #[test]
@@ -93,7 +119,7 @@ fn scene_aware_panel_keeps_unbounded_group_aggregate_dimensions() {
 
     let panel =
         PropertyPanel::for_selection_with_scene(&state, &scene).expect("scene-aware group panel");
-    assert_eq!((panel.snapshot.width, panel.snapshot.height), (70, 30));
+    assert_eq!((panel.snapshot.width, panel.snapshot.height), (70.0, 30.0));
 }
 
 #[test]
@@ -230,8 +256,8 @@ fn group_snapshot_aggregates_child_bounds() {
     state.set_single_selection(NodeId::new("n12"));
     let panel = PropertyPanel::for_selection(&state).unwrap();
     assert_eq!(panel.snapshot.kind, "Group");
-    assert_eq!(panel.snapshot.x, 60);
-    assert_eq!(panel.snapshot.y, 130);
-    assert!(panel.snapshot.width > 0);
-    assert!(panel.snapshot.height > 0);
+    assert_eq!(panel.snapshot.x, 60.0);
+    assert_eq!(panel.snapshot.y, 130.0);
+    assert!(panel.snapshot.width > 0.0);
+    assert!(panel.snapshot.height > 0.0);
 }

@@ -404,9 +404,8 @@ impl EditorState {
         // Generators write whole subtrees the collaboration protocol cannot
         // carry yet; a live session refuses them like other unsupported
         // node properties.
-        let policy = crate::collab_gate::CollabGatePolicy::from(&self.editor_ui.collab);
-        if policy
-            .check(
+        if self
+            .gate_document_action(
                 crate::collab_gate::CollabGateAction::Document(
                     crate::collab_gate::CollabDocumentMutation::Unsupported(
                         crate::collab_gate::CollabUnsupportedFeature::UnsupportedNodeProperty,

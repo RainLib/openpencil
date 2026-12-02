@@ -3,7 +3,26 @@
 //! active-page insert shims.
 
 use super::*;
-use jian_ops_schema::node::PenNode;
+use crate::command::CanvasLayerIds;
+
+pub(super) fn apply_selection_set(state: &mut EditorState, node_ids: Vec<NodeId>) -> bool {
+    // Resolve against the active page, dropping unknown and off-page ids.
+    let resolved: Vec<NodeId> = node_ids
+        .into_iter()
+        .filter(|id| id.is_real() && find_node(state.active_children(), id).is_some())
+        .collect();
+    if let Some(anchor) = resolved.last().cloned() {
+        if state.selection.anchor != anchor || state.selection.set != resolved {
+            state.editor_ui.image_panel.close_popovers();
+            crate::inner_shadow::close(state);
+        }
+        state.selection.anchor = anchor;
+        state.selection.set = resolved;
+    } else {
+        state.clear_selection();
+    }
+    true
+}
 
 /// Resolve an `align` action string into an [`AlignAction`].
 pub(super) fn parse_align_action(s: &str) -> Option<AlignAction> {
@@ -28,6 +47,7 @@ pub(super) fn parse_align_action(s: &str) -> Option<AlignAction> {
 pub(super) fn parse_tool(s: &str) -> Option<Tool> {
     match s {
         "select" => Some(Tool::Select),
+        "scale" => Some(Tool::Scale),
         "rect" => Some(Tool::Rect),
         "ellipse" => Some(Tool::Ellipse),
         "polygon" => Some(Tool::Polygon),
@@ -35,6 +55,7 @@ pub(super) fn parse_tool(s: &str) -> Option<Tool> {
         "pen" => Some(Tool::Pen),
         "text" => Some(Tool::Text),
         "frame" => Some(Tool::Frame),
+        "browser" => Some(Tool::Browser),
         "hand" => Some(Tool::Hand),
         "text_input" => Some(Tool::TextInput),
         "text_area" => Some(Tool::TextArea),
@@ -79,33 +100,73 @@ pub(super) fn command_page_index(state: &EditorState, page_id: Option<&str>) -> 
     }
 }
 
-pub(super) fn apply_authored_subtree_on_page(
+pub(super) fn apply_subtree_command(
     state: &mut EditorState,
-    nodes: Vec<PenNode>,
-    parent_id: &NodeId,
-    page_id: Option<&str>,
-    preserve_roots: bool,
-) -> bool {
-    let Some(target_page_index) = command_page_index(state, page_id) else {
-        return false;
+    command: EditorCommand,
+    allocator: &mut dyn IdAllocator,
+) -> Result<bool, IdAllocError> {
+    use EditorCommand as C;
+    let (nodes, parent, page, ids, stack) = match command {
+        C::InsertSubtree {
+            nodes,
+            parent_id,
+            page_id,
+        } => (nodes, parent_id, page_id, CanvasLayerIds::Allocate, false),
+        C::InsertCanvasLayers {
+            nodes,
+            parent_id,
+            page_id,
+            ids,
+        } => (nodes, parent_id, page_id, ids, true),
+        C::InsertAuthoredSubtree {
+            nodes,
+            parent_id,
+            page_id,
+        } => (
+            nodes,
+            parent_id,
+            page_id,
+            CanvasLayerIds::Authored {
+                replace_empty_root: true,
+            },
+            false,
+        ),
+        C::InsertAuthoredSubtreePreservingRoots {
+            nodes,
+            parent_id,
+            page_id,
+        } => (
+            nodes,
+            parent_id,
+            page_id,
+            CanvasLayerIds::Authored {
+                replace_empty_root: false,
+            },
+            false,
+        ),
+        _ => unreachable!("subtree insertion command required"),
+    };
+    let Some(target_page_index) = command_page_index(state, page.as_deref()) else {
+        return Ok(false);
     };
     let original_page_index = state.ui.active_page_index;
-    if page_id.is_some() {
-        state.ui.active_page_index = target_page_index;
-    }
+    state.ui.active_page_index = target_page_index;
     let snap = state.snapshot_for_history();
-    let changed = if preserve_roots {
-        state.cmd_insert_authored_subtree_preserving_roots(nodes, parent_id)
-    } else {
-        state.cmd_insert_authored_subtree(nodes, parent_id)
+    let changed = match ids {
+        CanvasLayerIds::Allocate => {
+            state.cmd_insert_subtree_with_allocator(nodes, &parent, stack, allocator)
+        }
+        CanvasLayerIds::Authored { replace_empty_root } => {
+            Ok(state.cmd_insert_authored_subtree(nodes, &parent, replace_empty_root, stack))
+        }
     };
-    if changed {
+    state.ui.active_page_index = original_page_index;
+    if changed? {
         state.history_push_past(snap);
+        Ok(true)
+    } else {
+        Ok(false)
     }
-    if page_id.is_some() && target_page_index != original_page_index {
-        state.ui.active_page_index = original_page_index;
-    }
-    changed
 }
 
 pub(crate) fn command_marks_document_dirty(cmd: &EditorCommand) -> bool {

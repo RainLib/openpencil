@@ -47,7 +47,7 @@ pub fn materialize_children(
 /// canonical JSON. Stored in the spec after every write so the panel can
 /// tell when the owned children were edited by hand.
 pub fn output_hash(children: &[PenNode]) -> String {
-    let json = serde_json::to_string(children).unwrap_or_default();
+    let json = crate::compact_pen_json::nodes(children).unwrap_or_default();
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     for byte in json.as_bytes() {
         hash ^= u64::from(*byte);

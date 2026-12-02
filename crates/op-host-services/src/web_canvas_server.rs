@@ -82,6 +82,11 @@ pub struct WebCanvasState {
     /// Local file backing this daemon document, when `--serve-web` was launched
     /// with a path or the user opened a recent local file through the daemon.
     pub(crate) current_path: Option<PathBuf>,
+    pen_binding: Option<linked_pen_routes::BoundPenFile>,
+    asset_root: Option<PathBuf>,
+    // Deliberately separate from the daemon editor: ordinary document reads
+    // and untrusted API renders must not expose operator-selected files.
+    project_images: op_editor_core::project_images::ProjectImages,
     /// Monotonic sync version, bumped on every document mutation — the key the
     /// browser shell uses to detect that the live document changed.
     pub(crate) version: u64,
@@ -110,12 +115,10 @@ pub struct WebCanvasState {
     /// Collaboration runtime + its projection sequence. Idle until a browser
     /// posts a start/join action.
     pub(crate) collab: collab_state::WebCollabState,
-    /// How this daemon is deployed. `Local` for every existing invocation;
-    /// `Online` is the only value that refuses anything, and it is what the
-    /// REST tier consults for the routes that would otherwise share one
-    /// process's filesystem, settings file and device session between
-    /// mutually untrusting accounts. See `online_policy.rs`.
+    /// Mode-specific authorization and capability policy.
     pub(crate) mode: ServeMode,
+    quiver_svg_key: Option<Arc<str>>,
+    pub(crate) active_ai_teams: crate::web_chat_team_control::ActiveAiTeams,
 }
 
 impl WebCanvasState {
@@ -160,6 +163,9 @@ impl WebCanvasState {
             editor,
             credential_persistence,
             current_path,
+            pen_binding: None,
+            asset_root: None,
+            project_images: Default::default(),
             version: 0,
             port,
             managed_token: None,
@@ -168,6 +174,8 @@ impl WebCanvasState {
             auth_login_handle: None,
             collab: collab_state::WebCollabState::default(),
             mode: ServeMode::Local,
+            quiver_svg_key: None,
+            active_ai_teams: Default::default(),
         }
     }
 
@@ -200,12 +208,17 @@ impl WebCanvasState {
     /// fresh browser shell paints before the daemon applies updates.
     pub(crate) fn reset_document(&mut self) -> Result<u64> {
         if let Some(path) = self.current_path.clone() {
-            let mut next = crate::mcp_serve::load_editor_state(&path)?;
+            let (mut next, binding) = linked_pen_routes::load_bound_file(&path, self.mode)?;
+            self.pen_binding = binding;
             preserve_web_canvas_preferences(&self.editor, &mut next);
             set_file_name_display(&mut next, &path);
             self.editor = next;
         } else {
+            self.pen_binding = None;
             self.editor.replace_document(EditorState::starter().doc);
+        }
+        if let Err(error) = self.refresh_project_images() {
+            eprintln!("[open] project images unavailable: {error}");
         }
         self.version += 1;
         Ok(self.version)
@@ -297,20 +310,20 @@ impl WebCanvasState {
             )
             .map_err(WebCanvasError::Collab)?;
         }
-        // Taken rather than moved: taking `prepared` is what tells the `Drop`
-        // this push reached the install.
-        let editor_meta = push.take_editor_meta();
+        // Taking `prepared` tells Drop that the load reached install.
         let Some(prepared) = push.prepared.take() else {
             // Active-page changes do not mutate canonical document content.
             // Apply the scalar pair without replacing the identical document,
             // bumping its generation, or publishing a version that another
             // browser would install as a full undoable remote replacement.
-            op_pen_loader::apply_editor_meta(&mut self.editor, editor_meta);
+            push.view_patch.apply(&mut self.editor);
             return Ok(PushOutcome {
                 applied: true,
                 current_version: self.version,
             });
         };
+        let selection = self.file_update_selection(push.file_bound_edit);
+        let editor_meta = push.take_editor_meta();
         let version = if self.collab_session_is_active() {
             // Inside the session's local-edit capture: the session core diffs
             // the document and emits precise node operations, so pushing an
@@ -352,6 +365,9 @@ impl WebCanvasState {
             self.replace_document(prepared.into_document())
         };
         op_pen_loader::apply_editor_meta(&mut self.editor, editor_meta);
+        if let Some(selection) = selection {
+            selection.restore(&mut self.editor);
+        }
         Ok(PushOutcome {
             applied: true,
             current_version: version,
@@ -436,6 +452,35 @@ where
     reply
 }
 
+fn server_status_reply(state: &WebCanvasState, trusted_svg_client: bool) -> WebReply {
+    WebReply {
+        status: "200 OK",
+        // `{running,port,localIp}` matches TS `server.get.ts`; the daemon
+        // binds 127.0.0.1 (localhost-only) so localIp is loopback. Extra
+        // `server`/`mode` fields are additive diagnostics.
+        // `serveMode` is additive: the browser reads it to learn whether
+        // the daemon is the sole sequencer for this document (online) or
+        // merely a peer holding the operator's file (local/managed). That
+        // decides whether a sync conflict may be auto-resolved — see
+        // `op-host-web/src/live_sync_glue.rs::auto_resolve_is_safe`.
+        // `fileBound`: a file backs this document (`--file` or a recent
+        // open), so the browser opens onto its canvas rather than Home.
+        // `siteImport`: `/api/ai/site-import` is served (Home offers it).
+        // `variants`: `/api/ai/standard` runs side-by-side directions.
+        body: format!(
+            r#"{{"running":true,"port":{},"localIp":"127.0.0.1","server":"openpencil-mcp","mode":"web-canvas","serveMode":"{}","fileBound":{},"siteImport":{},"variants":{},"generators":{},"motionMp4":{},"svgQuiver":{}}}"#,
+            state.port,
+            state.mode.wire_name(),
+            state.current_path.is_some(),
+            state.mode.allows_site_import(),
+            state.mode.allows_design_variants(),
+            crate::generator_run_route::SERVED,
+            crate::export::motion::mp4_available(),
+            trusted_svg_client && state.mode == ServeMode::Local && state.quiver_svg_key.is_some()
+        ),
+    }
+}
+
 /// Handle one parsed web-canvas REST request against the in-memory state. Pure
 /// w.r.t. IO — fully unit-testable without a socket. Mirrors the TS Nitro
 /// routes:
@@ -451,8 +496,8 @@ where
 /// - `GET  /api/mcp/selection` → `{selectedIds,activePageId}` (like `selection.get.ts`)
 /// - `POST /api/mcp/selection` → renderer selection push (like `selection.post.ts`)
 /// - `POST /api/file/save` → write the browser document to this daemon's
-///   backing local path, including embedded active-page metadata
-///   (and legacy `.opmeta` fallback compatibility)
+///   backing local path, including embedded active-page metadata. A supplied
+///   `baseVersion` must still match before the file or live document is changed.
 /// - `POST /api/file/open-recent` → local-daemon recent-file open, used by the
 ///   browser shell because only the daemon can read local paths.
 /// - anything else → 404 (the JSON-RPC `/mcp` path + SSE are handled by the
@@ -464,71 +509,15 @@ pub fn handle_web_canvas_request(
     state: &mut WebCanvasState,
 ) -> WebReply {
     match (method, path) {
-        ("GET", "/api/mcp/server") => WebReply {
-            status: "200 OK",
-            // `{running,port,localIp}` matches TS `server.get.ts`; the daemon
-            // binds 127.0.0.1 (localhost-only) so localIp is loopback. Extra
-            // `server`/`mode` fields are additive diagnostics.
-            // `serveMode` is additive: the browser reads it to learn whether
-            // the daemon is the sole sequencer for this document (online) or
-            // merely a peer holding the operator's file (local/managed). That
-            // decides whether a sync conflict may be auto-resolved — see
-            // `op-host-web/src/live_sync_glue.rs::auto_resolve_is_safe`.
-            // `fileBound`: a file backs this document (`--file` or a recent
-            // open), so the browser opens onto its canvas rather than Home.
-            // `siteImport`: `/api/ai/site-import` is served (Home offers it).
-            // `variants`: `/api/ai/standard` runs side-by-side directions.
-            body: format!(
-                r#"{{"running":true,"port":{},"localIp":"127.0.0.1","server":"openpencil-mcp","mode":"web-canvas","serveMode":"{}","fileBound":{},"siteImport":{},"variants":{},"generators":{},"motionMp4":{}}}"#,
-                state.port,
-                state.mode.wire_name(),
-                state.current_path.is_some(),
-                state.mode.allows_site_import(),
-                state.mode.allows_design_variants(),
-                crate::generator_run_route::SERVED,
-                crate::export::motion::mp4_available()
-            ),
-        },
+        ("GET", "/api/mcp/server") => server_status_reply(state, true),
         ("POST", "/api/mcp/server") => update_mcp_server_settings(body, state),
-        ("GET", "/api/mcp/document") => match serde_json::to_string(&state.editor.doc) {
-            Ok(doc_json) => WebReply {
-                status: "200 OK",
-                body: format!(
-                    r#"{{"document":{doc_json},"version":{},"activePageIndex":{},"preserveAuthoredGeometry":{},"scenario":{}}}"#,
-                    state.version,
-                    state.editor.ui.active_page_index,
-                    state.editor.editor_ui.preserve_authored_geometry,
-                    // The scene tag rides the same wire as the rest of the
-                    // editor meta: a Slides deck must reach the browser as a
-                    // deck or web preview cannot enter its presentation.
-                    match state.editor.editor_ui.scenario {
-                        Some(scene) => format!("\"{}\"", scene.as_str()),
-                        None => "null".to_string(),
-                    }
-                ),
-            },
-            Err(e) => WebReply {
-                status: "500 Internal Server Error",
-                body: crate::mcp_serve::rest_error_body(&e.to_string()),
-            },
-        },
+        ("GET", "/api/mcp/document") => document_reply(state, false),
         ("POST", "/api/mcp/document") => match state.apply_document_push(body, None) {
             Ok(outcome) if outcome.applied => WebReply {
                 status: "200 OK",
                 body: crate::mcp_serve::document_sync_ok(outcome.current_version),
             },
-            Ok(outcome) => WebReply {
-                // Stale baseVersion: reject without writing, TS-style error
-                // envelope plus the current version so the caller can decide
-                // whether to refetch and retry.
-                status: "409 Conflict",
-                body: serde_json::json!({
-                    "ok": false,
-                    "error": "version-conflict",
-                    "version": outcome.current_version,
-                })
-                .to_string(),
-            },
+            Ok(outcome) => version_conflict_reply(outcome.current_version),
             Err(error) => collab_aware_error_reply(&error),
         },
         ("GET", "/api/mcp/version") => WebReply {
@@ -622,7 +611,7 @@ pub fn handle_web_canvas_request(
         // Both file routes touch the daemon host's filesystem, which in a
         // shared process means every account reading and writing through the
         // service account's paths. Refused before the handler, not inside it.
-        ("POST", "/api/file/save" | "/api/file/open-recent")
+        ("POST", "/api/file/save" | "/api/file/open-recent" | "/api/file/shader-source")
             if !state.mode.allows_local_file_routes() =>
         {
             online_policy::refusal_reply(online_policy::OnlineRouteRefusal::LocalFileAccess)
@@ -648,6 +637,7 @@ pub fn handle_web_canvas_request(
             },
         },
         ("POST", "/api/file/open-recent") => open_recent_file(body, state),
+        ("POST", "/api/file/shader-source") => doc_routes::read_shader_source(body, state),
         ("POST", "/api/file/unbind") => unbind_current_file(state),
         ("POST", "/api/export/pdf") => export_pdf_download(body, state),
         ("POST", "/api/export/raster") => export_raster_download(body, state),
@@ -659,7 +649,10 @@ pub fn handle_web_canvas_request(
             // list or holding API keys. `POST /api/ai/stream` is a
             // streaming route handled in the connection loop, not here.
             status: "200 OK",
-            body: crate::ai_proxy::models_json(&state.editor),
+            body: crate::ai_proxy::models_json_with_sequential(
+                &state.editor,
+                state.mode.allows_design_variants(),
+            ),
         },
         ("GET", "/api/settings/credential-policy") => WebReply {
             status: "200 OK",
@@ -741,7 +734,7 @@ mod document_push;
 pub(crate) use document_push::collab_aware_error_reply_for_test;
 pub(crate) use document_push::{document_push_reply, PendingDocumentPush};
 // Spine-local: the shared coded-error renderer for the document routes.
-use document_push::collab_aware_error_reply;
+use document_push::{collab_aware_error_reply, version_conflict_reply};
 mod sse_hub;
 pub use sse_hub::SseHub;
 pub(crate) use sse_hub::SseSlot;
@@ -753,9 +746,12 @@ mod connection_ai_routes;
 mod doc_routes;
 mod export_routes;
 mod hub_verifier;
+mod linked_pen_routes;
 pub mod online_policy;
 mod online_run_loop;
 mod origin_guard;
+mod quiver_svg_route;
+mod review;
 mod run_loop;
 mod serve_options;
 mod share_routes;
@@ -798,3 +794,6 @@ pub(crate) fn lock_image_thumb_registry() -> std::sync::MutexGuard<'static, ()> 
 #[cfg(test)]
 #[path = "web_canvas_server_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "web_chat_variant_model_tests.rs"]
+mod variant_model_tests;

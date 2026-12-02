@@ -24,6 +24,27 @@ pub(crate) struct OverlayTransform {
     pub(crate) pivot: Point2D,
 }
 
+impl OverlayTransform {
+    pub(crate) fn apply(self, cx: &mut PaintCx<'_>, inverse: bool) {
+        let rotated = self.rotation.abs() > f32::EPSILON;
+        if inverse && rotated {
+            cx.backend.rotate(-self.rotation, self.pivot);
+        }
+        if self.flip_x || self.flip_y {
+            cx.backend.scale(
+                Point2D::new(
+                    if self.flip_x { -1.0 } else { 1.0 },
+                    if self.flip_y { -1.0 } else { 1.0 },
+                ),
+                self.pivot,
+            );
+        }
+        if !inverse && rotated {
+            cx.backend.rotate(self.rotation, self.pivot);
+        }
+    }
+}
+
 /// Push the chain onto the paint backend (one `save` + the scale /
 /// rotate sequence, root first). Returns whether a `save` was pushed —
 /// the caller must `restore` after painting when true.
@@ -33,18 +54,7 @@ pub(crate) fn replay_on_backend(cx: &mut PaintCx<'_>, transforms: &[OverlayTrans
     }
     cx.backend.save();
     for t in transforms {
-        if t.flip_x || t.flip_y {
-            cx.backend.scale(
-                Point2D::new(
-                    if t.flip_x { -1.0 } else { 1.0 },
-                    if t.flip_y { -1.0 } else { 1.0 },
-                ),
-                t.pivot,
-            );
-        }
-        if t.rotation.abs() > f32::EPSILON {
-            cx.backend.rotate(t.rotation, t.pivot);
-        }
+        t.apply(cx, false);
     }
     true
 }

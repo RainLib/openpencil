@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Rendered browser geometry</title>
+<style>
+  body {margin: 24px; color: white; background: #08090a; font: 24px/32px sans-serif}
+  .outer {width: 500px; transform: scale(.75); transform-origin: top left}
+  .inner {width: 400px; transform: scale(.5); transform-origin: top left}
+  .static {opacity: 0}
+  .revealing {opacity: 0; transition: opacity 1.7s linear}
+</style>
+<h1>Native Browser capture fixture</h1>
+<div class="outer"><div class="inner" id="fixture-pick">
+  <div style="font-size:24px;line-height:32px;letter-spacing:.8px">Scaled plain label</div>
+  <p>Scaled rich <em style="font-size:16px">inline label</em></p>
+</div></div>
+<p style="opacity:0">Permanently hidden label</p>
+<section class="revealing" id="fade"><p>In-flight reveal label</p></section>
+<img width="100" height="50" src="./styled.svg" alt="Static styled SVG">
+<img width="100" height="50" src="./complex.svg" alt="Unsupported styled SVG">
+<img width="32" height="20" style="height:auto" src="./tiny.svg" alt="Fractional SVG aspect">
+<svg width="40" height="20" viewBox="0 0 40 20" style="color:oklab(1 0 0 / .65)">
+  <path fill="currentColor" d="M0 0h40v20H0z"/>
+</svg>
+<script>
+  window.addEventListener('load', () => {
+    const frame = document.querySelector('#fade');
+    void frame.getBoundingClientRect();
+    setTimeout(() => { frame.style.opacity = '1'; }, 1000);
+  });
+</script>

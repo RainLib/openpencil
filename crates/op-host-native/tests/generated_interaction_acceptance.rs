@@ -377,7 +377,7 @@ fn bound_input_value_is_visible_immediately_after_navigation_back() {
 
 #[test]
 #[ignore = "requires OPENPENCIL_NATIVE_QA_DOCUMENT and OPENPENCIL_NATIVE_QA_OUTPUT"]
-fn preview_switchers_do_not_overlap_the_device_frame() {
+fn preview_device_switcher_does_not_overlap_the_device_frame() {
     let r = Replay::new("preview-chrome");
     let (x, y, w, h) =
         op_editor_ui::widgets::host_canvas_geometry::canvas_region(r.host.editor_state(), W, H);
@@ -389,24 +389,14 @@ fn preview_switchers_do_not_overlap_the_device_frame() {
         .host
         .preview_device_frame_for_test()
         .expect("device frame while previewing");
-    let mut controls = vec![op_editor_ui::widgets::PreviewDeviceSwitcher::pill_rect(
-        canvas,
-    )];
-    if r.session.is_app_mode() {
-        controls.push(op_editor_ui::widgets::ScreenSwitcherPills::row_rect(
-            canvas,
-            r.session.screen_switcher_entries().len(),
-        ));
-    }
-    for control in controls {
-        let frame = geometry.frame;
-        let disjoint = control.origin.x + control.size.x <= frame.origin.x
-            || frame.origin.x + frame.size.x <= control.origin.x
-            || control.origin.y + control.size.y <= frame.origin.y
-            || frame.origin.y + frame.size.y <= control.origin.y;
-        assert!(
-            disjoint,
-            "preview chrome {control:?} obscures device content {frame:?}"
-        );
-    }
+    let control = op_editor_ui::widgets::PreviewDeviceSwitcher::pill_rect(canvas);
+    let frame = geometry.frame;
+    let disjoint = control.origin.x + control.size.x <= frame.origin.x
+        || frame.origin.x + frame.size.x <= control.origin.x
+        || control.origin.y + control.size.y <= frame.origin.y
+        || frame.origin.y + frame.size.y <= control.origin.y;
+    assert!(
+        disjoint,
+        "preview chrome {control:?} obscures device content {frame:?}"
+    );
 }

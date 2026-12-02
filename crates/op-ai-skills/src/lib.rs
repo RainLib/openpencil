@@ -372,10 +372,13 @@ pub fn design_agent_system_prompt_with_skills_for(
 #[cfg(not(all(feature = "slim-corpus", target_arch = "wasm32")))]
 pub static SKILLS: Dir<'static> = include_dir!("$CARGO_MANIFEST_DIR/skills");
 
-/// slim-corpus: only the style-guides subtree is embedded. Everything
-/// that walks [`SKILLS`] must go through [`style_guides_dir`] /
-/// [`phase_corpus_dir`] so both embeds answer the same questions.
-#[cfg(all(feature = "slim-corpus", target_arch = "wasm32"))]
+/// Slim consumers without a shell asset transport still embed the guide
+/// subtree. The browser shell gets it through the shared style-guide registry.
+#[cfg(all(
+    feature = "slim-corpus",
+    not(feature = "runtime-style-guides"),
+    target_arch = "wasm32"
+))]
 pub static STYLE_GUIDES_ONLY: Dir<'static> =
     include_dir!("$CARGO_MANIFEST_DIR/skills/style-guides");
 
@@ -385,9 +388,17 @@ pub fn style_guides_dir() -> Option<&'static Dir<'static>> {
     {
         SKILLS.get_dir("style-guides")
     }
-    #[cfg(all(feature = "slim-corpus", target_arch = "wasm32"))]
+    #[cfg(all(
+        feature = "slim-corpus",
+        not(feature = "runtime-style-guides"),
+        target_arch = "wasm32"
+    ))]
     {
         Some(&STYLE_GUIDES_ONLY)
+    }
+    #[cfg(all(feature = "runtime-style-guides", target_arch = "wasm32"))]
+    {
+        None
     }
 }
 

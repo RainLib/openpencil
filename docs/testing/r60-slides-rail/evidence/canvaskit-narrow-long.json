@@ -1,0 +1,532 @@
+{
+  "view": [
+    820,
+    900,
+    2
+  ],
+  "mode": "verify",
+  "phases": {
+    "start": {
+      "focus": {
+        "focus": null,
+        "focusVisible": false,
+        "viewport": [
+          820,
+          900,
+          2
+        ]
+      },
+      "rows": [
+        {
+          "name": "R48 A",
+          "id": "1171530523901464",
+          "role": "treeitem",
+          "tab": -1,
+          "selected": "false",
+          "expanded": null,
+          "disabled": null,
+          "pos": "1",
+          "total": "11",
+          "box": [
+            20,
+            155,
+            364,
+            315
+          ]
+        },
+        {
+          "name": "R48 C",
+          "id": "1257309350302516",
+          "role": "treeitem",
+          "tab": -1,
+          "selected": "false",
+          "expanded": null,
+          "disabled": null,
+          "pos": "2",
+          "total": "11",
+          "box": [
+            20,
+            319,
+            364,
+            479
+          ]
+        },
+        {
+          "name": "R48 B",
+          "id": "1392631102962742",
+          "role": "treeitem",
+          "tab": 0,
+          "selected": "true",
+          "expanded": null,
+          "disabled": null,
+          "pos": "3",
+          "total": "11",
+          "box": [
+            20,
+            483,
+            364,
+            643
+          ]
+        },
+        {
+          "name": "Slide 4",
+          "id": "1250162277011182",
+          "role": "treeitem",
+          "tab": -1,
+          "selected": "false",
+          "expanded": null,
+          "disabled": null,
+          "pos": "4",
+          "total": "11",
+          "box": [
+            20,
+            647,
+            364,
+            745
+          ]
+        }
+      ],
+      "zoom": "100%",
+      "selection": [
+        "r48-b"
+      ],
+      "footer": [
+        {
+          "name": "Present",
+          "id": "1407374883553281",
+          "role": "button",
+          "tab": 0,
+          "selected": null,
+          "expanded": null,
+          "disabled": null,
+          "pos": null,
+          "total": null,
+          "box": [
+            16,
+            753,
+            190,
+            785
+          ]
+        },
+        {
+          "name": "Export PDF",
+          "id": "1407374883553282",
+          "role": "button",
+          "tab": 0,
+          "selected": null,
+          "expanded": "false",
+          "disabled": null,
+          "pos": null,
+          "total": null,
+          "box": [
+            196,
+            753,
+            378,
+            785
+          ]
+        }
+      ]
+    },
+    "wheel": {
+      "focus": {
+        "focus": null,
+        "focusVisible": false,
+        "viewport": [
+          820,
+          900,
+          2
+        ]
+      },
+      "rows": [
+        {
+          "name": "R48 C",
+          "id": "1257309350302516",
+          "role": "treeitem",
+          "tab": -1,
+          "selected": "false",
+          "expanded": null,
+          "disabled": null,
+          "pos": "2",
+          "total": "11",
+          "box": [
+            20,
+            143,
+            364,
+            144
+          ]
+        },
+        {
+          "name": "R48 B",
+          "id": "1392631102962742",
+          "role": "treeitem",
+          "tab": 0,
+          "selected": "true",
+          "expanded": null,
+          "disabled": null,
+          "pos": "3",
+          "total": "11",
+          "box": [
+            20,
+            148,
+            364,
+            308
+          ]
+        },
+        {
+          "name": "Slide 4",
+          "id": "1250162277011182",
+          "role": "treeitem",
+          "tab": -1,
+          "selected": "false",
+          "expanded": null,
+          "disabled": null,
+          "pos": "4",
+          "total": "11",
+          "box": [
+            20,
+            312,
+            364,
+            472
+          ]
+        },
+        {
+          "name": "Slide 5",
+          "id": "1306412719142261",
+          "role": "treeitem",
+          "tab": -1,
+          "selected": "false",
+          "expanded": null,
+          "disabled": null,
+          "pos": "5",
+          "total": "11",
+          "box": [
+            20,
+            476,
+            364,
+            636
+          ]
+        },
+        {
+          "name": "Slide 6",
+          "id": "1198515530056092",
+          "role": "treeitem",
+          "tab": -1,
+          "selected": "false",
+          "expanded": null,
+          "disabled": null,
+          "pos": "6",
+          "total": "11",
+          "box": [
+            20,
+            640,
+            364,
+            745
+          ]
+        }
+      ],
+      "zoom": "100%",
+      "selection": [
+        "r48-b"
+      ],
+      "footer": [
+        {
+          "name": "Present",
+          "id": "1407374883553281",
+          "role": "button",
+          "tab": 0,
+          "selected": null,
+          "expanded": null,
+          "disabled": null,
+          "pos": null,
+          "total": null,
+          "box": [
+            16,
+            753,
+            190,
+            785
+          ]
+        },
+        {
+          "name": "Export PDF",
+          "id": "1407374883553282",
+          "role": "button",
+          "tab": 0,
+          "selected": null,
+          "expanded": "false",
+          "disabled": null,
+          "pos": null,
+          "total": null,
+          "box": [
+            196,
+            753,
+            378,
+            785
+          ]
+        }
+      ]
+    },
+    "end": {
+      "focus": {
+        "focus": null,
+        "focusVisible": false,
+        "viewport": [
+          820,
+          900,
+          2
+        ]
+      },
+      "rows": [
+        {
+          "name": "Slide 8",
+          "id": "1263176441167312",
+          "role": "treeitem",
+          "tab": 0,
+          "selected": "false",
+          "expanded": null,
+          "disabled": null,
+          "pos": "8",
+          "total": "11",
+          "box": [
+            20,
+            143,
+            364,
+            241
+          ]
+        },
+        {
+          "name": "Slide 9",
+          "id": "1234582691932358",
+          "role": "treeitem",
+          "tab": -1,
+          "selected": "false",
+          "expanded": null,
+          "disabled": null,
+          "pos": "9",
+          "total": "11",
+          "box": [
+            20,
+            245,
+            364,
+            405
+          ]
+        },
+        {
+          "name": "Slide 10",
+          "id": "1261609875135130",
+          "role": "treeitem",
+          "tab": -1,
+          "selected": "false",
+          "expanded": null,
+          "disabled": null,
+          "pos": "10",
+          "total": "11",
+          "box": [
+            20,
+            409,
+            364,
+            569
+          ]
+        },
+        {
+          "name": "Slide 11",
+          "id": "1354465358679156",
+          "role": "treeitem",
+          "tab": -1,
+          "selected": "false",
+          "expanded": null,
+          "disabled": null,
+          "pos": "11",
+          "total": "11",
+          "box": [
+            20,
+            573,
+            364,
+            733
+          ]
+        }
+      ],
+      "zoom": "100%",
+      "selection": [
+        "r48-b"
+      ],
+      "footer": [
+        {
+          "name": "Present",
+          "id": "1407374883553281",
+          "role": "button",
+          "tab": 0,
+          "selected": null,
+          "expanded": null,
+          "disabled": null,
+          "pos": null,
+          "total": null,
+          "box": [
+            16,
+            753,
+            190,
+            785
+          ]
+        },
+        {
+          "name": "Export PDF",
+          "id": "1407374883553282",
+          "role": "button",
+          "tab": 0,
+          "selected": null,
+          "expanded": "false",
+          "disabled": null,
+          "pos": null,
+          "total": null,
+          "box": [
+            196,
+            753,
+            378,
+            785
+          ]
+        }
+      ]
+    }
+  },
+  "pdf": [],
+  "scrollbar": {
+    "x": 381,
+    "handle": [
+      254,
+      451
+    ],
+    "drag": [
+      352.5,
+      746
+    ]
+  },
+  "trusted": [
+    {
+      "kind": "pointerdown",
+      "at": 686,
+      "trusted": true,
+      "x": 197,
+      "y": 270,
+      "target": null,
+      "focus": null
+    },
+    {
+      "kind": "mousedown",
+      "at": 686,
+      "trusted": true,
+      "x": 197,
+      "y": 270,
+      "target": null,
+      "focus": null
+    },
+    {
+      "kind": "pointerup",
+      "at": 691.4000000059605,
+      "trusted": true,
+      "x": 197,
+      "y": 270,
+      "target": null,
+      "focus": null
+    },
+    {
+      "kind": "mouseup",
+      "at": 691.4000000059605,
+      "trusted": true,
+      "x": 197,
+      "y": 270,
+      "target": null,
+      "focus": null
+    },
+    {
+      "kind": "pointerdown",
+      "at": 1089.7999999970198,
+      "trusted": true,
+      "x": 300,
+      "y": 78,
+      "target": null,
+      "focus": null
+    },
+    {
+      "kind": "mousedown",
+      "at": 1089.7999999970198,
+      "trusted": true,
+      "x": 300,
+      "y": 78,
+      "target": null,
+      "focus": null
+    },
+    {
+      "kind": "pointerup",
+      "at": 1094.7999999970198,
+      "trusted": true,
+      "x": 300,
+      "y": 78,
+      "target": null,
+      "focus": null
+    },
+    {
+      "kind": "mouseup",
+      "at": 1094.7999999970198,
+      "trusted": true,
+      "x": 300,
+      "y": 78,
+      "target": null,
+      "focus": null
+    },
+    {
+      "kind": "wheel",
+      "at": 1677.4000000059605,
+      "trusted": true,
+      "x": 180,
+      "y": 439,
+      "dy": 335,
+      "target": null,
+      "focus": null
+    },
+    {
+      "kind": "wheel",
+      "at": 1993.9000000059605,
+      "trusted": true,
+      "x": 103,
+      "y": 769,
+      "dy": 60,
+      "target": null,
+      "focus": null
+    },
+    {
+      "kind": "pointerdown",
+      "at": 2050.5,
+      "trusted": true,
+      "x": 381,
+      "y": 352.5,
+      "target": null,
+      "focus": null
+    },
+    {
+      "kind": "mousedown",
+      "at": 2050.5,
+      "trusted": true,
+      "x": 381,
+      "y": 352,
+      "target": null,
+      "focus": null
+    },
+    {
+      "kind": "pointerup",
+      "at": 2448.6000000089407,
+      "trusted": true,
+      "x": 381,
+      "y": 746,
+      "target": null,
+      "focus": null
+    },
+    {
+      "kind": "mouseup",
+      "at": 2448.6000000089407,
+      "trusted": true,
+      "x": 381,
+      "y": 746,
+      "target": null,
+      "focus": null
+    }
+  ]
+}

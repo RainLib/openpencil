@@ -5,6 +5,8 @@
 //! the native host.
 
 use super::WidgetHost;
+#[cfg(feature = "canvaskit")]
+use op_preview_core::{presentation_handoff, presentation_host::PresentationHost};
 
 impl WidgetHost {
     /// Exit Preview mode. Track M-1: when a device frame is on screen,
@@ -22,6 +24,19 @@ impl WidgetHost {
     ) {
         #[cfg(feature = "canvaskit")]
         {
+            if let Some(exit) = self.deck_exit(viewport_width, viewport_height) {
+                self.finish_exit_teardown();
+                presentation_handoff::return_to_editor(
+                    &mut self.editor_state,
+                    &self.layout_scene,
+                    exit,
+                    viewport_width,
+                    viewport_height,
+                    self.now_ms,
+                );
+                self.mark_dirty();
+                return;
+            }
             let Some(settled) = self.preview_device_frame.as_ref().map(|f| f.frame) else {
                 // No device frame on screen (Canvas-mode preview, or
                 // preview was never entered) — nothing to merge back into,
@@ -64,6 +79,13 @@ impl WidgetHost {
         self.preview_surface_capture = None;
         self.slideshow_cursor = None;
         self.slideshow_press_screen = None;
+        if self.editor_state.editor_ui.preview.owns_fullscreen {
+            if let Some(document) = web_sys::window().and_then(|w| w.document()) {
+                if document.fullscreen_element().is_some() {
+                    document.exit_fullscreen();
+                }
+            }
+        }
         self.editor_state.editor_ui.exit_preview();
         #[cfg(feature = "canvaskit")]
         {

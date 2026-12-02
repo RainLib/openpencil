@@ -348,3 +348,44 @@ fn document_serializes_to_canonical_json() {
     assert!(json.contains("\"Page 1\""));
     assert!(json.contains("\"Box\""));
 }
+
+#[test]
+fn browser_codec_fixture_matches_the_direct_preserve_converter() {
+    use base64::Engine;
+
+    let plain = build_fig(&build_schema(), &build_data());
+    let zipped = wrap_in_zip(&plain);
+    let old_fallback = parse_fig_binary(&plain, "fixture", FigLayoutMode::Preserve).unwrap();
+    let zip_import = parse_fig_binary(&zipped, "fixture", FigLayoutMode::Preserve).unwrap();
+    assert_eq!(zip_import.document, old_fallback.document);
+    assert_eq!(zip_import.warnings, old_fallback.warnings);
+    let payload = base64::engine::general_purpose::STANDARD.encode(&plain);
+    let html = format!(r#"<span data-metadata="e30=" data-buffer="{payload}">Fig fixture</span>"#);
+    let decoded = crate::extract_figma_clipboard_data(&html).expect("recognized clipboard");
+    let pasted = crate::figma_clipboard_to_nodes(&decoded.buffer, Some(&html));
+    assert!(!pasted.nodes.is_empty());
+
+    // The browser handoff can request these synthetic fixtures in an
+    // explicitly chosen existing evidence directory. Regular tests write
+    // nothing, and fixture generation never replaces existing files.
+    if let Some(out) = std::env::var_os("OPENPENCIL_FIGMA_TEST_FIXTURE_OUT") {
+        let out = std::path::PathBuf::from(out);
+        let expected = serde_json::to_vec_pretty(&old_fallback.document).unwrap();
+        let warnings = serde_json::to_vec_pretty(&old_fallback.warnings).unwrap();
+        for (name, bytes) in [
+            ("fixture.fig", plain.as_slice()),
+            ("fixture-zipped.fig", zipped.as_slice()),
+            ("fixture-clipboard.html", html.as_bytes()),
+            ("fixture-expected.op", expected.as_slice()),
+            ("fixture-warnings.json", warnings.as_slice()),
+        ] {
+            std::fs::OpenOptions::new()
+                .create_new(true)
+                .write(true)
+                .open(out.join(name))
+                .unwrap()
+                .write_all(bytes)
+                .unwrap();
+        }
+    }
+}

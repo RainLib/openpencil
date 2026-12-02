@@ -7,7 +7,7 @@
 //! panel without anyone remembering to list it, and a guide whose palette
 //! section changes shows the new swatches.
 //!
-//! Two sources feed one list. The shipped corpus is baked into the binary; the
+//! Two sources feed one list. The shipped corpus is immutable; the
 //! user's imported `DESIGN.md` files arrive at runtime. They are merged here,
 //! imports first, because a list where your own material sits below fifty
 //! shipped entries is a list you scroll past your own work in. Ids keep them
@@ -15,9 +15,11 @@
 //! `user:` id — so a file that names itself after a shipped guide cannot
 //! quietly take its place.
 
+use std::sync::OnceLock;
+
 use op_ai_skills::style_guide::{
-    extract_style_guide_values, style_guide_registry, user_style_guides, ParsedStyleGuide,
-    Platform, UserStyleGuide,
+    builtin_style_guides_ready, extract_style_guide_values, style_guide_registry,
+    user_style_guides, ParsedStyleGuide, Platform, UserStyleGuide,
 };
 use op_util::hex_color;
 
@@ -28,6 +30,7 @@ use crate::Color;
 pub const STYLE_SWATCH_COUNT: usize = 5;
 
 /// One style-guide card.
+#[derive(Clone)]
 pub struct StyleGuideCard {
     /// What pinning writes to the document: the guide's `name` for a corpus
     /// entry, its `user:<slug>` id for an import.
@@ -133,13 +136,27 @@ pub fn filtered_style_guide_cards(query: &str) -> Vec<StyleGuideCard> {
         .iter()
         .map(|user| StyleGuideCard::from_user_guide(user))
         .collect();
+    cards.retain(|card| card.matches(&query));
     cards.extend(
+        builtin_cards()
+            .iter()
+            .filter(|card| card.matches(&query))
+            .cloned(),
+    );
+    cards
+}
+
+fn builtin_cards() -> &'static [StyleGuideCard] {
+    static BUILTINS: OnceLock<Vec<StyleGuideCard>> = OnceLock::new();
+    if !builtin_style_guides_ready() {
+        return &[];
+    }
+    BUILTINS.get_or_init(|| {
         style_guide_registry()
             .iter()
-            .map(StyleGuideCard::from_guide),
-    );
-    cards.retain(|card| card.matches(&query));
-    cards
+            .map(StyleGuideCard::from_guide)
+            .collect()
+    })
 }
 
 /// How many of `cards` are imports.

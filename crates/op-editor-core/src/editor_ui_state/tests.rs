@@ -146,14 +146,10 @@ fn exit_preview_clears_device_state() {
     c.preview.device = Some(PreviewDeviceKind::Phone);
     c.preview.switcher_hover = Some(PreviewDeviceKind::Desktop);
     c.preview.switcher_pressed = Some(PreviewDeviceKind::Canvas);
-    c.preview.screen_switcher_hover = Some(1);
-    c.preview.screen_switcher_pressed = Some(2);
     c.exit_preview();
     assert_eq!(c.preview.device, None);
     assert_eq!(c.preview.switcher_hover, None);
     assert_eq!(c.preview.switcher_pressed, None);
-    assert_eq!(c.preview.screen_switcher_hover, None);
-    assert_eq!(c.preview.screen_switcher_pressed, None);
 }
 
 #[test]

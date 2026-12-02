@@ -289,13 +289,20 @@ pub(crate) enum ParsedOperations {
 }
 
 pub(crate) fn parse_operations(input: &str) -> Result<ParsedOperations, OperationsError> {
+    parse_operations_with_stacking(input, false)
+}
+
+pub(super) fn parse_operations_with_stacking(
+    input: &str,
+    stack_freeform: bool,
+) -> Result<ParsedOperations, OperationsError> {
     let lines = split_operations(input);
     if lines.len() == 1 {
         if let Some(command) = parse_single_direct_operation(&lines[0])? {
             return Ok(ParsedOperations::Direct(command));
         }
     }
-    let (parent_id, mut nodes, _count, bindings) = parse_insert_operations(input)?;
+    let (parent_id, mut nodes, _count, bindings) = parse_insert_operations(input, stack_freeform)?;
     // Phase E3 — normalize explicitly-marked legacy frames (`role:"input"`
     // etc., or `semantics.role == input`) into first-class widget nodes
     // BEFORE they become the inserted command, so an old-style
@@ -305,6 +312,13 @@ pub(crate) fn parse_operations(input: &str) -> Result<ParsedOperations, Operatio
     // promotion drops the marked frame's children (widget nodes are leaves).
     let mut promoted = Vec::new();
     promote_in_slice(&mut nodes, &mut promoted);
+    for note in &mut promoted {
+        // Inline IDs are temporarily escaped before binding allocation; public
+        // promotion reports retain the spelling present in the source program.
+        if let Some(authored) = note.node_id.strip_prefix('@') {
+            note.node_id = authored.to_owned();
+        }
+    }
     let count = count_forest(&nodes);
     Ok(ParsedOperations::Insert {
         parent_id,

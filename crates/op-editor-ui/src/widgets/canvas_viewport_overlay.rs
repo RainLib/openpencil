@@ -4,26 +4,28 @@
 
 pub(super) use super::canvas_text_wrap::{wrap_text_in_family, WrapFont};
 use crate::layout_scene::{SceneGradient, SceneNode, SceneShader, SceneStrokeAlign};
-use crate::theme::Theme;
 use crate::widgets::PaintCx;
 use crate::{Color, Point2D, Rect};
+
+pub(super) const SELECTION_ACCENT: Color = Color {
+    r: 61.0 / 255.0,
+    g: 153.0 / 255.0,
+    b: 1.0,
+    a: 1.0,
+};
+pub(super) const SCALE_ACCENT: Color = SELECTION_ACCENT;
 
 // The legacy `paint_pen_rubber_band` (node-stroke-colored straight
 // line) was retired in favor of `canvas_path_overlay.rs`, which ports
 // the TS pen preview verbatim (dashed selection-blue rubber band +
 // anchor/handle dots).
 
-/// Paint a 1 px primary-tinted outline around `world_rect` plus
-/// 8 handle anchors. Container selections paint with a softened
-/// outline alpha so child content stays visually dominant. When
-/// `show_handles` is false the outline paints without the 8 grab
-/// dots — used for multi-select where only one bounding box per
-/// node is shown (Figma parity; handles only on single-select).
-pub fn paint_selection_overlay(
+/// Paint the selection box and its four visible corner grips. Mid-edge
+/// strips are interactive but are never painted as separate controls.
+pub(super) fn paint_selection_overlay(
     cx: &mut PaintCx<'_>,
     world_rect: Rect,
-    theme: &Theme,
-    is_container: bool,
+    accent: Color,
     show_handles: bool,
 ) {
     // Outline — draw as 4 individual stroke_line calls so the
@@ -33,72 +35,41 @@ pub fn paint_selection_overlay(
     let right = world_rect.origin.x + world_rect.size.x;
     let top = world_rect.origin.y;
     let bottom = world_rect.origin.y + world_rect.size.y;
-    let stroke_w = 1.0;
-    let outline_color = if is_container {
-        crate::Color {
-            r: theme.primary.r,
-            g: theme.primary.g,
-            b: theme.primary.b,
-            a: theme.primary.a * 0.55,
-        }
-    } else {
-        theme.primary
-    };
+    let stroke_w = 1.25;
     cx.backend.stroke_line(
         Point2D::new(left, top),
         Point2D::new(right, top),
-        outline_color,
+        accent,
         stroke_w,
     );
     cx.backend.stroke_line(
         Point2D::new(right, top),
         Point2D::new(right, bottom),
-        outline_color,
+        accent,
         stroke_w,
     );
     cx.backend.stroke_line(
         Point2D::new(right, bottom),
         Point2D::new(left, bottom),
-        outline_color,
+        accent,
         stroke_w,
     );
     cx.backend.stroke_line(
         Point2D::new(left, bottom),
         Point2D::new(left, top),
-        outline_color,
+        accent,
         stroke_w,
     );
 
-    if !show_handles {
+    if !show_handles || !super::canvas_viewport::selection_grips_visible(world_rect) {
         return;
     }
 
-    // 8 handle anchors.
-    let mid_x = world_rect.origin.x + world_rect.size.x / 2.0;
-    let mid_y = world_rect.origin.y + world_rect.size.y / 2.0;
-    let anchors = [
-        (left, top),
-        (mid_x, top),
-        (right, top),
-        (right, mid_y),
-        (right, bottom),
-        (mid_x, bottom),
-        (left, bottom),
-        (left, mid_y),
-    ];
-
-    let handle_size = 7.0;
-    let half = handle_size / 2.0;
-    let radius = 1.0;
-    let bg = crate::Color::WHITE;
-    for (x, y) in anchors {
-        let rect = Rect {
-            origin: Point2D::new(x - half, y - half),
-            size: Point2D::new(handle_size, handle_size),
-        };
-        cx.backend.fill_round_rect(rect, radius, bg);
+    for (x, y) in [(left, top), (right, top), (right, bottom), (left, bottom)] {
         cx.backend
-            .stroke_round_rect(rect, radius, theme.primary, 1.0);
+            .fill_rect(Rect::xywh(x - 4.0, y - 4.0, 8.0, 8.0), accent);
+        cx.backend
+            .fill_rect(Rect::xywh(x - 3.0, y - 3.0, 6.0, 6.0), Color::WHITE);
     }
 }
 
@@ -173,32 +144,46 @@ pub(crate) fn paint_node_stroke(
     world_rect: Rect,
     zoom: f32,
 ) {
+    if let Some(stroke) = node.stroke {
+        paint_rect_stroke(cx, node, world_rect, zoom, stroke);
+    }
+}
+
+pub(super) fn paint_rect_stroke(
+    cx: &mut PaintCx<'_>,
+    node: &SceneNode,
+    world_rect: Rect,
+    zoom: f32,
+    stroke: crate::layout_scene::SceneStroke,
+) {
     let r = node.corner_radius * zoom;
     let use_round = r > 0.5;
     let per_corner = scaled_non_uniform_corner_radii(node, zoom);
-    if let Some(stroke) = node.stroke {
-        if let Some(sides) = stroke
-            .sides
-            .filter(|sides| !stroke_sides_are_uniform(*sides))
-        {
-            paint_sided_rect_stroke(cx, world_rect, stroke.color, sides, zoom);
-        } else {
-            let w = stroke.width * zoom;
-            let (rect, r) = align_stroke_rect(world_rect, r, w, stroke.align);
-            if use_round {
-                if let Some(radii) = per_corner {
-                    cx.backend.stroke_round_rect_per_corner(
-                        rect,
-                        align_corner_radii(radii, w, stroke.align),
-                        stroke.color,
-                        w,
-                    );
-                } else {
-                    cx.backend.stroke_round_rect(rect, r, stroke.color, w);
-                }
+    if let Some(sides) = stroke
+        .sides
+        .filter(|sides| !stroke_sides_are_uniform(*sides))
+    {
+        paint_sided_rect_stroke(cx, world_rect, stroke.color, sides, zoom);
+    } else {
+        let w = stroke.width * zoom;
+        let (rect, r) = align_stroke_rect(world_rect, r, w, stroke.align);
+        let corners = per_corner.map_or([r; 4], |radii| align_corner_radii(radii, w, stroke.align));
+        if super::canvas_stroke_pattern::paint_rect(cx, node, rect, corners, zoom, stroke) {
+            return;
+        }
+        if use_round {
+            if let Some(radii) = per_corner {
+                cx.backend.stroke_round_rect_per_corner(
+                    rect,
+                    align_corner_radii(radii, w, stroke.align),
+                    stroke.color,
+                    w,
+                );
             } else {
-                cx.backend.stroke_rect(rect, stroke.color, w);
+                cx.backend.stroke_round_rect(rect, r, stroke.color, w);
             }
+        } else {
+            cx.backend.stroke_rect(rect, stroke.color, w);
         }
     }
 }
@@ -346,6 +331,71 @@ pub(crate) fn paint_gradient_rect(
                 );
             }
         }
+        SceneGradient::BoxLinear {
+            ramp,
+            opacity,
+            stops,
+        } => {
+            let clipped = corner_radii.is_some() || corner_radius > 0.0;
+            if clipped {
+                cx.backend.save();
+                if let Some(radii) = corner_radii {
+                    cx.backend.clip_round_rect_per_corner(rect, radii);
+                } else {
+                    cx.backend.clip_round_rect(rect, corner_radius);
+                }
+            }
+            if let Some(line) = ramp.shader_endpoints(rect).and_then(|line| {
+                let [a, b] = line.map(|[x, y]| Point2D::new(x as f32, y as f32));
+                (a != b && [a.x, a.y, b.x, b.y].into_iter().all(f32::is_finite)).then_some([a, b])
+            }) {
+                let flat: Vec<_> = stops.iter().map(|s| (s.offset, s.color)).collect();
+                cx.backend
+                    .fill_linear_gradient_rect(rect, line, &flat, *opacity);
+            } else if let Some(stop) = stops.first() {
+                let color = Color {
+                    a: stop.color.a * opacity.clamp(0.0, 1.0),
+                    ..stop.color
+                };
+                cx.backend.fill_rect(rect, color);
+            }
+            if clipped {
+                cx.backend.restore();
+            }
+        }
+        SceneGradient::BoxRadial {
+            ramp,
+            opacity,
+            stops,
+        } => {
+            let clipped = corner_radii.is_some() || corner_radius > 0.0;
+            if clipped {
+                cx.backend.save();
+                if let Some(radii) = corner_radii {
+                    cx.backend.clip_round_rect_per_corner(rect, radii);
+                } else {
+                    cx.backend.clip_round_rect(rect, corner_radius);
+                }
+            }
+            let matrix = ramp
+                .shader_matrix(rect)
+                .map(|matrix| matrix.map(|n| n as f32))
+                .filter(|m| m.iter().all(|n| n.is_finite()));
+            if let Some(matrix) = matrix {
+                let flat: Vec<_> = stops.iter().map(|s| (s.offset, s.color)).collect();
+                cx.backend
+                    .fill_affine_radial_gradient_rect(rect, matrix, &flat, *opacity);
+            } else if let Some(stop) = stops.first() {
+                let color = Color {
+                    a: stop.color.a * opacity.clamp(0.0, 1.0),
+                    ..stop.color
+                };
+                cx.backend.fill_rect(rect, color);
+            }
+            if clipped {
+                cx.backend.restore();
+            }
+        }
         SceneGradient::Radial {
             cx: gx,
             cy,
@@ -405,6 +455,10 @@ pub(crate) fn paint_shader_rect(
     corner_radius: f32,
     corner_radii: Option<[f32; 4]>,
 ) {
+    if !shader.generated_textures.is_empty() {
+        // The childless legacy primitive cannot produce automatic fields.
+        return;
+    }
     // A `time` uniform reads the frame clock (0 for exports), overriding
     // any authored value — see `crate::shader_clock`.
     let clock = shader.uniforms.iter().find(|u| u.name == "motionClock");
@@ -486,6 +540,8 @@ mod motion_window_tests {
     fn shader(window: Option<Vec<f32>>) -> SceneShader {
         SceneShader {
             sample_time: None,
+            textures: Vec::new(),
+            generated_textures: Vec::new(),
             sksl: String::new(),
             uniforms: window
                 .map(|values| {

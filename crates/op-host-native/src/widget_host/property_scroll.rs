@@ -32,6 +32,11 @@ impl WidgetHostNative {
         if self.try_scroll_font_picker(x, y, delta_y, viewport_width, viewport_height) {
             return true;
         }
+        let property_rect = self.property_rect(viewport_width, viewport_height);
+        let point = Point2D::new(x, y);
+        if property_rect.contains(point) {
+            self.refresh_layout_scene();
+        }
         let Some(panel) = PropertyPanel::for_selection_at(&self.editor_state, self.now_ms) else {
             return false;
         };
@@ -42,8 +47,6 @@ impl WidgetHostNative {
         {
             return false;
         }
-        let property_rect = self.property_rect(viewport_width, viewport_height);
-        let point = Point2D::new(x, y);
         // This compact popup has no internal scroll but still owns events over
         // its chrome so the inspector cannot move underneath it.
         if self.editor_state.editor_ui.compositing_picker.open

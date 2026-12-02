@@ -25,6 +25,7 @@ dev-op-auth-abi-v2 = [
 ]
 
 [dependencies]
+stacker = "0.1"
 # --- workspace path deps (the headless daemon's closure; modules land in
 #     Phases 2-5). Conditional deps (op-codegen / op-config-store) are added
 #     when a moved module proves it needs them, per the plan. op-figma landed
@@ -116,6 +117,14 @@ skia-safe = { version = "0.97.0", default-features = false, features = [
 # it directly. Unix-only — the online daemon is a container deployment.
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
+rustix = { version = "1.1", features = ["fs"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# Revalidate document-local faces under the same font lock as the renderer.
+jian-skia = { path = "../../vendor/jian/crates/jian-skia", features = ["textlayout"] }
 
 [dev-dependencies]
 jian-core = { path = "../../vendor/jian/crates/jian-core" }

@@ -5,7 +5,10 @@ use op_editor_ui::widgets::host_canvas_geometry as canvas_geometry;
 use op_editor_ui::widgets::path_anchor_context_menu::{
     MenuHit, PathAnchorContextMenu, PathAnchorMenuAction,
 };
+use op_editor_ui::widgets::svg_path_point_controls::SvgPathPointHost;
 use op_editor_ui::Point2D;
+
+impl SvgPathPointHost for WidgetHost {}
 
 impl WidgetHost {
     pub(in crate::widget_host) fn try_path_anchor_press(
@@ -67,8 +70,26 @@ impl WidgetHost {
         true
     }
 
+    pub(crate) fn update_svg_path_control_drag(&mut self, x: f32, y: f32) -> bool {
+        if !self.editor_state.svg_path_control_drag_active() {
+            return false;
+        }
+        let doc = canvas_geometry::canvas_doc_point_unclamped(&self.editor_state, x, y);
+        if self.editor_state.move_svg_path_control(doc.as_dvec2()) {
+            self.mark_dirty();
+        }
+        true
+    }
+
+    pub(crate) fn finish_svg_path_control_drag(&mut self) -> bool {
+        self.editor_state.release_svg_path_control()
+    }
+
     pub(in crate::widget_host) fn apply_path_anchor_drag_move(&mut self, x: f32, y: f32) -> bool {
         use super::AnchorDragTarget;
+        if self.update_svg_path_control_drag(x, y) {
+            return true;
+        }
         if self.path_anchor_drag.is_none() {
             return false;
         }

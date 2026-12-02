@@ -6,13 +6,27 @@
 //! methods in `backend.rs` forward to them verbatim.
 
 use js_sys::Array;
+use op_editor_ui::render_backend::{PathStrokeCap, PathStrokeJoin, PatternedPath};
 use op_editor_ui::{Color, Point2D, Rect};
 use wasm_bindgen::JsValue;
 
 use super::bindings::OpCk;
 use super::convert::{flatten_gradient_colors, flatten_gradient_stops};
 
-fn flatten_shader_uniforms(uniforms: &[(&str, &[f32])]) -> (Array, Vec<f32>, Vec<u32>) {
+pub(super) fn clip_fitted_svg(ck: &OpCk, d: &str, rect: Rect, even_odd: bool, difference: bool) {
+    let [x, y] = rect.origin.to_array();
+    let [w, h] = rect.size.to_array();
+    ck.clip_svg_path_in_rect(
+        d,
+        x,
+        y,
+        w,
+        h,
+        u8::from(even_odd) | (u8::from(difference) << 1),
+    );
+}
+
+pub(super) fn flatten_shader_uniforms(uniforms: &[(&str, &[f32])]) -> (Array, Vec<f32>, Vec<u32>) {
     let names = Array::new();
     let mut values = Vec::new();
     let mut arities = Vec::with_capacity(uniforms.len());
@@ -22,6 +36,27 @@ fn flatten_shader_uniforms(uniforms: &[(&str, &[f32])]) -> (Array, Vec<f32>, Vec
         values.extend_from_slice(uniform_values);
     }
     (names, values, arities)
+}
+
+pub(super) fn try_fill_adaptive_contrast_mask(
+    ck: &OpCk,
+    rect: Rect,
+    mask_sksl: &'static str,
+    uniforms: &[(&str, &[f32])],
+    opacity: f32,
+) -> bool {
+    let (names, values, arities) = flatten_shader_uniforms(uniforms);
+    ck.try_fill_adaptive_contrast_mask(
+        rect.origin.x,
+        rect.origin.y,
+        rect.size.x,
+        rect.size.y,
+        mask_sksl,
+        &names,
+        &values,
+        &arities,
+        opacity,
+    )
 }
 
 pub(super) fn fill_rect(ck: &OpCk, rect: Rect, color: Color) {
@@ -65,6 +100,21 @@ pub(super) fn fill_round_rect(ck: &OpCk, rect: Rect, radius: f32, color: Color) 
     );
 }
 
+pub(super) fn fill_drop_shadow(ck: &OpCk, rect: Rect, radius: f32, blur: f32, color: Color) {
+    ck.fill_drop_shadow(
+        rect.origin.x,
+        rect.origin.y,
+        rect.size.x,
+        rect.size.y,
+        radius,
+        blur,
+        color.r.clamp(0.0, 1.0),
+        color.g.clamp(0.0, 1.0),
+        color.b.clamp(0.0, 1.0),
+        color.a.clamp(0.0, 1.0),
+    );
+}
+
 pub(super) fn fill_round_rect_per_corner(ck: &OpCk, rect: Rect, radii: [f32; 4], color: Color) {
     ck.fill_round_rect_per_corner(
         rect.origin.x,
@@ -79,6 +129,29 @@ pub(super) fn fill_round_rect_per_corner(ck: &OpCk, rect: Rect, radii: [f32; 4],
         color.g,
         color.b,
         color.a,
+    );
+}
+
+pub(super) fn fill_placed_gradient_rect(
+    ck: &OpCk,
+    rect: Rect,
+    geometry: &[f32],
+    radial: bool,
+    stops: &[(f32, Color)],
+    opacity: f32,
+) {
+    if stops.is_empty() {
+        return;
+    }
+    ck.fill_placed_gradient_rect(
+        rect.origin.x,
+        rect.origin.y,
+        rect.size.x,
+        rect.size.y,
+        geometry,
+        radial,
+        &flatten_gradient_stops(stops),
+        opacity,
     );
 }
 
@@ -454,7 +527,14 @@ pub(super) fn fill_svg_path_in_rect_with_fill_rule(
     );
 }
 
-pub(super) fn stroke_svg_path_in_rect(ck: &OpCk, d: &str, rect: Rect, color: Color, width: f32) {
+pub(super) fn stroke_svg_path_in_rect(
+    ck: &OpCk,
+    d: &str,
+    rect: Rect,
+    color: Color,
+    width: f32,
+    pattern: &[f32],
+) {
     ck.stroke_svg_path_in_rect(
         d,
         rect.origin.x,
@@ -466,7 +546,31 @@ pub(super) fn stroke_svg_path_in_rect(ck: &OpCk, d: &str, rect: Rect, color: Col
         color.b,
         color.a,
         width,
+        pattern,
     );
+}
+
+pub(super) fn stroke_patterned_path(ck: &OpCk, req: PatternedPath<'_>) {
+    let pattern = req.pattern;
+    let cap = match pattern.cap {
+        PathStrokeCap::Butt => 0.0,
+        PathStrokeCap::Round => 1.0,
+        PathStrokeCap::Square => 2.0,
+    };
+    let join = match pattern.join {
+        PathStrokeJoin::Miter => 0.0,
+        PathStrokeJoin::Round => 1.0,
+        PathStrokeJoin::Bevel => 2.0,
+    };
+    let mut wire = Vec::with_capacity(3 + pattern.intervals().len());
+    wire.extend_from_slice(&[pattern.phase() * req.scale, cap, join]);
+    wire.extend(
+        pattern
+            .intervals()
+            .iter()
+            .map(|interval| interval * req.scale),
+    );
+    stroke_svg_path_in_rect(ck, req.d, req.rect, req.color, req.width, &wire);
 }
 
 #[allow(clippy::too_many_arguments)]

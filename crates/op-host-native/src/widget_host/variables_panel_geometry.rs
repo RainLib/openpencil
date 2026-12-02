@@ -2,7 +2,6 @@
 //! `op_editor_ui::widgets::variables_panel_geometry_flow` (the web twin
 //! drives the same placement + clamping).
 
-use super::helpers::{TOOLBAR_INSET_X, TOOLBAR_INSET_Y};
 use super::WidgetHostNative;
 use op_editor_ui::widgets::variables_panel_geometry_flow as vars_geometry;
 use op_editor_ui::Rect;
@@ -31,12 +30,7 @@ impl WidgetHostNative {
                 size: op_editor_ui::Point2D::new(width, (viewport_h - top - 12.0).max(0.0)),
             });
         }
-        vars_geometry::variables_panel_rect(
-            &self.editor_state,
-            self.canvas_region(viewport_w, viewport_h),
-            TOOLBAR_INSET_X,
-            TOOLBAR_INSET_Y,
-        )
+        vars_geometry::anchored_rect(&self.editor_state, viewport_w, viewport_h)
     }
 
     /// Apply an in-flight resize drag: write the new size from the

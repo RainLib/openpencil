@@ -22,7 +22,7 @@ fn state_with_image_gen(configured: bool, enabled: bool) -> EditorState {
 }
 
 fn image_gen_center(s: &EditorState) -> (AIChatPlaceholder<'_>, Rect, Point2D) {
-    let panel = AIChatPlaceholder::from_editor(s);
+    let panel = legacy_footer_panel(s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
     let input = panel.input_rect(rect);
     let toolbar_top = input.origin.y + INPUT_AREA_HEIGHT;
@@ -38,7 +38,7 @@ fn image_gen_center(s: &EditorState) -> (AIChatPlaceholder<'_>, Rect, Point2D) {
 fn image_gen_toggle_is_laid_out_left_of_the_speed_chip() {
     let s = state_with_image_gen(true, false);
     let (_panel, _rect, footer_pt) = image_gen_center(&s);
-    let panel = AIChatPlaceholder::from_editor(&s);
+    let panel = legacy_footer_panel(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
     let input = panel.input_rect(rect);
     let footer = panel.footer_layout(rect, input, input.origin.y + INPUT_AREA_HEIGHT);
@@ -112,7 +112,7 @@ fn hovering_the_image_gen_toggle_paints_a_state_appropriate_tooltip() {
         let mut s = state_with_image_gen(configured, false);
         s.editor_ui.locale = op_editor_core::Locale::EnUs;
         s.editor_ui.chat_footer_hover = Some(op_editor_core::ChatFooterButton::ImageGen);
-        let panel = AIChatPlaceholder::from_editor(&s);
+        let panel = legacy_footer_panel(&s);
         let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
         let mut backend = PanelPaintBackend::default();
         let mut cx = PaintCx {

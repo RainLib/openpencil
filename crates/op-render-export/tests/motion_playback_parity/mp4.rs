@@ -6,6 +6,12 @@ use rusty_h264_decoder::Decoder;
 
 use super::{export, Case, EditorState, MotionExportFormat, FPS, FRAME_STEP_MS, HEIGHT, WIDTH};
 
+#[path = "attribution.rs"]
+mod attribution;
+
+#[path = "decoded_receipt.rs"]
+mod decoded_receipt;
+
 #[derive(Debug, PartialEq, Eq)]
 struct Timing {
     timescale: u32,

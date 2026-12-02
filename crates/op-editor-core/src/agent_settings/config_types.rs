@@ -123,6 +123,23 @@ impl BuiltinAgentConfig {
             && self.models.iter().any(|model| !model.trim().is_empty())
     }
 
+    /// The initial sequential runner supports only operator-owned,
+    /// numeric-loopback OpenAI-compatible HTTP servers.
+    pub fn supports_sequential_exploration(&self) -> bool {
+        self.ready()
+            && self.kind == BuiltinAgentKind::OpenAiCompat
+            && url::Url::parse(self.base_url.trim()).is_ok_and(|url| {
+                url.scheme() == "http"
+                    && url.username().is_empty()
+                    && url.password().is_none()
+                    && match url.host() {
+                        Some(url::Host::Ipv4(ip)) => ip.is_loopback(),
+                        Some(url::Host::Ipv6(ip)) => ip.is_loopback(),
+                        _ => false,
+                    }
+            })
+    }
+
     /// Model discovery needs credentials and an endpoint, but deliberately
     /// does not require a preselected model. A discovered row can become the
     /// first persisted model choice.

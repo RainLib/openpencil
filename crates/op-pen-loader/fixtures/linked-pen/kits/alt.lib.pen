@@ -1,0 +1,17 @@
+{
+  "version": "2.26",
+  "themes": {"Theme": ["Day", "Night"]},
+  "variables": {
+    "surface": {"type": "color", "value": [
+      {"value": "#AA4400"},
+      {"value": "#703300", "theme": {"Theme": "Night"}}
+    ]},
+    "ink": {"type": "color", "value": "#225599"}
+  },
+  "children": [
+    {"type": "frame", "id": "card", "reusable": true, "width": 124, "height": 42,
+      "layout": "vertical", "fill": "$surface", "children": [
+        {"type": "text", "id": "caption", "content": "Another edition", "fill": "$ink", "fontSize": 11}
+      ]}
+  ]
+}

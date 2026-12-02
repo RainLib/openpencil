@@ -1,0 +1,96 @@
+{
+  "source": "https://app.pen.dev/",
+  "viewport": [
+    1298,
+    1029,
+    2
+  ],
+  "results": {
+    "group": {
+      "point": [
+        608,
+        463
+      ],
+      "before": {
+        "variant": null,
+        "inputs": [
+          "Variants",
+          "variant",
+          "Frame 1",
+          "Frame 1-2",
+          "0",
+          "0",
+          "0°",
+          "childSpacing",
+          "20",
+          "space-between",
+          "space-around",
+          "20",
+          "20",
+          "334",
+          "112",
+          "100",
+          "5",
+          "D480FF",
+          "100",
+          "1",
+          "4",
+          "2"
+        ]
+      },
+      "onDown": {
+        "variant": "Frame 1-3",
+        "inputs": [
+          "Frame 1",
+          "334",
+          "20",
+          "0°",
+          "137",
+          "72",
+          "100",
+          "0",
+          "FFFFFF",
+          "100"
+        ]
+      },
+      "unchangedOnRelease": true
+    },
+    "member": {
+      "point": [
+        674,
+        443
+      ],
+      "before": {
+        "variant": "Frame 1-2",
+        "inputs": [
+          "Frame 1",
+          "177",
+          "20",
+          "0°",
+          "119",
+          "72",
+          "100",
+          "0",
+          "FFFFFF",
+          "100"
+        ]
+      },
+      "onDown": {
+        "variant": "Frame 1-2-2",
+        "inputs": [
+          "Frame 1",
+          "316",
+          "20",
+          "0°",
+          "119",
+          "72",
+          "100",
+          "0",
+          "FFFFFF",
+          "100"
+        ]
+      },
+      "unchangedOnRelease": true
+    }
+  }
+}

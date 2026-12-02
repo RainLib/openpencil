@@ -35,6 +35,7 @@ pub(super) fn default_fill_of_type(kind: FillType, hex: &str) -> PenFill {
         FillType::Solid => solid_fill(hex.to_string()),
         FillType::LinearGradient => PenFill::LinearGradient(LinearGradientBody {
             angle: None,
+            box_geometry: None,
             stops: default_stops(hex),
             explain: None,
             opacity: None,
@@ -44,6 +45,7 @@ pub(super) fn default_fill_of_type(kind: FillType, hex: &str) -> PenFill {
             cx: None,
             cy: None,
             radius: None,
+            box_geometry: None,
             stops: default_stops(hex),
             explain: None,
             opacity: None,
@@ -124,12 +126,9 @@ fn default_mesh_stops(hex: &str) -> Vec<MeshVertexStop> {
 }
 
 /// Known-good default SkSL shader body, seeded with the picked `hex` as
-/// a `tint` colour uniform. The program is a vertical fade from `tint`
-/// at the top to transparent at the bottom — valid SkSL that compiles on
-/// the native host, and whose `tint` uniform doubles as the visible
-/// solid fallback colour on backends that can't run it (web / capture /
-/// frame). v1 is render-only, so the panel produces this fixed default;
-/// per-fragment authoring is deferred.
+/// a `tint` colour uniform. This solid SkSL program is the fallback
+/// for the generic fill-conversion helper. The inspector uses its
+/// explicit preset and source picker instead.
 fn default_shader_body(hex: &str) -> ShaderFillBody {
     let mut uniforms = std::collections::BTreeMap::new();
     uniforms.insert(
@@ -197,6 +196,7 @@ pub(super) fn convert_fill(existing: PenFill, kind: FillType) -> PenFill {
                 cx: None,
                 cy: None,
                 radius: None,
+                box_geometry: None,
                 stops: body.stops,
                 explain: body.explain,
                 opacity: body.opacity,
@@ -207,6 +207,7 @@ pub(super) fn convert_fill(existing: PenFill, kind: FillType) -> PenFill {
         (FillType::LinearGradient, PenFill::RadialGradient(body)) => {
             PenFill::LinearGradient(LinearGradientBody {
                 angle: None,
+                box_geometry: None,
                 stops: body.stops,
                 explain: body.explain,
                 opacity: body.opacity,

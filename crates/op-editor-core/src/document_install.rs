@@ -33,6 +33,8 @@ pub struct DocumentInstallReport {
 /// Structural document failure detected before installation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DocumentInstallError {
+    /// A compiled-in library is not a synchronization target.
+    ReadOnly,
     /// An explicit page has no stable id.
     EmptyPageId { page_index: usize },
     /// A node has no stable id.
@@ -46,6 +48,7 @@ pub enum DocumentInstallError {
 impl std::fmt::Display for DocumentInstallError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::ReadOnly => f.write_str("the bundled library is read-only"),
             Self::EmptyPageId { page_index } => {
                 write!(f, "page at index {page_index} has an empty id")
             }
@@ -112,6 +115,9 @@ impl EditorState {
         doc: PenDocument,
         origin: EditOrigin,
     ) -> Result<DocumentInstallReport, DocumentInstallError> {
+        if self.is_bundled_library() {
+            return Err(DocumentInstallError::ReadOnly);
+        }
         Ok(self.install_prepared_document(PreparedDocument::prepare(doc)?, origin))
     }
 
@@ -159,6 +165,7 @@ impl EditorState {
                 self.history = History::new();
                 self.history_push_count = 0;
                 self.document_generation = self.document_generation.saturating_add(1);
+                self.clear_document_chat_layers();
                 self.mark_document_changed();
             }
         }

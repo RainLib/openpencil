@@ -1,0 +1,70 @@
+{
+  "version": "1.0.0",
+  "name": "SYS-01 · Button variants",
+  "themes": {"Mode": ["Light", "Dark"]},
+  "variables": {
+    "button-default": {"type": "color", "value": [
+      {"value": "#1568BA", "theme": {"Mode": "Light"}},
+      {"value": "#8749E6", "theme": {"Mode": "Dark"}}
+    ]},
+    "button-disabled": {"type": "color", "value": [
+      {"value": "#788291", "theme": {"Mode": "Light"}},
+      {"value": "#504471", "theme": {"Mode": "Dark"}}
+    ]}
+  },
+  "children": [
+    {
+      "type": "frame", "id": "small-default", "name": "Small / Default", "reusable": true,
+      "x": 44, "y": 72, "width": 126, "height": 40, "layout": "none", "cornerRadius": 8,
+      "fill": [{"type": "solid", "color": "$button-default"}],
+      "children": [
+        {"type": "ellipse", "id": "sd-dot", "name": "Indicator", "x": 12, "y": 16, "width": 8, "height": 8,
+         "fill": [{"type": "solid", "color": "#C0F2E0"}]},
+        {"type": "text", "id": "sd-label", "name": "Label", "x": 27, "y": 11, "content": "Button",
+         "fontSize": 15, "fontWeight": 700, "fill": [{"type": "solid", "color": "#FFFFFF"}]}
+      ]
+    },
+    {
+      "type": "frame", "id": "small-disabled", "name": "Small / Disabled", "reusable": true,
+      "x": 190, "y": 72, "width": 126, "height": 40, "layout": "none", "cornerRadius": 8,
+      "fill": [{"type": "solid", "color": "$button-disabled"}],
+      "children": [
+        {"type": "ellipse", "id": "sx-dot", "name": "Indicator", "x": 12, "y": 16, "width": 8, "height": 8,
+         "fill": [{"type": "solid", "color": "#DEE3ED"}]},
+        {"type": "text", "id": "sx-label", "name": "Label", "x": 27, "y": 11, "content": "Button",
+         "fontSize": 15, "fontWeight": 700, "fill": [{"type": "solid", "color": "#FFFFFF"}]}
+      ]
+    },
+    {
+      "type": "frame", "id": "large-default", "name": "Large / Default", "reusable": true,
+      "x": 336, "y": 65, "width": 176, "height": 54, "layout": "none", "cornerRadius": 12,
+      "fill": [{"type": "solid", "color": "$button-default"}],
+      "children": [
+        {"type": "text", "id": "ld-label", "name": "Label", "x": 33, "y": 15, "content": "Button",
+         "fontSize": 19, "fontWeight": 700, "fill": [{"type": "solid", "color": "#FFFFFF"}]},
+        {"type": "ellipse", "id": "ld-dot", "name": "Indicator", "x": 14, "y": 22, "width": 10, "height": 10,
+         "fill": [{"type": "solid", "color": "#C0F2E0"}]}
+      ]
+    },
+    {
+      "type": "frame", "id": "large-disabled", "name": "Large / Disabled", "reusable": true,
+      "x": 532, "y": 65, "width": 176, "height": 54, "layout": "none", "cornerRadius": 12,
+      "fill": [{"type": "solid", "color": "$button-disabled"}],
+      "children": [
+        {"type": "ellipse", "id": "lx-dot", "name": "Indicator", "x": 14, "y": 22, "width": 10, "height": 10,
+         "fill": [{"type": "solid", "color": "#DEE3ED"}]},
+        {"type": "text", "id": "lx-label", "name": "Label", "x": 33, "y": 15, "content": "Button",
+         "fontSize": 19, "fontWeight": 700, "fill": [{"type": "solid", "color": "#FFFFFF"}]}
+      ]
+    },
+    {
+      "type": "ref", "id": "checkout-button", "name": "Checkout instance", "ref": "small-default",
+      "x": 44, "y": 255,
+      "descendants": {
+        "small-default": {"cornerRadius": 20},
+        "sd-label": {"content": "Continue"},
+        "sd-dot": {"fill": [{"type": "solid", "color": "#F9BC51"}]}
+      }
+    }
+  ]
+}

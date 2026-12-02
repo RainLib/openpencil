@@ -1,0 +1,28 @@
+{
+  "roles": [
+    "Owner",
+    "Viewer",
+    "Other"
+  ],
+  "anchors": {
+    "version": 1,
+    "x": 0.26,
+    "y": 0.58
+  },
+  "reply": {
+    "version": 1,
+    "commentId": 1,
+    "text": "Good catch."
+  },
+  "resolution": true,
+  "reopen": true,
+  "sourceDenied": true,
+  "hiddenLayerAbsent": true,
+  "frozenPreviewSha256": "36596fa35ec4bbcdfd7577399771b07c86a12315b1ac3f0789eefe8c9e6b9edb",
+  "liveDocumentUnchangedDuringFeedback": true,
+  "updatedVersion": 2,
+  "previousAnchorVersion": 1,
+  "staleWrite": 409,
+  "commentsDisabled": 403,
+  "revoked": 404
+}

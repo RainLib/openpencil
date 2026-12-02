@@ -23,7 +23,30 @@ use crate::{EditorState, PenNodeExt};
 pub enum SlideshowToolbarButton {
     Previous,
     Next,
+    Zoom,
+    Fullscreen,
+    Replay,
     Exit,
+}
+
+/// Presentation-only keys. Host adapters must check that a deck is actually playing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SlideshowKey {
+    Step(i32),
+    End(bool),
+    ActualSize(bool),
+}
+
+pub fn slideshow_key(key: &str) -> Option<SlideshowKey> {
+    Some(match key {
+        "ArrowRight" | "ArrowDown" | "PageDown" | "Enter" | " " => SlideshowKey::Step(1),
+        "ArrowLeft" | "ArrowUp" | "PageUp" | "Backspace" => SlideshowKey::Step(-1),
+        "Home" => SlideshowKey::End(false),
+        "End" => SlideshowKey::End(true),
+        "0" => SlideshowKey::ActualSize(false),
+        "1" => SlideshowKey::ActualSize(true),
+        _ => return None,
+    })
 }
 
 /// Which board of a deck the slideshow is currently presenting.
@@ -36,6 +59,21 @@ pub enum SlideshowToolbarButton {
 pub struct SlideshowState {
     boards: Vec<String>,
     index: usize,
+    editor_start: Option<DeckEditorStart>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct DeckEditorStart {
+    index: usize,
+    unselected: bool,
+}
+
+/// Editor camera policy for the selected board on leaving Deck.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DeckReturnCamera {
+    Keep,
+    PreserveComposition,
+    Fit,
 }
 
 impl SlideshowState {
@@ -43,7 +81,48 @@ impl SlideshowState {
     /// empty deck — there is nothing to present, and every method below
     /// would have to invent an answer.
     pub fn new(boards: Vec<String>) -> Option<Self> {
-        (!boards.is_empty()).then_some(Self { boards, index: 0 })
+        (!boards.is_empty()).then_some(Self {
+            boards,
+            index: 0,
+            editor_start: None,
+        })
+    }
+
+    /// Start from a resolved editor board. An explicit board selection keeps
+    /// the editor pose on same-board Escape. An unselected launch instead
+    /// makes room for the newly selected board's inspector.
+    pub fn start_from_editor(&mut self, index: usize, unselected: bool) {
+        self.go_to(index);
+        self.editor_start = Some(DeckEditorStart {
+            index: self.index,
+            unselected,
+        });
+    }
+
+    /// Keep the rail's existing behavior when the editor selection is not a
+    /// supported launch intent (for example selected descendants or touch).
+    pub fn start_from_rail(&mut self, index: usize, follow_board: bool) {
+        if self.editor_start.is_some() {
+            return;
+        }
+        if follow_board {
+            self.start_from_editor(index, false);
+        } else {
+            self.go_to(index);
+        }
+    }
+
+    /// The editable destination and its camera policy.
+    pub fn editor_return(&self) -> Option<(&str, DeckReturnCamera)> {
+        let start = self.editor_start?;
+        let camera = if start.index != self.index {
+            DeckReturnCamera::Fit
+        } else if start.unselected {
+            DeckReturnCamera::PreserveComposition
+        } else {
+            DeckReturnCamera::Keep
+        };
+        Some((self.current_board()?, camera))
     }
 
     /// Node ids of the boards, in the order they are presented.
@@ -97,6 +176,21 @@ impl SlideshowState {
         moved
     }
 
+    /// Step explicit previous/next controls around a multi-slide deck.
+    /// A board tap or swipe still uses the clamped `step` above.
+    pub fn cycle(&mut self, delta: i32) -> bool {
+        if !self.can_cycle() {
+            return false;
+        }
+        let target = (self.index as i64 + i64::from(delta)).rem_euclid(self.len() as i64);
+        self.go_to(target as usize)
+    }
+
+    /// A single slide has no other destination in either direction.
+    pub fn can_cycle(&self) -> bool {
+        self.len() > 1
+    }
+
     /// Jump straight to a board, clamped into the deck. Returns whether the
     /// board on screen changed. Backs Home / End, which a presenter uses to
     /// get to the title or the closing slide without walking the deck.
@@ -110,13 +204,12 @@ impl SlideshowState {
         moved
     }
 
-    /// Whether a board exists before / after the one on screen. Drives the
-    /// toolbar's disabled ends, so what the buttons look like and what they
-    /// do come from one answer.
+    /// Whether a board exists before the one on screen for clamped stepping.
     pub fn can_go_back(&self) -> bool {
         self.index > 0
     }
 
+    /// Whether a board exists after the one on screen for clamped stepping.
     pub fn can_go_forward(&self) -> bool {
         self.index + 1 < self.boards.len()
     }
@@ -147,7 +240,10 @@ pub fn active_page_boards(state: &EditorState) -> Vec<String> {
     state
         .active_children()
         .iter()
-        .filter(|node| matches!(node, jian_ops_schema::node::PenNode::Frame(_)))
+        .filter(|node| {
+            matches!(node, jian_ops_schema::node::PenNode::Frame(_))
+                && crate::canvas_note::body(node).is_none()
+        })
         .map(|node| node.id_str().to_string())
         .collect()
 }
@@ -212,28 +308,42 @@ impl EditorState {
     /// the board on screen changed; `false` outside a slideshow and at the
     /// clamped ends.
     pub fn step_preview_slideshow(&mut self, delta: i32) -> bool {
-        self.editor_ui
-            .preview
-            .slideshow
-            .as_mut()
-            .is_some_and(|slideshow| slideshow.step(delta))
+        self.navigate_preview_slideshow(|slideshow| slideshow.step(delta))
+    }
+
+    /// Cycle only the live, transient slideshow state in response to an
+    /// explicit navigation control or key. Nothing is written to the deck.
+    pub fn cycle_preview_slideshow(&mut self, delta: i32) -> bool {
+        self.navigate_preview_slideshow(|slideshow| slideshow.cycle(delta))
     }
 
     /// Jump the running slideshow to the first (`false`) or last (`true`)
     /// board — Home / End. Returns whether the board on screen changed.
     pub fn preview_slideshow_to_end(&mut self, last: bool) -> bool {
-        self.editor_ui
-            .preview
-            .slideshow
-            .as_mut()
-            .is_some_and(|slideshow| {
-                let target = if last {
-                    slideshow.len().saturating_sub(1)
-                } else {
-                    0
-                };
-                slideshow.go_to(target)
-            })
+        self.navigate_preview_slideshow(|slideshow| {
+            let target = if last {
+                slideshow.len().saturating_sub(1)
+            } else {
+                0
+            };
+            slideshow.go_to(target)
+        })
+    }
+
+    fn navigate_preview_slideshow(
+        &mut self,
+        change: impl FnOnce(&mut SlideshowState) -> bool,
+    ) -> bool {
+        let preview = &mut self.editor_ui.preview;
+        if !preview.slideshow.as_mut().is_some_and(change) {
+            return false;
+        }
+        // A different slide cuts to the requested Fit/100% preset, not to
+        // the departing slide's in-flight fraction. No-op navigation keeps
+        // the outgoing board and its animation (including at clamped ends).
+        preview.deck_handoff = None;
+        preview.slideshow_zoom.finish();
+        true
     }
 }
 
@@ -278,6 +388,25 @@ mod tests {
     }
 
     #[test]
+    fn explicit_slide_navigation_cycles_at_both_ends_only_with_another_slide() {
+        let mut deck = SlideshowState::new(vec!["a".into(), "b".into(), "c".into()]).unwrap();
+        assert!(deck.can_cycle());
+        assert!(deck.cycle(-1));
+        assert_eq!(deck.current_board(), Some("c"));
+        assert!(deck.cycle(1));
+        assert_eq!(deck.current_board(), Some("a"));
+        assert!(deck.cycle(1));
+        assert_eq!(deck.current_board(), Some("b"));
+        assert!(!deck.cycle(0));
+
+        let mut one = SlideshowState::new(vec!["only".into()]).unwrap();
+        assert!(!one.can_cycle());
+        assert!(!one.cycle(1));
+        assert!(!one.cycle(-1));
+        assert_eq!(one.current_board(), Some("only"));
+    }
+
+    #[test]
     fn the_counter_reads_one_based_out_of_the_deck_length() {
         let mut slideshow =
             SlideshowState::new(vec!["a".into(), "b".into(), "c".into()]).expect("boards");
@@ -295,6 +424,63 @@ mod tests {
         assert!(state.preview_slideshow().is_none());
         // Stepping an absent slideshow must be a no-op, not a panic.
         assert!(!state.step_preview_slideshow(1));
+    }
+
+    #[test]
+    fn only_a_changed_slide_settles_the_camera_on_the_requested_preset() {
+        let mut state = deck_state(THREE_BOARDS);
+        assert!(state.begin_preview_slideshow());
+        let now = 1_100;
+        let zoom = |state: &EditorState| state.editor_ui.preview.slideshow_zoom;
+        let preview = &mut state.editor_ui.preview;
+        preview.deck_handoff = Some(crate::deck_camera_handoff::DeckCameraHandoff::enter(
+            crate::Viewport::IDENTITY,
+            1_000,
+        ));
+        preview.slideshow_zoom.set_target(true, 1_000, false);
+        let before = zoom(&state).amount(now, false);
+        assert!(before > 0.0 && before < 1.0);
+        // Clamped stage input, Home on the first board and an unchanged
+        // cycle must leave the existing flight and wake in place.
+        assert!(!state.step_preview_slideshow(-1));
+        assert!(!state.preview_slideshow_to_end(false));
+        assert!(!state.cycle_preview_slideshow(0));
+        assert_eq!(zoom(&state).amount(now, false), before);
+        assert!(zoom(&state).next_deadline_ms(now).is_some());
+        assert!(state.editor_ui.preview.deck_handoff.is_some());
+
+        assert!(state.cycle_preview_slideshow(1));
+        assert_eq!(
+            state.preview_slideshow().unwrap().current_board(),
+            Some("slide-2")
+        );
+        assert!(zoom(&state).actual_size());
+        assert_eq!(zoom(&state).amount(now, false), 1.0);
+        assert_eq!(zoom(&state).next_deadline_ms(now), None);
+        assert!(state.editor_ui.preview.deck_handoff.is_none());
+
+        state
+            .editor_ui
+            .preview
+            .slideshow_zoom
+            .set_target(false, now, false);
+        assert!(state.step_preview_slideshow(1));
+        assert!(!zoom(&state).actual_size());
+        assert_eq!(zoom(&state).amount(now, false), 0.0);
+        assert_eq!(zoom(&state).next_deadline_ms(now), None);
+
+        state
+            .editor_ui
+            .preview
+            .slideshow_zoom
+            .set_target(true, now, false);
+        assert!(state.preview_slideshow_to_end(false));
+        assert_eq!(
+            state.preview_slideshow().unwrap().current_board(),
+            Some("slide-1")
+        );
+        assert_eq!(zoom(&state).amount(now, false), 1.0);
+        assert_eq!(zoom(&state).next_deadline_ms(now), None);
     }
 
     #[test]

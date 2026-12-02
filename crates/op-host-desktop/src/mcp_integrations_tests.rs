@@ -743,3 +743,29 @@ fn zcode_detection_ignores_a_top_level_mcp_servers_key() {
 
     let _ = fs::remove_dir_all(home);
 }
+
+#[test]
+fn welcome_claude_desktop_uses_local_stdio_and_keeps_existing_config() {
+    let home = temp_home("welcome-claude-desktop");
+    let path = config_path(McpCli::ClaudeDesktop, &home, false);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(
+        &path,
+        r#"{"preferences":{"theme":"dark"},"mcpServers":{"existing":{"command":"other"}}}"#,
+    )
+    .unwrap();
+    set_cli_profile_at_home(McpCli::ClaudeDesktop, true, 4873, true, &home).unwrap();
+    let cfg: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    let entry = &cfg["mcpServers"]["openpencil"];
+    assert!(Path::new(entry["command"].as_str().unwrap()).is_absolute());
+    assert_eq!(
+        entry["args"],
+        serde_json::json!(["--mcp-live-stdio", "http://127.0.0.1:4873/mcp/lean"])
+    );
+    assert!(detect_enabled_clis_at_home(&home)[McpCli::ClaudeDesktop.index()]);
+    set_cli_enabled_at_home(McpCli::ClaudeDesktop, false, 4873, &home).unwrap();
+    let cfg: Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
+    assert_eq!(cfg["preferences"]["theme"], "dark");
+    assert_eq!(cfg["mcpServers"]["existing"]["command"], "other");
+    assert!(cfg["mcpServers"].get("openpencil").is_none());
+}

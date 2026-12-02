@@ -1,0 +1,175 @@
+{
+  "wasmSha256": "4755667f34806cafc1bea183e8319d6da9488374069fbdf0aedbd4b8fb2ce68e",
+  "mode": "baseline",
+  "viewport": [
+    1298,
+    1029,
+    2
+  ],
+  "steps": [
+    {
+      "field": "W",
+      "token": "67.99",
+      "finish": "Enter",
+      "owner": {
+        "dom": "op-ime-input",
+        "anchor": [
+          1136,
+          396
+        ]
+      },
+      "value": 6799,
+      "width": 6799,
+      "height": null,
+      "trusted": [
+        {
+          "type": "pointerdown",
+          "key": null,
+          "data": null,
+          "target": "op"
+        },
+        {
+          "type": "keydown",
+          "key": "a",
+          "data": null,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "beforeinput",
+          "key": null,
+          "data": "67.99",
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keydown",
+          "key": "Enter",
+          "data": null,
+          "target": "op-ime-input"
+        }
+      ]
+    },
+    {
+      "field": "H",
+      "token": "42.25",
+      "finish": "Enter",
+      "owner": {
+        "dom": "op-ime-input",
+        "anchor": [
+          1235,
+          396
+        ]
+      },
+      "value": 4225,
+      "width": 6799,
+      "height": 4225,
+      "trusted": [
+        {
+          "type": "pointerdown",
+          "key": null,
+          "data": null,
+          "target": "op"
+        },
+        {
+          "type": "keydown",
+          "key": "a",
+          "data": null,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "beforeinput",
+          "key": null,
+          "data": "42.25",
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keydown",
+          "key": "Enter",
+          "data": null,
+          "target": "op-ime-input"
+        }
+      ]
+    },
+    {
+      "field": "X",
+      "token": "130.25",
+      "finish": "Enter",
+      "owner": {
+        "dom": "op-ime-input",
+        "anchor": [
+          1136,
+          274
+        ]
+      },
+      "value": 13025,
+      "width": 6799,
+      "height": 4225,
+      "trusted": [
+        {
+          "type": "pointerdown",
+          "key": null,
+          "data": null,
+          "target": "op"
+        },
+        {
+          "type": "keydown",
+          "key": "a",
+          "data": null,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "beforeinput",
+          "key": null,
+          "data": "130.25",
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keydown",
+          "key": "Enter",
+          "data": null,
+          "target": "op-ime-input"
+        }
+      ]
+    },
+    {
+      "field": "Y",
+      "token": "-12.75",
+      "finish": "Enter",
+      "owner": {
+        "dom": "op-ime-input",
+        "anchor": [
+          1235,
+          274
+        ]
+      },
+      "value": -1275,
+      "width": 6799,
+      "height": 4225,
+      "trusted": [
+        {
+          "type": "pointerdown",
+          "key": null,
+          "data": null,
+          "target": "op"
+        },
+        {
+          "type": "keydown",
+          "key": "a",
+          "data": null,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "beforeinput",
+          "key": null,
+          "data": "-12.75",
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keydown",
+          "key": "Enter",
+          "data": null,
+          "target": "op-ime-input"
+        }
+      ]
+    }
+  ]
+}

@@ -87,6 +87,9 @@ pub struct MarqueeDragState {
     /// and already-selected hits stay selected (TS shift-marquee
     /// parity). Both hosts implement it this way.
     pub additive: bool,
+    /// A platform-modified press can become a nested marquee even
+    /// when it started on a layer. Without travel it directly picks.
+    pub direct: bool,
 }
 
 /// Active LayerPanel drag-to-reorder gesture.

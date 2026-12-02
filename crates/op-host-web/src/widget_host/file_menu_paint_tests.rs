@@ -1,6 +1,7 @@
 use super::WidgetHost;
 use op_editor_core::editor_ui_state::RecentFile;
 use op_editor_core::Locale;
+use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 use op_editor_ui::{Color, Point2D, Rect, RenderBackend, TextLayout};
 
 #[derive(Default)]
@@ -44,10 +45,24 @@ fn file_menu_recent_age_uses_web_host_time() {
 
     let mut backend = TextCaptureBackend::default();
     host.paint_editor(&mut backend, 1200.0, 800.0);
+    // Recent rows start below the compact menu's visible extent.
+    assert_eq!(
+        NavigationHost::apply_editor_navigation_key(
+            &mut host,
+            "End",
+            "End",
+            None,
+            (false, false, false),
+            false,
+        ),
+        Some(true)
+    );
+    backend.texts.clear();
+    host.paint_editor(&mut backend, 1200.0, 800.0);
 
     assert!(
         backend.texts.iter().any(|text| text == "1h ago"),
-        "expected web FileMenu to use host now_ms for recent age, got {:?}",
+        "expected web FileMenu to use wall-clock seconds for recent age, got {:?}",
         backend.texts
     );
 }

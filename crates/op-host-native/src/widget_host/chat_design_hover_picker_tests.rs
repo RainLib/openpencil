@@ -82,7 +82,8 @@ fn open_model_picker_owns_hover_without_repainting_unchanged_rows() {
         ui.chat_tab_hover = Some(0);
         ui.chat_footer_hover = Some(op_editor_core::ChatFooterButton::Send);
         ui.chat_example_hover = Some(0);
-        ui.parallel_agents_picker_hover = Some(1);
+        ui.run_settings.hover =
+            Some(op_editor_core::editor_ui_state::run_settings::RunControl::Count(1));
         ui.variables_panel_hover = Some(op_editor_core::VariablesPanelButton::Close);
         ui.variables_preset_menu_hover =
             Some(op_editor_core::variables_panel_state::PresetMenuButton::SaveCurrent);
@@ -101,10 +102,7 @@ fn open_model_picker_owns_hover_without_repainting_unchanged_rows() {
     assert_eq!(host.editor_state().editor_ui.chat_tab_hover, None);
     assert_eq!(host.editor_state().editor_ui.chat_footer_hover, None);
     assert_eq!(host.editor_state().editor_ui.chat_example_hover, None);
-    assert_eq!(
-        host.editor_state().editor_ui.parallel_agents_picker_hover,
-        None
-    );
+    assert_eq!(host.editor_state().editor_ui.run_settings.hover, None);
     assert_eq!(host.editor_state().editor_ui.variables_panel_hover, None);
     assert_eq!(
         host.editor_state().editor_ui.variables_preset_menu_hover,
@@ -231,6 +229,7 @@ fn model_picker_hover_wins_when_overlapping_variables_panel() {
     // is retired; the picker overlap that remains real is the composer
     // card's picker climbing over a VariablesPanel the user stretched
     // tall. Derive the probe from both live rects.
+    host.editor_state_mut().editor_ui.sidebar_open = false;
     host.editor_state_mut().editor_ui.variables_panel_open = true;
     host.editor_state_mut().editor_ui.variables_panel_size = Some((744.0, 640.0));
     let variables_rect = host
@@ -266,6 +265,7 @@ fn model_picker_hover_wins_when_overlapping_variables_panel() {
 #[test]
 fn open_model_picker_suppresses_chat_and_variables_resize_cursors() {
     let mut host = WidgetHostNative::new();
+    host.editor_state_mut().editor_ui.sidebar_open = false;
     let (viewport_w, viewport_h) = (1440.0, 900.0);
     host.last_viewport_w = viewport_w;
     host.last_viewport_h = viewport_h;
@@ -308,11 +308,12 @@ fn model_picker_without_visible_bounds_closes_and_releases_layer_panel() {
     // The rail stays on its default Layers tab: at this viewport the
     // sidebar leaves the canvas no width, so the composer card — and
     // with it the picker — resolves no visible bounds at all.
-    let (viewport_w, viewport_h) = (120.0, 120.0);
+    let (viewport_w, viewport_h) = (240.0, 180.0);
     host.last_viewport_w = viewport_w;
     host.last_viewport_h = viewport_h;
     open_populated_model_picker(&mut host);
-    let point = Point2D::new(20.0, 60.0);
+    let rect = host.layers_content_rect(viewport_w, viewport_h);
+    let point = rect.origin + Point2D::new(12.0, 12.0);
 
     assert!(
         host.chat_model_picker_rect(viewport_w, viewport_h)

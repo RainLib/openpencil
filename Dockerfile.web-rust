@@ -62,7 +62,7 @@ ENV BINARYEN_VERSION=version_123 \
 # Port baked into the image's CMD; overridable at build + run time.
 ARG SERVE_PORT=3100
 
-# pinned Binaryen -> wasm-opt -Oz ; nodejs -> the 0-env-import assert in the gate
+# pinned Binaryen -> converged wasm-opt -Oz ; nodejs -> the 0-env-import assert in the gate
 # script; python3 -> deterministic runtime i18n catalog export during asset
 # staging. op-host-web-server is the headless raster daemon (links
 # op-host-services only — no winit/glutin/skia-GL under Approach Y), so NONE of
@@ -110,9 +110,8 @@ COPY . .
 RUN cargo build -p op-host-web-server --features pinned-skia-binaries --release --locked
 
 # Build the canvaskit wasm bundle in-image, UNLESS WEB_BUNDLE_SOURCE=copy.
-# Mirrors `tools/check-wasm-bundle.sh` exactly (cargo build --features canvaskit
-# -> wasm-bindgen --target web -> 0-env-import assert -> wasm-opt -Oz -> gzip
-# size gate). The script reads the locked wasm-bindgen-cli version requirement
+# Builds the CanvasKit editor and matching Figma companion with the shared
+# recipe and unchanged editor gzip gate. The recipe reads the locked wasm-bindgen-cli requirement
 # from Cargo.lock so the CLI matches the linked runtime.
 RUN if [ "$WEB_BUNDLE_SOURCE" = "build" ]; then \
       rustup target add wasm32-unknown-unknown && \
@@ -140,24 +139,30 @@ RUN mkdir -p /out/web-bundle && \
     else \
       cp -R web-bundle/. /out/web-bundle/ ; \
     fi && \
+    node tools/check-canvaskit-bridge-modules.mjs --layout-only /out/web-bundle && \
+    node tools/figma-codec-package.mjs verify /out/web-bundle && \
     echo "assembled web-bundle:" && find /out/web-bundle -maxdepth 2 -type f | sort && \
     # The browser fetches these from `/pkg/assets/…` at run time (see
     # `op_editor_core::web_assets`); without them previews fall back to
     # placeholders, templates refuse to instantiate, the icon panel stays
-    # empty, and locale switches fail. Catch it here rather than in production
-    # — the `copy` path is the likely offender, fed a pre-split artifact.
+    # empty, and the first frame can fall back to English or locale switches
+    # can fail. Catch it before release, including stale prebuilt artifacts
+    # on the `copy` path.
     for required in assets/prompt_center_previews assets/scene_template_previews \
-                    assets/scene_templates assets/iconify-catalog-core.json \
+                    assets/shader_gallery \
+                    assets/scene_templates assets/scene-templates-v1.toml assets/iconify-catalog-core.json \
+                    assets/style-guides-v1.json assets/provider-logos-v1.txt \
+                    assets/editor-text-assets.js \
                     assets/i18n; do \
       if [ ! -e "/out/web-bundle/$required" ]; then \
         echo "FAIL: web-bundle is missing $required (stale artifact?)" >&2; exit 1; \
       fi; \
     done && \
-    expected_i18n_files="$(printf '%s\n' de.json es.json fr.json hi.json id.json ja.json ko.json pt.json ru.json th.json tr.json vi.json zh-TW.json | LC_ALL=C sort)" && \
+    expected_i18n_files="$(printf '%s\n' de.json es.json fr.json hi.json id.json ja.json ko.json pt.json ru.json th.json tr.json vi.json zh-CN.json zh-TW.json | LC_ALL=C sort)" && \
     actual_i18n_files="$(find /out/web-bundle/assets/i18n -mindepth 1 -maxdepth 1 -exec basename {} \; | LC_ALL=C sort)" && \
     i18n_count="$(find /out/web-bundle/assets/i18n -maxdepth 1 -type f -name '*.json' | wc -l | tr -d ' ')" && \
-    if [ "$i18n_count" -ne 13 ] || [ "$actual_i18n_files" != "$expected_i18n_files" ]; then \
-      echo "FAIL: web-bundle runtime i18n catalogs differ from the exact 13-file BCP-47 set" >&2; \
+    if [ "$i18n_count" -ne 14 ] || [ "$actual_i18n_files" != "$expected_i18n_files" ]; then \
+      echo "FAIL: web-bundle runtime i18n catalogs differ from the exact 14-file BCP-47 set" >&2; \
       printf '%s\n' "$actual_i18n_files" >&2; exit 1; \
     fi
 

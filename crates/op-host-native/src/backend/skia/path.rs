@@ -1,4 +1,5 @@
 use super::{jian_color_to_color4f, to_sk_rect, NativeBackend};
+use op_editor_ui::render_backend::{PathStrokeCap, PathStrokeJoin, PatternedPath};
 use op_editor_ui::{Color, Point2D, Rect};
 use std::hash::{Hash, Hasher};
 
@@ -239,6 +240,37 @@ impl NativeBackend {
         canvas.draw_path(&path, &paint);
     }
 
+    pub fn stroke_patterned_path(&mut self, canvas: &skia_safe::Canvas, req: PatternedPath<'_>) {
+        let Some((_, path, _)) = self.cached_svg_path(req.d) else {
+            return;
+        };
+        let mut rect = req.rect;
+        // A horizontal or vertical line still fits and zooms on its long axis.
+        rect.size = rect.size.max(Point2D::splat(0.0001));
+        let path = fit_path_to_rect(&path, rect);
+        let mut paint = skia_safe::Paint::new(jian_color_to_color4f(req.color), None);
+        paint.set_stroke(true);
+        paint.set_stroke_width(req.width);
+        paint.set_anti_alias(true);
+        paint.set_stroke_cap(match req.pattern.cap {
+            PathStrokeCap::Butt => skia_safe::PaintCap::Butt,
+            PathStrokeCap::Round => skia_safe::PaintCap::Round,
+            PathStrokeCap::Square => skia_safe::PaintCap::Square,
+        });
+        paint.set_stroke_join(match req.pattern.join {
+            PathStrokeJoin::Miter => skia_safe::PaintJoin::Miter,
+            PathStrokeJoin::Round => skia_safe::PaintJoin::Round,
+            PathStrokeJoin::Bevel => skia_safe::PaintJoin::Bevel,
+        });
+        if !req.pattern.intervals().is_empty() {
+            paint.set_path_effect(skia_safe::PathEffect::dash(
+                &req.pattern.scaled_intervals(req.scale),
+                req.pattern.phase() * req.scale,
+            ));
+        }
+        canvas.draw_path(&path, &paint);
+    }
+
     /// Fill an SVG path scaled from `viewbox x viewbox` to
     /// `size x size`. The parsed base path is cached so Figma imports
     /// with many vector paths do not re-parse every paint frame.
@@ -337,22 +369,29 @@ impl NativeBackend {
         self.fill_svg_path_in_rect_impl(canvas, d, rect, color, Some(even_odd));
     }
 
-    pub fn clip_svg_path_in_rect(
+    pub fn clip_fitted_svg(
         &mut self,
         canvas: &skia_safe::Canvas,
         d: &str,
         rect: Rect,
         even_odd: bool,
-    ) {
+        difference: bool,
+    ) -> bool {
         let Some((_, path, _)) = self.cached_svg_path(d) else {
             canvas.clip_rect(to_sk_rect(Rect::ZERO), skia_safe::ClipOp::Intersect, true);
-            return;
+            return true;
         };
         let mut path = fit_path_to_rect(&path, rect);
         if even_odd {
             path.set_fill_type(skia_safe::PathFillType::EvenOdd);
         }
-        canvas.clip_path(&path, skia_safe::ClipOp::Intersect, true);
+        let op = if difference {
+            skia_safe::ClipOp::Difference
+        } else {
+            skia_safe::ClipOp::Intersect
+        };
+        canvas.clip_path(&path, op, true);
+        true
     }
 
     fn fill_svg_path_in_rect_impl(
@@ -677,8 +716,10 @@ impl NativeBackend {
         cut.set_blend_mode(skia_safe::BlendMode::DstOut);
         let sigma = blur * 0.5;
         if sigma > 0.0 {
+            // The caller applies document zoom. Respect the canvas transform
+            // so the remaining device scale also applies to the blur.
             if let Some(mask) =
-                skia_safe::MaskFilter::blur(skia_safe::BlurStyle::Normal, sigma, false)
+                skia_safe::MaskFilter::blur(skia_safe::BlurStyle::Normal, sigma, true)
             {
                 cut.set_mask_filter(mask);
             }

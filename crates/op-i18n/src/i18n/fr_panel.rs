@@ -6,6 +6,25 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "editorRail.browser" => "Navigateur",
+        "editorRail.browserSidebar" => "Barre latérale du navigateur",
+        "editorRail.openBrowserSidebar" => "Ouvrir dans la barre latérale",
+        "effects.addInnerShadow" => "Ombre intérieure",
+        "effects.offset" => "Décalage",
+        "settings.system.snapToPixelGrid" => "Aligner sur la grille de pixels",
+        "settings.system.snapToObjects" => "Aligner sur les objets",
+        "settings.system.fitBrowserOnActivate" => "Ajuster la vue du canevas à l’activation du navigateur",
+        "layerMenu.openSettings" => "Ouvrir les réglages…",
+        "componentVariants.create" => "Créer des variantes",
+        "componentVariants.title" => "Propriétés de variante",
+        "componentVariants.insert" => "Insérer une instance liée",
+        "componentVariants.text" => "Texte de l’instance",
+        "componentVariants.previewTheme" => "Aperçu du thème de la toile",
+        "componentVariants.any" => "N’importe lequel",
+        "effects.addAscii" => "ASCII",
+        "effects.addDispersion" => "Dispersion chromatique",
+        "effects.addGlass" => "Verre d’arrière-plan",
+        "effects.shader" => "Effet de shader",
         "imagePanel.searchPlaceholder" => "Rechercher des images…",
         "imagePanel.searching" => "Recherche…",
         "imagePanel.noResults" => "Aucun résultat",
@@ -615,6 +634,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "htmlImport.warn.snapshot.tainted_images" => {
             "{{count}} images altérées par CORS, conservées en URL distantes, sont indisponibles."
         }
+        "htmlImport.warn.snapshot.svg_rasterized" => "Certains SVG ont été importés comme images.",
+        "htmlImport.warn.snapshot.svg_unavailable" => "Certains SVG n’ont pas pu être capturés.",
         "htmlImport.warn.snapshot.invalid_rect" => {
             "Un nœud de capture au rectangle manquant ou invalide a été supprimé."
         }
@@ -683,7 +704,28 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "assetCenter.style.importEmpty" => "Ce fichier est vide, ou trop court pour être un guide de style.",
         "assetCenter.style.importNotText" => "Ce fichier n'est pas lisible comme du texte Markdown.",
         "assetCenter.style.importTooLarge" => "Ce fichier dépasse 512 Ko.",
-        "leftPanel.tab.chat" => "Agent",
+        "topbar.home" => "Accueil",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.documentTabs" => "Onglets de document",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.moreDocumentTabs" => "Afficher plus d’onglets de document",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.nextDocumentTab" => "Passer au document suivant",
+        "leftPanel.tab.chat" => "Discussion",
+        "leftPanel.tab.components" => "Composants",
+        "leftPanel.tab.libraries" => "Bibliothèques",
+        "leftAssets.search" => "Rechercher des composants",
+        "leftAssets.document" => "Dans ce document",
+        "leftAssets.noOrigins" => "Sélectionnez un élément pour créer un composant.",
+        "leftAssets.noMatches" => "Aucun composant correspondant",
+        "leftAssets.builtIn" => "Kits UI intégrés",
+        "leftAssets.imported" => "Kits UI importés",
+        "leftAssets.noImported" => "Aucun kit UI importé",
+        "leftAssets.browse" => "Explorer tous les kits UI",
+        "leftAssets.import" => "Importer un kit UI",
+        "leftAssets.kitsAreCopies" => "Les éléments des kits UI sont insérés en tant que copies.",
+        "leftAssets.insertInstance" => "Insérer une instance : {{name}}",
+        "leftAssets.browseKit" => "Explorer le kit : {{name}}",
         "slidesPanel.tabSlides" => "Diapositives",
         "slidesPanel.tabCards" => "Cartes",
         "slidesPanel.present" => "Présenter",
@@ -705,6 +747,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "settings.system.heroTitle" => "Préférences système",
         "settings.system.heroSubtitle" => "Apparence, mises à jour et comportement du canevas pour cette installation.",
         "settings.system.appearance" => "Apparence",
+        "settings.system.showPixelGrid" => "Afficher la grille de pixels",
+        "settings.system.scrollWheelZoom" => "Utiliser la molette de défilement pour zoomer",
         "settings.system.appearanceLight" => "Clair",
         "settings.system.appearanceDark" => "Sombre",
         "settings.system.pencilCursor" => "Curseur crayon",
@@ -718,7 +762,9 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "tooltip.topbar.import" => "Importer",
         "tooltip.topbar.language" => "Langue",
         "tooltip.topbar.collaboration" => "Collaboration",
+        "tooltip.topbar.shareLive" => "Partager la session en direct",
         "tooltip.topbar.preview" => "Aperçu",
+        "tooltip.topbar.startPresentation" => "Lancer la présentation",
         "tooltip.topbar.exitPreview" => "Quitter l’aperçu",
         "tooltip.topbar.account" => "Compte",
         "settings.agents.providerRollMore" => "et {{count}} autres",

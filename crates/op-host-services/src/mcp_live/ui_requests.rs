@@ -37,12 +37,14 @@ pub(super) fn request_apply(
     req_tx: &Sender<UiRequest>,
     wake_ui: &UiWake,
     tool_name: String,
+    client_name: Option<Arc<str>>,
     cmd: EditorCommand,
 ) -> Result<ApplyAck, McpLiveError> {
     let (ack_tx, ack_rx) = mpsc::sync_channel(1);
     req_tx
         .send(UiRequest::Apply {
             tool_name,
+            client_name,
             cmd,
             ack: ack_tx,
         })
@@ -109,21 +111,24 @@ pub(super) fn request_replace(
 pub(super) fn request_update_editor_meta(
     req_tx: &Sender<UiRequest>,
     wake_ui: &UiWake,
-    editor_meta: op_pen_loader::EditorMeta,
+    patch: crate::mcp_serve::DocumentViewPatch,
 ) -> Result<(), McpLiveError> {
     let (ack_tx, ack_rx) = mpsc::sync_channel(1);
     req_tx
-        .send(UiRequest::UpdateEditorMeta {
-            editor_meta,
-            ack: ack_tx,
-        })
+        .send(UiRequest::UpdateEditorMeta { patch, ack: ack_tx })
         .map_err(|_| {
             McpLiveError::UiThread(
                 "UI thread is not accepting MCP metadata-sync requests".to_string(),
             )
         })?;
     wake_ui();
-    recv_with_timeout(ack_rx.recv_timeout(UI_ACK_TIMEOUT), "metadata-sync")
+    if recv_with_timeout(ack_rx.recv_timeout(UI_ACK_TIMEOUT), "metadata-sync")? {
+        Ok(())
+    } else {
+        Err(McpLiveError::UiThread(
+            "the mounted document rejected MCP metadata sync".to_string(),
+        ))
+    }
 }
 
 pub(super) fn recv_with_timeout<T>(

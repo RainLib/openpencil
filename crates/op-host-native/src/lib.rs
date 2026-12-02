@@ -69,6 +69,8 @@ pub mod boolean_ops;
 #[cfg(feature = "gl-host")]
 #[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
 pub mod canvas_view_stub;
+#[cfg(feature = "raster-trace")]
+pub mod raster_trace;
 // The editor-UI composition host — desktop + mobile (the mobile player
 // engine drives it through the same NativeFrameBackend). Its only
 // desktop-specific glue (collab session runtime, preview auto-wire) is
@@ -104,7 +106,7 @@ pub use op_preview_core as preview;
 pub use backend::{
     begin_image_paint_diagnostics, decode_raster, decode_raster_capped,
     end_image_paint_diagnostics, image_paint_diagnostics_snapshot, to_jian_rect,
-    ImagePaintDiagnostics, NativeBackend, NativeFrameBackend,
+    ImagePaintDiagnostics, NativeBackend, NativeFrameBackend, NativeFrameResources,
 };
 #[cfg(feature = "widget-host")]
 #[cfg(any(

@@ -1,7 +1,10 @@
 //! Scene Template Center chrome painting, split from geometry to keep both
 //! compact. The cards themselves live in `scene_template_card_paint.rs`.
 
-use op_editor_core::SceneTemplateFocus;
+use op_editor_core::{
+    editor_ui_state::{AssetCenterFocus, SceneTemplateCenterState},
+    AssetCenterTab, SceneTemplateFocus,
+};
 
 use super::asset_center_style_layout::STYLE_SECTION_HEADER_H;
 use super::panel_controls::{
@@ -13,7 +16,8 @@ use super::scene_template_card_actions::{
 use super::scene_template_panel::{
     filter_hover_token, tab_hover_token, SceneTemplatePanel, CHIP_RADIUS, CONTROL_RADIUS,
     GENERATE_HINT_SIZE, GENERATE_INPUT_PAD_X, GENERATE_TEXT_SIZE, SCENE_TEMPLATE_CLOSE_HOVER,
-    SCENE_TEMPLATE_GENERATE_HOVER, SEARCH_PAD_X, SEARCH_TEXT_SIZE, TITLE_SIZE,
+    SCENE_TEMPLATE_GENERATE_HOVER, SCENE_TEMPLATE_SCRIM, SEARCH_PAD_X, SEARCH_TEXT_SIZE,
+    TITLE_SIZE,
 };
 use crate::widgets::button::paint_button_feedback_wash;
 use crate::widgets::prompt_center_panel::estimated_text_width;
@@ -21,33 +25,146 @@ use crate::widgets::property_panel_text_input::paint_text_input_view;
 use crate::widgets::{draw_icon, Icon, PaintCx};
 use crate::{Color, Point2D, Rect, TextLayout};
 
-/// Corner radius of the gallery frame itself. Larger than a dropdown's
-/// because the shape is read at canvas scale, not at menu scale.
-const PANEL_RADIUS: f32 = 16.0;
+const PANEL_RADIUS: f32 = 10.0;
 
 /// Section-heading text size — the same size the Styles tab uses, so the two
 /// tabs' "mine / built-in" bands read as one visual language.
 const SECTION_SIZE: f32 = 11.5;
 
+/// CSS ease = cubic-bezier(.25, .1, .25, 1). Invert x before sampling y.
+fn css_ease(progress: f32) -> f32 {
+    let cubic = |p1: f32, p2: f32, t: f32| {
+        let s = 1.0 - t;
+        3.0 * s * s * t * p1 + 3.0 * s * t * t * p2 + t * t * t
+    };
+    if progress <= 0.0 || progress >= 1.0 {
+        return progress.clamp(0.0, 1.0);
+    }
+    let (mut lo, mut hi) = (0.0, 1.0);
+    for _ in 0..14 {
+        let mid = (lo + hi) * 0.5;
+        if cubic(0.25, 0.25, mid) < progress {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    cubic(0.1, 1.0, (lo + hi) * 0.5)
+}
+
 impl SceneTemplatePanel<'_> {
+    fn catalog_dark(&self) -> bool {
+        self.tab() == AssetCenterTab::Shaders
+            && self.state.editor_ui.theme_mode == op_editor_core::editor_ui_state::ThemeMode::Dark
+    }
+
+    fn panel_surface(&self) -> Color {
+        if self.catalog_dark() {
+            self.theme.canvas_surface
+        } else {
+            self.theme.popover
+        }
+    }
+
+    fn panel_border(&self) -> Color {
+        if self.catalog_dark() {
+            Color::rgb_u8(39, 39, 42)
+        } else {
+            self.theme.border
+        }
+    }
+
+    pub fn paint_dialog(&self, cx: &mut PaintCx<'_>, panel: Rect, scrim: Option<Rect>) {
+        let alpha = self.entrance_alpha();
+        if let Some(scrim) = scrim {
+            cx.backend.fill_rect(
+                scrim,
+                SCENE_TEMPLATE_SCRIM.with_alpha(SCENE_TEMPLATE_SCRIM.a * alpha),
+            );
+        }
+        self.paint(cx, panel);
+    }
+
+    pub fn entrance_alpha(&self) -> f32 {
+        let ui = &self.state.editor_ui;
+        let center = &ui.scene_template_center;
+        if !center.entrance_active(self.now_ms(), ui.reduced_motion) {
+            return 1.0;
+        }
+        let start = center.entrance_started_ms.unwrap_or(self.now_ms());
+        let progress = self.now_ms().saturating_sub(start) as f32
+            / SceneTemplateCenterState::ENTRANCE_MS as f32;
+        css_ease(progress)
+    }
+
     /// Paint the complete gallery.
     pub fn paint(&self, cx: &mut PaintCx<'_>, panel: Rect) {
+        let alpha = self.entrance_alpha();
+        if alpha < 1.0 {
+            cx.backend
+                .push_composite_layer(panel, alpha, crate::ImageBlendMode::Normal);
+        }
+        self.paint_dialog_contents(cx, panel);
+        if alpha < 1.0 {
+            cx.backend.restore();
+        }
+    }
+
+    fn paint_dialog_contents(&self, cx: &mut PaintCx<'_>, panel: Rect) {
         cx.backend
-            .fill_round_rect(panel, PANEL_RADIUS, self.theme.popover);
+            .fill_round_rect(panel, PANEL_RADIUS, self.panel_surface());
         cx.backend
-            .stroke_round_rect(panel, PANEL_RADIUS, self.theme.border, 1.0);
+            .stroke_round_rect(panel, PANEL_RADIUS, self.panel_border(), 1.0);
+        cx.backend.save();
+        cx.backend.clip_round_rect(panel, PANEL_RADIUS);
         self.paint_header(cx, panel);
         self.paint_tab_chips(cx, panel);
-        self.paint_search(cx, panel);
-        self.paint_filter_chips(cx, panel);
-        self.paint_generate_row(cx, panel);
+        if self.featured() {
+            self.paint_featured(cx, panel);
+            cx.backend.restore();
+            return;
+        }
+        if self.tab().has_search() {
+            self.paint_search(cx, panel);
+            self.paint_filter_chips(cx, panel);
+            self.paint_generate_row(cx, panel);
+        }
         match self.tab() {
-            op_editor_core::AssetCenterTab::Templates => self.paint_cards(cx, panel),
-            op_editor_core::AssetCenterTab::Styles => self.paint_style_cards(cx, panel),
+            AssetCenterTab::Templates => self.paint_cards(cx, panel),
+            AssetCenterTab::Styles => self.paint_style_cards(cx, panel),
+            AssetCenterTab::Shaders => self.paint_shader_gallery(cx, panel),
+            AssetCenterTab::DesignSystems => self.paint_systems(cx, panel),
+            AssetCenterTab::Scripts => self.paint_unconnected(
+                cx,
+                panel,
+                "No scripts connected",
+                "This gallery does not download or run scripts.",
+            ),
         }
         // Last, over everything: the paste box is the panel's topmost layer,
         // matching the press ladder that gives it every click inside the panel.
         self.paint_style_import(cx, panel);
+        cx.backend.restore();
+    }
+
+    fn paint_unconnected(&self, cx: &mut PaintCx<'_>, panel: Rect, title: &str, detail: &str) {
+        let body = self.cards_viewport(panel);
+        self.paint_text(
+            cx,
+            title,
+            body.origin + Point2D::new(0.0, 48.0),
+            20.0,
+            self.theme.foreground,
+        );
+        let avail = (body.size.x - 4.0).max(0.0);
+        let detail = crate::widgets::text_metrics::fit_chrome(cx.backend, detail, avail, 12.0);
+        self.paint_text(
+            cx,
+            &detail,
+            body.origin + Point2D::new(0.0, 74.0),
+            12.0,
+            self.theme.muted_foreground,
+        );
     }
 
     /// The tab row: a segmented control, not two pills.
@@ -57,34 +174,49 @@ impl SceneTemplatePanel<'_> {
     /// pills said neither thing — they read as filters that happened to be
     /// mutually exclusive by luck.
     fn paint_tab_chips(&self, cx: &mut PaintCx<'_>, panel: Rect) {
-        let tabs = op_editor_core::AssetCenterTab::ALL;
-        let labels: Vec<&str> = tabs.into_iter().map(|tab| self.tab_label(tab)).collect();
-        let states: Vec<SegmentState> = tabs
-            .into_iter()
-            .enumerate()
-            .map(|(index, tab)| SegmentState {
-                selected: self.tab() == tab,
-                hovered: self.state.editor_ui.scene_template_center.hover
-                    == Some(tab_hover_token(index)),
-                pressed: self.is_pressed(tab_hover_token(index)),
-            })
-            .collect();
-        paint_segmented_control(
-            cx,
-            &self.theme,
-            self.tab_track_rect(panel),
-            &labels,
-            &states,
-        );
+        self.measure_tab_labels(cx.backend);
+        let track = self.tab_track_rect(panel);
+        let chips = self.tab_chip_rects(panel);
+        let tabs = AssetCenterTab::ALL;
+        let center = &self.state.editor_ui.scene_template_center;
+        let labels = tabs.map(|tab| self.tab_label(tab));
+        let states = std::array::from_fn::<_, 5, _>(|index| {
+            let token = tab_hover_token(index);
+            SegmentState {
+                selected: self.tab() == tabs[index],
+                hovered: center.hover == Some(token),
+                pressed: self.is_pressed(token),
+            }
+        });
+        let theme = crate::Theme {
+            primary: self.panel_surface(),
+            primary_foreground: self.theme.foreground,
+            background: self.theme.muted,
+            ..self.theme
+        };
+        let rects: Vec<_> = chips.iter().map(|(rect, _)| *rect).collect();
+        paint_segmented_control(cx, &theme, track, &rects, &labels, &states);
+        for (rect, tab) in chips {
+            if center.chrome_focus == AssetCenterFocus::Tab(tab) {
+                cx.backend
+                    .stroke_round_rect(rect, 7.0, self.theme.ring, 1.0);
+            }
+        }
     }
 
     fn paint_header(&self, cx: &mut PaintCx<'_>, panel: Rect) {
         let content = Self::content_rect(panel);
+        let (x, title_size) =
+            if self.tab() == AssetCenterTab::Shaders && !self.touch_density_active() {
+                (panel.origin.x + 17.0, 18.0)
+            } else {
+                (content.origin.x, TITLE_SIZE)
+            };
         self.paint_text(
             cx,
-            self.t("assetCenter.title", "资产中心"),
+            "Goodies",
             Point2D::new(
-                content.origin.x,
+                x,
                 jian_widgets::centered_text_baseline_y(
                     Rect::xywh(
                         content.origin.x,
@@ -92,10 +224,10 @@ impl SceneTemplatePanel<'_> {
                         content.size.x,
                         self.header_height_for(panel),
                     ),
-                    TITLE_SIZE,
+                    title_size,
                 ),
             ),
-            TITLE_SIZE,
+            title_size,
             self.theme.foreground,
         );
 
@@ -115,6 +247,10 @@ impl SceneTemplatePanel<'_> {
             close,
             &crate::widgets::button::tokens_from_theme(&self.theme),
         );
+        if self.state.editor_ui.scene_template_center.chrome_focus == AssetCenterFocus::Close {
+            cx.backend
+                .stroke_round_rect(close, 6.0, self.theme.ring, 1.0);
+        }
 
         cx.backend.fill_rect(
             Rect::xywh(
@@ -123,7 +259,7 @@ impl SceneTemplatePanel<'_> {
                 panel.size.x,
                 1.0,
             ),
-            self.theme.border,
+            self.panel_border(),
         );
     }
 
@@ -146,6 +282,7 @@ impl SceneTemplatePanel<'_> {
                 op_editor_core::AssetCenterTab::Styles => {
                     self.t("assetCenter.style.searchPlaceholder", "搜索风格或标签")
                 }
+                _ => "",
             },
             self.field_focused(SceneTemplateFocus::Search),
         );
@@ -239,6 +376,7 @@ impl SceneTemplatePanel<'_> {
                     "assetCenter.style.generateHint",
                     "新建一个文档，按主题生成；已钉住的风格会被直接采用。",
                 ),
+                _ => "",
             },
             Point2D::new(input.origin.x + 2.0, input.origin.y + input.size.y + 18.0),
             GENERATE_HINT_SIZE,
@@ -268,6 +406,9 @@ impl SceneTemplatePanel<'_> {
         let user_cards = self.user_cards();
         let templates = self.filtered();
         if user_cards.is_empty() && templates.is_empty() {
+            if op_editor_core::scene_template_catalog::scene_template_catalogue_loading() {
+                return;
+            }
             self.paint_text(
                 cx,
                 self.t("sceneTemplate.empty", "没有匹配的模板"),

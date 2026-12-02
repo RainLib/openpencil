@@ -73,6 +73,9 @@ impl StyleReceipt {
             });
         }
         let pinned = state.editor_ui.pinned_style_guide.as_deref()?;
+        if !crate::web_style_guides::pin_ready(pinned) {
+            return None;
+        }
         let summary = op_ai_skills::style_guide::style_guide_summary(pinned)?;
         Some(Self::from_summary(&summary))
     }

@@ -1,0 +1,198 @@
+{
+  "fixture": {"name":"linear-geometry.svg","bytes":1155,"sha256":"e2b55d3163b05198ddde1829adf4ced381f2b98e80ab8eb171f6976763bf6c2c"},
+  "view": [760,760,2],
+  "pen": {
+    "browser": "Chrome/158.0.8127.37",
+    "freshSignedOut": true,
+    "initialLayerCount": 0,
+    "offlineBeforeChooser": true,
+    "chooser": {"mode":"selectMultiple","events":[{"kind":"input","trusted":true,"files":[["linear-geometry.svg","image/svg+xml",1155]]},{"kind":"change","trusted":true,"files":[["linear-geometry.svg","image/svg+xml",1155]]}]},
+    "nameObserved": true,
+    "notSyncedVisible": true,
+    "zoom": "100%",
+    "markers": [[291,311,8,8],[513,441,8,8]],
+    "artworkOrigin": [291,311],
+    "cropOwnership": [true,true,true,true,true,true,true,true,true],
+    "copies": {
+      "outside": {
+        "target": [356,345],
+        "canvasTarget": true,
+        "menu": "Copy\n⌘C",
+        "types": ["text/html","text/plain"],
+        "nodes": [
+          {
+            "type": "path",
+            "id": "AcpKP",
+            "x": 21,
+            "y": 17,
+            "geometry": "M0 0l88 0 0 34-88 0 0-34z",
+            "fill": {
+              "type": "gradient",
+              "gradientType": "linear",
+              "enabled": true,
+              "rotation": -90,
+              "size": {"height":1},
+              "colors": [{"color":"#08bb68","position":0},{"color":"#f39027","position":0.27},{"color":"#25d","position":0.78},{"color":"#d92bfc","position":1}],
+              "center": {"x":0.25,"y":0.125}
+            },
+            "width": 88,
+            "height": 34
+          }
+        ]
+      },
+      "diagonal": {
+        "target": [460,347],
+        "canvasTarget": true,
+        "menu": "Copy\n⌘C",
+        "types": ["text/html","text/plain"],
+        "nodes": [
+          {
+            "type": "path",
+            "id": "cUPtj",
+            "x": 129,
+            "y": 17,
+            "geometry": "M0 0l80 0 0 38-80 0 0-38z",
+            "fill": {
+              "type": "gradient",
+              "gradientType": "linear",
+              "enabled": true,
+              "rotation": -45,
+              "size": {"height":1.1313708498984762},
+              "colors": [{"color":"#08bb68","position":0},{"color":"#f39027","position":0.27},{"color":"#25d","position":0.78},{"color":"#d92bfc","position":1}],
+              "center": {"x":0.5499999999999999}
+            },
+            "width": 80,
+            "height": 38
+          }
+        ]
+      },
+      "transformed": {
+        "target": [399,415],
+        "canvasTarget": true,
+        "menu": "Copy\n⌘C",
+        "types": ["text/html","text/plain"],
+        "nodes": [
+          {
+            "type": "path",
+            "id": "DediW",
+            "x": 56.25,
+            "y": 77.14999389648438,
+            "geometry": "M0 0l94 14.10001 9.75 39-94-14.10001-9.75-39z",
+            "fill": {
+              "type": "gradient",
+              "gradientType": "linear",
+              "enabled": true,
+              "rotation": -130.0400883206176,
+              "size": {"height":1.0383929571850306},
+              "colors": [{"color":"#08bb68","position":0},{"color":"#f39027","position":0.27},{"color":"#25d","position":0.78},{"color":"#d92bfc","position":1}],
+              "center": {"x":0.5870361445783131,"y":0.329020792755783}
+            },
+            "width": 103.75,
+            "height": 53.100006103515625
+          }
+        ]
+      }
+    },
+    "trusted": [
+      {"type":"click","trusted":true,"at":[26,304],"button":0,"label":"Primitives"},
+      {"type":"click","trusted":true,"at":[137,449],"button":0,"label":"Import Image or SVG…"},
+      {"type":"click","trusted":true,"at":[433,243],"button":0,"label":null},
+      {"type":"click","trusted":true,"at":[433,243],"button":0,"label":null},
+      {"type":"contextmenu","trusted":true,"at":[356,345],"button":2,"label":null},
+      {"type":"click","trusted":true,"at":[441,320],"button":0,"label":"Copy\n⌘C"},
+      {"type":"click","trusted":true,"at":[433,243],"button":0,"label":null},
+      {"type":"contextmenu","trusted":true,"at":[460,347],"button":2,"label":null},
+      {"type":"click","trusted":true,"at":[545,320],"button":0,"label":"Copy\n⌘C"},
+      {"type":"click","trusted":true,"at":[433,243],"button":0,"label":null},
+      {"type":"contextmenu","trusted":true,"at":[399,415],"button":2,"label":null},
+      {"type":"click","trusted":true,"at":[484,323],"button":0,"label":"Copy\n⌘C"}
+    ],
+    "network": {"publicGets":47,"pageScripts":["/_next/static/chunks/app/(editor)/page-de931e5f62c3b46b.js"],"blocked":15,"applicationOrProviderRequestsDelivered":0}
+  },
+  "chromium": {
+    "browser": "Chrome/158.0.8127.37",
+    "viewport": [0,0,230,138],
+    "viewBox": [100,50,230,138],
+    "paths": {
+      "outside-path": {"local":[121,67,88,34],"screen":[21,17,88,34],"ctm":[1,0,0,1,-100,-50]},
+      "diagonal-path": {"local":[229,67,80,38],"screen":[129,17,80,38],"ctm":[1,0,0,1,-100,-50]},
+      "transformed-path": {"local":[121,125,94,39],"screen":[56.25,77.1500015258789,103.75,53.099998474121094],"ctm":[1,0.15000000596046448,0.25,1,-96,-66]}
+    },
+    "gradients": {
+      "outside": {"href":"#stops","units":"objectBoundingBox","line":[[-0.25,0.125],[0.75,0.125]],"transform":[1,0,0,1,0,0],"stops":[[0,"#08bb68"],[0.27,"#f39027"],[0.78,"#2255dd"],[1,"#d92bfc"]]},
+      "diagonal": {"href":"#stops","units":"objectBoundingBox","line":[[0.15,0.9],[0.95,0.1]],"transform":[1,0,0,1,0,0],"stops":[[0,"#08bb68"],[0.27,"#f39027"],[0.78,"#2255dd"],[1,"#d92bfc"]]},
+      "transformed": {
+        "href": "#stops",
+        "units": "userSpaceOnUse",
+        "line": [[132,125],[202,161]],
+        "transform": [1,-0.12000000476837158,0.18000000715255737,0.9000000357627869,-13,25],
+        "stops": [[0,"#08bb68"],[0.27,"#f39027"],[0.78,"#2255dd"],[1,"#d92bfc"]]
+      }
+    }
+  },
+  "comparison": {
+    "outside": {
+      "chromiumBox": [21,17,88,34],
+      "penBox": [21,17,88,34],
+      "boxError": 0,
+      "stopsMatch": true,
+      "svgGeometricEndsCss": [[-1,21.25],[87,21.25]],
+      "svgPaintEquivalentBoxLine": [[-0.25,0.125],[0.75,0.125]],
+      "penBoxLine": [[-0.25,0.12500000000000003],[0.75,0.12499999999999997]],
+      "penEndsCss": [[-1,21.25],[87,21.25]],
+      "geometricEndError": 0,
+      "samples": [
+        {"css":[26.25,34.25],"chromium":[226,139,53],"pen":[226,139,53],"svgT":0.3096590909090909,"penT":0.3096590909090909,"svgPrediction":[227,139,53],"penPrediction":[227,139,53]},
+        {"css":[41.25,23.75],"chromium":[157,120,114],"pen":[157,120,114],"svgT":0.48011363636363635,"penT":0.48011363636363635,"svgPrediction":[157,120,114],"penPrediction":[157,120,114]},
+        {"css":[41.25,44.25],"chromium":[156,119,114],"pen":[157,119,114],"svgT":0.48011363636363635,"penT":0.4801136363636363,"svgPrediction":[157,120,114],"penPrediction":[157,120,114]},
+        {"css":[65.25,34.25],"chromium":[45,88,211],"pen":[45,88,211],"svgT":0.7528409090909091,"penT":0.7528409090909091,"svgPrediction":[45,88,211],"penPrediction":[45,88,211]},
+        {"css":[85.25,23.75],"chromium":[201,47,249],"pen":[201,47,249],"svgT":0.9801136363636364,"penT":0.9801136363636364,"svgPrediction":[200,47,249],"penPrediction":[200,47,249]},
+        {"css":[85.25,44.25],"chromium":[200,46,249],"pen":[200,46,249],"svgT":0.9801136363636364,"penT":0.9801136363636364,"svgPrediction":[200,47,249],"penPrediction":[200,47,249]},
+        {"css":[100.25,36.75],"chromium":[217,43,252],"pen":[217,43,252],"svgT":1.1505681818181817,"penT":1.1505681818181817,"svgPrediction":[217,43,252],"penPrediction":[217,43,252]}
+      ],
+      "maxChannelError": {"penVsChromium":1,"chromiumVsSvgPrediction":1,"penVsCopiedGeometry":1}
+    },
+    "diagonal": {
+      "chromiumBox": [129,17,80,38],
+      "penBox": [129,17,80,38],
+      "boxError": 0,
+      "stopsMatch": true,
+      "svgGeometricEndsCss": [[141,51.2],[205,20.8]],
+      "svgPaintEquivalentBoxLine": [[0.15000000000000002,0.8999999999999999],[0.9500000000000001,0.09999999999999992]],
+      "penBoxLine": [[0.1499999999999999,0.9000000000000001],[0.95,0.09999999999999992]],
+      "penEndsCss": [[141,51.2],[205,20.799999999999997]],
+      "geometricEndError": 3.552713678800501e-15,
+      "samples": [
+        {"css":[133.75,36.25],"chromium":[172,157,58],"pen":[173,157,58],"svgT":0.18924753289473686,"penT":0.18924753289473695,"svgPrediction":[173,157,58],"penPrediction":[173,157,58]},
+        {"css":[147.25,24.75],"chromium":[155,119,115],"pen":[156,119,115],"svgT":0.4838610197368423,"penT":0.4838610197368422,"svgPrediction":[155,119,115],"penPrediction":[155,119,115]},
+        {"css":[147.25,47.25],"chromium":[107,169,76],"pen":[107,168,76],"svgT":0.11379523026315802,"penT":0.11379523026315809,"svgPrediction":[107,169,77],"penPrediction":[107,169,77]},
+        {"css":[169.25,36.25],"chromium":[162,121,109],"pen":[162,121,109],"svgT":0.46659128289473684,"penT":0.4665912828947369,"svgPrediction":[162,121,109],"penPrediction":[162,121,109]},
+        {"css":[187.25,24.75],"chromium":[48,82,223],"pen":[48,82,223],"svgT":0.7963610197368423,"penT":0.796361019736842,"svgPrediction":[48,82,223],"penPrediction":[48,82,223]},
+        {"css":[187.25,47.25],"chromium":[179,126,94],"pen":[178,125,94],"svgT":0.42629523026315796,"penT":0.4262952302631579,"svgPrediction":[179,126,95],"penPrediction":[179,126,95]},
+        {"css":[201.25,39.25],"chromium":[80,98,180],"pen":[80,98,180],"svgT":0.6672491776315789,"penT":0.6672491776315788,"svgPrediction":[80,98,181],"penPrediction":[80,98,181]}
+      ],
+      "maxChannelError": {"penVsChromium":1,"chromiumVsSvgPrediction":1,"penVsCopiedGeometry":1}
+    },
+    "transformed": {
+      "chromiumBox": [56.25,77.1500015258789,103.75,53.099998474121094],
+      "penBox": [56.25,77.14999389648438,103.75,53.100006103515625],
+      "boxError": 0.00000762939453125,
+      "stopsMatch": true,
+      "svgGeometricEndsCss": [[75.9150018543005,76.88500481843948],[158.39500235021114,112.35700626659394]],
+      "svgPaintEquivalentBoxLine": [[0.17309041264124947,0.30720725003761734],[1.0009819170407908,0.35083435141939606]],
+      "penBoxLine": [[0.18954216867469864,-0.004990468286722782],[0.9845301204819276,0.6630320537982888]],
+      "penEndsCss": [[75.91499999999999,76.88499999999999],[158.39499999999998,112.357]],
+      "geometricEndError": 0.0000062665939424277894,
+      "samples": [
+        {"css":[66.75,97.25],"chromium":[8,187,104],"pen":[158,159,62],"svgT":-0.08206196998032354,"penT":0.1724759875174019,"svgPrediction":[8,187,104],"penPrediction":[158,160,62]},
+        {"css":[79.75,88.25],"chromium":[58,178,90],"pen":[147,161,65],"svgT":0.05811015875708838,"penT":0.15985269078750458,"svgPrediction":[59,178,90],"penPrediction":[147,162,66]},
+        {"css":[85.75,111.75],"chromium":[144,163,67],"pen":[159,120,113],"svgT":0.15586219798587295,"penT":0.47667427969146764,"svgPrediction":[144,162,66],"penPrediction":[158,120,113]},
+        {"css":[108.25,103.75],"chromium":[187,128,88],"pen":[131,112,137],"svgT":0.40752520525524055,"penT":0.5432290505345054,"svgPrediction":[187,128,88],"penPrediction":[131,112,137]},
+        {"css":[126.75,95.25],"chromium":[103,104,161],"pen":[118,109,148],"svgT":0.6121503116001912,"penT":0.5755245793024454,"svgPrediction":[103,104,161],"penPrediction":[118,109,148]},
+        {"css":[132.75,118.75],"chromium":[63,93,196],"pen":[128,64,237],"svgT":0.7099023508289759,"penT":0.8923461682064084,"svgPrediction":[63,93,196],"penPrediction":[127,64,237]},
+        {"css":[146.75,112.25],"chromium":[104,69,233],"pen":[147,59,240],"svgT":0.864673012868926,"penT":0.9159976918306426,"svgPrediction":[104,69,233],"penPrediction":[147,59,240]}
+      ],
+      "maxChannelError": {"penVsChromium":150,"chromiumVsSvgPrediction":1,"penVsCopiedGeometry":1}
+    }
+  }
+}

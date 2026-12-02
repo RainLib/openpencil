@@ -8,14 +8,15 @@ use crate::widgets::editor_state_ext::theme_for;
 use crate::widgets::icons::{draw_icon, Icon};
 use crate::widgets::layer_panel_cache::{self, CachedLayerRows};
 use crate::widgets::layer_panel_metrics::{
-    add_page_target, collapse_target, delete_page_target, glyph_rect_in, layer_action_targets,
-    layer_drag_target, layer_node_icon_x, LayerPanelMetrics,
+    collapse_target, glyph_rect_in, layer_action_targets, layer_drag_target, layer_node_icon_x,
+    layer_row_chip, LayerPanelMetrics,
 };
 use crate::widgets::layer_panel_walkers::{
     animated, apply_layer_rename, icon_for_node, kind_label, layer_regions, layers_content_width,
     pages_content_width, pages_from_state, visible_row_range, walk, walk_excluding,
-    LayerRegionInput, LayerRegions, LayerScrollSnapshot, RenameView, WalkCx,
+    LayerRegionInput, LayerRegions, LayerScrollSnapshot, RenameView, WalkCx, WORKBENCH_TREE_TOP,
 };
+use crate::widgets::sidebar_navigation_chrome::{SidebarColors, TITLE_HEIGHT};
 use crate::widgets::{LayoutBox, LayoutCx, PaintCx, Widget, WidgetId};
 use crate::{Color, Point2D, Rect, TextLayout};
 use jian_core::text_input::TextInputState;
@@ -39,8 +40,7 @@ pub(crate) const ROW_PAD_X: f32 = 12.0;
 use crate::widgets::layer_panel_paint::{
     layer_content_clip_rect_with_metrics, layer_label_available_width_with_metrics,
     paint_drag_ghost, paint_layer_action_backing, paint_layer_drag_handle, paint_motion_mark,
-    paint_rename_input_with_metrics, paint_section_header_with_metrics, truncate_to_fit,
-    truncate_to_fit_measured,
+    paint_rename_input_with_metrics, truncate_to_fit_measured,
 };
 
 /// One row in the layers tree — flat depth-walked view.
@@ -87,6 +87,8 @@ pub struct LayerPanel {
     pub(crate) metrics: LayerPanelMetrics,
     pub pages_label: &'static str,
     pub layers_label: &'static str,
+    pub(super) empty_label: &'static str,
+    pub(super) empty_help: &'static str,
     pub drop_target: Option<DropTarget>,
     pub drag_ghost: Option<(LayerItem, f32)>,
     pub now_ms: u64,
@@ -95,6 +97,8 @@ pub struct LayerPanel {
     /// hit-test time so they never invalidate the cached row model.
     pub selection: SelectionState,
     pub hovered_layer: Option<NodeId>,
+    pub(super) menu_selection_colors: Option<(Color, Color)>,
+    pub(super) focused_eye: Option<NodeId>,
     pub hovered_page: Option<usize>,
     /// Scroll state for the bounded Pages / Layers regions.
     pub pages_scroll: LayerScrollSnapshot,
@@ -122,6 +126,11 @@ impl LayerPanel {
         Self::from_editor_owned(state, layer_panel_cache::UNOWNED)
     }
 
+    /// Retain this owner's cached rows after a position-only edit.
+    pub fn advance_geometry_revision(owner: u64, previous: u64, next: u64) {
+        layer_panel_cache::advance_geometry_revision(owner, previous, next);
+    }
+
     /// Owner-scoped build for a persistent host's paint and event paths.
     /// Resolves the row model through the thread-local cache scoped to
     /// `owner`; rebuilds only when the document revision / active page /
@@ -129,7 +138,8 @@ impl LayerPanel {
     /// a live overlay (see `layer_panel_cache`), so a selection-/hover-only
     /// change reuses the cached rows.
     pub fn from_editor_owned(state: &EditorState, owner: u64) -> Self {
-        let metrics = LayerPanelMetrics::for_ui(&state.editor_ui);
+        let metrics =
+            LayerPanelMetrics::for_ui(&state.editor_ui, super::editor_workspace::active(state));
         let rows =
             layer_panel_cache::resolve_owned(owner, state, || build_layer_rows(state, metrics));
         Self::assemble(
@@ -169,20 +179,38 @@ impl LayerPanel {
         pages_content_width: f32,
         layers_content_width: f32,
     ) -> Self {
+        let mut theme = theme_for(&state.editor_ui);
+        if metrics.workbench {
+            theme.card = SidebarColors::new(&theme).surface;
+        } else if super::host_canvas_geometry::floating_layer_card(state) {
+            theme.card = theme.editor_panel_colors().0;
+        }
+        let menu_selection_colors = (theme.background.r < 0.5
+            && super::editor_menus::layer_open(state))
+        .then_some((Color::rgb_u8(40, 55, 81), Color::rgb_u8(191, 219, 254)));
         Self {
             id: WidgetId::new(1000),
             pages,
             items,
-            theme: theme_for(&state.editor_ui),
+            theme,
+            menu_selection_colors,
             metrics,
             pages_label: t(&state.editor_ui, "pages.title"),
             layers_label: t(&state.editor_ui, "layers.title"),
+            empty_label: t(&state.editor_ui, "editorRail.emptyCanvas"),
+            empty_help: t(&state.editor_ui, "editorRail.emptyCanvasHelp"),
             drop_target: None,
             drag_ghost: None,
             now_ms: 0,
             rename_input: state.ui.layer_rename.as_ref().map(|r| r.input.clone()),
             selection: state.selection.clone(),
             hovered_layer: state.editor_ui.hovered_layer_id.clone(),
+            focused_eye: match &state.editor_ui.editor_menus.returned_focus {
+                Some(op_editor_core::editor_ui_state::editor_menus::MenuFocus::Eye(id)) => {
+                    Some(id.clone())
+                }
+                _ => None,
+            },
             hovered_page: state.editor_ui.hovered_page_index,
             pages_scroll: LayerScrollSnapshot::new(
                 state.editor_ui.layer_pages_scroll,
@@ -246,7 +274,8 @@ impl LayerPanel {
             walk_excluding(child, &cx, drag_source, 0, &mut items);
         }
         apply_layer_rename(&mut items, &rename);
-        let metrics = LayerPanelMetrics::for_ui(&state.editor_ui);
+        let metrics =
+            LayerPanelMetrics::for_ui(&state.editor_ui, super::editor_workspace::active(state));
         let pages_content_width = pages_content_width(&pages, LAYER_PANEL_WIDTH, metrics);
         let layers_content_width = layers_content_width(&items, LAYER_PANEL_WIDTH, metrics);
         Self::assemble(
@@ -259,36 +288,19 @@ impl LayerPanel {
         )
     }
 
-    pub fn empty() -> Self {
-        Self {
-            id: WidgetId::new(1000),
-            pages: Rc::new(Vec::new()),
-            items: Rc::new(Vec::new()),
-            theme: Theme::dark(),
-            metrics: LayerPanelMetrics::DESKTOP,
-            // No editor state (and therefore no locale) is reachable in
-            // the empty skeleton — route through the canonical English
-            // table instead of hardcoding literals.
-            pages_label: op_i18n::translate(op_editor_core::Locale::EnUs, "pages.title"),
-            layers_label: op_i18n::translate(op_editor_core::Locale::EnUs, "layers.title"),
-            drop_target: None,
-            drag_ghost: None,
-            now_ms: 0,
-            rename_input: None,
-            selection: SelectionState::empty(),
-            hovered_layer: None,
-            hovered_page: None,
-            pages_scroll: LayerScrollSnapshot::default(),
-            layers_scroll: LayerScrollSnapshot::default(),
-        }
-    }
-
     pub(crate) fn intrinsic_height(&self) -> f32 {
         let pages_h = self.metrics.section_header_height
             + self.pages.len() as f32 * self.metrics.page_row_height;
-        let layers_h = self.metrics.section_header_height
-            + self.items.len().max(1) as f32 * self.metrics.layer_row_height;
-        pages_h + self.metrics.section_gap + layers_h + 16.0
+        let layers_title = if self.metrics.workbench {
+            TITLE_HEIGHT + WORKBENCH_TREE_TOP
+        } else {
+            self.metrics.section_header_height + 8.0
+        };
+        pages_h
+            + self.metrics.section_gap
+            + layers_title
+            + 8.0
+            + self.items.len().max(1) as f32 * self.metrics.layer_row_height
     }
 
     /// Bounded Pages / Layers scroll-region geometry for `rect` —
@@ -400,154 +412,55 @@ impl Widget for LayerPanel {
 
         // Right-edge hairline so the LayerPanel reads as a
         // distinct surface from the canvas next to it.
-        cx.backend.fill_rect(
-            Rect {
-                origin: Point2D::new(rect.origin.x + rect.size.x - 1.0, rect.origin.y),
-                size: Point2D::new(1.0, rect.size.y),
-            },
-            self.theme.border,
-        );
+        let sidebar = self
+            .metrics
+            .workbench
+            .then(|| SidebarColors::new(&self.theme));
+        if sidebar.is_none() {
+            cx.backend.fill_rect(
+                Rect {
+                    origin: Point2D::new(rect.origin.x + rect.size.x - 1.0, rect.origin.y),
+                    size: Point2D::new(1.0, rect.size.y),
+                },
+                self.theme.border,
+            );
+        }
 
         let r = self.regions(rect);
-        let mut y = r.pages_header_y;
-
-        // Pages section header.
-        paint_section_header_with_metrics(
-            cx,
-            &self.theme,
-            rect.origin.x,
-            y,
-            rect.size.x,
-            self.pages_label,
-            self.metrics,
-        );
-        // "+" add-page affordance, top-right of header row.
-        let plus = glyph_rect_in(
-            add_page_target(rect, y, self.metrics),
-            self.metrics.glyph_size,
-        );
-        draw_icon(
-            cx.backend,
-            Icon::Plus,
-            plus.origin,
-            self.metrics.glyph_size,
-            self.theme.muted_foreground,
-            1.4,
-        );
-        // Page rows — clipped + scrolled inside the bounded viewport.
-        cx.backend.save();
-        cx.backend.clip_rect(Rect {
-            origin: Point2D::new(rect.origin.x, r.pages_rows_top),
-            size: Point2D::new(rect.size.x, r.pages_view_h),
-        });
-        for index in visible_row_range(
-            self.pages.len(),
-            r.pages.offset,
-            r.pages_view_h,
-            self.metrics.page_row_height,
-        ) {
-            let page = &self.pages[index];
-            y = r.pages_rows_top - r.pages.offset + index as f32 * self.metrics.page_row_height;
-            let row = Rect {
-                origin: Point2D::new(rect.origin.x + 6.0, y + 2.0),
-                size: Point2D::new(rect.size.x - 12.0, self.metrics.page_row_height - 4.0),
-            };
-            let page_hovered = self.is_page_hovered(index);
-            if page.active {
-                cx.backend
-                    .fill_round_rect(row, 6.0, self.theme.row_selected);
-            } else if page_hovered {
-                cx.backend
-                    .fill_round_rect(row, 6.0, self.theme.button_hover);
-            }
-            let label_x = row.origin.x + 12.0;
-            let delete_target = delete_page_target(rect, y, self.metrics);
-            let label_max_x = if self.metrics.touch {
-                delete_target.origin.x - 4.0
-            } else {
-                rect.origin.x + rect.size.x - self.metrics.row_pad_x - 18.0
-            };
-            let available_w = (label_max_x - label_x).max(0.0);
-            if page.renaming {
-                paint_rename_input_with_metrics(
-                    cx,
-                    &self.theme,
-                    self.rename_input.as_ref().expect("renaming row has input"),
-                    label_x,
-                    y + 2.0,
-                    available_w.max(40.0),
-                    self.now_ms,
-                    self.metrics,
-                );
-            } else {
-                let display = truncate_to_fit(&page.label, self.metrics.row_font, available_w);
-                let label = TextLayout::single_run(
-                    &display,
-                    "system-ui",
-                    self.metrics.row_font,
-                    (if page.active {
-                        self.theme.foreground
-                    } else {
-                        self.theme.muted_foreground
-                    })
-                    .to_jian(),
-                    Point2D::new(0.0, 0.0),
-                );
-                let baseline = if self.metrics.touch {
-                    jian_widgets::centered_text_baseline_y(row, self.metrics.row_font)
-                } else {
-                    row.origin.y + 19.0
-                };
-                cx.backend
-                    .draw_text(&label, Point2D::new(label_x, baseline));
-            }
-            // Hover-reveal × delete button on the trailing edge —
-            // matches TS page-row hover affordance. Hit-test geometry
-            // mirrors the paint exactly.
-            if page_hovered || self.metrics.touch {
-                let close = glyph_rect_in(delete_target, self.metrics.glyph_size);
-                draw_icon(
-                    cx.backend,
-                    Icon::Close,
-                    close.origin,
-                    self.metrics.glyph_size,
-                    self.theme.muted_foreground,
-                    1.4,
-                );
-            }
-        }
-        cx.backend.restore();
-
-        y = r.layers_header_y;
-        // Hairline between Pages and Layers sections — mirrors
-        // the TS LayerPanel's `border-t border-border`.
-        cx.backend.fill_rect(
-            Rect {
-                origin: Point2D::new(
-                    rect.origin.x + self.metrics.row_pad_x,
-                    y - self.metrics.section_gap / 2.0,
-                ),
-                size: Point2D::new(rect.size.x - self.metrics.row_pad_x * 2.0, 1.0),
-            },
-            self.theme.border,
-        );
-
-        // Layers section header.
-        paint_section_header_with_metrics(
-            cx,
-            &self.theme,
-            rect.origin.x,
-            y,
-            rect.size.x,
-            self.layers_label,
-            self.metrics,
-        );
+        super::layer_panel_paint::paint_pages(cx, self, rect, &r);
+        super::layer_panel_paint::paint_layers_header(cx, self, rect, &r);
         // Layer rows — clipped + scrolled inside the bounded viewport.
         cx.backend.save();
         cx.backend.clip_rect(Rect {
             origin: Point2D::new(rect.origin.x, r.layers_rows_top),
             size: Point2D::new(rect.size.x, r.layers_view_h),
         });
+        if self.items.is_empty() {
+            super::layer_panel_paint::paint_empty_layers(
+                cx,
+                &self.theme,
+                Rect::xywh(
+                    rect.origin.x,
+                    r.layers_rows_top,
+                    rect.size.x,
+                    r.layers_view_h,
+                ),
+                self.empty_label,
+                self.empty_help,
+            );
+        }
+        let (selection_fill, selection_ink, row_ink) = sidebar.as_ref().map_or_else(
+            || {
+                let (fill, ink) = self
+                    .menu_selection_colors
+                    .unwrap_or((self.theme.row_selected_primary, self.theme.primary));
+                (fill, ink, self.theme.card_foreground)
+            },
+            |colors| (colors.row_selected, colors.row_selected_ink, colors.ink),
+        );
+        let hover_fill = sidebar
+            .as_ref()
+            .map_or(self.theme.button_hover, |colors| colors.row_hover);
         for index in visible_row_range(
             self.items.len(),
             r.layers.offset,
@@ -558,19 +471,20 @@ impl Widget for LayerPanel {
             // Live styling overlay — never baked into the cached item.
             let selected = self.is_row_selected(&item.node_id);
             let hovered = self.is_row_hovered(&item.node_id);
-            y = r.layers_rows_top - r.layers.offset + index as f32 * self.metrics.layer_row_height;
-            let row = Rect {
-                origin: Point2D::new(rect.origin.x + 6.0, y + 2.0),
-                size: Point2D::new(rect.size.x - 12.0, self.metrics.layer_row_height - 4.0),
-            };
-            if selected {
-                // TS uses bg-blue-500/15 + primary text + primary
-                // icon for the selected layer row.
-                cx.backend
-                    .fill_round_rect(row, 6.0, self.theme.row_selected_primary);
-            } else if hovered {
-                cx.backend
-                    .fill_round_rect(row, 6.0, self.theme.button_hover);
+            let y =
+                r.layers_rows_top - r.layers.offset + index as f32 * self.metrics.layer_row_height;
+            let row = self.inner_layer_row(rect, y);
+            if selected || hovered {
+                cx.backend.fill_round_rect(
+                    layer_row_chip(row, self.metrics),
+                    if self.metrics.workbench || (selected && self.menu_selection_colors.is_some())
+                    {
+                        4.0
+                    } else {
+                        6.0
+                    },
+                    if selected { selection_fill } else { hover_fill },
+                );
             }
 
             let indent = self.metrics.row_pad_x + item.depth as f32 * 12.0;
@@ -594,7 +508,7 @@ impl Widget for LayerPanel {
                 None
             };
             let icon_color = if selected {
-                dim(self.theme.primary, dim_factor)
+                dim(selection_ink, dim_factor)
             } else if let Some(tint) = component_tint {
                 dim(tint, dim_factor)
             } else {
@@ -626,7 +540,7 @@ impl Widget for LayerPanel {
                 );
             }
             let icon_x = layer_node_icon_x(row, indent, self.metrics);
-            let icon_y = if self.metrics.touch {
+            let icon_y = if self.metrics.touch || self.metrics.workbench {
                 row.origin.y + (row.size.y - self.metrics.glyph_size) / 2.0
             } else {
                 row.origin.y + 6.0
@@ -640,14 +554,20 @@ impl Widget for LayerPanel {
                 1.4,
             );
             let label_color = if selected {
-                dim(self.theme.primary, dim_factor)
+                dim(selection_ink, dim_factor)
             } else if let Some(tint) = component_tint {
                 dim(tint, dim_factor)
             } else {
-                dim(self.theme.card_foreground, dim_factor)
+                dim(row_ink, dim_factor)
             };
-            let label_x =
-                icon_x + self.metrics.glyph_size + if self.metrics.touch { 8.0 } else { 6.0 };
+            let label_gap = if self.metrics.touch {
+                8.0
+            } else if self.metrics.workbench {
+                4.0
+            } else {
+                6.0
+            };
+            let label_x = icon_x + self.metrics.glyph_size + label_gap;
             let available_w = layer_label_available_width_with_metrics(
                 row,
                 label_x,
@@ -680,7 +600,7 @@ impl Widget for LayerPanel {
                     (label_color).to_jian(),
                     Point2D::new(0.0, 0.0),
                 );
-                let baseline = if self.metrics.touch {
+                let baseline = if self.metrics.touch || self.metrics.workbench {
                     jian_widgets::centered_text_baseline_y(row, self.metrics.row_font)
                 } else {
                     row.origin.y + 17.0
@@ -719,19 +639,31 @@ impl Widget for LayerPanel {
             let trailing_stroke = 1.2;
             let eye_glyph = glyph_rect_in(eye_target, trailing_size);
             let lock_glyph = glyph_rect_in(lock_target, trailing_size);
-            let show_eye = (hovered || self.metrics.touch) && !item.renaming;
+            let focused_eye = self.focused_eye.as_ref() == Some(&item.node_id);
+            let show_eye = (hovered || self.metrics.touch || focused_eye) && !item.renaming;
             let show_lock = (hovered || self.metrics.touch) && !item.renaming;
-            paint_layer_action_backing(
-                cx,
-                row,
-                self.metrics,
-                &self.theme,
-                selected,
-                hovered,
-                drag_target.is_some() || show_eye || show_lock,
-            );
+            if !self.metrics.workbench {
+                paint_layer_action_backing(
+                    cx,
+                    row,
+                    self.metrics,
+                    &self.theme,
+                    selection_fill,
+                    selected,
+                    hovered,
+                    drag_target.is_some() || show_eye || show_lock,
+                );
+            }
             paint_layer_drag_handle(cx, drag_target, trailing_default);
             if show_eye {
+                if focused_eye {
+                    crate::workspace_accessibility::paint_focus(
+                        cx.backend,
+                        eye_target,
+                        4.0,
+                        &self.theme,
+                    );
+                }
                 draw_icon(
                     cx.backend,
                     eye_icon,
@@ -754,32 +686,8 @@ impl Widget for LayerPanel {
             paint_motion_mark(cx, item, lock_glyph, show_lock, trailing_default);
         }
 
-        // Drop-indicator — paints AFTER row chrome so it sits on top.
-        // Before/After: a 2 px horizontal line between rows.
-        // Into: a 1.5 px outline around the target row (signals
-        // "drop becomes child of this container").
         if let Some(drop) = &self.drop_target {
-            match drop.position {
-                DropPosition::Before | DropPosition::After => {
-                    let indicator_rect = Rect {
-                        origin: Point2D::new(
-                            rect.origin.x + self.metrics.row_pad_x,
-                            drop.indicator_y - 1.0,
-                        ),
-                        size: Point2D::new(rect.size.x - self.metrics.row_pad_x * 2.0, 2.0),
-                    };
-                    cx.backend.fill_rect(indicator_rect, self.theme.primary);
-                }
-                DropPosition::Into => {
-                    // 1.5 px outline rect spanning the full row.
-                    let outline = Rect {
-                        origin: Point2D::new(rect.origin.x + 6.0, drop.indicator_y + 2.0),
-                        size: Point2D::new(rect.size.x - 12.0, self.metrics.layer_row_height - 4.0),
-                    };
-                    cx.backend
-                        .stroke_round_rect(outline, 6.0, self.theme.primary, 1.5);
-                }
-            }
+            super::layer_panel_paint::paint_drop_indicator(cx, rect, self, drop);
         }
 
         cx.backend.restore();

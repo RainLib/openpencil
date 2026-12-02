@@ -15,7 +15,7 @@ fn bottom_toolbar_layout_send_is_rightmost_circle() {
     // The expanded panel only exists where the conversation lives:
     // the rail's Agent tab. Elsewhere the chat is composer-only.
     s.editor_ui.enter_chat_tab();
-    let panel = AIChatPlaceholder::from_editor(&s);
+    let panel = legacy_footer_panel(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
     let input = panel.input_rect(rect);
     let toolbar_top = input.origin.y + INPUT_AREA_HEIGHT;
@@ -46,7 +46,7 @@ fn bottom_toolbar_layout_model_pill_is_leftmost() {
     // The expanded panel only exists where the conversation lives:
     // the rail's Agent tab. Elsewhere the chat is composer-only.
     s.editor_ui.enter_chat_tab();
-    let panel = AIChatPlaceholder::from_editor(&s);
+    let panel = legacy_footer_panel(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
     let input = panel.input_rect(rect);
     let toolbar_top = input.origin.y + INPUT_AREA_HEIGHT;
@@ -84,7 +84,7 @@ fn bottom_toolbar_layout_order_is_model_prompt_speed_attach_send() {
     // The expanded panel only exists where the conversation lives:
     // the rail's Agent tab. Elsewhere the chat is composer-only.
     s.editor_ui.enter_chat_tab();
-    let panel = AIChatPlaceholder::from_editor(&s);
+    let panel = legacy_footer_panel(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
     let input = panel.input_rect(rect);
     let toolbar_top = input.origin.y + INPUT_AREA_HEIGHT;
@@ -126,7 +126,7 @@ fn bottom_toolbar_min_width_rects_do_not_overlap() {
     // The expanded panel only exists where the conversation lives:
     // the rail's Agent tab. Elsewhere the chat is composer-only.
     s.editor_ui.enter_chat_tab();
-    let panel = AIChatPlaceholder::from_editor(&s);
+    let panel = legacy_footer_panel(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_MIN_WIDTH, AI_CHAT_HEIGHT);
     let input = panel.input_rect(rect);
     let footer = panel.footer_layout(rect, input, input.origin.y + INPUT_AREA_HEIGHT);
@@ -158,7 +158,7 @@ fn hit_test_stop_circle_only_active_while_streaming() {
     s.chat
         .messages
         .push(op_editor_core::ChatMessage::assistant_streaming());
-    let panel = AIChatPlaceholder::from_editor(&s);
+    let panel = legacy_footer_panel(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
     let input = panel.input_rect(rect);
     let toolbar_top = input.origin.y + INPUT_AREA_HEIGHT;
@@ -174,7 +174,7 @@ fn hit_test_stop_circle_only_active_while_streaming() {
     let mut s2 = EditorState::new();
     seed_available_model(&mut s2);
     s2.chat.set_input_text("design");
-    let panel2 = AIChatPlaceholder::from_editor(&s2);
+    let panel2 = legacy_footer_panel(&s2);
     // #42: the stop slot is the Send button while idle (stop shares it), so the
     // same point resolves to Send — never Stop.
     assert_ne!(
@@ -211,7 +211,7 @@ fn clicking_speed_chip_opens_parallel_agents_picker() {
     // the rail's Agent tab. Elsewhere the chat is composer-only.
     s.editor_ui.enter_chat_tab();
     seed_available_model(&mut s);
-    let panel = AIChatPlaceholder::from_editor(&s);
+    let panel = legacy_footer_panel(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
     let input = panel.input_rect(rect);
     let toolbar_top = input.origin.y + INPUT_AREA_HEIGHT;
@@ -226,108 +226,13 @@ fn clicking_speed_chip_opens_parallel_agents_picker() {
     );
 }
 
-#[test]
-fn parallel_agents_picker_row_hit_returns_set_parallel_agents() {
-    // When the picker is open, clicking a row returns SetParallelAgents(N).
-    let mut s = EditorState::new();
-    // The expanded panel only exists where the conversation lives:
-    // the rail's Agent tab. Elsewhere the chat is composer-only.
-    s.editor_ui.enter_chat_tab();
-    seed_available_model(&mut s);
-    s.editor_ui.parallel_agents_picker_open = true;
-    let panel = AIChatPlaceholder::from_editor(&s);
-    let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
-    let input = panel.input_rect(rect);
-    let toolbar_top = input.origin.y + INPUT_AREA_HEIGHT;
-    let footer = panel.footer_layout(rect, input, toolbar_top);
-    let picker = crate::widgets::ai_chat_panel_footer::parallel_agents_picker_rect(&footer);
-    // Row 3 starts at rows_top + 2 * ROW_H; click its center.
-    let rows_top = picker.origin.y + 32.0;
-    let row3_y = rows_top + 2.0 * crate::widgets::ai_chat_panel_footer::PARALLEL_AGENTS_ROW_H_PUB;
-    let row3_center = Point2D::new(
-        picker.origin.x + picker.size.x / 2.0,
-        row3_y + crate::widgets::ai_chat_panel_footer::PARALLEL_AGENTS_ROW_H_PUB / 2.0,
-    );
-    assert_eq!(
-        panel.hit_test(rect, row3_center),
-        Some(AIChatHit::SetParallelAgents(3))
-    );
-}
-
-#[test]
-fn parallel_agents_picker_outside_click_closes_picker() {
-    // Clicking outside the picker while it is open returns ToggleParallelAgentsPicker
-    // (the host handler treats this as a close).
-    let mut s = EditorState::new();
-    // The expanded panel only exists where the conversation lives:
-    // the rail's Agent tab. Elsewhere the chat is composer-only.
-    s.editor_ui.enter_chat_tab();
-    seed_available_model(&mut s);
-    s.editor_ui.parallel_agents_picker_open = true;
-    let panel = AIChatPlaceholder::from_editor(&s);
-    let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
-    // Click in the body area (far from the picker) — should close.
-    let body_point = Point2D::new(AI_CHAT_WIDTH / 2.0, AI_CHAT_HEIGHT / 2.0);
-    assert_eq!(
-        panel.hit_test(rect, body_point),
-        Some(AIChatHit::ToggleParallelAgentsPicker)
-    );
-}
-
-#[test]
-fn parallel_agents_picker_hover_at_returns_row_index() {
-    // parallel_agents_picker_hover_at returns the row the cursor is over.
-    let mut s = EditorState::new();
-    // The expanded panel only exists where the conversation lives:
-    // the rail's Agent tab. Elsewhere the chat is composer-only.
-    s.editor_ui.enter_chat_tab();
-    seed_available_model(&mut s);
-    s.editor_ui.parallel_agents_picker_open = true;
-    let panel = AIChatPlaceholder::from_editor(&s);
-    let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
-    let input = panel.input_rect(rect);
-    let toolbar_top = input.origin.y + INPUT_AREA_HEIGHT;
-    let footer = panel.footer_layout(rect, input, toolbar_top);
-    let picker = crate::widgets::ai_chat_panel_footer::parallel_agents_picker_rect(&footer);
-    let rows_top = picker.origin.y + 32.0;
-    // Hover over row 5.
-    let row5_y = rows_top + 4.0 * crate::widgets::ai_chat_panel_footer::PARALLEL_AGENTS_ROW_H_PUB;
-    let point = Point2D::new(
-        picker.origin.x + 20.0,
-        row5_y + crate::widgets::ai_chat_panel_footer::PARALLEL_AGENTS_ROW_H_PUB / 2.0,
-    );
-    assert_eq!(panel.parallel_agents_picker_hover_at(rect, point), Some(5));
-    // Outside the picker → None.
-    let outside = Point2D::new(AI_CHAT_WIDTH / 2.0, AI_CHAT_HEIGHT / 2.0);
-    assert_eq!(panel.parallel_agents_picker_hover_at(rect, outside), None);
-}
-
-#[test]
-fn parallel_agents_picker_closed_when_picker_not_open() {
-    // When the picker is closed, the hover method returns None and
-    // the hit-test falls through to normal chip behavior.
-    let mut s = EditorState::new();
-    // The expanded panel only exists where the conversation lives:
-    // the rail's Agent tab. Elsewhere the chat is composer-only.
-    s.editor_ui.enter_chat_tab();
-    seed_available_model(&mut s);
-    // picker NOT open
-    let panel = AIChatPlaceholder::from_editor(&s);
-    let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
-    let outside = Point2D::new(AI_CHAT_WIDTH / 2.0, AI_CHAT_HEIGHT / 2.0);
-    assert_eq!(panel.parallel_agents_picker_hover_at(rect, outside), None);
-}
-
 // ── Task 5.3 header restyle tests ────────────────────────────────────────────
 
 #[test]
-fn header_new_chat_circle_at_right_resolves_new_chat() {
-    // The "+" new-chat button is a 28px circle at the far right of the header.
-    // old: was a plain icon-button at right_edge-22; new: circle at right_edge-28.
+fn touch_header_new_chat_circle_at_right_resolves_new_chat() {
+    // The touch sheet keeps its separate New Chat button.
     let mut s = EditorState::new();
-    // The expanded panel only exists where the conversation lives:
-    // the rail's Agent tab. Elsewhere the chat is composer-only.
-    s.editor_ui.enter_chat_tab();
+    s.editor_ui.touch = true;
     let panel = AIChatPlaceholder::from_editor(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
     // Center of the new-chat circle: right_edge - 14 (half of 28px diameter).
@@ -369,7 +274,7 @@ fn header_collapse_chevron_area_resolves_toggle_collapse() {
 
 /// The footer as laid out for a default-size panel.
 fn default_footer(s: &EditorState) -> (AIChatPlaceholder<'_>, Rect, FooterLayout) {
-    let panel = AIChatPlaceholder::from_editor(s);
+    let panel = legacy_footer_panel(s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
     let input = panel.input_rect(rect);
     let toolbar_top = input.origin.y + INPUT_AREA_HEIGHT;
@@ -417,7 +322,7 @@ fn thinking_toggle_is_dropped_before_the_model_pill_becomes_unreadable() {
     // The expanded panel only exists where the conversation lives:
     // the rail's Agent tab. Elsewhere the chat is composer-only.
     s.editor_ui.enter_chat_tab();
-    let panel = AIChatPlaceholder::from_editor(&s);
+    let panel = legacy_footer_panel(&s);
     let footer_at = |w: f32| {
         let rect = Rect::xywh(0.0, 0.0, w, AI_CHAT_HEIGHT);
         let input = panel.input_rect(rect);
@@ -451,16 +356,17 @@ fn thinking_toggle_is_dropped_before_the_model_pill_becomes_unreadable() {
     );
     // The row closes the hole rather than leaving gaps in it: at this
     // width BOTH toggles have dropped (image-gen pays first), so the
-    // library button sits against the ⚡ chip again…
+    // library button sits against the reserved Run Settings slot again.
     assert_eq!(
         dropped.image_gen.size.x, 0.0,
         "the image-gen toggle is the first control to drop"
     );
+    let gap =
+        dropped.speed.origin.x - dropped.prompt_center.origin.x - dropped.prompt_center.size.x;
+    let inset = (crate::widgets::ai_chat_panel_footer::FOOTER_SPEED_W - dropped.speed.size.x) / 2.0;
     assert!(
-        (dropped.prompt_center.origin.x + dropped.prompt_center.size.x - dropped.speed.origin.x)
-            .abs()
-            <= 4.01,
-        "library button must sit against the ⚡ chip once both toggles are gone"
+        (gap - inset - 4.0).abs() < 0.01,
+        "no extra empty slot between the controls"
     );
     // …and the width it gave up went back to the model pill.
     assert!(
@@ -560,7 +466,7 @@ fn hovering_the_thinking_toggle_names_the_mode_it_is_in() {
         s.editor_ui.locale = op_editor_core::Locale::EnUs;
         s.chat.thinking_mode = mode;
         s.editor_ui.chat_footer_hover = Some(op_editor_core::ChatFooterButton::ThinkingMode);
-        let panel = AIChatPlaceholder::from_editor(&s);
+        let panel = legacy_footer_panel(&s);
         let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
         let mut backend = PanelPaintBackend::default();
         let mut cx = PaintCx {
@@ -631,7 +537,7 @@ fn the_composer_card_height_is_what_paint_lays_out() {
             let mut s = EditorState::new();
             s.chat.input.set_text(draft);
             s.chat.focused = focused;
-            let panel = AIChatPlaceholder::from_editor(&s);
+            let panel = legacy_footer_panel(&s);
             assert!(panel.composer_only, "desktop default is composer-only");
             let width = 420.0_f32;
             let height = panel.composer_only_height(width);

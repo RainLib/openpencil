@@ -5,12 +5,14 @@
 //! provider routing plus UI-thread tool execution against `WidgetHostNative`.
 
 use op_ai::chat_provider::ChatToolResult;
+use op_editor_core::agent_team::TeamUpdate;
 use op_editor_core::{ChatMessage, ChatRole, ChatState};
 pub use op_editor_host_core::chat::ChatSession;
 #[cfg(test)]
 pub use op_editor_host_core::chat::{apply_poll_to_message, ChatPoll};
 use op_host_native::WidgetHostNative;
 
+use crate::sub_agent_session::SubAgentEvidence;
 use op_host_services::design_agent_tools::execute_agent_tool;
 
 // Turn launch + provider routing (split out at the 800-line cap).
@@ -33,6 +35,9 @@ pub(crate) use launch::{provider_for_selected_model, selected_cli_model_id};
 pub(crate) use launch::launch_design::{
     builtin_provider_with_design_tools, design_turn_thinking_mode,
 };
+
+#[path = "chat_session_modify_feedback.rs"]
+mod modify_feedback;
 
 pub(crate) fn hosted_epoch_is_current(epoch: Option<u64>) -> bool {
     epoch.is_none_or(|epoch| {
@@ -70,6 +75,9 @@ pub(crate) fn finalize_design_session_if_needed(
     let Some(session) = session.as_ref() else {
         return;
     };
+    if source != "poll-backstop" && session.modify_document_epoch.is_some() {
+        host.editor_state_mut().cancel_canvas_modification();
+    }
     if !hosted_epoch_is_current(session.hosted_session_epoch())
         || !session.is_design_loop()
         || session.loop_finalized()
@@ -125,6 +133,25 @@ pub fn pump(
         running_tab,
         agent_identity,
         viewport_size,
+        None,
+        || {},
+    )
+}
+
+pub(crate) fn pump_subagent(
+    host: &mut WidgetHostNative,
+    current: &mut Option<ChatSession>,
+    running_tab: Option<usize>,
+    agent_identity: Option<(&str, &str)>,
+    evidence: Option<&mut SubAgentEvidence>,
+) -> bool {
+    pump_with_channel_interleave(
+        host,
+        current,
+        running_tab,
+        agent_identity,
+        (0.0, 0.0),
+        evidence,
         || {},
     )
 }
@@ -135,12 +162,14 @@ fn pump_with_channel_interleave(
     running_tab: Option<usize>,
     agent_identity: Option<(&str, &str)>,
     viewport_size: (f32, f32),
+    evidence: Option<&mut SubAgentEvidence>,
     between_channel_observations: impl FnOnce(),
 ) -> bool {
     if current
         .as_ref()
         .is_some_and(|session| !hosted_epoch_is_current(session.hosted_session_epoch()))
     {
+        host.editor_state_mut().cancel_canvas_modification();
         *current = None;
         for message in &mut host
             .editor_state_mut()
@@ -185,15 +214,18 @@ fn pump_with_channel_interleave(
             changed = true;
         }
     }
-    if execute_tool_requests(host, session, tool_requests, running_tab, agent_identity) {
+    if execute_tool_requests(
+        host,
+        session,
+        tool_requests,
+        running_tab,
+        agent_identity,
+        evidence,
+    ) {
         changed = true;
-        // Keep the design in view while it generates:
-        //  - first fit when the first SIZED root lands ("the artboard sits
-        //    roughly centered when output starts");
-        //  - after that, refit ONLY when a growth batch pushed content out
-        //    of the visible canvas — a design that still fits never yanks
-        //    the user's own pan/zoom framing.
-        if session.is_design_loop() {
+        // The framed Studio surface still fits its work. The free editor
+        // camera belongs to the user, including after a write off screen.
+        if session.is_design_loop() && host.editor_state().editor_ui.workspace.visible {
             let (vw, vh) = viewport_size;
             let state = host.editor_state_mut();
             if !session.viewport_fitted() {
@@ -220,6 +252,9 @@ fn pump_with_channel_interleave(
         // the canvas isn't left with the mid-run debris a clean finish
         // would have repaired (measured: empty 68px TabBar shell + empty
         // MiniPlayer survived an aborted run, test0711-22).
+        if session.modify_document_epoch.is_some() {
+            host.editor_state_mut().finish_canvas_modification();
+        }
         finalize_design_session_if_needed(host, current, "poll-backstop");
         *current = None;
     }
@@ -292,12 +327,30 @@ fn execute_tool_requests(
     requests: Vec<op_editor_host_core::chat::ChatToolRequest>,
     running_tab: Option<usize>,
     agent_identity: Option<(&str, &str)>,
+    mut evidence: Option<&mut SubAgentEvidence>,
 ) -> bool {
     if requests.is_empty() {
         return false;
     }
     let mut changed = false;
     for req in requests {
+        if req.name == op_editor_host_core::chat::INSPECT_MODIFY_FRAME {
+            if session.modify_document_epoch == Some(host.document_epoch()) {
+                changed |= modify_feedback::inspect(host, running_tab, &req.args_json);
+            }
+            continue;
+        }
+        if req.name == op_host_services::chat_intent::APPLY_MODIFICATION_OP
+            && session
+                .modify_document_epoch
+                .is_some_and(|epoch| epoch != host.document_epoch())
+        {
+            let _ = req.ack.send(ChatToolResult {
+                content: "The source document is no longer open.".into(),
+                is_error: true,
+            });
+            continue;
+        }
         // Intercept the reserved loop-finalize op (Track-1 Step 4): the
         // agentic design loop sends this at loop end so the host runs the
         // deterministic structural-quality backstop over the assembled live
@@ -435,6 +488,7 @@ fn execute_tool_requests(
             let _ = req.ack.send(result);
             continue;
         }
+        let now_ms = host.now_ms();
         let state = host.editor_state_mut();
         // Intercept `spawn_agents`: parse the specs, stash them for the
         // host to launch after this (parent) pump, and ack immediately
@@ -462,12 +516,18 @@ fn execute_tool_requests(
                 op_host_services::chat_canvas_tools::parse_design_modification_target_frame_ids_arg(
                     &req.args_json,
                 );
-            let (count, mutated) = op_host_services::chat_canvas_tools::apply_design_modification(
-                state,
-                &nodes,
-                &target_frame_ids,
-            );
-            if mutated {
+            let (count, receipt) =
+                op_host_services::chat_canvas_tools::apply_design_modification_with_receipt(
+                    state,
+                    &nodes,
+                    &target_frame_ids,
+                );
+            if let Some(op_editor_core::canvas_write_activity::CanvasModifyEvent::Committed {
+                target,
+                added,
+            }) = receipt
+            {
+                state.commit_canvas_modification(target, added, now_ms);
                 changed = true;
             }
             let _ = req.ack.send(ChatToolResult {
@@ -476,9 +536,35 @@ fn execute_tool_requests(
             });
             continue;
         }
-        let (result, mutated) = execute_agent_tool(state, &req.name, &req.args_json);
+        let before = evidence.as_ref().map(|_| state.collect_node_ids());
+        let (result, mutated) = if let Some(ids) = session
+            .draft_layer_targets()
+            .filter(|_| req.name == "get_selection")
+        {
+            let mut scoped = op_editor_core::request_snapshot::chat_turn_snapshot(state, Some(ids));
+            execute_agent_tool(&mut scoped, &req.name, &req.args_json)
+        } else {
+            execute_agent_tool(state, &req.name, &req.args_json)
+        };
         if mutated {
             changed = true;
+            if let (Some(evidence), Some(before)) = (evidence.as_deref_mut(), before) {
+                let mut node_ids: Vec<_> = state
+                    .collect_node_ids()
+                    .difference(&before)
+                    .map(|id| id.as_str().to_owned())
+                    .collect();
+                node_ids.sort_unstable();
+                evidence.committed += 1;
+                state
+                    .chat
+                    .run_tab_mut(running_tab)
+                    .record_team_event(evidence.member.event(TeamUpdate::Committed {
+                        task: req.name.clone(),
+                        node_count: node_ids.len(),
+                        node_ids,
+                    }));
+            }
         }
         if attach_tool_result_to_transcript_with(
             state.chat.run_tab_mut(running_tab),
@@ -497,10 +583,9 @@ fn execute_tool_requests(
 /// specs, stash them for the host to launch after the parent pump, and
 /// return the fire-and-forget ack.
 ///
-/// - Top-level loop → stash N specs, ack `{spawned, agentIds}` (the
-///   Phase-0 result shape; the host launches the sub-loops post-pump).
-/// - A SUB calling `spawn_agents` again → refused (nested spawns no-op);
-///   acks `{spawned: 0}` so the sub doesn't keep retrying.
+/// - Top-level loop → enqueue N specs, then return their correlation ids.
+///   The host launches the provider sessions after this pump.
+/// - Nested or busy → reject without losing an already accepted batch.
 /// - Parse error → an error result so the model can correct.
 ///
 /// The ack rides the same `{success, data}` / `{success, error}` envelope
@@ -520,26 +605,35 @@ fn handle_spawn_agents(args_json: &str) -> ChatToolResult {
         }
     };
     let n = specs.len();
-    if !stash_pending_spawn(specs, nested_spawn_active()) {
-        // Nested spawn — a sub-agent tried to spawn again. No-op.
+    let nested = nested_spawn_active();
+    let Some(session_id) = stash_pending_spawn(specs, nested) else {
         return ChatToolResult {
             content: serde_json::json!({
-                "success": true,
-                "data": {
-                    "spawned": 0,
-                    "agentIds": [],
-                    "note": "nested spawn_agents ignored — only the top-level design loop spawns sub-agents"
-                }
+                "success": false,
+                "requestStatus": "rejected",
+                "executionStatus": "not_scheduled",
+                "error": if nested {
+                    "only the top-level design loop can dispatch subagents"
+                } else {
+                    "a subagent batch is already queued or running"
+                },
             })
             .to_string(),
-            is_error: false,
+            is_error: true,
         };
-    }
-    let agent_ids: Vec<String> = (0..n).map(|i| format!("agent-{i}")).collect();
+    };
+    let agent_ids: Vec<String> = (0..n).map(|i| format!("{session_id}/{i}")).collect();
     ChatToolResult {
         content: serde_json::json!({
             "success": true,
-            "data": { "spawned": n, "agentIds": agent_ids }
+            "data": {
+                "requestStatus": "accepted",
+                "executionStatus": "queued",
+                "sessionId": session_id,
+                "queued": n,
+                "spawned": 0,
+                "agentIds": agent_ids,
+            }
         })
         .to_string(),
         is_error: false,

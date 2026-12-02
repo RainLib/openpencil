@@ -116,6 +116,19 @@ pub fn fold_preview_deadline(
     earliest(current, deadline.max(now_ms.saturating_add(1)))
 }
 
+pub fn sample_editor_chrome(state: &mut EditorState, now: u64) {
+    state.editor_ui.sample_editor_chrome(now);
+    state.sync_chat_draft_layers(now);
+    crate::widgets::slides_panel_flow::sample_reorder(state, now);
+    op_editor_core::editor_ui_state::run_settings::tick(state, now);
+    op_editor_core::editor_ui_state::editor_menus::tick(&mut state.editor_ui, now);
+}
+
+pub fn sample_editor_canvas(state: &mut EditorState, size: (f32, f32), now: u64) {
+    state.tick_motion_timeline(now);
+    crate::widgets::slides_panel_framing::sample_camera(state, size, now);
+}
+
 /// The platform-independent part of the next animation wake-up: agent
 /// reveal + generation-scan indicators, the canvas layout transition,
 /// the focused text input's caret blink, and the two hover dwells (the
@@ -129,6 +142,35 @@ pub fn base_animation_deadline_ms(
     now_ms: u64,
 ) -> Option<u64> {
     let mut next = op_editor_core::agent_indicators::next_reveal_deadline_ms(now_ms);
+    if let Some(deadline) = op_editor_core::browser_layer::canvas_body_click_deadline(state) {
+        next = earliest(next, deadline);
+    }
+    if let Some(deadline) = state.editor_ui.editor_chrome_motion.deadline(now_ms) {
+        next = earliest(next, deadline);
+    }
+    if let Some(deadline) = state.editor_ui.run_settings.deadline(now_ms) {
+        next = earliest(next, deadline);
+    }
+    if let Some(deadline) = state.editor_ui.editor_menus.deadline(now_ms) {
+        next = earliest(next, deadline);
+    }
+    if let Some(deadline) = state.ui.scale_inspector.preset_deadline(now_ms) {
+        next = earliest(next, deadline);
+    }
+    if let Some(deadline) = state
+        .editor_ui
+        .editor_menus
+        .copy_feedback
+        .deadline(now_ms, state.editor_ui.reduced_motion)
+    {
+        next = earliest(next, deadline);
+    }
+    if let Some(deadline) = state
+        .canvas_write_activity()
+        .and_then(|writes| writes.deadline_ms(now_ms))
+    {
+        next = earliest(next, deadline);
+    }
     if let Some(deadline) =
         op_editor_core::agent_indicators::next_generation_scan_deadline_ms(now_ms)
     {
@@ -171,9 +213,35 @@ pub fn base_animation_deadline_ms(
     if let Some(deadline) = state.editor_ui.workspace.entrance_deadline_ms(now_ms) {
         next = earliest(next, deadline);
     }
+    if state
+        .editor_ui
+        .scene_template_center
+        .entrance_active(now_ms, state.editor_ui.reduced_motion)
+    {
+        next = earliest(next, now_ms.saturating_add(16));
+    }
+    if let Some(deadline) = state
+        .editor_ui
+        .home
+        .dashboard
+        .next_frame(now_ms, state.editor_ui.reduced_motion)
+    {
+        next = earliest(next, deadline);
+    }
+    if let Some(deadline) = crate::widgets::editor_navigation::next_frame(state, now_ms) {
+        next = earliest(next, deadline);
+    }
     // A playing motion timeline moves its playhead every frame.
     if let Some(deadline) = state.motion_timeline_deadline(now_ms) {
         next = earliest(next, deadline);
+    }
+    if let Some(track) = &state.editor_ui.slide_camera {
+        next = earliest(next, track.deadline(now_ms));
+    }
+    // The terminal paint clears this, so an overdue wake still draws the
+    // fully settled row before the animation goes idle.
+    if state.editor_ui.slides_panel.landing.is_some() {
+        next = earliest(next, now_ms.saturating_add(16));
     }
     // An animated shader fill (a `time` uniform) changes every frame with
     // no input behind it; keep frames coming while one is on screen.

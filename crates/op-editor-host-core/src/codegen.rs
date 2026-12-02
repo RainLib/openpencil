@@ -5,6 +5,7 @@ use std::io::{self, Write};
 use jian_ops_schema::node::PenNode;
 use op_ai::chat_provider::{EffortLevel, ThinkingMode};
 use op_codegen::ai::types::CodegenInput;
+use op_editor_core::compact_pen_json;
 use op_editor_core::state::EditorState;
 use op_editor_core::walkers::find_node;
 
@@ -130,7 +131,7 @@ fn input_from_nodes(
     framework: op_editor_core::codegen::Framework,
     doc: &jian_ops_schema::PenDocument,
 ) -> (CodegenInput, String) {
-    let nodes_json = serde_json::to_string(nodes).unwrap_or_else(|_| "[]".to_string());
+    let nodes_json = compact_pen_json::node_refs(nodes).unwrap_or_else(|_| "[]".to_string());
     let variables_json = doc
         .variables
         .as_ref()
@@ -145,7 +146,7 @@ fn input_from_nodes(
     // selected, so instance-aware generators can resolve them.
     let components = op_codegen::referenced_components(nodes, doc);
     let components_json = (!components.is_empty())
-        .then(|| serde_json::to_string(&components).ok())
+        .then(|| compact_pen_json::nodes(&components).ok())
         .flatten();
 
     let input = CodegenInput {
@@ -200,6 +201,31 @@ mod tests {
             .expect("bounded serialization")
             .expect("live nodes");
         assert_eq!(limited, generation_raw);
+    }
+
+    #[test]
+    fn generation_retains_selected_nodes_and_referenced_components_on_the_wire() {
+        let document = jian_ops_schema::load_str(
+            r#"{"version":"1.0.0","children":[
+                {"type":"frame","id":"master","name":"画板","reusable":true,"width":60,"height":30},
+                {"type":"ref","id":"instance","name":"café \"btn\"","ref":"master","x":60},
+                {"type":"rectangle","id":"outside","width":10,"height":10}
+            ]}"#,
+        )
+        .expect("canonical fixture")
+        .value;
+        let mut state = EditorState::from_document(document);
+        state.set_single_selection(op_editor_core::NodeId::new("instance"));
+        let input = build_codegen_input_value(&state).expect("generation input");
+        let roots = state.active_children();
+        assert_eq!(
+            input.nodes_json,
+            serde_json::to_string(&roots[1..2]).unwrap()
+        );
+        assert_eq!(
+            input.components_json.unwrap(),
+            serde_json::to_string(&roots[0..1]).unwrap()
+        );
     }
 
     #[test]

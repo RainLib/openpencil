@@ -10,11 +10,16 @@
 use super::WidgetHost;
 use op_editor_core::host_keyboard_transitions as shared;
 use op_editor_core::host_preset_name_draft as preset_name;
+use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
+use op_preview_core::presentation_host::PresentationHost;
 
 impl WidgetHost {
     /// Push a typed character into the focused chat / settings input.
     /// Returns true if anything changed.
     pub fn apply_text(&mut self, c: char) -> bool {
+        if self.insert_editor_navigation_char(c) {
+            return true;
+        }
         // Studio Home IS the composer while it is up (the settings modal
         // over it keeps its own fields — `home_text` declines then).
         if let Some(consumed) = self.home_text(c) {
@@ -146,6 +151,9 @@ impl WidgetHost {
     }
 
     pub fn apply_backspace(&mut self) -> bool {
+        if self.primary_gradient_format_has_focus() {
+            return true;
+        }
         if let Some(consumed) = self.home_backspace() {
             return consumed;
         }
@@ -270,7 +278,7 @@ impl WidgetHost {
             return changed;
         }
         // Selected timeline keyframes take Delete before the canvas.
-        if self.delete_motion_keyframes() {
+        if self.delete_motion_keyframes() || self.editor_state.svg_path_point_edit().is_some() {
             return true;
         }
         if shared::delete_selection_with_history(&mut self.editor_state) {
@@ -280,9 +288,23 @@ impl WidgetHost {
         false
     }
 
+    #[cfg(test)]
     pub fn apply_send(&mut self) -> bool {
+        self.apply_enter(false)
+    }
+
+    pub(crate) fn apply_enter(&mut self, line_break: bool) -> bool {
+        if self.activate_primary_gradient_control()
+            || self.editor_state.editor_ui.composer_context_focus.open()
+        {
+            return true;
+        }
         if let Some(consumed) = self.home_enter() {
             return consumed;
+        }
+        if op_editor_ui::widgets::ai_chat_model_picker::composer::owns_keyboard(&self.editor_state)
+        {
+            return true;
         }
         if self.editor_state.editor_ui.prompt_center.open {
             return true;
@@ -370,8 +392,21 @@ impl WidgetHost {
             self.commit_effect_param_focus_if_any();
             return true;
         }
+        if self.commit_numeric_scale_on_enter() {
+            return true;
+        }
         if self.editor_state.ui.property_focus.is_some() {
             self.commit_property_focus_if_any();
+            return true;
+        }
+        if op_editor_ui::widgets::svg_path_point_controls::keyboard_enter(self, line_break) {
+            return true;
+        }
+        if line_break && self.editor_state.chat.focused && !self.non_chat_input_owns_keyboard() {
+            if !self.editor_state.chat.has_streaming_turn() {
+                self.editor_state.chat.insert_input_text("\n", self.now_ms);
+                self.mark_dirty();
+            }
             return true;
         }
         if self.editor_state.chat.available_models.is_empty() {
@@ -379,9 +414,7 @@ impl WidgetHost {
         }
         // Same as the click path: a send from the composer-only card
         // moves the user to the rail's Agent tab, where the reply is.
-        if self.editor_state.editor_ui.chat_composer_only() {
-            self.editor_state.editor_ui.enter_chat_tab();
-        }
+        self.editor_state.prepare_chat_composer_send(self.now_ms);
         // Real send with the AI transport (`codegen`); an honest
         // offline error on transport-less builds. See
         // `click.rs::begin_chat_send`.
@@ -396,6 +429,9 @@ impl WidgetHost {
     /// drafts unless rename / text-edit owns the keyboard. Mirrors
     /// the native shell's `apply_delete`.
     pub fn apply_delete(&mut self) -> bool {
+        if self.primary_gradient_format_has_focus() {
+            return true;
+        }
         if let Some(consumed) = self.home_delete() {
             return consumed;
         }
@@ -503,16 +539,17 @@ impl WidgetHost {
                 }
                 return changed;
             }
-            if self.editor_state.chat.focused
-                && self.editor_state.chat.delete_input_selection(self.now_ms)
-            {
-                self.mark_dirty();
-                return true;
+            if self.editor_state.chat.focused {
+                let changed = self.editor_state.chat.delete_forward_input(self.now_ms);
+                if changed {
+                    self.mark_dirty();
+                }
+                return changed;
             }
             return false;
         }
         // Selected timeline keyframes take Delete before the canvas.
-        if self.delete_motion_keyframes() {
+        if self.delete_motion_keyframes() || self.editor_state.svg_path_point_edit().is_some() {
             return true;
         }
         if shared::delete_selection_with_history(&mut self.editor_state) {
@@ -538,7 +575,7 @@ impl WidgetHost {
     /// Dispatch a named key to the preview runtime.
     /// Returns `true` when consumed.
     pub fn apply_preview_key(&mut self, key: &str, shift: bool) -> bool {
-        self.preview_dispatch_key(key, shift)
+        self.dispatch_play_key(key, shift)
     }
 
     /// Advance focus in the preview. Returns `true` while in preview.

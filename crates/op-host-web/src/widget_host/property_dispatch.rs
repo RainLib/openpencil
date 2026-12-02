@@ -15,10 +15,15 @@ mod property_input_dispatch;
 pub(in crate::widget_host) use op_editor_ui::widgets::property_panel_commit::property_focus_initial;
 
 use super::WidgetHost;
+use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 use op_editor_ui::widgets::property_panel_dispatch as dispatch;
 use op_editor_ui::widgets::PropertyPanelAction;
 
 impl WidgetHost {
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn mark_shader_source_changed(&mut self) {
+        self.mark_dirty();
+    }
     /// Swap a synced document into the live editor state via the shared, tested
     /// `EditorState::replace_document`, then `mark_dirty()` so the next paint
     /// re-derives the layout scene from the NEW document. Without the
@@ -52,13 +57,32 @@ impl WidgetHost {
         use dispatch::{
             InstanceLifecycleOutcome, PropertyActionFollowUp as F, PropertyActionOutcome as O,
         };
+        use op_editor_ui::widgets::property_panel_inner_shadow as inner_shadow;
         use PropertyPanelAction as A;
+        if self.editor_state.is_bundled_library() {
+            if let Err(reason) = self.editor_state.gate_document_action(
+                dispatch::collab_gate_action(&action),
+                op_editor_core::CollabEditSource::User,
+            ) {
+                self.editor_state
+                    .notify_document_rejection(reason, self.now_ms);
+                self.mark_dirty();
+                return;
+            }
+        }
+        let reveal_shadow = inner_shadow::requests_add(&action);
+        if self.apply_numeric_scale_action(&action) {
+            return;
+        }
         // ImageTileScale lives in the floating image-fill editor. Any button
         // action may close that editor (or switch away from Tile), so commit
         // its draft before the instance-write scope and before the input can
         // disappear. Regular PropertyPanel presses already blur inputs; this
         // also covers popup-owned actions and direct dispatch in tests/hosts.
         self.commit_image_tile_scale_focus_if_any();
+        if self.apply_live_inspector_alignment(&action) {
+            return;
+        }
         // Compositing and page-background edits share the same exact
         // undo contract as native: snapshot before the instance-write
         // redirect and push only after the routed document really changed.
@@ -87,6 +111,16 @@ impl WidgetHost {
             A::ToggleSizeFillHeight | A::ToggleSizeHugHeight => self.selected_resolved_size(false),
             _ => None,
         };
+        let resolved_text_box = if matches!(action, A::SetTextGrowth(_))
+            && op_editor_ui::widgets::editor_workspace::active(&self.editor_state)
+        {
+            (
+                self.selected_resolved_size(true),
+                self.selected_resolved_size(false),
+            )
+        } else {
+            (None, None)
+        };
         let instance_scope = self.editor_state.begin_instance_write_for_anchor();
         let outcome = dispatch::apply_property_action(
             &mut self.editor_state,
@@ -94,6 +128,7 @@ impl WidgetHost {
             dispatch::PropertyActionContext {
                 now_ms: self.now_ms,
                 resolved_sizing_fallback,
+                resolved_text_box,
                 image_adjustment_drag: &mut self.image_adjustment_drag,
                 effect_radius_drag: &mut self.effect_radius_drag,
             },
@@ -121,6 +156,9 @@ impl WidgetHost {
             if self.editor_state.snapshot_for_history() != before {
                 self.editor_state.history_push_past(before);
             }
+        }
+        if reveal_shadow {
+            inner_shadow::reveal_added(self);
         }
         self.mark_dirty();
     }
@@ -191,6 +229,14 @@ impl WidgetHost {
             CodegenFollowUp::Download => {
                 #[cfg(feature = "canvaskit")]
                 crate::codegen_web::download_generated(&self.editor_state, self.document_epoch());
+            }
+            CodegenFollowUp::SaveDesignMarkup(_html) => {
+                #[cfg(feature = "canvaskit")]
+                let _ = crate::web_clipboard::download_bytes(
+                    "selection.html",
+                    "text/html",
+                    _html.as_bytes(),
+                );
             }
             CodegenFollowUp::ExportBundle => {
                 // Live structure bundle (TS code-panel.tsx

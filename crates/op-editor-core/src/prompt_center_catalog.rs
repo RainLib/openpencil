@@ -1,4 +1,5 @@
-//! Compile-time embedded Prompt Center catalogue.
+//! Built-in Prompt Center catalogue, embedded on native and loaded on demand
+//! from the same checked-in asset on the web.
 //!
 //! The checked-in asset uses a deliberately small TOML subset. Parsing it
 //! here keeps the catalogue dependency-free, deterministic, and wasm-safe.
@@ -16,7 +17,10 @@ use crate::catalog_toml::{
 };
 use serde::{Deserialize, Serialize};
 
+#[cfg(not(target_arch = "wasm32"))]
 const PROMPT_CENTER_TOML: &str = include_str!("../assets/prompt_center.toml");
+#[cfg(any(test, target_arch = "wasm32"))]
+const PROMPT_CATALOGUE_ROUTE: &str = "/pkg/assets/prompt_center.toml";
 
 /// A content category shared by built-in and user-saved prompts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -158,7 +162,9 @@ impl std::error::Error for PromptCatalogError {}
 
 static PROMPT_CATALOGUE: OnceLock<Vec<PromptDefinition>> = OnceLock::new();
 
-/// Return the built-in catalogue, parsed once from its compile-time asset.
+/// Return the built-in catalogue, parsed once from its staged asset. The web
+/// panel uses its empty state until the asset arrives and schedules a repaint.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn prompt_catalogue() -> &'static [PromptDefinition] {
     PROMPT_CATALOGUE
         .get_or_init(|| {
@@ -166,6 +172,29 @@ pub fn prompt_catalogue() -> &'static [PromptDefinition] {
                 .unwrap_or_else(|error| panic!("embedded {error}"))
         })
         .as_slice()
+}
+
+#[cfg(target_arch = "wasm32")]
+pub fn prompt_catalogue() -> &'static [PromptDefinition] {
+    if let Some(catalogue) = PROMPT_CATALOGUE.get() {
+        return catalogue;
+    }
+    let Some(source) = crate::web_assets::installed_str(PROMPT_CATALOGUE_ROUTE) else {
+        crate::web_assets::request(PROMPT_CATALOGUE_ROUTE);
+        return &[];
+    };
+    PROMPT_CATALOGUE.get_or_init(|| parse_prompt_catalogue(source).unwrap_or_default())
+}
+
+#[cfg(test)]
+#[test]
+fn browser_prompt_catalogue_route_matches_staging() {
+    let file = PROMPT_CATALOGUE_ROUTE
+        .strip_prefix(crate::web_assets::WEB_ASSET_ROUTE_PREFIX)
+        .unwrap();
+    assert_eq!(file, "prompt_center.toml");
+    let stage = include_str!("../../../tools/stage-web-assets.sh");
+    assert!(stage.contains(&format!("\"${{CORE_ASSETS}}/{file}\" \"{file}\"")));
 }
 
 #[derive(Default)]

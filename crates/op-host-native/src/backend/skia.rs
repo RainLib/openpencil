@@ -67,15 +67,23 @@ pub(super) fn jian_color_to_color4f(c: Color) -> skia_safe::Color4f {
 // / `_radial_gradient`) and their helpers live in the sibling
 // `gradient.rs` so this spine stays under the 800-line cap. The
 // methods are added to `NativeBackend` via a sibling `impl` block.
+mod adaptive_contrast;
+#[cfg(target_os = "macos")]
+mod browser_fonts;
 mod caches;
+mod generated_fill;
+#[cfg(all(target_os = "macos", feature = "widget-host"))]
+pub(crate) use browser_fonts::browser_font_manager;
 mod gradient;
 mod image;
 mod image_diagnostics;
 mod layer;
+pub(super) use layer::{set_color_blend, to_skia_blend_mode};
 mod path;
 mod runtime_uniforms;
 mod shaped_text;
 mod text;
+mod text_runs;
 #[cfg(test)]
 use image::{cover_rect, figma_image_local_matrix, image_adjustment_matrix};
 pub use image_diagnostics::{
@@ -96,6 +104,9 @@ pub struct NativeBackend {
     /// jian-skia's `SkiaMeasure`, so geometry sees the same typeface
     /// and synthetic-bold branch the painter uses.
     font_resolver: jian_skia::FontResolver,
+    text_runs: text_runs::TextRuns,
+    #[cfg(target_os = "macos")]
+    browser_fonts: op_editor_core::browser_fonts::BrowserFonts,
     /// Cached Paragraph shaper used only for authored line-box baselines.
     paragraph_baseline: jian_skia::ParagraphBaseline,
     /// Cached Paragraph shaper for complex scripts (Arabic and friends),
@@ -130,6 +141,8 @@ pub struct NativeBackend {
     /// cache above): compile-once-per-unique-source so per-frame
     /// repaints reuse the program instead of recompiling.
     shader_cache: jian_skia::ShaderCache,
+    /// Lazy, including a failed compile on an unsupported Skia build.
+    adaptive_contrast_effect: Option<Result<skia_safe::RuntimeEffect, String>>,
 }
 
 /// One resident raster image and its LRU accounting. `covers_edge_px`
@@ -193,6 +206,21 @@ pub fn decode_raster_capped(encoded: &[u8], max_edge_px: u32) -> Option<(skia_sa
 
 const ROBOTO_TTF: &[u8] = include_bytes!("../../assets/Roboto-Regular.ttf");
 
+pub(crate) fn canvas_font_resolver() -> jian_skia::FontResolver {
+    canvas_font_resolver_with_manager(None)
+}
+
+pub(crate) fn canvas_font_resolver_with_manager(
+    manager: Option<skia_safe::FontMgr>,
+) -> jian_skia::FontResolver {
+    // DirectWrite on Windows. Serialize with all other font work.
+    jian_skia::with_font_lock(|| {
+        let system = skia_safe::FontMgr::new();
+        let fallback = system.new_from_data(ROBOTO_TTF, None);
+        jian_skia::FontResolver::with_default_typeface(manager.unwrap_or(system), fallback)
+    })
+}
+
 /// Union of every CJK codepoint that appears in the editor chrome
 /// and the settings modal. Pre-warmed at `NativeBackend::new` so the
 /// first cross-tab paint doesn't synchronously call
@@ -232,22 +260,16 @@ impl NativeBackend {
     /// image cache. The convenience `with_dpi` covers the common
     /// "fresh backend" path.
     pub fn new(skia: jian_skia::SkiaBackend, dpi: f32) -> Self {
-        // `FontMgr::new()` + `new_from_data` are DirectWrite on Windows.
-        // Serialize with all other font work (reentrant); the prewarm loop
-        // below resolves ~50 glyphs and is likewise locked per call.
-        let (font_mgr, default_typeface) = jian_skia::with_font_lock(|| {
-            let font_mgr = skia_safe::FontMgr::new();
-            let default_typeface = font_mgr.new_from_data(ROBOTO_TTF, None);
-            (font_mgr, default_typeface)
-        });
-        let font_resolver =
-            jian_skia::FontResolver::with_default_typeface(font_mgr, default_typeface);
+        let font_resolver = canvas_font_resolver();
         let paragraph_baseline = jian_skia::ParagraphBaseline::new(&font_resolver);
         let shaped_text = shaped_text::ShapedText::new(&font_resolver);
         let mut this = Self {
             skia,
             dpi,
             font_resolver,
+            text_runs: Default::default(),
+            #[cfg(target_os = "macos")]
+            browser_fonts: Default::default(),
             paragraph_baseline,
             shaped_text,
             image_cache: std::collections::HashMap::new(),
@@ -262,6 +284,7 @@ impl NativeBackend {
             svg_raster_cache_order: std::collections::VecDeque::new(),
             dot_point_buffer: Vec::new(),
             shader_cache: jian_skia::ShaderCache::new(),
+            adaptive_contrast_effect: None,
         };
         // Pre-warm the per-codepoint typeface cache with every CJK
         // glyph that appears in the chrome (top bar, layer panel,
@@ -358,7 +381,9 @@ impl NativeBackend {
 
     /// Push a clip region. Spec §5.2.1 / plan Step 14f.
     pub fn clip_rect(&self, canvas: &skia_safe::Canvas, rect: Rect) {
-        canvas.clip_rect(to_sk_rect(rect), None, None);
+        // CanvasKit intersects with AA. A rectangular clip can be diagonal
+        // in device space when its container is rotated or mirrored.
+        canvas.clip_rect(to_sk_rect(rect), skia_safe::ClipOp::Intersect, true);
     }
 
     /// Intersect the clip with a rounded rectangle — `clipContent`

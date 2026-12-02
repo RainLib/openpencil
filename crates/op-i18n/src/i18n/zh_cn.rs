@@ -1,5 +1,4 @@
 //! Canonical hand-maintained OpenPencil locale catalog.
-
 const LOGIN_SCREEN_PROMPT: &str =
     "设计一个现代的移动端登录页面，包含邮箱输入框、密码输入框、登录按钮和社交登录选项";
 const BOTTOM_NAV_PROMPT: &str =
@@ -332,6 +331,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "ai.loadingModels" => "正在加载模型...",
         "ai.noModelsConnected" => "未连接模型",
         "ai.searchModels" => "搜索模型...",
+        "ai.chooseModel" => "选择模型",
+        "ai.models" => "模型",
         "ai.noModelsFound" => "未找到匹配的模型",
         "ai.modificationApplied" => "已修改",
         "ai.designElement" => "元素",

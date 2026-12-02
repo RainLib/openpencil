@@ -1,0 +1,44 @@
+{
+  "version": "0.8.0",
+  "children": [
+    {
+      "type": "frame", "id": "blur-board", "name": "R35 Blur Board",
+      "x": 40, "y": 50, "width": 460, "height": 280, "layout": "none", "clipContent": true,
+      "children": [
+        {
+          "type": "rectangle", "id": "overlay", "name": "Opaque overlay",
+          "x": 390, "y": 125, "width": 22, "height": 22,
+          "fill": [{"type": "solid", "color": "#E6BC3C"}]
+        },
+        {
+          "type": "rectangle", "id": "wide-blur", "name": "15.5 blur rotated and clipped",
+          "x": 345, "y": 105, "width": 112, "height": 72, "rotation": 27,
+          "fill": [{"type": "solid", "color": "#6537B0"}],
+          "effects": [{"type": "blur", "radius": 15.5}]
+        },
+        {
+          "type": "rectangle", "id": "small-blur", "name": "6 blur with transparent halo",
+          "x": 140, "y": 80, "width": 90, "height": 54,
+          "fill": [{"type": "solid", "color": "#315FDF"}],
+          "effects": [{"type": "blur", "radius": 6}]
+        },
+        {
+          "type": "rectangle", "id": "zero-blur", "name": "Zero blur stays sharp",
+          "x": 190, "y": 183, "width": 75, "height": 45,
+          "fill": [{"type": "solid", "color": "#DB576C"}],
+          "effects": [{"type": "blur", "radius": 0}]
+        },
+        {
+          "type": "path", "id": "plain-path", "name": "Unfiltered triangle path",
+          "x": 20, "y": 94, "width": 73, "height": 68,
+          "d": "M 0 68 L 36.5 0 L 73 68 Z", "fill": [{"type": "solid", "color": "#2DB579"}]
+        }
+      ]
+    },
+    {
+      "type": "rectangle", "id": "page-only", "name": "Page-only vector",
+      "x": 556, "y": 80, "width": 48, "height": 36,
+      "fill": [{"type": "solid", "color": "#8258BA"}]
+    }
+  ]
+}

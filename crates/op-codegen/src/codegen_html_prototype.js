@@ -240,11 +240,17 @@
   function inputWithin(element) {
     return element.querySelector(":scope > input, :scope > textarea, :scope > select");
   }
+  function showInputValue(input, value) {
+    if (input.type === "checkbox") input.checked = Boolean(value);
+    else if (input.value !== display(value)) input.value = display(value);
+  }
   function applyBindings() {
     for (const node of nodes.values()) {
       if (!activeNode(node)) continue;
       const element = node.element;
       const input = inputWithin(element);
+      const key = node.spec?.bindValue;
+      if (input && key && Object.hasOwn(app, key)) showInputValue(input, app[key]);
       for (const [name, ops] of Object.entries(node.spec?.bindings ?? {})) {
         const value = evalIn(ops, {node, event: {}});
         if (name === "visible" && typeof value === "boolean") element.hidden = !value;
@@ -252,10 +258,8 @@
         else if (geometry.has(name) && typeof value === "number") element.style[geometry.get(name)] = `${value}px`;
         else if (name === "content" && element.tagName === "SPAN") element.textContent = display(value);
         else if (name === "disabled" && input && typeof value === "boolean") input.disabled = value;
-        else if ((name === "value" || name === "bind:value") && input) {
-          if (input.type === "checkbox") input.checked = Boolean(value);
-          else if (input.value !== display(value)) input.value = display(value);
-        } else if (name === "fill" || name === "stroke") {
+        else if ((name === "value" || name === "bind:value") && input) showInputValue(input, value);
+        else if (name === "fill" || name === "stroke") {
           const color = Array.isArray(value) ? value.find(paint => paint?.type === "solid")?.color : value;
           if (typeof color === "string" && CSS.supports("color", color)) {
             if (name === "stroke") element.style.borderColor = color;
@@ -314,6 +318,12 @@
     if (!("value" in input)) return;
     const value = input.type === "checkbox" ? input.checked : input.type === "number"
       ? (Number.isFinite(input.valueAsNumber) ? input.valueAsNumber : null) : input.value;
+    const node = byElement.get(input.parentElement);
+    const key = node?.spec?.bindValue;
+    if (key && activeNode(node) && !input.disabled && !renderedTransition.length) {
+      // As in Play, the explicit handler observes the value just written.
+      write({node}, ["$app", key], value);
+    }
     dispatch(input, "onChange", {value});
   });
   document.addEventListener("keydown", event => {

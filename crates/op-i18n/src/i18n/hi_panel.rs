@@ -6,6 +6,25 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "editorRail.browser" => "ब्राउज़र",
+        "editorRail.browserSidebar" => "ब्राउज़र का साइडबार",
+        "editorRail.openBrowserSidebar" => "साइडबार में खोलें",
+        "effects.addInnerShadow" => "आंतरिक छाया",
+        "effects.offset" => "ऑफ़सेट",
+        "settings.system.snapToPixelGrid" => "पिक्सेल ग्रिड पर स्नैप करें",
+        "settings.system.snapToObjects" => "ऑब्जेक्ट पर स्नैप करें",
+        "settings.system.fitBrowserOnActivate" => "ब्राउज़र सक्रिय होने पर कैनवास को पैन और ज़ूम करें",
+        "layerMenu.openSettings" => "सेटिंग्स खोलें…",
+        "componentVariants.create" => "वेरिएंट बनाएँ",
+        "componentVariants.title" => "वेरिएंट गुण",
+        "componentVariants.insert" => "लिंक किया गया इंस्टेंस डालें",
+        "componentVariants.text" => "इंस्टेंस का टेक्स्ट",
+        "componentVariants.previewTheme" => "कैनवास थीम का पूर्वावलोकन",
+        "componentVariants.any" => "कोई भी",
+        "effects.addAscii" => "ASCII",
+        "effects.addDispersion" => "रंग विक्षेपण",
+        "effects.addGlass" => "पृष्ठभूमि काँच",
+        "effects.shader" => "शेडर प्रभाव",
         "imagePanel.searchPlaceholder" => "छवियां खोजें…",
         "imagePanel.searching" => "खोज रहे हैं…",
         "imagePanel.noResults" => "कोई परिणाम नहीं मिला",
@@ -631,6 +650,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "htmlImport.warn.snapshot.tainted_images" => {
             "रिमोट URL के रूप में रखी गईं {{count}} CORS-दूषित छवियाँ उपलब्ध नहीं हैं।"
         }
+        "htmlImport.warn.snapshot.svg_rasterized" => "कुछ SVG इमेज के रूप में आयात हुए।",
+        "htmlImport.warn.snapshot.svg_unavailable" => "कुछ SVG कैप्चर नहीं हो सके।",
         "htmlImport.warn.snapshot.invalid_rect" => {
             "अनुपस्थित या अमान्य रेक्ट वाले स्नैपशॉट नोड को हटा दिया गया।"
         }
@@ -695,7 +716,28 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "assetCenter.style.importEmpty" => "यह फ़ाइल खाली है, या शैली मार्गदर्शिका के लिए बहुत छोटी है।",
         "assetCenter.style.importNotText" => "यह फ़ाइल Markdown पाठ के रूप में नहीं पढ़ी जा सकती।",
         "assetCenter.style.importTooLarge" => "यह फ़ाइल 512 KB से बड़ी है।",
-        "leftPanel.tab.chat" => "Agent",
+        "topbar.home" => "होम",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.documentTabs" => "दस्तावेज़ टैब",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.moreDocumentTabs" => "और दस्तावेज़ टैब दिखाएँ",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.nextDocumentTab" => "अगले दस्तावेज़ पर जाएँ",
+        "leftPanel.tab.chat" => "चैट",
+        "leftPanel.tab.components" => "कंपोनेंट",
+        "leftPanel.tab.libraries" => "लाइब्रेरी",
+        "leftAssets.search" => "कंपोनेंट खोजें",
+        "leftAssets.document" => "इस दस्तावेज़ में",
+        "leftAssets.noOrigins" => "कंपोनेंट बनाने के लिए कोई एलिमेंट चुनें।",
+        "leftAssets.noMatches" => "कोई मिलता हुआ कंपोनेंट नहीं",
+        "leftAssets.builtIn" => "अंतर्निहित UI किट",
+        "leftAssets.imported" => "आयातित UI किट",
+        "leftAssets.noImported" => "कोई आयातित UI किट नहीं",
+        "leftAssets.browse" => "सभी UI किट देखें",
+        "leftAssets.import" => "UI किट आयात करें",
+        "leftAssets.kitsAreCopies" => "UI किट के आइटम प्रतियों के रूप में जुड़ते हैं।",
+        "leftAssets.insertInstance" => "इंस्टेंस जोड़ें: {{name}}",
+        "leftAssets.browseKit" => "किट देखें: {{name}}",
         "slidesPanel.tabSlides" => "स्लाइड",
         "slidesPanel.tabCards" => "कार्ड",
         "slidesPanel.present" => "प्रस्तुत करें",
@@ -717,6 +759,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "settings.system.heroTitle" => "सिस्टम प्राथमिकताएँ",
         "settings.system.heroSubtitle" => "इस इंस्टॉल के लिए रूप, अपडेट और कैनवास व्यवहार।",
         "settings.system.appearance" => "रूप",
+        "settings.system.showPixelGrid" => "पिक्सेल ग्रिड दिखाएँ",
+        "settings.system.scrollWheelZoom" => "ज़ूम करने के लिए स्क्रॉल व्हील का उपयोग करें",
         "settings.system.appearanceLight" => "हल्का",
         "settings.system.appearanceDark" => "गहरा",
         "settings.system.pencilCursor" => "पेंसिल कर्सर",
@@ -730,7 +774,9 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "tooltip.topbar.import" => "आयात",
         "tooltip.topbar.language" => "भाषा",
         "tooltip.topbar.collaboration" => "सहयोग",
+        "tooltip.topbar.shareLive" => "लाइव सत्र साझा करें",
         "tooltip.topbar.preview" => "पूर्वावलोकन",
+        "tooltip.topbar.startPresentation" => "प्रस्तुति शुरू करें",
         "tooltip.topbar.exitPreview" => "पूर्वावलोकन बंद करें",
         "tooltip.topbar.account" => "खाता",
         "settings.agents.providerRollMore" => "और {{count}} अन्य",

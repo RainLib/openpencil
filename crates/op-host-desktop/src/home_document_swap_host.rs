@@ -22,9 +22,20 @@ impl DesktopApp {
     /// Drain the document the last Home brief replaced. Returns true when
     /// state changed.
     pub(crate) fn drain_replaced_home_document(&mut self) -> bool {
+        self.drain_replaced_home_document_with(rescue_dir)
+    }
+
+    pub(crate) fn drain_replaced_home_document_with(
+        &mut self,
+        rescue_dir: impl FnOnce() -> Option<PathBuf>,
+    ) -> bool {
         let Some(replaced) = self.host.take_replaced_home_document() else {
             return false;
         };
+        if self.has_active_linked_pen() {
+            self.park_linked_pen_from_home(replaced.state);
+            return true;
+        }
         self.current_path = None;
         crate::persistence::refresh_title(&self.current_path, self.window.as_ref());
         if replaced.had_unsaved_changes {
@@ -61,9 +72,8 @@ fn save_rescue_copy(
 ) -> Result<PathBuf, String> {
     std::fs::create_dir_all(dir).map_err(|error| error.to_string())?;
     let path = dir.join(rescue_file_name(&replaced.title, unix_seconds));
-    op_host_services::doc_io::save_document_with_thumbnails_to_path(
-        &replaced.state.doc,
-        op_pen_loader::EditorMeta::from_state(&replaced.state),
+    op_host_services::doc_io::save_editor_state_with_thumbnails_to_path(
+        &replaced.state,
         &replaced.thumbnails,
         &path,
     )

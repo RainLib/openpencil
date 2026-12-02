@@ -1,0 +1,32 @@
+{
+  "mode": "before",
+  "wasm": "d4a1a14e7c2c3872aec8e176b49694843b166e93648da32be4936cae374c0f0c",
+  "daemon": "d79f17d2ed16fb86303e8579e5dd13175c4da993958b1eecbe7d99d58de3c7bd",
+  "fileSha": "25162ff6855e5c44393581a3482bdd921744a23609ce17aa50a0a666171713a8",
+  "lanes": {
+    "wide": {
+      "view": [
+        1298,
+        900,
+        2
+      ],
+      "before": {
+        "paletteEntry": false,
+        "noSiteRequest": true,
+        "png": "709b1a235002f818e35254a317d1f4c6cac2f2bb378f609cffab61c9959512ef"
+      }
+    },
+    "narrow": {
+      "view": [
+        760,
+        760,
+        2
+      ],
+      "before": {
+        "paletteEntry": false,
+        "noSiteRequest": true,
+        "png": "73bf31adf1f2d07d6826d36b626624b5ee01f4b0e845ac30d240cf488d896ccc"
+      }
+    }
+  }
+}

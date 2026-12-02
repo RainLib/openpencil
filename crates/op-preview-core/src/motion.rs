@@ -5,6 +5,7 @@
 use jian_core::Runtime;
 use jian_ops_schema::motion::{MotionPreference, MotionTrigger};
 use op_editor_ui::layout_scene::LayoutScene;
+use op_editor_ui::shader_clock::{begin_playback_sample, PlaybackSampleScope};
 
 pub(crate) fn has_in_view_animations(runtime: &Runtime) -> bool {
     runtime.document.as_ref().is_some_and(|document| {
@@ -30,7 +31,7 @@ impl crate::session::PreviewSession {
         self.motion
             .set_initial_lifecycle_values(&self.runtime, &self.scene, &self.animation);
         if lifecycle_started {
-            self.begin_lifecycle(self.last_now_ms);
+            self.begin_lifecycle_at(self.last_now_ms);
         }
     }
 
@@ -40,7 +41,7 @@ impl crate::session::PreviewSession {
         self.set_now_ms(host_now_ms);
         self.animation.clear();
         self.motion.reset_screen();
-        self.begin_lifecycle(self.last_now_ms);
+        self.begin_lifecycle_at(self.last_now_ms);
         let scene = self.overlay_runtime_state_without_animation(&self.scene);
         self.observe_motion(&scene);
     }
@@ -67,12 +68,17 @@ impl crate::session::PreviewSession {
     /// Admit lifecycle animations only after the host has put the preview on
     /// its steady surface. Before this edge, lifecycle declarations paint at
     /// their first keyframe and in-view observation is disabled.
-    pub fn begin_lifecycle(&mut self, now_ms: u64) {
+    pub fn begin_lifecycle(&mut self, host_now_ms: u64) {
+        self.debug.note_host_time(host_now_ms);
+        self.begin_lifecycle_at(self.logical_frame_time(host_now_ms));
+    }
+
+    pub(crate) fn begin_lifecycle_at(&mut self, now_ms: u64) {
         if !self.motion.begin_lifecycle() {
             return;
         }
-        let now_ms = self.last_now_ms.max(now_ms);
         self.last_now_ms = now_ms;
+        self.playback_started_ms = Some(now_ms);
         self.motion
             .set_initial_lifecycle_values(&self.runtime, &self.scene, &self.animation);
         self.start_mount_animations(now_ms);
@@ -84,6 +90,23 @@ impl crate::session::PreviewSession {
             self.effective_motion_preference(),
             now_ms,
         );
+    }
+
+    /// Elapsed time since this screen mounted, measured on the same logical
+    /// clock that drives its vector entrance and the screen transition.
+    pub(crate) fn shader_sample_ms(&self, now_ms: u64) -> u64 {
+        if self.effective_motion_preference() == MotionPreference::Reduced {
+            return 0;
+        }
+        self.playback_started_ms
+            .map_or(0, |started| now_ms.saturating_sub(started))
+    }
+
+    pub(crate) fn begin_shader_sample(&self) -> PlaybackSampleScope {
+        let advancing = self.playback_started_ms.is_some()
+            && !self.debug.is_paused()
+            && self.effective_motion_preference() == MotionPreference::Full;
+        begin_playback_sample(self.shader_sample_ms(self.last_now_ms), advancing)
     }
 
     pub(crate) fn scene_motion_needs_overlay(&self) -> bool {

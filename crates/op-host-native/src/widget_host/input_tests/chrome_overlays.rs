@@ -61,11 +61,25 @@ fn toolbar_panel_actions_open_variables_and_design_panels() {
 
     let (design_x, design_y) = toolbar_action_point_for_test(
         &host,
-        op_editor_ui::widgets::ToolbarAction::ToggleDesignPanel,
+        op_editor_ui::widgets::ToolbarAction::CommandPalette,
         viewport_w,
         viewport_h,
     );
     assert!(host.apply_press(design_x, design_y, viewport_w, viewport_h));
+    use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
+    let unmodified = (false, false, false);
+    let design_notes = op_editor_ui::widgets::editor_state_ext::translate(
+        &host.editor_state().editor_ui,
+        "editorRail.designNotes",
+    );
+    assert_eq!(
+        host.apply_editor_navigation_key("d", "", Some(design_notes), unmodified, false),
+        Some(true),
+    );
+    assert_eq!(
+        host.apply_editor_navigation_key("Enter", "", None, unmodified, false),
+        Some(true),
+    );
     assert!(host.editor_state().editor_ui.design_md_panel.open);
 }
 
@@ -152,14 +166,20 @@ fn chat_input_drag_selects_partial_text_and_replaces_it() {
     let rect = host.ai_chat_rect(viewport_w, viewport_h).unwrap();
     host.editor_state_mut().chat.set_input_text("abcdef");
     host.editor_state_mut().chat.focused = true;
-    // Offsets are measured from the live text rect's own inner inset
-    // (the old constants were offsets from the floating panel's edge).
-    let text = op_editor_ui::widgets::AIChatPlaceholder::from_editor(host.editor_state())
-        .input_text_rect(rect);
-    let text_x = text.origin.x + 8.0;
-    let text_y = text.origin.y + text.size.y / 2.0;
-
-    assert!(host.apply_press(text_x + 6.6, text_y, viewport_w, viewport_h));
+    // Use the glyph positions of the painted composer, not the retired
+    // floating panel's extra text inset or fixed-width glyph assumptions.
+    let caret_at = |host: &mut WidgetHostNative, offset| {
+        host.editor_state_mut()
+            .chat
+            .move_draft_caret_to(offset, false, 0);
+        let caret = op_editor_ui::widgets::AIChatPlaceholder::from_editor(host.editor_state())
+            .input_caret_rect(rect);
+        caret.origin + caret.size * 0.5
+    };
+    let start = caret_at(&mut host, 1);
+    let end = caret_at(&mut host, 3);
+    caret_at(&mut host, 6);
+    assert!(host.apply_press(start.x, start.y, viewport_w, viewport_h));
     assert_eq!(
         host.editor_state().chat.input.selection(),
         jian_core::text_input::Selection {
@@ -167,7 +187,7 @@ fn chat_input_drag_selects_partial_text_and_replaces_it() {
             focus: 1
         }
     );
-    assert!(host.apply_cursor_move(text_x + 19.8, text_y));
+    assert!(host.apply_cursor_move(end.x, end.y));
     assert_eq!(
         host.editor_state().chat.input.selection(),
         jian_core::text_input::Selection {
@@ -294,7 +314,8 @@ fn rename_caret_arrows_move_caret_then_fall_through() {
 }
 
 #[test]
-fn status_bar_search_click_frames_content_in_viewport() {
+fn status_bar_fit_command_frames_content_in_viewport() {
+    use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
     // Three rects spread across doc space (union ≈ x[100,400] y[100,300]).
     let mut host = WidgetHostNative::new();
     // The expanded chat panel lives in the rail's Agent tab; anywhere
@@ -317,17 +338,31 @@ fn status_bar_search_click_frames_content_in_viewport() {
     host.editor_state_mut().viewport.zoom = 0.2;
 
     let (vw, vh) = (1200.0, 800.0);
-    let (_, _, canvas_w, canvas_h) = host.canvas_region(vw, vh);
+    let canvas = op_editor_ui::widgets::host_canvas_geometry::usable_canvas_rect(
+        host.editor_state(),
+        vw,
+        vh,
+    );
     let r = host
         .status_bar_rect(vw, vh)
         .expect("status bar visible at this size");
-    // Click the search icon (left section of the pill).
-    let consumed = host.apply_press(r.origin.x + 5.0, r.origin.y + r.size.y / 2.0, vw, vh);
-
-    assert!(consumed, "search-icon click must be consumed");
+    let x = r.origin.x + r.size.x - op_editor_ui::widgets::STATUS_BAR_WIDTH / 2.0;
+    assert!(host.apply_press(x, r.origin.y + r.size.y / 2.0, vw, vh));
+    host.apply_release_with_viewport(vw, vh);
+    let unmodified = (false, false, false);
+    for _ in 0..3 {
+        assert_eq!(
+            host.apply_editor_navigation_key("ArrowDown", "", None, unmodified, false),
+            Some(true)
+        );
+    }
+    assert_eq!(
+        host.apply_editor_navigation_key("Enter", "", None, unmodified, false),
+        Some(true)
+    );
     let v = host.editor_state().viewport;
-    let expected_pan_x = canvas_w / 2.0 - 250.0;
-    let expected_pan_y = canvas_h / 2.0 - 200.0;
+    let expected_pan_x = canvas.origin.x + canvas.size.x / 2.0 - 250.0;
+    let expected_pan_y = canvas.origin.y + canvas.size.y / 2.0 - 200.0;
     assert!((v.zoom - 1.0).abs() < 1e-3, "zoom {}", v.zoom);
     assert!((v.pan_x - expected_pan_x).abs() < 1e-2, "pan_x {}", v.pan_x);
     assert!((v.pan_y - expected_pan_y).abs() < 1e-2, "pan_y {}", v.pan_y);
@@ -343,14 +378,14 @@ fn status_bar_press_sets_and_release_clears_pressed_button() {
     let r = host
         .status_bar_rect(vw, vh)
         .expect("status bar visible at this size");
-    let x = r.origin.x + 5.0;
+    let x = r.origin.x + r.size.x - op_editor_ui::widgets::STATUS_BAR_WIDTH / 2.0;
     let y = r.origin.y + r.size.y / 2.0;
 
     assert!(host.apply_press(x, y, vw, vh));
     assert_eq!(
         host.editor_state().editor_ui.pressed_button,
         Some(op_editor_core::ButtonPressTarget::StatusBar(
-            op_editor_core::StatusBarButton::Search
+            op_editor_core::StatusBarButton::ZoomMenu
         ))
     );
 

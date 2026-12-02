@@ -159,7 +159,12 @@ mod tests {
 
     #[test]
     fn touch_content_height_and_scroll_use_physical_persistence() {
-        let desktop = PropertyPanel::for_selection(&EditorState::sample()).unwrap();
+        // Compare the density transforms on the same legacy plan. The
+        // workspace Text Inspector deliberately has a different section order.
+        let mut legacy = EditorState::sample();
+        legacy.editor_ui.home.visible = true;
+        let desktop = PropertyPanel::for_selection(&legacy).unwrap();
+        assert!(!desktop.content_sized());
         let mut touch_state = EditorState::sample();
         touch_state.editor_ui.touch = true;
         touch_state.editor_ui.size_class = EditorSizeClass::Compact;
@@ -399,7 +404,8 @@ mod tests {
 
     #[test]
     fn desktop_fill_and_effect_action_geometry_is_unchanged() {
-        let fill = crate::widgets::property_panel_fill::fill_head_rects(0.0, 0.0, 256.0, false);
+        let fill =
+            crate::widgets::property_panel_fill::fill_head_rects(0.0, 0.0, 256.0, false, 1, 3);
         assert_close(fill.move_up.size.x, 20.0);
         assert_close(fill.move_down.size.x, 20.0);
         assert_close(fill.remove.size.x, 22.0);
@@ -455,11 +461,11 @@ mod tests {
                 panel.logical_length(physical_menu.size.y),
             ),
         };
-        let (_, first_row) =
-            crate::widgets::property_panel_effects::effect_add_menu_row_rects(logical_menu)
-                .into_iter()
-                .next()
-                .unwrap();
+        let (_, first_row) = panel
+            .effect_add_menu_rows(logical_menu)
+            .into_iter()
+            .next()
+            .unwrap();
         let physical_row = panel.physical_rect(logical_panel, first_row);
 
         assert!(panel.effect_add_menu_contains(physical, center(physical_row)));

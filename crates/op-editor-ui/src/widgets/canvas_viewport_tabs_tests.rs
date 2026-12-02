@@ -1,4 +1,4 @@
-use super::widget_children_to_paint;
+use super::content::painted_children as widget_children_to_paint;
 use crate::layout_scene::{
     LayoutScene, NodeKind, SceneNode, ScenePage, SceneWidget, SceneWidgetOption,
 };

@@ -43,13 +43,7 @@ pub struct FigmaClipboardData {
     pub buffer: Vec<u8>,
 }
 
-/// Quick HTML-prefix check for the Figma clipboard. Matches TS
-/// `isFigmaClipboardHtml` — looks for either the `figmeta` comment
-/// marker or the `data-buffer` attribute, whichever wrapper Figma is
-/// using on the platform.
-pub fn is_figma_clipboard_html(html: &str) -> bool {
-    html.contains("figmeta") || html.contains("data-buffer")
-}
+pub use op_util::is_figma_clipboard_html;
 
 /// Extract Figma clipboard data from an HTML payload. Mirrors TS
 /// `extractFigmaClipboardData` — tries three wrapper formats in order:

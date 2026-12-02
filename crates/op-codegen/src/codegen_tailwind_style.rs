@@ -189,6 +189,9 @@ fn effects(node: &PenNode) -> Option<&[PenEffect]> {
 fn corner_radius(node: &PenNode) -> Option<CornerRadius> {
     let uniform = |r: Option<f64>| r.map(CornerRadius::Uniform);
     match node {
+        PenNode::Frame(n) if op_editor_core::canvas_note::has_intrinsic_radius(n) => Some(
+            CornerRadius::Uniform(op_editor_core::canvas_note::INTRINSIC_RADIUS),
+        ),
         PenNode::Frame(n) => n.container.corner_radius.clone(),
         PenNode::Group(n) => n.container.corner_radius.clone(),
         PenNode::Rectangle(n) => n.container.corner_radius.clone(),
@@ -319,7 +322,7 @@ fn background(ctx: &mut Ctx, node: &PenNode, classes: &mut Classes) {
             PenFill::LinearGradient(body) if body.stops.len() >= 2 => {
                 // `.op` angles run clockwise from +x (0° = left→right);
                 // CSS angles run clockwise from +y-up (90° = left→right).
-                let css_angle = (f64::from(body.angle.unwrap_or(0.0)) + 90.0).rem_euclid(360.0);
+                let css_angle = (body.angle.unwrap_or(0.0) + 90.0).rem_euclid(360.0);
                 let stops = gradient_stops(ctx, &body.stops);
                 classes.push(format!(
                     "bg-[linear-gradient({}deg,{stops})]",

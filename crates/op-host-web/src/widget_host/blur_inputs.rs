@@ -22,6 +22,7 @@ impl WidgetHost {
             || self.variables_search_active()
             || eui.agent_settings.focus.is_some()
             || eui.chat_model_picker.open
+            || eui.composer_context_focus.open()
             || self.editor_state.chat.focused
             || git.commit_focused
             || git.remote_focused
@@ -75,6 +76,7 @@ impl WidgetHost {
         // Chat input + its model-picker popover (same field set as
         // the picker-close branch in `apply_escape`).
         self.editor_state.editor_ui.close_chat_model_picker();
+        self.editor_state.editor_ui.composer_context_focus = Default::default();
         self.editor_state.chat.blur_input(self.now_ms);
         if was_focused {
             self.mark_dirty();

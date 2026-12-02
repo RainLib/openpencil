@@ -1,0 +1,170 @@
+{
+  "dpr": 2,
+  "pixels": [
+    {
+      "renderer": "Chromium SVG",
+      "actual": {
+        "radialCenter": [
+          249,
+          81,
+          121
+        ],
+        "radialLeft": [
+          49,
+          55,
+          173
+        ],
+        "radialTop": [
+          52,
+          56,
+          173
+        ],
+        "radialFar": [
+          52,
+          56,
+          173
+        ],
+        "focusNear": [
+          95,
+          61,
+          161
+        ],
+        "focusCenter": [
+          245,
+          81,
+          122
+        ],
+        "rotateA": [
+          102,
+          62,
+          160
+        ],
+        "rotateB": [
+          160,
+          70,
+          144
+        ]
+      },
+      "deltas": {
+        "radialCenter": 0,
+        "radialLeft": 0,
+        "radialTop": 0,
+        "radialFar": 0,
+        "focusNear": 0,
+        "focusCenter": 0,
+        "rotateA": 0,
+        "rotateB": 0
+      }
+    },
+    {
+      "renderer": "Skia initial",
+      "actual": {
+        "radialCenter": [
+          250,
+          82,
+          122
+        ],
+        "radialLeft": [
+          50,
+          56,
+          174
+        ],
+        "radialTop": [
+          52,
+          56,
+          173
+        ],
+        "radialFar": [
+          53,
+          56,
+          173
+        ],
+        "focusNear": [
+          96,
+          62,
+          162
+        ],
+        "focusCenter": [
+          245,
+          81,
+          123
+        ],
+        "rotateA": [
+          102,
+          63,
+          160
+        ],
+        "rotateB": [
+          161,
+          70,
+          145
+        ]
+      },
+      "deltas": {
+        "radialCenter": 1,
+        "radialLeft": 1,
+        "radialTop": 0,
+        "radialFar": 1,
+        "focusNear": 1,
+        "focusCenter": 1,
+        "rotateA": 1,
+        "rotateB": 1
+      }
+    },
+    {
+      "renderer": "Skia roundtrip",
+      "actual": {
+        "radialCenter": [
+          250,
+          82,
+          122
+        ],
+        "radialLeft": [
+          50,
+          56,
+          174
+        ],
+        "radialTop": [
+          52,
+          56,
+          173
+        ],
+        "radialFar": [
+          53,
+          56,
+          173
+        ],
+        "focusNear": [
+          96,
+          62,
+          162
+        ],
+        "focusCenter": [
+          245,
+          81,
+          123
+        ],
+        "rotateA": [
+          102,
+          63,
+          160
+        ],
+        "rotateB": [
+          161,
+          70,
+          145
+        ]
+      },
+      "deltas": {
+        "radialCenter": 1,
+        "radialLeft": 1,
+        "radialTop": 0,
+        "radialFar": 1,
+        "focusNear": 1,
+        "focusCenter": 1,
+        "rotateA": 1,
+        "rotateB": 1
+      }
+    }
+  ]
+}

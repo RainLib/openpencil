@@ -1,0 +1,44 @@
+{
+  "editorSha256": "cd231bd807368e79d234b0e257c0a4728048ae90ebf9b1676b171e9c72b017bb",
+  "nativeVersion": "2.26",
+  "viewports": [
+    {
+      "w": 1298,
+      "h": 1029,
+      "dark": true,
+      "scale": 1,
+      "dpr": 2
+    },
+    {
+      "w": 820,
+      "h": 760,
+      "dark": true,
+      "scale": 1,
+      "dpr": 2
+    }
+  ],
+  "set": "buttons",
+  "tapId": "n1",
+  "dragId": "n2",
+  "dropCssPoint": [
+    805,
+    590
+  ],
+  "firstMatch": "large-fallback",
+  "oldAndNewFill": [
+    "164eb4",
+    "178051"
+  ],
+  "interiorPixelSample": [
+    845,
+    605,
+    849,
+    609
+  ],
+  "saveStatus": [
+    200,
+    200
+  ],
+  "sourceBytesUnchanged": true,
+  "coldEditChangedOnlyOneContentValue": true
+}

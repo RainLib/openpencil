@@ -29,7 +29,7 @@ impl WidgetHost {
                 self.blur_text_inputs_on_blank_press();
                 self.cancel_login_flow();
             }
-            LoginModalPress::SignIn => {
+            LoginModalPress::SignIn if !self.editor_state.is_bundled_library() => {
                 // A flow is already running — don't spawn another
                 // loading popup or re-begin; the poll owns the modal.
                 if matches!(
@@ -53,7 +53,7 @@ impl WidgetHost {
                     Some(LoginFlowStatus::WaitingBrowser);
                 self.editor_state.editor_ui.login_modal_stub_hint_shown = false;
             }
-            LoginModalPress::Inside => {
+            LoginModalPress::Inside | LoginModalPress::SignIn => {
                 self.blur_text_inputs_on_blank_press();
             }
         }
@@ -76,7 +76,7 @@ impl WidgetHost {
             self.now_ms,
         ) {
             AccountMenuPress::Vanished => return,
-            AccountMenuPress::OpenMcpTokens => {
+            AccountMenuPress::OpenMcpTokens if !self.editor_state.is_bundled_library() => {
                 // The hub serves this editor at its own origin, so the
                 // portal's per-account MCP-token page lives at
                 // `/mcp-tokens` relative to the current origin. A new tab
@@ -91,7 +91,9 @@ impl WidgetHost {
             AccountMenuPress::Dismissed => {
                 self.blur_text_inputs_on_blank_press();
             }
-            AccountMenuPress::Handled | AccountMenuPress::Ignored => {}
+            AccountMenuPress::Handled
+            | AccountMenuPress::Ignored
+            | AccountMenuPress::OpenMcpTokens => {}
         }
         self.mark_dirty();
     }

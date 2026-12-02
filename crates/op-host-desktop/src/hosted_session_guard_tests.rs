@@ -64,6 +64,7 @@ fn invalidated_hosted_design_never_acknowledges_queued_mutations() {
         .send(DesignCmdReq {
             op: DesignCmdOp::Apply(EditorCommand::ClearSelection),
             target_page_id: None,
+            member_abort: None,
             ack: ack_tx,
         })
         .unwrap();

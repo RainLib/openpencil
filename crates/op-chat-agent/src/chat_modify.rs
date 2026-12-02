@@ -474,6 +474,7 @@ fn run_modify_turn_inner(
         return;
     }
 
+    executor.report_canvas_inspection(&target_frame_ids);
     let canceled = || {
         cancel
             .as_ref()

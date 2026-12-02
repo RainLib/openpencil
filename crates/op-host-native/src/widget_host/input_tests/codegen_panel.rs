@@ -390,8 +390,7 @@ fn right_rail_host_routing_tracks_design_selection_and_code_fallback() {
 
     let viewport_w = 1200.0;
     let viewport_h = 800.0;
-    let property_width = host.editor_state().editor_ui.property_panel_width;
-    let old_property_gutter_x = viewport_w - property_width;
+    let old_property_gutter_x = host.property_rect(viewport_w, viewport_h).origin.x;
     let press_y = TOP_BAR_HEIGHT + 180.0;
 
     let (canvas_left, _, canvas_width, _) = host.canvas_region(viewport_w, viewport_h);
@@ -419,8 +418,12 @@ fn right_rail_host_routing_tracks_design_selection_and_code_fallback() {
     host.editor_state_mut()
         .set_single_selection(NodeId::new("n-rail"));
     assert!(host.editor_state().right_rail_visible());
-    let (selected_left, _, selected_width, _) = host.canvas_region(viewport_w, viewport_h);
-    assert_eq!(selected_left + selected_width, old_property_gutter_x);
+    let rect = op_editor_ui::widgets::host_canvas_geometry::usable_canvas_rect(
+        host.editor_state(),
+        viewport_w,
+        viewport_h,
+    );
+    assert_eq!(rect.origin.x + rect.size.x, old_property_gutter_x);
     assert!(matches!(
         host.panel_resize_hover(old_property_gutter_x, press_y, viewport_w),
         Some(crate::widget_host::PanelResizeKind::PropertyLeft)
@@ -433,8 +436,12 @@ fn right_rail_host_routing_tracks_design_selection_and_code_fallback() {
         host.editor_state().right_rail_visible(),
         "Code remains selection-independent"
     );
-    let (code_left, _, code_width, _) = host.canvas_region(viewport_w, viewport_h);
-    assert_eq!(code_left + code_width, old_property_gutter_x);
+    let rect = op_editor_ui::widgets::host_canvas_geometry::usable_canvas_rect(
+        host.editor_state(),
+        viewport_w,
+        viewport_h,
+    );
+    assert_eq!(rect.origin.x + rect.size.x, old_property_gutter_x);
     assert!(matches!(
         host.panel_resize_hover(old_property_gutter_x, press_y, viewport_w),
         Some(crate::widget_host::PanelResizeKind::PropertyLeft)

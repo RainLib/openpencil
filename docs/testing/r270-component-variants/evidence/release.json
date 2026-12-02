@@ -1,0 +1,45 @@
+{
+  "editorSha256": "651db1162048ac93cdec689c25bf2060551b66eb0f053b1fd2468894e4141d4b",
+  "gzipBytes": 6289869,
+  "gzipLimit": 6291456,
+  "remaining": 1587,
+  "envImports": {
+    "editor": 0,
+    "figma": 0
+  },
+  "reference": "reference.json",
+  "product": "product.json",
+  "coreTests": 6,
+  "hostTests": {
+    "web": 1,
+    "desktop": 1
+  },
+  "sameBundle": {
+    "bundledLibrary": {
+      "boundSave": true,
+      "editableReopen": true,
+      "commentsAfterReload": true,
+      "libraryDaemonRequests": 0
+    },
+    "r269": {
+      "reopenedVariants": 25,
+      "peakProviderCalls": {
+        "layout": 1,
+        "style": 1,
+        "creative": 1,
+        "skip": 1,
+        "failed": 1,
+        "five": 5,
+        "six": 6
+      }
+    }
+  },
+  "unchangedPreviews": {
+    "4329": "dcebf4f0014d0cd867198021b71202874a391bbb86f10782aa9c93f3d46d80a5",
+    "4336": "254c383f47343ac9083e62d0c2a84a88ba4921a98f195931ddaaefdcb273c1e0"
+  },
+  "buildPaths": {
+    "cargo": "target",
+    "wasmPackage": "target/web-package-build"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "version": "1.1",
+  "name": "PNG clipboard scratch",
+  "children": [
+    {
+      "type": "ellipse", "id": "png-ellipse", "name": "Copy target",
+      "x": 58, "y": 80, "width": 96, "height": 64,
+      "fill": [{"type": "solid", "color": "#CCCCCC"}]
+    },
+    {
+      "type": "rectangle", "id": "png-sentinel", "name": "Sentinel",
+      "x": 32, "y": 33, "width": 182, "height": 176,
+      "fill": [{"type": "solid", "color": "#E33449"}]
+    }
+  ]
+}

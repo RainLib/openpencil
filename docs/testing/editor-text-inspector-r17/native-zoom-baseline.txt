@@ -1,0 +1,14 @@
+d89cae81a source archive with pinned vendor worktrees
+thread 'editor_sample_preserves_selection_and_document_across_chrome_and_presentation' (6903651) panicked at crates/op-host-native/tests/editor_ux_reference.rs:199:5:
+assertion `left == right` failed
+  left: 1.1972173
+ right: 0.5
+
+R17 first full suite (before scoped IME anchor refinement)
+thread 'editor_sample_preserves_selection_and_document_across_chrome_and_presentation' (6821964) panicked at crates/op-host-native/tests/editor_ux_reference.rs:199:5:
+assertion `left == right` failed
+  left: 1.1972173
+ right: 0.5
+
+Reproduce in each checkout:
+cargo test --locked --offline -p op-host-native --features gl-host --test editor_ux_reference editor_sample_preserves_selection_and_document_across_chrome_and_presentation -- --exact --nocapture

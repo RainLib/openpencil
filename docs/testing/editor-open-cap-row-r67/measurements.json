@@ -1,0 +1,302 @@
+{
+  "base": "923000545",
+  "nativePlatform": "arm64 / macOS 26.7.3 (25G342)",
+  "browser": "Chrome 158.0.8127.37",
+  "viewports": [
+    {
+      "viewport": [1298,1029,2],
+      "pen": {
+        "cap": [1169.5,703,78.5,24],
+        "width": [1169.5,657,78.5,24],
+        "join": [1085,703,78.5,24],
+        "style": [1085,749,163,24],
+        "labels": [
+          {
+            "label": "Position",
+            "box": [1085,251,43.453125,16]
+          },
+          {
+            "label": "Stroke",
+            "box": [1085,586,34.96875,16]
+          },
+          {
+            "label": "Position",
+            "box": [1085,641,78.5,12]
+          },
+          {
+            "label": "Weight",
+            "box": [1169.5,641,78.5,12]
+          },
+          {
+            "label": "Join",
+            "box": [1085,687,78.5,12]
+          },
+          {
+            "label": "Cap",
+            "box": [1169.5,687,78.5,12]
+          },
+          {
+            "label": "Style",
+            "box": [1085,733,163,12]
+          },
+          {
+            "label": "Effects",
+            "box": [1085,800,38.125,16]
+          }
+        ],
+        "sectionDelta": {
+          "strokeToWidth": 71,
+          "widthToCap": 46,
+          "widthBottomToCap": 22,
+          "capLabelToCap": 16,
+          "capToStyle": 46,
+          "capBottomToEffects": 73
+        },
+        "wheel": {
+          "cap": [1169.5,671,78.5,24],
+          "scroll": 32,
+          "edgeDeltas": {
+            "strokeToWidth": 71,
+            "widthToCap": 46,
+            "widthBottomToCap": 22,
+            "capLabelToCap": 16,
+            "capToStyle": 46,
+            "capBottomToEffects": 73
+          }
+        },
+        "popup": [1165.5,668,126,92],
+        "options": [
+          [
+            "None",
+            "false",
+            [1169.5,672,118,28]
+          ],
+          [
+            "Round",
+            "true",
+            [1169.5,700,118,28]
+          ],
+          [
+            "Square",
+            "false",
+            [1169.5,728,118,28]
+          ]
+        ]
+      },
+      "openPencil": {
+        "before": {
+          "cap": [1171.5,509,78.5,24],
+          "ink": {
+            "stroke": [517,526.5],
+            "effects": [591,600]
+          }
+        },
+        "after": {
+          "cap": [1169.5,580,78.5,24],
+          "ink": {
+            "stroke": [517,526.5],
+            "effects": [631,640]
+          }
+        },
+        "width": [1214,534,60,30],
+        "effectSectionTop": 624,
+        "triggerTopGap": 46,
+        "remainingAbsoluteGap": 123,
+        "options": [
+          [
+            "None",
+            "true",
+            [1168,577,118,28]
+          ],
+          [
+            "Round",
+            "false",
+            [1168,605,118,28]
+          ],
+          [
+            "Square",
+            "false",
+            [1168,633,118,28]
+          ]
+        ],
+        "narrowShort": null,
+        "normalRailWheel": null,
+        "native": {
+          "trigger": [1169.5,580,78.5,24],
+          "window": [1298,1029],
+          "widthPoint": [1244,549],
+          "effectAddPoint": [1266,636],
+          "history": {
+            "round": [1,0],
+            "square": [2,0],
+            "undo": [1,1],
+            "redo": [2,0],
+            "both": [3,0],
+            "undoUnset": [3,1],
+            "reopen": [0,0]
+          },
+          "selectedRound": [255,0,196,0,0]
+        },
+        "endpointRegionsAndControlsSameAsR64": true,
+        "freshBrowserAndNativeReopen": true
+      }
+    },
+    {
+      "viewport": [820,700,2],
+      "pen": {
+        "cap": [691.5,703,78.5,24],
+        "width": [691.5,657,78.5,24],
+        "join": [607,703,78.5,24],
+        "style": [607,749,163,24],
+        "labels": [
+          {
+            "label": "Position",
+            "box": [607,251,43.453125,16]
+          },
+          {
+            "label": "Stroke",
+            "box": [607,586,34.96875,16]
+          },
+          {
+            "label": "Position",
+            "box": [607,641,78.5,12]
+          },
+          {
+            "label": "Weight",
+            "box": [691.5,641,78.5,12]
+          },
+          {
+            "label": "Join",
+            "box": [607,687,78.5,12]
+          },
+          {
+            "label": "Cap",
+            "box": [691.5,687,78.5,12]
+          },
+          {
+            "label": "Style",
+            "box": [607,733,163,12]
+          },
+          {
+            "label": "Effects",
+            "box": [607,800,38.125,16]
+          }
+        ],
+        "sectionDelta": {
+          "strokeToWidth": 71,
+          "widthToCap": 46,
+          "widthBottomToCap": 22,
+          "capLabelToCap": 16,
+          "capToStyle": 46,
+          "capBottomToEffects": 73
+        },
+        "wheel": {
+          "cap": [691.5,463,78.5,24],
+          "scroll": 240,
+          "edgeDeltas": {
+            "strokeToWidth": 71,
+            "widthToCap": 46,
+            "widthBottomToCap": 22,
+            "capLabelToCap": 16,
+            "capToStyle": 46,
+            "capBottomToEffects": 73
+          }
+        },
+        "popup": [687.5,456,126,92],
+        "options": [
+          [
+            "None",
+            "true",
+            [691.5,460,118,28]
+          ],
+          [
+            "Round",
+            "false",
+            [691.5,488,118,28]
+          ],
+          [
+            "Square",
+            "false",
+            [691.5,516,118,28]
+          ]
+        ]
+      },
+      "openPencil": {
+        "before": {
+          "cap": [693.5,509,78.5,24],
+          "ink": {
+            "stroke": [517,526.5],
+            "effects": [591,600]
+          }
+        },
+        "after": {
+          "cap": [691.5,580,78.5,24],
+          "ink": {
+            "stroke": [517,526.5],
+            "effects": [631,640]
+          }
+        },
+        "width": [736,534,60,30],
+        "effectSectionTop": 624,
+        "triggerTopGap": 46,
+        "remainingAbsoluteGap": 123,
+        "options": [
+          [
+            "None",
+            "true",
+            [690,577,118,28]
+          ],
+          [
+            "Round",
+            "false",
+            [690,605,118,28]
+          ],
+          [
+            "Square",
+            "false",
+            [690,633,118,28]
+          ]
+        ],
+        "narrowShort": {
+          "viewport": [820,578],
+          "hiddenAtStart": true,
+          "tabBox": [691.5,542,770,566],
+          "wheelBox": [691.5,505,770,529]
+        },
+        "normalRailWheel": [691.5,500,78.5,24],
+        "native": {
+          "trigger": [691.5,580,78.5,24],
+          "window": [820,700],
+          "widthPoint": [766,549],
+          "effectAddPoint": [788,636],
+          "history": {
+            "round": [1,0],
+            "square": [2,0],
+            "undo": [1,1],
+            "redo": [2,0],
+            "both": [3,0],
+            "undoUnset": [3,1],
+            "reopen": [0,0]
+          },
+          "selectedRound": [255,0,196,0,0]
+        },
+        "endpointRegionsAndControlsSameAsR64": true,
+        "freshBrowserAndNativeReopen": true
+      }
+    }
+  ],
+  "nativeShort": {
+    "viewport": [820,578],
+    "dpr": 2,
+    "unscrolledTop": 580,
+    "hiddenAtStart": true,
+    "tabScroll": 38,
+    "tabBox": [691.5,542,770,566],
+    "wheelScroll": 150,
+    "wheelBox": [691.5,430,770,454],
+    "maxScroll": 390,
+    "effectsPoint": [788,246],
+    "effectsHit": true
+  },
+  "identicalFilePairs": 17
+}

@@ -38,20 +38,29 @@ pub use op_editor_core::render_backend;
 
 pub mod accessibility;
 pub mod accessibility_regions;
+mod closed_path_stroke;
 pub mod collab_avatar_runtime;
 pub mod font_catalog;
 pub mod image_runtime;
+pub mod workspace_accessibility;
 // The render scene now lives in the `jian-scene` crate and `scene_vars` in
 // op-editor-core. Re-exported here so existing consumer paths keep resolving
 // (`op_editor_ui::layout_scene::*` / `::layout_scene_hit::*` / `::scene_vars::*`),
 // including the dirty host crates that must not be edited.
 pub use jian_scene::{layout_scene, layout_scene_hit};
 pub use op_editor_core::scene_vars;
+pub mod goodies_video;
+pub mod pen_effect_painter;
+pub mod pen_sdf;
+pub mod pen_sdf_painter;
+pub mod rect_dash_fit;
 pub mod scene_bounds;
 pub mod shader_clock;
 pub mod svg_export;
 pub mod theme;
+pub mod tracked_text;
 pub mod util;
+pub mod web_style_guides;
 pub mod widgets;
 
 // Re-export the primary API for the hosts / widgets / tests.

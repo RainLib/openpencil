@@ -104,6 +104,21 @@ impl ComponentLibrary {
         self.document_backing.contains_key(id)
     }
 
+    /// Live persisted source nodes for the document's picker. Runtime-only
+    /// templates cannot back a Ref that survives reopening the document.
+    pub fn document_origins<'a>(
+        &'a self,
+        doc: &'a PenDocument,
+    ) -> impl Iterator<Item = (&'a NodeId, &'a PenNode)> {
+        self.components.iter().filter_map(|component| {
+            let id = &component.id;
+            let location = self.document_backing.get(id)?;
+            let root = resolve_document_location(doc, location, id.as_str())
+                .or_else(|| find_node_in_document(doc, id.as_str()))?;
+            Some((id, root))
+        })
+    }
+
     /// Resolve a component's complete prototype without cloning it.
     ///
     /// Document-backed entries use their compact path first and fall back to
@@ -116,6 +131,24 @@ impl ComponentLibrary {
         };
         resolve_document_location(doc, location, id.as_str())
             .or_else(|| find_node_in_document(doc, id.as_str()))
+    }
+
+    /// Find the outermost layout root for a component. A nested component's
+    /// dimensions and position can depend on that root's auto layout.
+    pub fn document_layout_root<'a>(&self, doc: &'a PenDocument, id: &str) -> Option<&'a PenNode> {
+        let location = self.document_backing.get(&NodeId::new_opt(id)?)?;
+        let relocated;
+        let location = if resolve_document_location(doc, location, id).is_some() {
+            location
+        } else {
+            relocated = find_node_and_location(doc, id)?.1;
+            &relocated
+        };
+        let roots = match location.page_index {
+            Some(index) => &doc.pages.as_ref()?.get(index)?.children,
+            None => &doc.children,
+        };
+        roots.get(*location.child_path.first()?)
     }
 
     /// Fast path used by active-page Ref expansion. Unlike
@@ -214,33 +247,31 @@ impl ComponentLibrary {
             path: &mut Vec<usize>,
             lib: &mut ComponentLibrary,
             positions: &mut HashMap<NodeId, usize>,
+            native_variants: Option<&crate::component_variants::ComponentVariantSet>,
         ) {
             for (index, node) in nodes.iter().enumerate() {
                 path.push(index);
-                if let PenNode::Frame(frame) = node {
-                    if frame.reusable == Some(true) {
-                        let id = NodeId::new(frame.base.id.clone());
-                        let name = frame
-                            .base
-                            .name
-                            .clone()
-                            .unwrap_or_else(|| frame.base.id.clone());
-                        lib.insert_document_backed_indexed(
-                            Component {
-                                id,
-                                name,
-                                root: shallow_root(node),
-                            },
-                            DocumentNodeLocation {
-                                page_index,
-                                child_path: path.clone().into_boxed_slice(),
-                            },
-                            positions,
-                        );
-                    }
+                if matches!(node, PenNode::Frame(frame) if frame.reusable == Some(true))
+                    || native_variants.is_some_and(|set| set.member(node.id_str()).is_some())
+                {
+                    let base = node.base();
+                    lib.insert_document_backed_indexed(
+                        Component {
+                            id: NodeId::new(base.id.clone()),
+                            name: base.name.clone().unwrap_or_else(|| base.id.clone()),
+                            root: shallow_root(node),
+                        },
+                        DocumentNodeLocation {
+                            page_index,
+                            child_path: path.clone().into_boxed_slice(),
+                        },
+                        positions,
+                    );
                 }
                 if let Some(children) = node.children() {
-                    walk(children, page_index, path, lib, positions);
+                    let native = crate::component_variants::ComponentVariantSet::from_group(node)
+                        .filter(crate::component_variants::ComponentVariantSet::native_order);
+                    walk(children, page_index, path, lib, positions, native.as_ref());
                 }
                 path.pop();
             }
@@ -257,10 +288,18 @@ impl ComponentLibrary {
                     &mut path,
                     &mut lib,
                     &mut positions,
+                    None,
                 );
             }
         }
-        walk(&doc.children, None, &mut path, &mut lib, &mut positions);
+        walk(
+            &doc.children,
+            None,
+            &mut path,
+            &mut lib,
+            &mut positions,
+            None,
+        );
         add_conversion_components(doc, &mut lib, &mut positions);
         lib
     }
@@ -361,6 +400,9 @@ fn is_component_root(node: &PenNode) -> bool {
     )
 }
 
+#[path = "component_ref_insert.rs"]
+mod component_ref_insert;
+
 fn set_reusable(node: &mut PenNode, reusable: bool) {
     if let PenNode::Frame(frame) = node {
         frame.reusable = reusable.then_some(true);
@@ -437,6 +479,16 @@ impl EditorState {
         true
     }
 
+    /// The rail offers Create only for one editable frame whose registration
+    /// can survive saving and reopening the document.
+    pub fn can_create_selected_component(&self) -> bool {
+        let id = &self.selection.anchor;
+        self.selection_count() == 1
+            && self.is_editable(id)
+            && !self.components.is_document_backed(id)
+            && matches!(self.selected_node(), Some(PenNode::Frame(frame)) if frame.reusable != Some(true))
+    }
+
     /// Promote a node using its current layer name as the component
     /// label. Used by direct UI affordances that do not prompt.
     pub fn create_component_from_node_name(&mut self, node_id: &NodeId) -> bool {
@@ -492,7 +544,8 @@ impl EditorState {
 
     /// Point an authored canonical Ref at another registered component.
     /// Direct instance geometry, descendants overrides, bindings, and
-    /// events stay on the Ref; only its existing `ref` target changes.
+    /// events stay on the Ref. Within a variant set the linked
+    /// descendant keys follow their corresponding authored nodes.
     pub fn set_instance_component(&mut self, node_id: &NodeId, component_id: &NodeId) -> bool {
         if !node_id.is_real()
             || !component_id.is_real()
@@ -507,6 +560,11 @@ impl EditorState {
         if reference.target == component_id.as_str() {
             return false;
         }
+        let remapped = crate::component_variants::remap_variant_overrides(
+            &self.doc,
+            reference,
+            component_id.as_str(),
+        );
 
         let snap = self.snapshot_for_history();
         let Some(PenNode::Ref(reference)) =
@@ -516,6 +574,10 @@ impl EditorState {
         };
         reference.target.clear();
         reference.target.push_str(component_id.as_str());
+        crate::component_variants::clear_instance_choice(reference);
+        if let Some(descendants) = remapped {
+            reference.descendants = Some(descendants);
+        }
         self.history_push_past(snap);
         true
     }
@@ -601,166 +663,5 @@ impl EditorState {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::test_support::frame;
-
-    fn sample_node() -> PenNode {
-        // A minimal canonical container node fixture.
-        frame("f1", "Frame", 0.0, 0.0, 100.0, 100.0, Vec::new())
-    }
-
-    fn comp(id: &str, name: &str) -> Component {
-        Component {
-            id: NodeId::new(id),
-            name: name.into(),
-            root: sample_node(),
-        }
-    }
-
-    #[test]
-    fn find_by_id_returns_match() {
-        let mut lib = ComponentLibrary::default();
-        lib.insert(comp("n10", "Button"));
-        lib.insert(comp("n11", "Card"));
-        assert_eq!(lib.find_by_id(&NodeId::new("n10")).unwrap().name, "Button");
-        assert!(lib.find_by_id(&NodeId::new("n99")).is_none());
-    }
-
-    #[test]
-    fn find_by_name_returns_first_match() {
-        let mut lib = ComponentLibrary::default();
-        lib.insert(comp("n10", "Button"));
-        lib.insert(comp("n11", "Card"));
-        assert_eq!(lib.find_by_name("Card").unwrap().id, NodeId::new("n11"));
-        assert!(lib.find_by_name("Unknown").is_none());
-    }
-
-    #[test]
-    fn insert_replaces_duplicate_id() {
-        let mut lib = ComponentLibrary::default();
-        lib.insert(comp("n10", "Button"));
-        lib.insert(comp("n10", "ButtonV2"));
-        assert_eq!(lib.len(), 1);
-        assert_eq!(
-            lib.find_by_id(&NodeId::new("n10")).unwrap().name,
-            "ButtonV2"
-        );
-    }
-
-    #[test]
-    fn rename_rejects_empty() {
-        let mut lib = ComponentLibrary::default();
-        lib.insert(comp("n10", "Button"));
-        assert!(!lib.rename(&NodeId::new("n10"), "  "));
-        assert!(lib.rename(&NodeId::new("n10"), "Renamed"));
-        assert_eq!(lib.find_by_id(&NodeId::new("n10")).unwrap().name, "Renamed");
-    }
-
-    #[test]
-    fn remove_returns_false_for_unknown() {
-        let mut lib = ComponentLibrary::default();
-        lib.insert(comp("n10", "Button"));
-        assert!(!lib.remove(&NodeId::new("n99")));
-        assert!(lib.remove(&NodeId::new("n10")));
-        assert!(lib.is_empty());
-    }
-
-    #[test]
-    fn sorted_options_are_shared_and_invalidated_by_metadata_changes() {
-        let mut lib = ComponentLibrary::default();
-        lib.insert(comp("n10", "Zulu"));
-        lib.insert(comp("n11", "Alpha"));
-
-        let first = lib.sorted_options();
-        let second = lib.sorted_options();
-        assert!(Arc::ptr_eq(&first, &second));
-        assert_eq!(first[0].id, "n11");
-        assert_eq!(first[1].id, "n10");
-
-        assert!(lib.rename(&NodeId::new("n10"), "Aardvark"));
-        let renamed = lib.sorted_options();
-        assert!(!Arc::ptr_eq(&first, &renamed));
-        assert_eq!(renamed[0].id, "n10");
-
-        lib.insert(comp("n12", "Beta"));
-        let inserted = lib.sorted_options();
-        assert!(!Arc::ptr_eq(&renamed, &inserted));
-        assert_eq!(inserted.len(), 3);
-    }
-
-    #[test]
-    fn from_document_keeps_only_shallow_metadata_and_resolves_live_root() {
-        let mut doc = jian_ops_schema::PenDocument {
-            version: "1.0.0".into(),
-            name: None,
-            themes: None,
-            variables: None,
-            pages: None,
-            children: vec![frame(
-                "f1",
-                "Frame",
-                0.0,
-                0.0,
-                100.0,
-                100.0,
-                vec![frame(
-                    "nested",
-                    "Nested",
-                    0.0,
-                    0.0,
-                    20.0,
-                    20.0,
-                    vec![sample_node()],
-                )],
-            )],
-            format_version: None,
-            id: None,
-            app: None,
-            routes: None,
-            state: None,
-            lifecycle: None,
-            logic_modules: None,
-            design_md: None,
-            conversion: None,
-            motion: None,
-            comments: None,
-            responsive: None,
-        };
-        if let PenNode::Frame(f) = &mut doc.children[0] {
-            f.reusable = Some(true);
-        }
-        let lib = ComponentLibrary::from_document(&doc);
-        assert_eq!(lib.len(), 1);
-        let id = NodeId::new("f1");
-        let metadata = lib.find_by_id(&id).unwrap();
-        assert_eq!(metadata.name, "Frame");
-        assert!(
-            metadata.root.children().is_none(),
-            "compatibility root must never retain the nested subtree"
-        );
-        assert!(std::ptr::eq(
-            lib.resolved_root(&doc, &id).unwrap(),
-            &doc.children[0]
-        ));
-
-        // A sibling insert invalidates the compact child-index path. The id
-        // verification must reject that path and fall back to the live node.
-        doc.children.insert(
-            0,
-            frame("sibling", "Sibling", 0.0, 0.0, 10.0, 10.0, Vec::new()),
-        );
-        assert!(std::ptr::eq(
-            lib.resolved_root(&doc, &id).unwrap(),
-            &doc.children[1]
-        ));
-        doc.children[1].set_width_px(321.0);
-        assert_eq!(
-            lib.resolved_root(&doc, &id).unwrap().width_px(),
-            Some(321.0)
-        );
-
-        doc.children.remove(1);
-        assert!(lib.resolved_root(&doc, &id).is_none());
-    }
-}
+#[path = "components_tests.rs"]
+mod tests;

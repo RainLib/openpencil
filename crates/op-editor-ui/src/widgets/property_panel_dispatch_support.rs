@@ -7,7 +7,7 @@
 use op_editor_core::EditorState;
 
 use crate::widgets::property_panel_action::CodegenAction;
-use crate::widgets::PropertyPanel;
+use crate::widgets::{PropertyPanel, PropertyPanelAction};
 
 /// Seed the effect-parameter draft after the host committed any pending
 /// property / variable-row edit. Re-reads the live value off the panel
@@ -34,6 +34,36 @@ pub fn focus_effect_param(
     ui.property_draft_select_all = false;
     state.editor_ui.effect_param_focus =
         Some(op_editor_core::editor_ui_state::EffectParamFocus { effect, field });
+    if op_editor_core::inner_shadow::index(state) == Some(effect) {
+        state.ui.property_input.select_all();
+        state.ui.property_draft_select_all = true;
+    }
+}
+
+pub(crate) fn commit_effect_param(
+    state: &mut EditorState,
+    focus: op_editor_core::editor_ui_state::EffectParamFocus,
+    value: f32,
+) {
+    if state.ui.inner_shadow_inspector.is_some() {
+        op_editor_core::inner_shadow::commit_param(state, focus.effect, focus.field, value);
+        return;
+    }
+    let id = state.selection.anchor.clone();
+    if !id.is_real() || !value.is_finite() {
+        return;
+    }
+    let instance = state.begin_instance_write_for_anchor();
+    state.commit_history();
+    state.apply(op_editor_core::EditorCommand::SetEffectParam {
+        node_id: id,
+        index: focus.effect as u32,
+        field: focus.field,
+        value,
+    });
+    if let Some(instance) = instance {
+        state.finish_instance_write(instance);
+    }
 }
 
 /// Platform work a Code-panel action still needs after
@@ -48,6 +78,8 @@ pub enum CodegenFollowUp {
     /// Write the generated code out (native: pending flag drained by
     /// the desktop export pass; web: browser download).
     Download,
+    /// Save the current design selection as static HTML without a model.
+    SaveDesignMarkup(String),
     /// Build + save the live AI structure bundle.
     ExportBundle,
 }
@@ -63,6 +95,26 @@ pub fn apply_codegen_action(
     if !state.editor_ui.code_property_tab_available() {
         return CodegenFollowUp::None;
     }
+    if matches!(
+        action,
+        CodegenAction::CopyDesignMarkup | CodegenAction::ExportDesignMarkup
+    ) {
+        let tailwind = !state.codegen.design_markup_plain;
+        state.codegen.design_markup_open = false;
+        return match crate::widgets::editor_menus::selected_markup(state, tailwind) {
+            Some(html) if *action == CodegenAction::CopyDesignMarkup => CodegenFollowUp::Copy(html),
+            Some(html) => CodegenFollowUp::SaveDesignMarkup(html),
+            None => {
+                state.editor_ui.show_toast(
+                    "dialog.exportErrorTitle",
+                    Vec::new(),
+                    op_editor_core::editor_toast::EditorToastLevel::Warn,
+                    now_ms,
+                );
+                CodegenFollowUp::None
+            }
+        };
+    }
     use op_editor_core::codegen::CodegenPhase;
     let property_panel_width = state.editor_ui.property_panel_width;
     let density = PropertyPanel::for_selection(state);
@@ -71,6 +123,18 @@ pub fn apply_codegen_action(
     });
     let cg = &mut state.codegen;
     match action {
+        CodegenAction::ToggleDesignMarkup => {
+            cg.design_markup_open = !cg.design_markup_open;
+            CodegenFollowUp::None
+        }
+        CodegenAction::SelectDesignMarkup(plain) => {
+            cg.design_markup_plain = *plain;
+            cg.design_markup_open = false;
+            CodegenFollowUp::None
+        }
+        CodegenAction::CopyDesignMarkup | CodegenAction::ExportDesignMarkup => {
+            CodegenFollowUp::None
+        }
         CodegenAction::SelectFramework(fw) => {
             if cg.select_framework(*fw) {
                 return CodegenFollowUp::FrameworkChanged;
@@ -177,14 +241,25 @@ pub fn color_variable_name_at(state: &EditorState, index: usize) -> Option<Strin
 /// Translate the panel's `ColorTarget` into the `ui_draft` one the
 /// colour-picker state machine uses.
 pub fn color_target(t: op_editor_core::ColorTarget) -> op_editor_core::ui_draft::ColorTarget {
-    match t {
-        op_editor_core::ColorTarget::Fill => op_editor_core::ui_draft::ColorTarget::Fill,
-        op_editor_core::ColorTarget::Stroke => op_editor_core::ui_draft::ColorTarget::Stroke,
-        op_editor_core::ColorTarget::GradientStop(i) => {
-            op_editor_core::ui_draft::ColorTarget::GradientStop(i)
-        }
-        op_editor_core::ColorTarget::EffectColor(i) => {
-            op_editor_core::ui_draft::ColorTarget::EffectColor(i)
-        }
-    }
+    t
+}
+
+/// Does this action write the document through a lightweight core
+/// mutator that doesn't capture history itself? Those need the host's
+/// snapshot-and-compare choke point so an instance redirect finishes
+/// before equality is tested and a same-value selection never creates
+/// an empty undo entry.
+pub fn updates_document(action: &PropertyPanelAction) -> bool {
+    matches!(
+        action,
+        PropertyPanelAction::SetNodeBlendMode(_)
+            | PropertyPanelAction::SetNodeMaskType(_)
+            | PropertyPanelAction::SetFillBlendMode { .. }
+            | PropertyPanelAction::SetFillType { .. }
+            | PropertyPanelAction::SetShaderSource { .. }
+            | PropertyPanelAction::AddFill
+            | PropertyPanelAction::SetImageFillMode(_)
+            | PropertyPanelAction::SetTextGrowth(_)
+            | PropertyPanelAction::ClearPageBackground
+    )
 }

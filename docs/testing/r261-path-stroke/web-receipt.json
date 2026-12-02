@@ -1,0 +1,701 @@
+{
+  "sourceCommit": "d0f3885cf",
+  "editorSha256": "63ed7fe2142fffb8d9458179930a1c6638c241856142a55bbe19d87ee6710db2",
+  "companionSha256": "c6047051697656e3af9e857523f3965428df19eed1113e64c9dd4ae9423939f2",
+  "editorWasmGzip": 6275999,
+  "gzipLimit": 6291456,
+  "wasmEnvImports": {
+    "editor": 0,
+    "figma": 0
+  },
+  "viewport": [
+    {
+      "viewport": [
+        1100,
+        760
+      ],
+      "dpr": 2,
+      "hash": "63ed7fe2142fffb8d9458179930a1c6638c241856142a55bbe19d87ee6710db2",
+      "checks": {
+        "forwardTab": [
+          "Join",
+          "Cap",
+          "Style",
+          "Dash",
+          "Gap",
+          "Effects +"
+        ],
+        "gapTabFocus": {
+          "id": "op-accesskit-4934834352204718",
+          "axId": "4934834352204718",
+          "label": "Effects +",
+          "value": ""
+        },
+        "inside": [
+          [
+            18,
+            38
+          ],
+          [
+            40,
+            60
+          ],
+          [
+            62,
+            82
+          ],
+          [
+            84,
+            104
+          ],
+          [
+            106,
+            126
+          ]
+        ],
+        "menuEscape": {
+          "closed": true,
+          "clearedSelection": false
+        },
+        "butt": [
+          [
+            22,
+            34
+          ],
+          [
+            44,
+            56
+          ],
+          [
+            66,
+            78
+          ],
+          [
+            88,
+            100
+          ],
+          [
+            110,
+            122
+          ]
+        ],
+        "joinBend": {
+          "bevel": 537,
+          "miter": 592
+        },
+        "saved": {
+          "thickness": 8,
+          "join": "bevel",
+          "cap": "round",
+          "dashPattern": [
+            18,
+            11,
+            7,
+            14
+          ],
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#f24919"
+            }
+          ]
+        },
+        "cold": [
+          [
+            18,
+            44
+          ],
+          [
+            47,
+            62
+          ],
+          [
+            68,
+            94
+          ],
+          [
+            97,
+            112
+          ],
+          [
+            118,
+            127
+          ]
+        ]
+      },
+      "controls": {
+        "Position": [
+          887,
+          580,
+          78.5,
+          24
+        ],
+        "Weight": [
+          971.5,
+          580,
+          78.5,
+          24
+        ],
+        "Join": [
+          887,
+          626,
+          78.5,
+          24
+        ],
+        "Cap": [
+          971.5,
+          626,
+          78.5,
+          24
+        ],
+        "Style": [
+          887,
+          672,
+          163,
+          24
+        ],
+        "Dash": [
+          887,
+          718,
+          78.5,
+          24
+        ],
+        "Gap": [
+          971.5,
+          718,
+          78.5,
+          24
+        ]
+      },
+      "paintRow": {
+        "hex": [
+          887,
+          534,
+          90,
+          24
+        ],
+        "opacity": [
+          977,
+          534,
+          48,
+          24
+        ],
+        "hexValue": "F24919"
+      }
+    },
+    {
+      "viewport": [
+        1440,
+        960
+      ],
+      "dpr": 2,
+      "hash": "63ed7fe2142fffb8d9458179930a1c6638c241856142a55bbe19d87ee6710db2",
+      "checks": {
+        "forwardTab": [
+          "Join",
+          "Cap",
+          "Style",
+          "Dash",
+          "Gap",
+          "Effects +"
+        ],
+        "gapTabFocus": {
+          "id": "op-accesskit-4934834352204718",
+          "axId": "4934834352204718",
+          "label": "Effects +",
+          "value": ""
+        },
+        "inside": [
+          [
+            18,
+            38
+          ],
+          [
+            40,
+            60
+          ],
+          [
+            62,
+            82
+          ],
+          [
+            84,
+            104
+          ],
+          [
+            106,
+            126
+          ]
+        ],
+        "menuEscape": {
+          "closed": true,
+          "clearedSelection": false
+        },
+        "butt": [
+          [
+            22,
+            34
+          ],
+          [
+            44,
+            56
+          ],
+          [
+            66,
+            78
+          ],
+          [
+            88,
+            100
+          ],
+          [
+            110,
+            122
+          ]
+        ],
+        "joinBend": {
+          "bevel": 537,
+          "miter": 592
+        },
+        "saved": {
+          "thickness": 8,
+          "join": "bevel",
+          "cap": "round",
+          "dashPattern": [
+            18,
+            11,
+            7,
+            14
+          ],
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#f24919"
+            }
+          ]
+        },
+        "cold": [
+          [
+            18,
+            44
+          ],
+          [
+            47,
+            62
+          ],
+          [
+            68,
+            94
+          ],
+          [
+            97,
+            112
+          ],
+          [
+            118,
+            127
+          ]
+        ]
+      },
+      "controls": {
+        "Position": [
+          1227,
+          580,
+          78.5,
+          24
+        ],
+        "Weight": [
+          1311.5,
+          580,
+          78.5,
+          24
+        ],
+        "Join": [
+          1227,
+          626,
+          78.5,
+          24
+        ],
+        "Cap": [
+          1311.5,
+          626,
+          78.5,
+          24
+        ],
+        "Style": [
+          1227,
+          672,
+          163,
+          24
+        ],
+        "Dash": [
+          1227,
+          718,
+          78.5,
+          24
+        ],
+        "Gap": [
+          1311.5,
+          718,
+          78.5,
+          24
+        ]
+      },
+      "paintRow": {
+        "hex": [
+          1227,
+          534,
+          90,
+          24
+        ],
+        "opacity": [
+          1317,
+          534,
+          48,
+          24
+        ],
+        "hexValue": "F24919"
+      }
+    }
+  ],
+  "samePackageChecks": {
+    "svg": [
+      {
+        "dpr": 1,
+        "strokeCss": {
+          "dash": [
+            [
+              18,
+              37
+            ],
+            [
+              40,
+              59
+            ],
+            [
+              62,
+              81
+            ],
+            [
+              84,
+              103
+            ],
+            [
+              106,
+              125
+            ]
+          ],
+          "cssFill": [
+            221,
+            101,
+            31
+          ],
+          "cssStroke": [
+            100,
+            25,
+            230
+          ],
+          "cssMarker": [
+            231,
+            162,
+            12
+          ],
+          "smilMarker": [
+            20,
+            135,
+            227
+          ]
+        },
+        "cssEdit": {
+          "edited": "#2981CD",
+          "untouchedStroke": {
+            "thickness": 4,
+            "join": "miter",
+            "cap": "none",
+            "fill": [
+              {
+                "type": "solid",
+                "color": "#6419e6"
+              }
+            ]
+          }
+        },
+        "coldPaint": {
+          "dash": [
+            [
+              18,
+              37
+            ],
+            [
+              40,
+              59
+            ],
+            [
+              62,
+              81
+            ],
+            [
+              84,
+              103
+            ],
+            [
+              106,
+              125
+            ]
+          ],
+          "cssFill": [
+            221,
+            101,
+            31
+          ],
+          "cssStroke": [
+            100,
+            25,
+            230
+          ],
+          "cssMarker": [
+            231,
+            162,
+            12
+          ],
+          "smilMarker": [
+            20,
+            135,
+            227
+          ]
+        },
+        "checked": [
+          "trusted picker",
+          "direct path select",
+          "edit one real stop",
+          "undo stop once",
+          "undo import once",
+          "redo once",
+          "save 200",
+          "editable patterned stroke and static class paint",
+          "one typed CSS fill and undo",
+          "stationary source motion markers",
+          "trusted non-unit wheel zoom",
+          "new daemon and cold browser"
+        ]
+      },
+      {
+        "dpr": 2,
+        "strokeCss": {
+          "dash": [
+            [
+              18,
+              38
+            ],
+            [
+              40,
+              60
+            ],
+            [
+              62,
+              82
+            ],
+            [
+              84,
+              104
+            ],
+            [
+              106,
+              126
+            ]
+          ],
+          "cssFill": [
+            221,
+            101,
+            31
+          ],
+          "cssStroke": [
+            100,
+            25,
+            230
+          ],
+          "cssMarker": [
+            231,
+            162,
+            12
+          ],
+          "smilMarker": [
+            20,
+            135,
+            227
+          ]
+        },
+        "cssEdit": {
+          "edited": "#2981CD",
+          "untouchedStroke": {
+            "thickness": 4,
+            "join": "miter",
+            "cap": "none",
+            "fill": [
+              {
+                "type": "solid",
+                "color": "#6419e6"
+              }
+            ]
+          }
+        },
+        "coldPaint": {
+          "dash": [
+            [
+              18,
+              38
+            ],
+            [
+              40,
+              60
+            ],
+            [
+              62,
+              82
+            ],
+            [
+              84,
+              104
+            ],
+            [
+              106,
+              126
+            ]
+          ],
+          "cssFill": [
+            221,
+            101,
+            31
+          ],
+          "cssStroke": [
+            100,
+            25,
+            230
+          ],
+          "cssMarker": [
+            231,
+            162,
+            12
+          ],
+          "smilMarker": [
+            20,
+            135,
+            227
+          ]
+        },
+        "checked": [
+          "trusted picker",
+          "direct path select",
+          "edit one real stop",
+          "undo stop once",
+          "undo import once",
+          "redo once",
+          "save 200",
+          "editable patterned stroke and static class paint",
+          "one typed CSS fill and undo",
+          "stationary source motion markers",
+          "trusted non-unit wheel zoom",
+          "new daemon and cold browser"
+        ]
+      }
+    ],
+    "library": {
+      "openerEditedX": 26,
+      "archiveSha256": "8952c20404ea680680b3c3e09118e0612ec0d67d82dcbf85a01f042f589a02e6",
+      "editorSha256": "63ed7fe2142fffb8d9458179930a1c6638c241856142a55bbe19d87ee6710db2",
+      "libraryViewport": {
+        "size": [
+          1280,
+          1130,
+          1
+        ],
+        "zoom": "40%"
+      },
+      "commentsAfterReload": true,
+      "libraryDaemonRequests": 0,
+      "boundSave": true,
+      "malformedRejected": true,
+      "editableReopen": true
+    },
+    "canvasPlay": [
+      {
+        "editorHash": "63ed7fe2142fffb8d9458179930a1c6638c241856142a55bbe19d87ee6710db2",
+        "dpr": 1,
+        "zoom": 0.4105263157894737,
+        "raster": [
+          1280,
+          1130
+        ],
+        "devicePixelsPerDocumentUnit": [
+          0.4105263157894737,
+          0.4125
+        ],
+        "samples": {
+          "padded": [
+            255,
+            51,
+            191
+          ],
+          "inside": [
+            255,
+            51,
+            191
+          ],
+          "emptyLeft": [
+            16,
+            21,
+            35
+          ],
+          "emptyAbove": [
+            16,
+            21,
+            35
+          ]
+        }
+      },
+      {
+        "editorHash": "63ed7fe2142fffb8d9458179930a1c6638c241856142a55bbe19d87ee6710db2",
+        "dpr": 2,
+        "zoom": 0.45789473684210524,
+        "raster": [
+          2560,
+          2260
+        ],
+        "devicePixelsPerDocumentUnit": [
+          0.9157894736842105,
+          0.9208333333333333
+        ],
+        "samples": {
+          "padded": [
+            255,
+            51,
+            191
+          ],
+          "inside": [
+            255,
+            51,
+            191
+          ],
+          "emptyLeft": [
+            16,
+            21,
+            35
+          ],
+          "emptyAbove": [
+            16,
+            21,
+            35
+          ]
+        }
+      }
+    ]
+  },
+  "afterReplaySourceChecks": {
+    "strokeCore": 4,
+    "sharedPanel": 331,
+    "nativeHostProperty": 80,
+    "nativeAccountFixture": 2,
+    "menuEscapeFix": "b03f54f5e",
+    "nativeWindow": "screen_locked"
+  }
+}

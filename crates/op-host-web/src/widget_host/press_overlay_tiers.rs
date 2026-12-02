@@ -10,6 +10,7 @@ use super::press_ctx::PressCtx;
 use super::WidgetHost;
 use op_editor_core::host_press_transitions as core_press;
 use op_editor_ui::widgets::press_flow::{self, LocalePickerPress, OpenLayerMenuPress};
+use op_editor_ui::widgets::{editor_menus::Effect, editor_navigation_host::NavigationHost};
 use op_editor_ui::{Point2D, Rect};
 
 impl WidgetHost {
@@ -36,6 +37,14 @@ impl WidgetHost {
                 self.close_image_popovers_for_higher_overlay();
                 return Some(true);
             }
+        }
+        if op_editor_ui::widgets::layer_copy_feedback::contains(
+            &self.editor_state,
+            (viewport_width, viewport_height),
+            Point2D::new(x, y),
+            self.now_ms,
+        ) {
+            return Some(true);
         }
         // Transient notice banner — painted just under the missing-font modal
         // and above the diagnostics notice, so it hit-tests between the two
@@ -115,25 +124,38 @@ impl WidgetHost {
         if self.dispatch_path_anchor_menu_press(x, y) {
             return Some(true);
         }
+        if self.dispatch_copy_as_press(x, y, viewport_width, viewport_height) {
+            return Some(true);
+        }
         // 0. Layer context menu — top-most overlay when open.
-        if let Some(press) =
-            press_flow::press_open_layer_context_menu(&self.editor_state, Point2D::new(x, y))
-        {
+        if let Some(press) = press_flow::press_open_layer_context_menu_at(
+            &self.editor_state,
+            Point2D::new(x, y),
+            Some(self.now_ms),
+        ) {
             match press {
                 OpenLayerMenuPress::Action { action, target } => {
-                    self.dispatch_layer_context_action(action, target);
-                    self.editor_state.editor_ui.layer_context_menu = None;
-                    self.mark_dirty();
+                    self.navigation_menu_effect(Effect::Layer(action, target));
                 }
                 OpenLayerMenuPress::Swallow => {}
                 OpenLayerMenuPress::Outside => {
                     // Dismissing the menu on a miss is a blank press — blur
                     // every text input along with it.
                     self.blur_text_inputs_on_blank_press();
-                    self.editor_state.editor_ui.layer_context_menu = None;
+                    op_editor_ui::widgets::editor_menus::outside_layer_press(
+                        &mut self.editor_state.editor_ui,
+                        self.now_ms,
+                    );
                     self.mark_dirty();
                 }
             }
+            return Some(true);
+        }
+        if op_editor_ui::widgets::comment_sidebar::press(
+            self,
+            Point2D::new(x, y),
+            (viewport_width, viewport_height),
+        ) {
             return Some(true);
         }
         None
@@ -271,7 +293,9 @@ impl WidgetHost {
         let viewport_height = ctx.viewport_height;
         // 0aa. Shape picker overlay (native press order: before the
         //      file-menu / export / figma modal blocks).
-        if self.dispatch_shape_picker_press(x, y, viewport_width, viewport_height) {
+        if self.dispatch_move_tools_press(x, y, viewport_width, viewport_height)
+            || self.dispatch_shape_picker_press(x, y, viewport_width, viewport_height)
+        {
             return Some(true);
         }
         if self.editor_state.editor_ui.file_menu_open {

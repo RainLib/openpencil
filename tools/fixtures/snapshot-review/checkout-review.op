@@ -1,0 +1,39 @@
+{
+  "version": "1.2",
+  "id": "local-checkout-review-fixture",
+  "name": "Checkout design review",
+  "pages": [{
+    "id": "checkout-page",
+    "name": "Checkout · payment summary",
+    "children": [{
+      "type": "frame", "id": "checkout", "name": "Payment summary",
+      "width": 640, "height": 440, "layout": "none", "cornerRadius": 20,
+      "fill": [{"type": "solid", "color": "#F8FAF6"}],
+      "children": [
+        {"type": "text", "id": "eyebrow", "content": "ORDER FLOW / PAYMENT", "x": 40, "y": 36,
+          "fontSize": 13, "fontWeight": 700, "fill": [{"type": "solid", "color": "#237152"}]},
+        {"type": "text", "id": "headline", "content": "Confirm your order", "x": 40, "y": 64,
+          "fontSize": 38, "fontWeight": 700, "fill": [{"type": "solid", "color": "#16362C"}]},
+        {"type": "text", "id": "description", "content": "Review checkout before you pay.", "x": 40, "y": 117,
+          "fontSize": 18, "fill": [{"type": "solid", "color": "#536A5F"}]},
+        {"type": "frame", "id": "invoice", "name": "Order total card", "x": 40, "y": 172,
+          "width": 560, "height": 136, "layout": "none", "cornerRadius": 14,
+          "fill": [{"type": "solid", "color": "#E2EEE3"}], "children": [
+            {"type": "text", "id": "total-label", "content": "Order total", "x": 24, "y": 23,
+              "fontSize": 16, "fill": [{"type": "solid", "color": "#2C5947"}]},
+            {"type": "text", "id": "amount", "content": "$48.00", "x": 24, "y": 56,
+              "fontSize": 33, "fontWeight": 700, "fill": [{"type": "solid", "color": "#16362C"}]}
+          ]},
+        {"type": "frame", "id": "action", "name": "Pay now button", "x": 40, "y": 342,
+          "width": 560, "height": 52, "layout": "none", "cornerRadius": 9,
+          "fill": [{"type": "solid", "color": "#19583E"}], "children": [
+            {"type": "text", "id": "action-label", "content": "Pay now", "x": 23, "y": 14,
+              "fontSize": 18, "fontWeight": 600, "fill": [{"type": "solid", "color": "#FFFFFF"}]}
+          ]},
+        {"type": "text", "id": "private-draft-note", "content": "Editable fixture layer, not part of the preview.",
+          "x": 41, "y": 407, "fontSize": 12, "visible": false}
+      ]
+    }]
+  }],
+  "children": []
+}

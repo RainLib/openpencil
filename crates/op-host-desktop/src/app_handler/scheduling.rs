@@ -3,7 +3,9 @@
 //! 800-line cap; pure code motion, no behavior change.
 
 use crate::{figma_import_session, git_jobs, DesktopApp, INITIAL_VIEWPORT_H, INITIAL_VIEWPORT_W};
-use op_host_native::{NativeBackend, ProviderError, SharedSkiaContext, SharedSkiaError};
+use op_host_native::{
+    NativeBackend, NativeFrameResources, ProviderError, SharedSkiaContext, SharedSkiaError,
+};
 use std::time::{Duration, Instant};
 use winit::event::StartCause;
 use winit::event_loop::{ActiveEventLoop, ControlFlow};
@@ -44,9 +46,14 @@ fn show_gpu_init_error_dialog(err: &SharedSkiaError) {
 
 impl DesktopApp {
     pub(super) fn refresh_host_clock(&mut self) {
-        let now_ms = self.clock_start.elapsed().as_millis() as u64;
+        self.advance_host_clock(self.clock_start.elapsed().as_millis() as u64);
+    }
+
+    pub(crate) fn advance_host_clock(&mut self, now_ms: u64) {
         self.host.set_now_ms(now_ms);
-        if self.host.pump_preview() {
+        // Sample the strip before the timed-wake check. The sample at the
+        // last deadline must paint even though it retires the animation.
+        if self.advance_document_tab_motion() | self.host.pump_preview() {
             self.request_redraw(true);
         }
     }
@@ -68,10 +75,28 @@ impl DesktopApp {
     /// produced no redraw — leaving an elapsed `WaitUntil` in place
     /// made casement re-fire it immediately, spinning the loop at
     /// full speed until the next real event.
-    pub(super) fn schedule_next_wake(&mut self, event_loop: &ActiveEventLoop) {
+    pub(super) fn schedule_next_wake(&self, event_loop: &ActiveEventLoop) {
+        event_loop.set_control_flow(
+            self.next_wake_instant()
+                .map_or(ControlFlow::Wait, ControlFlow::WaitUntil),
+        );
+    }
+
+    pub(crate) fn next_wake_instant(&self) -> Option<Instant> {
+        // An active strip needs frame-rate wakes even when an unrelated
+        // background job is polling. Keep every existing earlier deadline.
+        self.ordinary_wake_instant()
+            .into_iter()
+            .chain(
+                self.next_document_tab_deadline_ms()
+                    .map(|ms| self.clock_start + Duration::from_millis(ms)),
+            )
+            .min()
+    }
+
+    fn ordinary_wake_instant(&self) -> Option<Instant> {
         if let Some(deadline) = self.collab_runtime.next_presence_deadline() {
-            event_loop.set_control_flow(ControlFlow::WaitUntil(deadline));
-            return;
+            return Some(deadline);
         }
         // Chat / design / Figma-import worker active → wake ~30 fps to
         // pump results and animate the loading overlay's spinner.
@@ -83,7 +108,7 @@ impl DesktopApp {
             // Poll the drag position while an image file hovers the window.
             || self.hovered_image_drop
         {
-            event_loop.set_control_flow(ControlFlow::WaitUntil(self.periodic_wake_instant(33)));
+            Some(self.periodic_wake_instant(33))
         } else if self
             .current_figma_import
             .as_ref()
@@ -92,10 +117,9 @@ impl DesktopApp {
             || self.pending_figma_paste.is_some()
             || self.pending_html_paste.is_some()
         {
-            event_loop.set_control_flow(ControlFlow::WaitUntil(self.periodic_wake_instant(100)));
+            Some(self.periodic_wake_instant(100))
         } else if let Some(deadline_ms) = self.host.next_animation_deadline_ms() {
-            let deadline = self.clock_start + Duration::from_millis(deadline_ms);
-            event_loop.set_control_flow(ControlFlow::WaitUntil(deadline));
+            Some(self.clock_start + Duration::from_millis(deadline_ms))
         } else if self.update_probe.is_pending()
             || self.host.auth_flow_active()
             || op_host_services::hosted_models::needs_poll()
@@ -104,6 +128,9 @@ impl DesktopApp {
             || self.image_panel.is_pending()
             || self.brand_jobs.is_pending()
             || self.site_imports.is_pending()
+            || self.shader_catalog_job.is_some()
+            || self.shader_source_job.is_some()
+            || self.shader_image_job.is_some()
             // Remote-image fetches in flight, or fresh misses the last
             // paint recorded (the next pump picks them up).
             || self.remote_images.is_pending()
@@ -138,13 +165,13 @@ impl DesktopApp {
         {
             // Keep waking ~2 Hz until background probes/jobs land so
             // results are drained even while the app is idle.
-            event_loop.set_control_flow(ControlFlow::WaitUntil(self.periodic_wake_instant(500)));
+            Some(self.periodic_wake_instant(500))
         } else if self.host.editor_state().editor_ui.git_panel.open {
             // While the Git panel is open, wake every 2 s for the
             // periodic repository re-snapshot.
-            event_loop.set_control_flow(ControlFlow::WaitUntil(self.periodic_wake_instant(2000)));
+            Some(self.periodic_wake_instant(2000))
         } else {
-            event_loop.set_control_flow(ControlFlow::Wait);
+            None
         }
     }
 
@@ -187,6 +214,9 @@ impl DesktopApp {
             || self.image_panel.is_pending()
             || self.brand_jobs.is_pending()
             || self.site_imports.is_pending()
+            || self.shader_catalog_job.is_some()
+            || self.shader_source_job.is_some()
+            || self.shader_image_job.is_some()
             || self.collab_avatars.is_pending()
             || op_editor_ui::collab_avatar_runtime::has_pending_collab_avatar_requests()
             || self.image_decodes.is_pending()
@@ -235,7 +265,7 @@ impl DesktopApp {
             Ok(ctx) => {
                 self.dpi = dpi;
                 self.ctx = Some(ctx);
-                self.backend = Some(NativeBackend::with_dpi(dpi));
+                self.backend = Some(NativeFrameResources::new(NativeBackend::with_dpi(dpi)));
                 true
             }
             Err(err) if render_surface_not_ready(&err) => {

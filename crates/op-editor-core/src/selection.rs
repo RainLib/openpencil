@@ -29,6 +29,11 @@ impl SelectionState {
         Self::default()
     }
 
+    pub fn from_ids(set: Vec<NodeId>) -> Self {
+        let anchor = set.last().cloned().unwrap_or(NodeId::NONE);
+        Self { anchor, set }
+    }
+
     /// True when nothing is selected.
     pub fn is_empty(&self) -> bool {
         self.set.is_empty()

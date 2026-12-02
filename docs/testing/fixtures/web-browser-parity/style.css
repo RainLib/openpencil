@@ -1,0 +1,68 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #192d48;
+  background: #eaf2fa;
+  color-scheme: light;
+}
+
+body {
+  margin: 0;
+  padding: 24px;
+}
+
+main {
+  box-sizing: border-box;
+  width: min(100%, 460px);
+  margin: 0 auto;
+  padding: 28px;
+  border-radius: 16px;
+  background: #fff;
+  border: 1px solid #bfd4eb;
+}
+
+.eyebrow {
+  font-size: 13px;
+  font-weight: 700;
+  color: #31577e;
+}
+
+h1 {
+  font-size: 30px;
+  margin-block: 0 12px;
+}
+
+section, form {
+  border-top: 1px solid #d5e1ef;
+  margin-top: 20px;
+  padding-top: 16px;
+}
+
+label {
+  display: block;
+  font-weight: 600;
+}
+
+input[type="text"] {
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 6px;
+  padding: 9px 12px;
+  border: 1px solid #4f7397;
+  border-radius: 8px;
+  font: inherit;
+}
+
+button {
+  padding: 9px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: #174e91;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+}
+
+:focus-visible {
+  outline: 3px solid #b95411;
+  outline-offset: 2px;
+}

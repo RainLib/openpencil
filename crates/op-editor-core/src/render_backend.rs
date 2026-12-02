@@ -24,5 +24,19 @@
 pub use jian_widgets::geometry::{Color, Point2D, Rect};
 pub use jian_widgets::painter::{
     ImageAdjustments, ImageBlendMode, ImageDrawMode, Painter as RenderBackend, TextBaselineRequest,
-    TextLayout,
+    TextLayout, TextureBlend, TextureComposite, TextureFilter, TextureInput, TextureLayer,
+    TextureShader,
 };
+pub use jian_widgets::stroke_pattern::{
+    PathDashPlacement, PathStrokeCap, PathStrokeJoin, PatternedPath, StrokePattern,
+};
+
+/// Internal destination blender for the editor's adaptive coverage mask.
+/// Native Skia and CanvasKit consume the same source on sRGB targets.
+pub const ADAPTIVE_CONTRAST_BLENDER_SKSL: &str = include_str!("adaptive_contrast.sksl");
+
+/// Premultiplied Linear Burn for non-shadow paint modes on both Skia hosts.
+pub const LINEAR_BURN_SKSL: &str = include_str!("linear_burn.sksl");
+
+/// Keep ordered shadow output as a source texture, without its backdrop.
+pub const ORDERED_SHADOW_BLEND_SKSL: &str = include_str!("ordered_shadow_blend.sksl");

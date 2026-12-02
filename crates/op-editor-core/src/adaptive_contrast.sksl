@@ -1,0 +1,29 @@
+uniform float opacity;
+
+float srgb_to_linear(float c) {
+    if (c <= 0.04045) {
+        return c / 12.92;
+    }
+    float base = (c + 0.055) / 1.055;
+    float squared = base * base;
+    // For base^2.4 use base^2 times the fifth root of base^2. One Newton
+    // correction makes the near-tie tint stable across Skia's fast pow paths.
+    float root = pow(squared, 0.2);
+    float root2 = root * root;
+    root += 0.2 * (squared / (root2 * root2) - root);
+    return squared * root;
+}
+
+float4 main(float4 mask, float4 dst) {
+    if (mask.a <= 0.0 || dst.a <= 0.0) {
+        return dst;
+    }
+    // The measured switch is near equal black/white relative contrast.
+    // Classify straight RGB in linear sRGB, but mix in the encoded target.
+    float3 rgb = dst.rgb / dst.a;
+    float3 linear = float3(srgb_to_linear(rgb.r), srgb_to_linear(rgb.g), srgb_to_linear(rgb.b));
+    float y = dot(linear, float3(0.2126, 0.7152, 0.0722));
+    float tint = y < 0.179129 ? 1.0 : 0.0;
+    float3 mixed = mix(rgb, float3(tint), mask.a * opacity);
+    return float4(mixed * dst.a, dst.a);
+}

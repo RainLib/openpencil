@@ -6,6 +6,7 @@ use super::WidgetHost;
 use op_editor_core::figma_import_state::ImportSource;
 use op_editor_core::host_keyboard_transitions as shared;
 use op_editor_core::host_preset_name_draft as preset_name;
+use op_editor_ui::widgets::chat_click_flow::step_chat_input_vertically as step_chat;
 
 impl WidgetHost {
     /// Copy `text` for the current surface. The VS Code embed relays the
@@ -27,6 +28,14 @@ impl WidgetHost {
     /// path (TS `onToolChange`, `skia-pen-tool.ts:38-50`), clears the canvas
     /// hover outline, and syncs the toolbar shape slot for shape variants.
     pub(crate) fn apply_set_tool(&mut self, tool: op_editor_core::Tool) {
+        if (self.editor_state.is_bundled_library() && !self.editor_state.allows_canvas_tool(tool))
+            || !self.editor_state.editor_ui.collab.allows_canvas_tool(tool)
+        {
+            return;
+        }
+        self.cancel_move_selection();
+        self.cancel_scale_gesture();
+        self.finish_rotation_drag();
         self.exit_image_crop_edit();
         self.commit_variable_row_focus_if_any();
         // Pen-path discard stays host-side: the native twin routes it
@@ -61,13 +70,16 @@ impl WidgetHost {
             }
             return toggled;
         }
+        if let Some(tool) = op_editor_core::Tool::selection_shortcut(key) {
+            self.apply_selection_tool_shortcut(tool);
+            return true;
+        }
         let tool = match key.to_ascii_lowercase().as_str() {
-            "v" => op_editor_core::Tool::Select,
             "r" => op_editor_core::Tool::Rect,
             "o" => op_editor_core::Tool::Ellipse,
             "l" => op_editor_core::Tool::Line,
             "t" => op_editor_core::Tool::Text,
-            "f" => op_editor_core::Tool::Frame,
+            "a" | "f" => op_editor_core::Tool::Frame,
             "p" => op_editor_core::Tool::Pen,
             "y" => op_editor_core::Tool::Polygon,
             "h" => op_editor_core::Tool::Hand,
@@ -188,6 +200,20 @@ impl WidgetHost {
     /// `(dx, dy)` document px. Shift-arrow callers pass 10 px;
     /// plain arrows pass 1 px.
     pub fn apply_nudge(&mut self, dx: f32, dy: f32) -> bool {
+        if dx == 0.0
+            && dy != 0.0
+            && op_editor_ui::widgets::property_panel_inner_shadow::step(
+                &mut self.editor_state,
+                -dy,
+                self.now_ms,
+            )
+        {
+            self.mark_dirty();
+            return true;
+        }
+        if self.step_primary_gradient_format(dy) {
+            return true;
+        }
         if self.input_active() {
             return false;
         }
@@ -258,6 +284,18 @@ impl WidgetHost {
         false
     }
 
+    pub(crate) fn apply_workspace_line_height_step(&mut self, delta: f32) -> bool {
+        let handled = op_editor_ui::widgets::property_panel_commit::step_workspace_line_height(
+            &mut self.editor_state,
+            delta,
+            self.now_ms,
+        );
+        if handled {
+            self.mark_dirty();
+        }
+        handled
+    }
+
     pub fn apply_property_caret(&mut self, forward: bool) -> bool {
         if shared::property_caret_move(&mut self.editor_state, forward, self.now_ms) {
             self.mark_dirty();
@@ -293,33 +331,7 @@ impl WidgetHost {
     /// first / last row too (collapsing to text start / end), which is what
     /// keeps it off `apply_nudge` and the selected node.
     pub fn apply_chat_input_vertical_caret(&mut self, down: bool, extend: bool) -> bool {
-        if !self.editor_state.chat.focused {
-            return false;
-        }
-        // A live preedit belongs to the input method; moving the caret under
-        // it would desync the composing region. Swallow, do nothing.
-        if self.editor_state.chat.input.composition().is_some() {
-            return true;
-        }
-        let Some(chat_rect) = self.ai_chat_rect(self.last_viewport_w, self.last_viewport_h) else {
-            return true;
-        };
-        let offset = op_editor_ui::widgets::AIChatPlaceholder::from_editor_at(
-            &self.editor_state,
-            self.now_ms,
-        )
-        .input_vertical_caret_offset(chat_rect, down);
-        if let Some(offset) = offset {
-            let now_ms = self.now_ms;
-            let chat = &mut self.editor_state.chat;
-            if extend {
-                chat.input.drag_to(offset, now_ms);
-            } else {
-                chat.input.set_caret(offset, now_ms);
-            }
-            self.mark_dirty();
-        }
-        true
+        step_chat(self, down, extend)
     }
 
     /// Move the Prompt Center search/title caret without reaching canvas nudge.
@@ -360,7 +372,7 @@ impl WidgetHost {
                 self.editor_state.chat.queue_copy_text(text);
                 return true;
             }
-            return false;
+            return self.editor_state.chat.has_inline_layer_context();
         }
         // Any other focused text input owns the keyboard: copy its highlighted
         // slice to the system clipboard and swallow the chord so Ctrl/Cmd+C
@@ -393,7 +405,7 @@ impl WidgetHost {
             self.editor_state.chat.queue_copy_text(text);
             return true;
         }
-        if self.editor_state.copy_selected() {
+        if op_editor_ui::widgets::editor_navigation_host::copy_document_selection(self) {
             self.mark_dirty();
             return true;
         }
@@ -431,7 +443,8 @@ impl WidgetHost {
                 self.host_copy_text(&text);
                 #[cfg(not(feature = "canvaskit"))]
                 self.editor_state.chat.queue_copy_text(text);
-                self.editor_state.chat.delete_input_selection(self.now_ms);
+            }
+            if self.editor_state.chat.delete_input_selection(self.now_ms) {
                 self.mark_dirty();
             }
             // Swallow either way so Cmd+X never falls through to node cut
@@ -507,6 +520,19 @@ impl WidgetHost {
             self.mark_dirty();
         }
         pasted
+    }
+
+    pub fn apply_chat_draft_history(&mut self, redo: bool) -> bool {
+        if !self.editor_state.chat.focused
+            || !self.editor_state.chat.has_inline_layer_context()
+            || self.non_chat_input_owns_keyboard()
+        {
+            return false;
+        }
+        if self.editor_state.chat.undo_draft(redo, self.now_ms) {
+            self.mark_dirty();
+        }
+        true
     }
 
     pub fn apply_undo(&mut self) -> bool {

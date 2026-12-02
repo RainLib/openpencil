@@ -45,7 +45,8 @@ fn selected_generator_gets_a_summary_with_every_param() {
 fn input_and_action_rects_follow_the_row_shapes() {
     let (state, _) = state_with_starter();
     let panel = PropertyPanel::for_selection(&state).expect("panel");
-    let rows = panel.snapshot.generator.as_ref().unwrap().rows();
+    let mut rows = panel.snapshot.generator.as_ref().unwrap().rows();
+    rows.can_run = true;
     let mut inputs = Vec::new();
     push_generator_input_rects(&mut inputs, rows, 0.0, 100.0, 260.0);
     let mut actions = Vec::new();
@@ -74,9 +75,11 @@ fn panel_walkers_include_the_generator_rows() {
     let (state, _) = state_with_starter();
     let panel = PropertyPanel::for_selection(&state).expect("panel");
     let rect = crate::Rect::xywh(0.0, 0.0, 260.0, 4000.0);
+    let mut sections = panel.visible_sections();
+    sections.generator.as_mut().unwrap().can_run = true;
     let editable = crate::widgets::property_panel_input_layout::editable_input_rects(
         rect,
-        panel.visible_sections(),
+        sections,
         &panel.snapshot.fills,
         &panel.snapshot.effects,
     );
@@ -86,15 +89,23 @@ fn panel_walkers_include_the_generator_rows() {
 }
 
 #[test]
-fn without_a_runtime_edits_are_refused_inline_and_the_doc_is_unchanged() {
-    let (mut state, id) = state_with_starter();
+fn without_a_runtime_edits_are_not_offered_and_the_doc_is_unchanged() {
+    let (mut state, _) = state_with_starter();
     let doc = serde_json::to_string(&state.doc).unwrap();
     commit_param(&mut state, 2, "4");
+    apply_generator_action(&mut state, &PropertyPanelAction::RegenerateGenerator);
+    apply_generator_action(&mut state, &PropertyPanelAction::ToggleGeneratorParam(4));
     assert_eq!(serde_json::to_string(&state.doc).unwrap(), doc);
     let panel = PropertyPanel::for_selection(&state).expect("panel");
-    let summary = panel.snapshot.generator.as_ref().unwrap();
-    assert!(matches!(summary.status, Some(GeneratorStatus::Failed(_))));
-    assert_eq!(state.ui.generator_error.as_ref().unwrap().node_id, id);
+    let rows = panel.snapshot.generator.as_ref().unwrap().rows();
+    let mut inputs = Vec::new();
+    push_generator_input_rects(&mut inputs, rows, 0.0, 100.0, 260.0);
+    assert!(inputs.is_empty());
+    let mut actions = Vec::new();
+    push_generator_action_rects(&mut actions, rows, 0.0, 100.0, 260.0);
+    assert_eq!(actions.len(), 1);
+    assert_eq!(actions[0].0, PropertyPanelAction::DetachGenerator);
+    assert!(state.ui.generator_error.is_none());
 }
 
 #[test]
@@ -119,9 +130,10 @@ fn a_run_waiting_on_the_daemon_shows_running_not_failed() {
         state.regenerate_generator(&id, Some(pending_runner)),
         Err(GeneratorError::Pending)
     );
-    let panel = PropertyPanel::for_selection(&state).expect("panel");
-    let summary = panel.snapshot.generator.as_ref().unwrap();
+    let node = op_editor_core::walkers::find_node(state.active_children(), &id).unwrap();
+    let summary = summary_with_runner(&state, node, true).unwrap();
     assert_eq!(summary.status, Some(GeneratorStatus::Running));
+    assert!(!summary.can_run);
     assert!(state.ui.generator_error.is_none());
 }
 
@@ -134,4 +146,28 @@ fn without_a_runtime_the_status_is_read_only() {
     let panel = PropertyPanel::for_selection(&state).expect("panel");
     let summary = panel.snapshot.generator.as_ref().unwrap();
     assert_eq!(summary.status, Some(GeneratorStatus::ReadOnly));
+}
+
+#[test]
+fn an_imported_pen_script_has_no_generation_controls_even_with_a_runner() {
+    let explain = PenScriptFallback {
+        script_uri: Some("./chart.js".into()),
+    }
+    .to_explain();
+    let frame: PenNode = serde_json::from_value(serde_json::json!({
+        "type": "frame", "id": "static", "width": 64, "height": 48, "explain": explain
+    }))
+    .unwrap();
+    let summary = summary_with_runner(&EditorState::new(), &frame, true).unwrap();
+    assert_eq!(
+        summary.pen_script.as_ref().unwrap().script_uri.as_deref(),
+        Some("./chart.js")
+    );
+    let rows = summary.rows();
+    let mut actions = Vec::new();
+    push_generator_action_rects(&mut actions, rows, 0.0, 100.0, 260.0);
+    assert!(actions.is_empty());
+    let mut inputs = Vec::new();
+    push_generator_input_rects(&mut inputs, rows, 0.0, 100.0, 260.0);
+    assert!(inputs.is_empty());
 }

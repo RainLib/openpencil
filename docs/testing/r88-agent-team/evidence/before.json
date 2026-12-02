@@ -1,0 +1,114 @@
+{
+  "releaseSource": "8ee5a319648e105e0f1da01e55ea5f84145f09f9",
+  "wasmSha256": "2ea71dc2a7c34ae0b4750e7dd52f7339306543149d407d73adb57ae60bc518f2",
+  "daemonSha256": "d06018c55a355992e70211d702ba6b07d05d907c246d3670a6fc826fab2e9efe",
+  "viewportCss": [
+    820,
+    640
+  ],
+  "dpr": 2,
+  "baselineAtWheelTop": {
+    "jump": null,
+    "semanticTeamControls": []
+  },
+  "secondRunAtCapture": {
+    "admitted": [
+      {
+        "v": 1,
+        "member": {
+          "sessionId": "18ec2a412e464800-2",
+          "index": 0
+        },
+        "kind": "whole_design_variants",
+        "phase": "queued",
+        "assignment": {
+          "name": "Kiki",
+          "color": "#FF6B6B",
+          "label": "Direction A \u00b7 Clean Blue Mobile Light",
+          "tasks": [
+            "Design one 390\u00d7844 mobile dashboard for a neighborhood library. R14-queued"
+          ],
+          "model": "r14-azure"
+        }
+      },
+      {
+        "v": 1,
+        "member": {
+          "sessionId": "18ec2a412e464800-2",
+          "index": 1
+        },
+        "kind": "whole_design_variants",
+        "phase": "queued",
+        "assignment": {
+          "name": "Mochi",
+          "color": "#4ECDC4",
+          "label": "Direction B \u00b7 Dark Bold Mobile",
+          "tasks": [
+            "Design one 390\u00d7844 mobile dashboard for a neighborhood library. R14-queued"
+          ],
+          "model": "r14-ember"
+        }
+      },
+      {
+        "v": 1,
+        "member": {
+          "sessionId": "18ec2a412e464800-2",
+          "index": 2
+        },
+        "kind": "whole_design_variants",
+        "phase": "queued",
+        "assignment": {
+          "name": "Pixel",
+          "color": "#5B8DEF",
+          "label": "Direction C \u00b7 Wellness Green Mobile Light",
+          "tasks": [
+            "Design one 390\u00d7844 mobile dashboard for a neighborhood library. R14-queued"
+          ],
+          "model": "r14-azure"
+        }
+      }
+    ],
+    "providerGeneratorInFlight": {
+      "event": "start",
+      "ms": 5132.070333,
+      "case": "queued",
+      "slot": "A",
+      "model": "r14-azure",
+      "phase": "generator",
+      "request": 10,
+      "inflight": 1
+    }
+  },
+  "afterRelease": {
+    "serial": {
+      "status": 200,
+      "route": "sequentialVariants",
+      "count": 2,
+      "started": [
+        0,
+        1
+      ],
+      "committed": [
+        0,
+        1
+      ],
+      "stopped": []
+    },
+    "queued": {
+      "status": 200,
+      "route": "sequentialVariants",
+      "count": 3,
+      "started": [
+        0,
+        1,
+        2
+      ],
+      "committed": [
+        0,
+        1,
+        2
+      ],
+      "stopped": []
+    }
+  }
+}

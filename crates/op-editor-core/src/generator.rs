@@ -44,6 +44,8 @@ use crate::pen_node_ext::PenNodeExt;
 
 #[path = "generator_materialize.rs"]
 mod materialize;
+#[path = "generator_pen_script.rs"]
+mod pen_script;
 #[path = "generator_remote.rs"]
 mod remote;
 #[path = "generator_starters.rs"]
@@ -53,6 +55,7 @@ mod state;
 
 pub use crate::generator_error::GeneratorError;
 pub use materialize::{materialize_children, output_hash};
+pub use pen_script::PenScriptFallback;
 pub use remote::{
     generator_run_reply_body, parse_generator_run_reply, GeneratorPending, GeneratorRunReply,
     GeneratorRunWireRequest, GENERATOR_RUN_ROUTE,

@@ -8,6 +8,19 @@ use super::WidgetHostNative;
 
 impl WidgetHostNative {
     pub fn apply_send(&mut self) -> bool {
+        self.apply_enter(false)
+    }
+
+    pub fn apply_enter(&mut self, line_break: bool) -> bool {
+        if self.activate_primary_gradient_control()
+            || self.editor_state.editor_ui.composer_context_focus.open()
+        {
+            return true;
+        }
+        if op_editor_ui::widgets::ai_chat_model_picker::composer::owns_keyboard(&self.editor_state)
+        {
+            return true;
+        }
         if self.editor_state.editor_ui.home.visible {
             // The overlays Home opens own Enter above the sheet: the
             // settings modal falls through to its own ladder arm, the
@@ -239,7 +252,7 @@ impl WidgetHostNative {
                         op_editor_core::CollabUnsupportedFeature::PageStructure,
                     )
                 }
-                None => return false,
+                Some(op_editor_core::ui_draft::LayerContextTarget::Canvas) | None => return false,
             };
             if !self.collab_allows_document_mutation(mutation) {
                 let _ = self.editor_state.rename_cancel();
@@ -293,8 +306,21 @@ impl WidgetHostNative {
             self.commit_effect_param_focus_if_any();
             return true;
         }
+        if self.commit_numeric_scale_on_enter() {
+            return true;
+        }
         if self.editor_state.ui.property_focus.is_some() {
             self.commit_property_focus_if_any();
+            return true;
+        }
+        if line_break && self.chat_input_owns_keyboard_pub() {
+            if !self.editor_state.chat.has_streaming_turn() {
+                self.editor_state.chat.insert_input_text("\n", self.now_ms);
+                self.mark_dirty();
+            }
+            return true;
+        }
+        if op_editor_ui::widgets::svg_path_point_controls::keyboard_enter(self, line_break) {
             return true;
         }
         if self.editor_state.chat.available_models.is_empty() {
@@ -305,9 +331,7 @@ impl WidgetHostNative {
         // empty text here.
         // Same as the click path: a send from the composer-only card
         // moves the user to the rail's Agent tab, where the reply is.
-        if self.editor_state.editor_ui.chat_composer_only() {
-            self.editor_state.editor_ui.enter_chat_tab();
-        }
+        self.editor_state.prepare_chat_composer_send(self.now_ms);
         // Real provider turn — raises `chat.pending_send`.
         let sent = self.editor_state.chat.begin_send();
         if sent {

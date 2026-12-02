@@ -91,6 +91,7 @@ pub enum ExportDialogHit {
     ReducedMotion,
     Cancel,
     Export,
+    LocalMp4,
 }
 
 pub struct ExportDialog {
@@ -431,7 +432,6 @@ impl ExportDialog {
 
     /// Apply a modal press. Blank presses are returned to the host's blur flow.
     pub fn press(&self, point: Point2D, ui: &mut EditorUiState) -> bool {
-        use op_editor_core::editor_ui_state::FileAction;
         let hit = self.hit_test_for_ui(point, ui);
         ui.pressed_button = hit
             .map(crate::widgets::editor_state_ext::export_dialog_button)
@@ -443,17 +443,8 @@ impl ExportDialog {
                 ui.export_dialog_hover = None;
             }
             Some(ExportDialogHit::Scale(scale)) => ui.export_scale = scale_from_index(scale),
-            Some(ExportDialogHit::Export) => {
-                ui.motion_export.pending = ui
-                    .motion_export
-                    .request(&self.motion_choices, ui.export_scale);
-                ui.pending_file_action = Some(if ui.motion_export.pending.is_some() {
-                    FileAction::ExportMotionConfirm
-                } else {
-                    FileAction::ExportImageConfirm
-                });
-                ui.export_dialog_open = false;
-                ui.export_dialog_hover = None;
+            Some(ExportDialogHit::Export | ExportDialogHit::LocalMp4) => {
+                self.confirm_export(ui, hit == Some(ExportDialogHit::LocalMp4))
             }
             Some(ExportDialogHit::Cancel) => {
                 ui.export_dialog_open = false;

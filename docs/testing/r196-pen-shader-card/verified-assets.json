@@ -1,0 +1,30 @@
+[
+  {
+    "origin": "https://app.pen.dev",
+    "path": "/goodies/shader-library/assets/ascii-echo.glsl",
+    "type": "XHR",
+    "sample": "ASCII Echo",
+    "bytes": 15049,
+    "mime": "application/octet-stream",
+    "sha256": "5a2e1f9de8ffc58e5aff11dd2266ddc9810077f0ac85b6fc8e7bef15534177a8",
+    "networkType": "Fetch"
+  },
+  {
+    "origin": "https://app.pen.dev",
+    "path": "/goodies/shader-library/assets/tube.glsl",
+    "type": "XHR",
+    "sample": "Tube",
+    "bytes": 9975,
+    "mime": "application/octet-stream",
+    "sha256": "1dfb0cd0022670a6b8051ff56bb10f87b187e24b3169c40ab315484d92fe484c",
+    "networkType": "Fetch"
+  },
+  {
+    "origin": "https://hctfc8iexhqk0x3o.public.blob.vercel-storage.com",
+    "path": "/goodies/shader-library/images/87e9bb52d3d9d199ddf4.webp",
+    "type": "Image",
+    "bytes": 61606,
+    "mime": "image/webp",
+    "sha256": "87e9bb52d3d9d199ddf44af9e31ff6293ba4b94aa8ad6e37f30abef920eb520c"
+  }
+]

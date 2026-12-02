@@ -26,38 +26,42 @@
 //!
 //!   - **Persisted** `variables` + `themes` → `EditorState.doc`
 //!     (`PenDocument::variables` / `PenDocument::themes`). They
-//!     serialize with the `.op` file. They are NOT duplicated on
-//!     `EditorState`.
+//!     serialize with the `.op` file.
 //!   - **Transient** `active_theme` selection + `fill_refs` /
 //!     `stroke_refs` resolution caches → `EditorState.ui.variables`
 //!     (`UiDraftState::variables`). They are rebuilt on load and
 //!     never serialized.
-//!
-//! ## Scope of this task (4.4)
-//!
-//! Types only. The mutator `impl`s (`translate_selected`,
-//! `delete_selected`, undo/redo push, …) are Task 4.5. A minimal
-//! constructor is provided so the type is usable + testable.
 
 use crate::chat_sessions::ChatSessions;
 use crate::codegen::CodegenState;
 use crate::components::ComponentLibrary;
 use crate::editor_ui_state::EditorUiState;
 use crate::history::History;
+use crate::node_id::NodeId;
 use crate::selection::SelectionState;
 use crate::tool::Tool;
 use crate::ui_draft::UiDraftState;
 use crate::viewport::Viewport;
 use jian_ops_schema::node::PenNode;
 
+#[derive(Debug, Clone)]
+pub(crate) struct CanvasClipboardPlacement {
+    pub roots: Vec<NodeId>,
+    pub bounds: crate::DocRect,
+}
+
 /// The editor's runtime state — the canonical document plus the
 /// editor-only state layered on top of it.
 #[derive(Debug, Clone)]
 pub struct EditorState {
-    /// The canonical `.op` document — node tree + pages + variables +
-    /// themes. The single source of truth for everything that
-    /// serializes to a file.
+    /// The canonical document serialized to a file.
     pub doc: jian_ops_schema::PenDocument,
+    pub(crate) document_provenance: crate::document_authority::DocumentProvenance,
+    /// Render-only bindings for this document's relative image sources.
+    pub project_images: crate::project_images::ProjectImages,
+    /// Validated Browser face bytes, retained with this tab (also before Save).
+    #[cfg(target_os = "macos")]
+    pub browser_fonts: crate::browser_fonts::BrowserFonts,
     /// Selected node id(s) + anchor. Page-scoped (the active page
     /// index lives on `ui`).
     pub selection: SelectionState,
@@ -65,6 +69,8 @@ pub struct EditorState {
     pub tool: Tool,
     /// Infinite-canvas pan / zoom.
     pub viewport: Viewport,
+    /// Paint-only feedback for the latest live external writes on this document.
+    pub(crate) canvas_writes: crate::canvas_write_activity::CanvasWriteActivity,
     /// Undo / redo stacks.
     pub history: History,
     /// Monotonic local document-content revision. Selection, viewport,
@@ -86,9 +92,11 @@ pub struct EditorState {
     /// snapshots even when the 100-entry deque evicts from the front.
     pub(crate) history_push_count: u64,
     /// Cross-action clipboard buffer. Copy / cut fill it; paste
-    /// drains it (clones, so repeated paste works). Not part of the
+    /// clones it (so repeated paste works). Not part of the
     /// `.op` file — transient editor state.
     pub clipboard: Vec<jian_ops_schema::node::PenNode>,
+    /// Copy-time document-space bounds and provenance for Paste here.
+    pub(crate) clipboard_canvas_placement: Option<CanvasClipboardPlacement>,
     /// Transient UI state — draft buffers, focus, active page index,
     /// rebuilt-on-load variable/theme caches.
     pub ui: UiDraftState,
@@ -103,6 +111,7 @@ pub struct EditorState {
     /// `Deref`/`DerefMut` forward to the active tab, so all existing
     /// `state.chat.*` call sites compile unchanged.
     pub chat: ChatSessions,
+    pub svg_generation: crate::svg_generation_session::SvgGenerationSession,
     /// Code-generation sub-state — framework selection, phase,
     /// progress, generated code, and pending-action flags. Read by
     /// the Code panel painter; drained by the host codegen session.
@@ -137,19 +146,20 @@ pub struct EditorState {
 }
 
 impl EditorState {
-    /// Build an editor state around an existing canonical document.
-    /// Selection / history / tool / viewport / ui all start fresh —
-    /// the transient state is not part of the `.op` file, so a freshly
-    /// loaded document always opens with an empty selection, the
-    /// Select tool, the identity viewport and page 0 active.
+    /// Build an editable state with fresh selection, history and viewport.
     pub fn from_document(doc: jian_ops_schema::PenDocument) -> Self {
         let components = ComponentLibrary::from_document(&doc);
         jian_ops_schema::image_thumbs::activate_for_document(&doc);
         Self {
             doc,
+            document_provenance: Default::default(),
+            project_images: Default::default(),
+            #[cfg(target_os = "macos")]
+            browser_fonts: Default::default(),
             selection: SelectionState::empty(),
             tool: Tool::default(),
             viewport: Viewport::IDENTITY,
+            canvas_writes: Default::default(),
             history: History::new(),
             revision: 0,
             saved_revision: 0,
@@ -157,9 +167,11 @@ impl EditorState {
             document_generation: 0,
             history_push_count: 0,
             clipboard: Vec::new(),
+            clipboard_canvas_placement: None,
             ui: UiDraftState::new(),
             editor_ui: EditorUiState::new(),
             chat: ChatSessions::default(),
+            svg_generation: Default::default(),
             codegen: CodegenState::default(),
             components,
             ui_kits: crate::uikit::builtin_kits(),
@@ -170,10 +182,7 @@ impl EditorState {
         }
     }
 
-    /// Build an editor state around an empty single-page document.
-    /// `version` is set to the current Cargo package version;
-    /// `children` is empty (no nodes) and `pages` is left `None` so
-    /// the document uses the default single-page fallback.
+    /// Build an editable state around the empty single-page fallback.
     pub fn new() -> Self {
         Self::from_document(empty_document())
     }
@@ -202,6 +211,14 @@ impl EditorState {
     /// layers/guides/in-progress property edits, all keyed by old node ids) are
     /// cleared via [`EditorUiState::clear_document_derived`].
     pub fn replace_document(&mut self, doc: jian_ops_schema::PenDocument) {
+        if self.is_bundled_library() {
+            return;
+        }
+        self.project_images = Default::default();
+        #[cfg(target_os = "macos")]
+        {
+            self.browser_fonts = Default::default();
+        }
         self.components = ComponentLibrary::from_document(&doc);
         let old_doc = std::mem::replace(&mut self.doc, doc);
         jian_ops_schema::image_thumbs::activate_for_document(&self.doc);
@@ -211,8 +228,11 @@ impl EditorState {
         self.saved_revision = 0;
         self.revision_counter = 0;
         self.document_generation = self.document_generation.saturating_add(1);
+        self.svg_generation.invalidate_document();
+        self.clear_document_chat_layers();
         self.history_push_count = 0;
         self.ui = UiDraftState::new();
+        self.canvas_writes = Default::default();
         self.editor_ui.clear_document_derived();
         self.codegen.reset_for_document_replacement();
         self.sync_dirty_flag();
@@ -233,6 +253,10 @@ impl EditorState {
     /// [`snapshot_for_history`](Self::snapshot_for_history) path every
     /// local edit uses, so it can't resurrect mid-edit drafts.
     pub fn replace_document_with_undo(&mut self, doc: jian_ops_schema::PenDocument) {
+        if self.is_bundled_library() {
+            return;
+        }
+        self.project_images = Default::default();
         let snap = self.snapshot_for_history();
         self.components = ComponentLibrary::from_document(&doc);
         let old_doc = std::mem::replace(&mut self.doc, doc);
@@ -240,7 +264,9 @@ impl EditorState {
         self.selection = SelectionState::empty();
         self.history_push_past(snap);
         self.document_generation = self.document_generation.saturating_add(1);
+        self.clear_document_chat_layers();
         self.ui = UiDraftState::new();
+        self.canvas_writes = Default::default();
         self.editor_ui.clear_document_derived();
         self.codegen.reset_for_document_replacement();
         // Generation-run ownership is doc-scoped; clear on whole-doc replace.
@@ -265,9 +291,17 @@ impl EditorState {
         self.document_generation
     }
 
-    /// True when document content changed since the last saved baseline.
+    /// True when authored content or a file-bound library change is unsaved.
     pub fn is_dirty(&self) -> bool {
         self.revision != self.saved_revision
+            || self.editor_ui.left_assets.linked_pending_save == Some(self.document_generation)
+    }
+
+    /// A staged Pen manifest mutation is intentionally outside canvas Undo.
+    pub fn set_linked_pen_pending_save(&mut self, pending: bool) {
+        self.editor_ui.left_assets.linked_pending_save =
+            pending.then_some(self.document_generation);
+        self.sync_dirty_flag();
     }
 
     /// Mark `revision` saved iff `generation` still names the live document.
@@ -378,7 +412,6 @@ fn empty_document() -> jian_ops_schema::PenDocument {
         conversion: None,
         motion: None,
         comments: None,
-        // A fresh empty document never opts into the responsive schema.
         responsive: None,
     }
 }
@@ -615,6 +648,7 @@ mod tests {
             stroke_refs: std::collections::HashMap::new(),
             preserve_authored_geometry: false,
             workspace_directions: None,
+            effect_inspector_change: None,
             revision: s.revision,
         });
         s.ui.pen_in_progress = Some(crate::NodeId::new("n7"));
@@ -730,15 +764,8 @@ mod tests {
 
     #[test]
     fn external_apply_marks_dirty_while_open_stays_clean() {
-        // Locks the editor-core invariant the wasm-only live-sync glue relies
-        // on: an undoable external apply (AI turn / MCP client) reads dirty ON
-        // ITS OWN — `replace_document_with_undo` bumps the content revision via
-        // `history_push_past` → `mark_document_changed`, so the glue needs no
-        // manual bump — while the plain open path (`replace_document`) stays
-        // clean. Locking the invariant here means a future refactor of
-        // `history_push_past` can't silently break external-apply dirtiness.
-        // The glue ordering itself is compile-gated wasm-only; this guards the
-        // primitives it composes.
+        // Web live sync uses these two operations. An external undoable write
+        // advances the content revision on its own. Opening a file keeps it clean.
         let mut s = EditorState::new();
         s.replace_document(empty_document()); // mount-time pull: clean baseline
         assert!(!s.is_dirty());

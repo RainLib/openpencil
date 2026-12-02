@@ -81,7 +81,8 @@ impl DesktopApp {
                             ) != base
                         })
                         .unwrap_or(false);
-                    if !edited_during_pull || self.confirm_document_reload() {
+                    let unsaved_link = self.has_pending_active_library_links();
+                    if (!edited_during_pull && !unsaved_link) || self.confirm_document_reload() {
                         self.reload_tracked_document();
                     }
                 }
@@ -150,6 +151,17 @@ impl DesktopApp {
 
     pub(crate) fn drain_pending_cursor_move(&mut self) -> bool {
         if let Some((cx, cy)) = self.pending_cursor_move.take() {
+            // Play has no editor rail. Do not build/hit-test the layer
+            // sidebar on every cursor sample or let it swallow Play hover.
+            if self.host.preview_active() {
+                return self.host.apply_cursor_move(cx, cy);
+            }
+            if let Some(changed) = self.drag_document_tab(cx) {
+                return changed;
+            }
+            if self.host.canvas_pan_captured() {
+                return self.host.apply_cursor_move(cx, cy);
+            }
             let model_picker_open = self.host.editor_state().editor_ui.chat_model_picker.open;
             let over_layer_panel = !self.host.home_visible()
                 && !model_picker_open
@@ -222,6 +234,9 @@ impl DesktopApp {
         // of adding or removing a guide the panel has already put in (or taken
         // out of) the runtime catalogue.
         should_paint |= crate::style_import_host::drain_pending_style_import(self);
+        should_paint |= crate::shader_catalog_host::drain(self, now_ms);
+        should_paint |= crate::shader_effect_source_host::drain(self);
+        should_paint |= crate::shader_effect_image_host::drain(self);
         // Home's 加链接: start a queued brand extraction, land finished ones.
         should_paint |= self.brand_jobs.drain(&mut self.host);
         // Home's link-only draft: start a queued website import, land it.
@@ -239,5 +254,33 @@ impl DesktopApp {
             should_paint = true;
         }
         should_paint
+    }
+}
+
+#[cfg(test)]
+mod captured_pan_tests {
+    use super::*;
+
+    #[test]
+    fn queued_camera_drag_keeps_capture_over_layers() {
+        crate::test_config_root::guard_user_config();
+        let mut app = DesktopApp::new(None);
+        app.viewport_width = 1200.0;
+        app.viewport_height = 800.0;
+        let editor = app.host.editor_state_mut();
+        editor.editor_ui.home.hide();
+        editor.editor_ui.sidebar_open = true;
+        editor.chat.minimize();
+        assert!(app.host.cursor_over_layer_panel(92.0, 220.0, 1200.0, 800.0));
+        let start = app.host.editor_state().viewport;
+        assert!(app.host.apply_pan_press(640.0, 260.0));
+        app.pending_cursor_move = Some((92.0, 220.0));
+        assert!(app.drain_pending_cursor_move());
+        let moved = app.host.editor_state().viewport;
+        assert_eq!(moved.pan_x, start.pan_x - 548.0);
+        assert_eq!(moved.pan_y, start.pan_y - 40.0);
+        assert!(app.host.apply_release_with_viewport(1200.0, 800.0));
+        assert!(!app.host.canvas_pan_captured());
+        assert_eq!(app.host.editor_state().viewport, moved);
     }
 }

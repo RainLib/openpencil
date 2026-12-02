@@ -1,0 +1,81 @@
+{
+  "nativeVersion": "2.26",
+  "savedPenSha256": "97031be5193f11a055a31e5e162ccc983cf2e154a9c01b4508d0dc609e80d278",
+  "appendedSource": "n1",
+  "newRule": {
+    "Size": "Large-2"
+  },
+  "originalInstanceRef": "buttons",
+  "originalInstanceOverride": "Keep this override",
+  "renderShots": {
+    "buttons": {
+      "size": [
+        838,
+        64
+      ],
+      "samples": [
+        {
+          "xy": [
+            118,
+            37
+          ],
+          "rgb": "164eb4"
+        },
+        {
+          "xy": [
+            342,
+            49
+          ],
+          "rgb": "178051"
+        },
+        {
+          "xy": [
+            568,
+            49
+          ],
+          "rgb": "bc3c28"
+        },
+        {
+          "xy": [
+            808,
+            49
+          ],
+          "rgb": "178051"
+        }
+      ],
+      "sha256": "944607b6f09d57e94a794df9ea688aa134f1deff4c071321daa6fec4ef1ffa18"
+    },
+    "default-instance": {
+      "size": [
+        148,
+        52
+      ],
+      "samples": [
+        {
+          "xy": [
+            118,
+            37
+          ],
+          "rgb": "164eb4"
+        }
+      ],
+      "sha256": "653266fabd01347be50c9798fff500741a8d275bd8d73262854cc73b44aaec40"
+    },
+    "large-instance": {
+      "size": [
+        202,
+        64
+      ],
+      "samples": [
+        {
+          "xy": [
+            172,
+            49
+          ],
+          "rgb": "178051"
+        }
+      ],
+      "sha256": "0e478dd076fce587d8a7056090e32c023115872543d952363e1f5fa726d12743"
+    }
+  }
+}

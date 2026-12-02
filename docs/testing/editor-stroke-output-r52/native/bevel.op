@@ -1,0 +1,147 @@
+{
+  "version": "1.1",
+  "name": "R50 Stroke Geometry",
+  "pages": [
+    {
+      "id": "r50-active",
+      "name": "Geometry",
+      "children": [
+        {
+          "type": "frame",
+          "id": "r50-board",
+          "name": "R50 Board",
+          "x": 0.0,
+          "y": 0.0,
+          "width": 252.0,
+          "height": 240.0,
+          "layout": "none",
+          "clipContent": true,
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#FFFFFF"
+            }
+          ],
+          "children": [
+            {
+              "type": "text",
+              "id": "r50-text",
+              "name": "Text",
+              "x": 120.0,
+              "y": 18.0,
+              "content": "R50",
+              "fontSize": 14.0,
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#000000"
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "id": "r50-join",
+              "name": "Centered Join",
+              "x": 42.0,
+              "y": 58.0,
+              "width": 144.0,
+              "height": 98.0,
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#CCCCCC"
+                }
+              ],
+              "stroke": {
+                "thickness": 24.0,
+                "align": "center",
+                "join": "bevel",
+                "cap": "none",
+                "fill": [
+                  {
+                    "type": "solid",
+                    "color": "#000000"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "rectangle",
+              "id": "r50-legacy",
+              "name": "Unset Join",
+              "x": 148.0,
+              "y": 185.0,
+              "width": 60.0,
+              "height": 29.0,
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#CCCCCC"
+                }
+              ],
+              "stroke": {
+                "thickness": 12.0,
+                "align": "center",
+                "fill": [
+                  {
+                    "type": "solid",
+                    "color": "#000000"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "path",
+              "id": "r50-cap",
+              "name": "Authored Open Cap",
+              "x": 34.0,
+              "y": 198.0,
+              "d": "M0 0L72 0",
+              "closed": false,
+              "width": 72.0,
+              "height": 1.0,
+              "stroke": {
+                "thickness": 8.0,
+                "align": "center",
+                "cap": "square",
+                "fill": [
+                  {
+                    "type": "solid",
+                    "color": "#000000"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "rectangle",
+              "id": "r50-marker",
+              "name": "Calibration marker",
+              "x": 12.0,
+              "y": 12.0,
+              "width": 6.0,
+              "height": 6.0,
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#E720AD"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "backgroundColor": "#18181B"
+    },
+    {
+      "id": "r50-other",
+      "name": "Untouched page",
+      "children": [],
+      "backgroundColor": "#20202A"
+    }
+  ],
+  "children": [],
+  "editorMeta": {
+    "activePageIndex": 0,
+    "preserveAuthoredGeometry": false
+  }
+}

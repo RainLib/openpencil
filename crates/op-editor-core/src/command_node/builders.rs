@@ -15,6 +15,27 @@ use jian_ops_schema::node::{
 };
 use jian_ops_schema::sizing::SizingBehavior;
 
+/// Build an empty editable frame without adding paint or behavior defaults.
+pub(crate) fn build_empty_frame(base: PenNodeBase, container: ContainerProps) -> FrameNode {
+    FrameNode {
+        base,
+        container,
+        children: Some(Vec::new()),
+        image_search_query: None,
+        reusable: None,
+        screen: None,
+        slot: None,
+        state: None,
+        bindings: None,
+        events: None,
+        lifecycle: None,
+        semantics: None,
+        gestures: None,
+        route: None,
+        breakpoint: None,
+    }
+}
+
 /// Resolve an editor `kind` arg into a canonical-schema leaf node.
 /// Accepts the same lowercase strings the read-side tools emit
 /// (`frame` / `group` / `rect` / `ellipse` / `polygon` / `line` /
@@ -43,27 +64,14 @@ pub fn build_leaf_node(
     let w = SizingBehavior::Number(width.max(0) as f64);
     let h = SizingBehavior::Number(height.max(0) as f64);
     let node = match kind {
-        "frame" => PenNode::Frame(FrameNode {
+        "frame" => PenNode::Frame(build_empty_frame(
             base,
-            container: ContainerProps {
+            ContainerProps {
                 width: Some(w),
                 height: Some(h),
                 ..Default::default()
             },
-            children: Some(Vec::new()),
-            image_search_query: None,
-            reusable: None,
-            screen: None,
-            slot: None,
-            state: None,
-            bindings: None,
-            events: None,
-            lifecycle: None,
-            semantics: None,
-            gestures: None,
-            route: None,
-            breakpoint: None,
-        }),
+        )),
         "group" => PenNode::Group(GroupNode {
             base,
             container: ContainerProps {

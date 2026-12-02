@@ -1,7 +1,4 @@
-//! The centred horizontal tab strip across the top of the settings
-//! modal — the wide-workspace replacement for the old 200 px sidebar
-//! nav. Each tab is an equal-width pill carrying a lucide glyph and its
-//! localized label; the active pill is filled, hover washes the rest.
+//! Settings destinations shared by the desktop rail and the touch navigation.
 
 use super::*;
 use crate::widgets::agent_settings_rows::{fit_text, measure_settings_text, SETTINGS_FONT_FAMILY};
@@ -36,25 +33,16 @@ pub(super) fn paint_tab_strip(
         let pill = layout.nav_item_rect(i, tabs.len());
         let selected = *tab == active_tab;
         let hovered = !selected && settings.hover_nav == Some(*tab);
-        if selected {
+        let radius = match layout.kind {
+            AgentSettingsSurfaceKind::Desktop => 8.0,
+            AgentSettingsSurfaceKind::Expanded => 12.0,
+            _ => pill.size.y / 2.0,
+        };
+        if selected || hovered {
             cx.backend.fill_round_rect(
                 pill,
-                if layout.vertical_navigation {
-                    12.0
-                } else {
-                    pill.size.y / 2.0
-                },
-                theme.muted,
-            );
-        } else if hovered {
-            cx.backend.fill_round_rect(
-                pill,
-                if layout.vertical_navigation {
-                    12.0
-                } else {
-                    pill.size.y / 2.0
-                },
-                theme.accent,
+                radius,
+                if selected { theme.muted } else { theme.accent },
             );
         }
         let color = if selected {
@@ -75,7 +63,12 @@ pub(super) fn paint_tab_strip(
         let label_w = measure_settings_text(cx, &label, TAB_LABEL_FONT);
         let group_w = TAB_ICON_SIZE + TAB_ICON_GAP + label_w;
         let icon_x = if layout.vertical_navigation {
-            pill.origin.x + 14.0
+            pill.origin.x
+                + if layout.kind == AgentSettingsSurfaceKind::Desktop {
+                    12.0
+                } else {
+                    14.0
+                }
         } else {
             pill.origin.x + (pill.size.x - group_w) / 2.0
         };

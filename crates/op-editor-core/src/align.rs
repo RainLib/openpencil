@@ -16,6 +16,7 @@
 
 use crate::geometry::{aggregate_bounds, union_aggregate_bounds, union_of, DocRect};
 use crate::node_id::NodeId;
+use crate::pen_node_ext::PenNodeExt;
 use crate::state::EditorState;
 use crate::walkers::{find_node, is_ancestor_in_set, translate_subtree};
 use jian_ops_schema::node::PenNode;
@@ -47,6 +48,61 @@ impl AlignAction {
 }
 
 impl EditorState {
+    /// Align the active editable roots using the editor's live layout boxes.
+    /// Each box and ID must match the full selection in order. Validate the
+    /// whole batch first so an unmeasured or ineligible root never partially
+    /// moves the selection. Automatic dimensions remain authored as-is.
+    pub fn align_selected_root_layout(
+        &mut self,
+        action: AlignAction,
+        boxes: Vec<(NodeId, DocRect)>,
+    ) -> bool {
+        let minimum = if action.is_distribute() { 3 } else { 2 };
+        if boxes.len() < minimum
+            || boxes.len() != self.selection.len()
+            || !boxes
+                .iter()
+                .zip(&self.selection.set)
+                .all(|((id, rect), selected)| {
+                    id == selected
+                        && self.is_editable(id)
+                        && self
+                            .active_children()
+                            .iter()
+                            .any(|n| n.id_str() == id.as_str())
+                        && rect.w > 0.0
+                        && rect.h > 0.0
+                        && [rect.x, rect.y, rect.x + rect.w, rect.y + rect.h]
+                            .into_iter()
+                            .all(f64::is_finite)
+                })
+        {
+            return false;
+        }
+        let pre = self.snapshot_for_history();
+        let children = self.active_children_mut();
+        let moved = if action.is_distribute() {
+            distribute_boxes(children, boxes, action, true)
+        } else {
+            let reference = union_of(boxes.iter().map(|(_, rect)| *rect));
+            let mut moved = false;
+            for (id, rect) in boxes {
+                let (dx, dy) = align_delta(rect, reference, action);
+                // The live scene is f32. A repeated step at an apparent
+                // tie must not create a tiny edit or a second undo item.
+                if dx.abs().max(dy.abs()) <= 1e-4 {
+                    continue;
+                }
+                moved |= translate_layout_root(children, &id, dx, dy);
+            }
+            moved
+        };
+        if moved {
+            self.history_push_past(pre);
+        }
+        moved
+    }
+
     /// Apply alignment or distribution to the active selection.
     /// Returns true when at least one node moved; pushes history
     /// only on real motion.
@@ -105,12 +161,6 @@ fn apply_align(
     reference: DocRect,
     action: AlignAction,
 ) -> bool {
-    let ref_min_x = reference.x;
-    let ref_max_x = reference.x + reference.w;
-    let ref_mid_x = reference.x + reference.w / 2.0;
-    let ref_min_y = reference.y;
-    let ref_max_y = reference.y + reference.h;
-    let ref_mid_y = reference.y + reference.h / 2.0;
     let mut moved = false;
     for id in editable {
         if is_ancestor_in_set(children, id, editable) {
@@ -124,16 +174,7 @@ fn apply_align(
         let Some(cur) = find_node(children, id).map(aggregate_bounds) else {
             continue;
         };
-        let (cx, cy, cw, ch) = (cur.x, cur.y, cur.w, cur.h);
-        let (dx, dy) = match action {
-            AlignAction::Left => (ref_min_x - cx, 0.0),
-            AlignAction::Right => (ref_max_x - (cx + cw), 0.0),
-            AlignAction::CenterH => (ref_mid_x - (cx + cw / 2.0), 0.0),
-            AlignAction::Top => (0.0, ref_min_y - cy),
-            AlignAction::Bottom => (0.0, ref_max_y - (cy + ch)),
-            AlignAction::CenterV => (0.0, ref_mid_y - (cy + ch / 2.0)),
-            AlignAction::DistributeH | AlignAction::DistributeV => unreachable!(),
-        };
+        let (dx, dy) = align_delta(cur, reference, action);
         if dx == 0.0 && dy == 0.0 {
             continue;
         }
@@ -145,10 +186,43 @@ fn apply_align(
     moved
 }
 
+fn align_delta(cur: DocRect, reference: DocRect, action: AlignAction) -> (f64, f64) {
+    match action {
+        AlignAction::Left => (reference.x - cur.x, 0.0),
+        AlignAction::Right => ((reference.x + reference.w) - (cur.x + cur.w), 0.0),
+        AlignAction::CenterH => (
+            (reference.x + reference.w / 2.0) - (cur.x + cur.w / 2.0),
+            0.0,
+        ),
+        AlignAction::Top => (0.0, reference.y - cur.y),
+        AlignAction::Bottom => (0.0, (reference.y + reference.h) - (cur.y + cur.h)),
+        AlignAction::CenterV => (
+            0.0,
+            (reference.y + reference.h / 2.0) - (cur.y + cur.h / 2.0),
+        ),
+        AlignAction::DistributeH | AlignAction::DistributeV => unreachable!(),
+    }
+}
+
+fn translate_layout_root(children: &mut [PenNode], id: &NodeId, dx: f64, dy: f64) -> bool {
+    // Do not traverse mutable child vectors for a known root. Doing so
+    // materializes empty children on earlier, unrelated container nodes.
+    let Some(node) = children.iter_mut().find(|n| n.id_str() == id.as_str()) else {
+        return false;
+    };
+    let base = node.base_mut();
+    if dx != 0.0 {
+        base.x = Some(base.x.unwrap_or(0.0) + dx);
+    }
+    if dy != 0.0 {
+        base.y = Some(base.y.unwrap_or(0.0) + dy);
+    }
+    true
+}
+
 /// Sort by center along the distribution axis, then evenly space the
 /// inner nodes between the outermost two. Endpoints stay put.
 fn apply_distribute(children: &mut [PenNode], editable: &[NodeId], action: AlignAction) -> bool {
-    let horizontal = action.is_horizontal();
     // Ancestor-in-set dedup before sorting — a selected ancestor +
     // descendant must not contribute two anchors.
     let filtered: Vec<NodeId> = editable
@@ -159,13 +233,24 @@ fn apply_distribute(children: &mut [PenNode], editable: &[NodeId], action: Align
         .filter(|id| !crate::walkers::is_flow_child_of_flex(children, id))
         .cloned()
         .collect();
-    let mut sorted: Vec<(NodeId, DocRect)> = filtered
+    let boxes = filtered
         .iter()
         .filter_map(|id| find_node(children, id).map(|n| (id.clone(), aggregate_bounds(n))))
         .collect();
+    distribute_boxes(children, boxes, action, false)
+}
+
+fn distribute_boxes(
+    children: &mut [PenNode],
+    mut sorted: Vec<(NodeId, DocRect)>,
+    action: AlignAction,
+    roots_only: bool,
+) -> bool {
     if sorted.len() < 3 {
         return false;
     }
+    let horizontal = action.is_horizontal();
+    let roundoff = if roots_only { 1e-4 } else { 0.0 };
     let center = |r: &DocRect| -> f64 {
         if horizontal {
             r.x + r.w / 2.0
@@ -188,7 +273,7 @@ fn apply_distribute(children: &mut [PenNode], editable: &[NodeId], action: Align
         let cur_c = center(&cur);
         let target_c = first_c + step * i as f64;
         let delta = target_c - cur_c;
-        if delta == 0.0 {
+        if delta.abs() <= roundoff {
             continue;
         }
         let (dx, dy) = if horizontal {
@@ -196,7 +281,9 @@ fn apply_distribute(children: &mut [PenNode], editable: &[NodeId], action: Align
         } else {
             (0.0, delta)
         };
-        if let Some(node) = crate::walkers::find_node_mut(children, &id) {
+        if roots_only {
+            moved |= translate_layout_root(children, &id, dx, dy);
+        } else if let Some(node) = crate::walkers::find_node_mut(children, &id) {
             translate_subtree(node, dx, dy);
             moved = true;
         }
@@ -211,7 +298,6 @@ fn apply_distribute(children: &mut [PenNode], editable: &[NodeId], action: Align
 /// parent-relative child union. `None` when `target` is top-level or
 /// absent.
 fn parent_aggregate_bounds(children: &[PenNode], target: &NodeId) -> Option<DocRect> {
-    use crate::pen_node_ext::PenNodeExt;
     for child in children {
         if let Some(grand) = child.children() {
             if grand.iter().any(|c| c.id_str() == target.as_str()) {
@@ -237,7 +323,6 @@ fn parent_aggregate_bounds(children: &[PenNode], target: &NodeId) -> Option<DocR
 mod tests {
     use super::*;
     use crate::geometry::aggregate_bounds;
-    use crate::pen_node_ext::PenNodeExt;
     use crate::test_support::{frame, rect, state_with};
     use crate::walkers::find_node;
 
@@ -276,6 +361,109 @@ mod tests {
             .unwrap()
             .base();
         (base.x.unwrap(), base.y.unwrap())
+    }
+
+    #[test]
+    fn root_layout_alignment_uses_the_live_extent_and_does_not_freeze_automatic_text() {
+        let text: PenNode = serde_json::from_value(serde_json::json!({
+            "type": "text", "id": "t", "x": 23, "y": -76,
+            "textGrowth": "auto", "fontSize": 16, "content": "Alignment",
+        }))
+        .unwrap();
+        let mut state = state_with(vec![
+            rect("r", "Rectangle", -117.0, -216.0, 107.0, 62.0),
+            text,
+        ]);
+        state.set_single_selection(NodeId::new("r"));
+        state.toggle_selection(NodeId::new("t"));
+        let original = state.doc.clone();
+        let mut geometry = vec![
+            (
+                NodeId::new("r"),
+                DocRect {
+                    x: -117.0,
+                    y: -216.0,
+                    w: 107.0,
+                    h: 62.0,
+                },
+            ),
+            (
+                NodeId::new("t"),
+                DocRect {
+                    x: 23.0,
+                    y: -76.0,
+                    w: 138.0,
+                    h: 22.0,
+                },
+            ),
+        ];
+        assert!(state.align_selected_root_layout(AlignAction::Right, geometry.clone()));
+        assert_eq!(authored_local_position(&state, "r"), (54.0, -216.0));
+        assert_eq!(state.active_children()[1], original.children[1]);
+        geometry[0].1.x = 54.0;
+        assert!(!state.align_selected_root_layout(AlignAction::Right, geometry));
+        assert_eq!(state.history.past.len(), 1);
+        assert!(state.undo());
+        assert_eq!(state.doc, original);
+    }
+
+    #[test]
+    fn root_layout_alignment_rejects_a_stale_or_incomplete_box_batch_atomically() {
+        let mut state = rects(&[(0.0, 0.0, 40.0, 20.0), (50.0, 100.0, 30.0, 20.0)]);
+        let original = state.doc.clone();
+        let mut batch: Vec<_> = state
+            .selection
+            .set
+            .iter()
+            .map(|id| (id.clone(), bx(&state, id.as_str())))
+            .collect();
+        batch[1].1.h = f64::NAN;
+        assert!(!state.align_selected_root_layout(AlignAction::Bottom, batch.clone()));
+        batch[1].1.h = 20.0;
+        batch.swap(0, 1);
+        assert!(!state.align_selected_root_layout(AlignAction::Bottom, batch));
+        assert_eq!(state.doc, original);
+        assert!(state.history.past.is_empty());
+    }
+
+    #[test]
+    fn root_layout_distribution_edits_only_the_middle_coordinate() {
+        let nodes: Vec<PenNode> = serde_json::from_value(serde_json::json!([
+            {"type":"rectangle", "id":"r", "x":0, "y":0, "width":40, "height":20},
+            {"type":"text", "id":"t", "y":35, "textGrowth":"auto", "fontSize":16, "content":"Live"},
+            {"type":"rectangle", "id":"u", "x":60, "y":100, "width":40, "height":20}
+        ]))
+        .unwrap();
+        let mut state = state_with(nodes);
+        state.set_single_selection(NodeId::new("r"));
+        state.toggle_selection(NodeId::new("t"));
+        state.toggle_selection(NodeId::new("u"));
+        let boxes = state
+            .selection
+            .set
+            .iter()
+            .map(|id| {
+                let bounds = if id.as_str() == "t" {
+                    DocRect {
+                        x: 0.0,
+                        y: 35.0,
+                        w: 60.0,
+                        h: 30.0,
+                    }
+                } else {
+                    bx(&state, id.as_str())
+                };
+                (id.clone(), bounds)
+            })
+            .collect();
+        let before = state.doc.clone();
+        let mut expected = before.clone();
+        expected.children[1].base_mut().y = Some(45.0);
+        assert!(state.align_selected_root_layout(AlignAction::DistributeV, boxes));
+        assert_eq!(state.doc, expected);
+        assert_eq!(state.history.past.len(), 1);
+        assert!(state.undo());
+        assert_eq!(state.doc, before);
     }
 
     #[test]

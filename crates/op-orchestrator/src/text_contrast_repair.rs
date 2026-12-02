@@ -247,7 +247,7 @@ fn first_usable_fill_kind(fills: Option<&Vec<PenFill>>) -> FillKind {
                     continue;
                 }
                 return FillKind::Gradient(GradientSource::linear(
-                    f64::from(body.angle.unwrap_or(0.0)),
+                    body.angle.unwrap_or(0.0),
                     body.stops
                         .iter()
                         .map(|stop| (f64::from(stop.offset), stop.color.clone()))

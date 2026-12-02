@@ -43,7 +43,7 @@
       flake = false;
     };
     jian = {
-      url = "github:ZSeven-W/jian/2edfc361cff3f6f33174746c048002607d691d1c";
+      url = "github:RainLib/openpencil/1a805367bda181d5cd73b433e4302517d49ce342";
       flake = false;
     };
   };
@@ -324,6 +324,8 @@
               mkdir -p $out
               ${wasmBindgen.package}/bin/wasm-bindgen --target web --out-dir $out target/wasm32-unknown-unknown/release/op_host_web.wasm
               cp -R crates/op-host-web/assets/canvaskit $out/canvaskit
+              # The full editor awaits its startup locale from /pkg/assets/i18n/.
+              ${pkgs.python3}/bin/python3 tools/export-i18n-catalogs.py --output-dir "$out/assets/i18n"
               ${wasmGate "op_host_web_bg.wasm" "op_host_web_bg.opt.wasm"}
               runHook postInstall
             '';

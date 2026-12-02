@@ -32,6 +32,24 @@ fn touch_state(class: EditorSizeClass) -> EditorState {
 }
 
 #[test]
+fn desktop_settings_centers_the_modal_and_places_navigation_in_a_rail() {
+    let state = EditorState::default();
+    let panel = AgentSettingsPanel::for_editor(&state);
+    let rect = panel.rect(1579.0, 1130.0);
+    assert_eq!(rect, Rect::xywh(239.5, 216.5, 1100.0, 697.0));
+    let layout = panel.resolved_layout(rect);
+    assert!(layout.vertical_navigation);
+    assert_eq!(layout.content, Rect::xywh(504.5, 249.5, 792.0, 631.0));
+    assert_eq!(
+        layout.nav_item_rect(0, 5),
+        Rect::xywh(260.5, 289.5, 191.0, 36.0)
+    );
+    assert_eq!(layout.close_target.size, Point2D::new(28.0, 28.0));
+    let small = panel.rect(600.0, 500.0);
+    assert_eq!(small, Rect::xywh(16.0, 59.0, 568.0, 382.0));
+}
+
+#[test]
 fn close_button_paints_after_scrollable_content() {
     let state = EditorState::default();
     let panel = AgentSettingsPanel::for_editor(&state);
@@ -43,7 +61,7 @@ fn close_button_paints_after_scrollable_content() {
 
     panel.paint(&mut cx, rect);
 
-    let close_origin = close_rect(rect).origin;
+    let close_origin = panel.resolved_layout(rect).close_icon.origin;
     let close_idx = backend
         .icon_strokes
         .iter()
@@ -146,7 +164,7 @@ fn agents_tab_icon_uses_ts_pen_glyph_not_pencil() {
 }
 
 #[test]
-fn top_tab_strip_selects_by_pill() {
+fn desktop_navigation_selects_rows() {
     let state = EditorState::default();
     let panel = AgentSettingsPanel::for_editor(&state);
     let rect = panel.rect(1200.0, 800.0);

@@ -119,6 +119,24 @@ fn no_selection_never_launches_direct_modify() {
 }
 
 #[test]
+fn r110_native_modify_uses_staged_targets_without_mutating_canvas_selection() {
+    let mut state = state_with_selected_card();
+    let live = state.selection.clone();
+    let author = serde_json::to_vec(&state.doc).unwrap();
+    let instruction = "change the color to blue";
+    let empty = op_editor_core::request_snapshot::chat_turn_snapshot(&mut state, Some(&[]));
+    assert!(!should_launch_direct_modify(&empty, instruction));
+    assert!(op_host_services::chat_intent::build_modify_plan(&empty, instruction).is_none());
+
+    let root = [op_editor_core::NodeId::new("screen")];
+    let kept = op_editor_core::request_snapshot::chat_turn_snapshot(&mut state, Some(&root));
+    let plan = op_host_services::chat_intent::build_modify_plan(&kept, instruction).unwrap();
+    assert_eq!(plan.target_frame_ids, ["screen"]);
+    assert_eq!(state.selection, live);
+    assert_eq!(serde_json::to_vec(&state.doc).unwrap(), author);
+}
+
+#[test]
 fn retry_reuses_last_instruction_with_the_current_selection() {
     let mut state = state_with_selected_card();
     state.chat.messages.push(op_editor_core::ChatMessage::user(

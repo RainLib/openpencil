@@ -64,8 +64,13 @@ pub fn paint_comment_popover(
     let Some(open) = comments.open.clone() else {
         return;
     };
+    let editable = op_editor_core::comment_ui::can_edit_comments(state);
+    if !editable && matches!(open, CommentPopover::Draft { .. }) {
+        op_editor_core::comment_ui::close_comment_popover(state);
+        return;
+    }
     let thread = match &open {
-        CommentPopover::Thread { id } => match state.comment(id) {
+        CommentPopover::Thread { id } => match state.review_comment(id) {
             Some(thread) => Some(thread.clone()),
             None => {
                 op_editor_core::comment_ui::close_comment_popover(state);
@@ -79,7 +84,11 @@ pub fn paint_comment_popover(
     };
     let theme = theme_for(&state.editor_ui);
     let locale = state.editor_ui.effective_locale();
-    let canvas = canvas_rect(state, viewport_width, viewport_height);
+    let canvas = if super::comment_sidebar::active(state) {
+        super::host_canvas_geometry::usable_canvas_rect(state, viewport_width, viewport_height)
+    } else {
+        canvas_rect(state, viewport_width, viewport_height)
+    };
 
     let text_w = WIDTH - PAD * 2.0;
     let messages: Vec<PaintedMessage> = thread
@@ -109,7 +118,12 @@ pub fn paint_comment_popover(
         .map(|m| AUTHOR_H + m.lines.len() as f32 * LINE_H + MESSAGE_GAP)
         .sum();
     let messages_h = full_messages_h.min(MAX_MESSAGES_H);
-    let height = HEADER_H + messages_h + INPUT_H + GAP + ACTIONS_H + PAD;
+    let footer = if editable {
+        INPUT_H + GAP + ACTIONS_H
+    } else {
+        0.0
+    };
+    let height = HEADER_H + messages_h + footer + PAD;
 
     let rect = place(canvas, tip, height);
     cx.backend.fill_drop_shadow(
@@ -130,13 +144,18 @@ pub fn paint_comment_popover(
 
     // Header: title + status, then delete / close icons.
     let header = Rect::xywh(rect.origin.x, rect.origin.y, WIDTH, HEADER_H);
+    let title_key = if state.is_bundled_library() {
+        "bundledComments.threadTitle"
+    } else {
+        "comments.title"
+    };
     let title = match &thread {
         Some(t) => format!(
             "{} · {}",
-            translate(locale, "comments.title"),
+            translate(locale, title_key),
             status_label(locale, t.status)
         ),
-        None => translate(locale, "comments.title").to_owned(),
+        None => translate(locale, title_key).to_owned(),
     };
     draw_label(
         cx,
@@ -157,7 +176,7 @@ pub fn paint_comment_popover(
         state_hover(state, &CommentPopoverHit::Close),
     );
     hits.push((CommentPopoverHit::Close, close));
-    if thread.is_some() {
+    if thread.is_some() && editable {
         let delete = icon_rect(header, 1);
         paint_icon_button(
             cx,
@@ -209,71 +228,72 @@ pub fn paint_comment_popover(
         cx.backend.restore();
     }
 
-    // Input.
-    let input = Rect::xywh(
-        rect.origin.x + PAD,
-        messages_rect.origin.y + messages_h,
-        text_w,
-        INPUT_H,
-    );
-    paint_input(cx, &theme, state, locale, input, thread.is_some());
-    hits.push((CommentPopoverHit::Input, input));
+    if editable {
+        // Input.
+        let input = Rect::xywh(
+            rect.origin.x + PAD,
+            messages_rect.origin.y + messages_h,
+            text_w,
+            INPUT_H,
+        );
+        paint_input(cx, &theme, state, locale, input, thread.is_some());
+        hits.push((CommentPopoverHit::Input, input));
 
-    // Actions: lifecycle buttons on the left, Post / Reply on the right.
-    let row = Rect::xywh(
-        rect.origin.x + PAD,
-        input.origin.y + INPUT_H + GAP,
-        text_w,
-        ACTIONS_H,
-    );
-    let submit_key = if thread.is_some() {
-        "comments.reply"
-    } else {
-        "comments.post"
-    };
-    let submit_label = translate(locale, submit_key);
-    let submit_w = button_width(cx, submit_label);
-    let submit = Rect::xywh(
-        row.origin.x + row.size.x - submit_w,
-        row.origin.y,
-        submit_w,
-        ACTIONS_H,
-    );
-    let has_text = !state.editor_ui.comments.input.text().trim().is_empty();
-    paint_button(
-        cx,
-        &theme,
-        submit,
-        submit_label,
-        true,
-        has_text,
-        state_hover(state, &CommentPopoverHit::Submit),
-    );
-    hits.push((CommentPopoverHit::Submit, submit));
-    if let Some(t) = &thread {
-        let mut x = row.origin.x;
-        for (status, key) in status_actions(t.status) {
-            let label = translate(locale, key);
-            let w = button_width(cx, label);
-            if x + w > submit.origin.x - GAP {
-                break;
+        // Actions: lifecycle buttons on the left, Post / Reply on the right.
+        let row = Rect::xywh(
+            rect.origin.x + PAD,
+            input.origin.y + INPUT_H + GAP,
+            text_w,
+            ACTIONS_H,
+        );
+        let submit_key = if thread.is_some() {
+            "comments.reply"
+        } else {
+            "comments.post"
+        };
+        let submit_label = translate(locale, submit_key);
+        let submit_w = button_width(cx, submit_label);
+        let submit = Rect::xywh(
+            row.origin.x + row.size.x - submit_w,
+            row.origin.y,
+            submit_w,
+            ACTIONS_H,
+        );
+        let has_text = !state.editor_ui.comments.input.text().trim().is_empty();
+        paint_button(
+            cx,
+            &theme,
+            submit,
+            submit_label,
+            true,
+            has_text,
+            state_hover(state, &CommentPopoverHit::Submit),
+        );
+        hits.push((CommentPopoverHit::Submit, submit));
+        if let Some(t) = &thread {
+            let mut x = row.origin.x;
+            for (status, key) in status_actions(t.status) {
+                let label = translate(locale, key);
+                let w = button_width(cx, label);
+                if x + w > submit.origin.x - GAP {
+                    break;
+                }
+                let button = Rect::xywh(x, row.origin.y, w, ACTIONS_H);
+                let hit = CommentPopoverHit::SetStatus(*status);
+                paint_button(
+                    cx,
+                    &theme,
+                    button,
+                    label,
+                    false,
+                    true,
+                    state_hover(state, &hit),
+                );
+                hits.push((hit, button));
+                x += w + 6.0;
             }
-            let button = Rect::xywh(x, row.origin.y, w, ACTIONS_H);
-            let hit = CommentPopoverHit::SetStatus(*status);
-            paint_button(
-                cx,
-                &theme,
-                button,
-                label,
-                false,
-                true,
-                state_hover(state, &hit),
-            );
-            hits.push((hit, button));
-            x += w + 6.0;
         }
     }
-
     let comments = &mut state.editor_ui.comments;
     comments.popover_rect = Some(to_array(rect));
     comments.popover_hits = hits.into_iter().map(|(h, r)| (h, to_array(r))).collect();
@@ -404,7 +424,13 @@ fn paint_input(
     replying: bool,
 ) {
     cx.backend.fill_round_rect(rect, 6.0, theme.background);
-    cx.backend.stroke_round_rect(rect, 6.0, theme.ring, 1.0);
+    let focused = state.comment_input_owns_keyboard();
+    cx.backend.stroke_round_rect(
+        rect,
+        6.0,
+        if focused { theme.ring } else { theme.border },
+        1.0,
+    );
     let input = &state.editor_ui.comments.input;
     let baseline = jian_widgets::centered_text_baseline_y(rect, FONT);
     let inner_w = rect.size.x - 16.0;
@@ -452,7 +478,7 @@ fn paint_input(
         );
     }
     // Steady caret: the popover schedules no blink wake-ups.
-    {
+    if focused {
         let caret_x = rect.origin.x
             + 8.0
             + text_metrics::measure_chrome(cx.backend, &before_caret[start..], FONT);

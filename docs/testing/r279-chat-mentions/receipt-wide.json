@@ -1,0 +1,18 @@
+{
+  "wasmSha256": "0f983005d4151635ff1b5d5b29507a7c593d9988e578fd7524484ef8ca378aa6",
+  "user": "Synthetic draft 文",
+  "skills": [
+    "dashboard"
+  ],
+  "fontFamilies": [
+    "Archivo"
+  ],
+  "attachments": [
+    {
+      "name": "r279-context.md",
+      "media_type": "text/markdown",
+      "data_base64": "IyBTeW50aGV0aWMgY29udGV4dApVc2UgdGhlIGZpeHR1cmUgc3BhY2luZyBydWxlLgo="
+    }
+  ],
+  "providerCalls": 0
+}

@@ -18,12 +18,12 @@ fn multi_selection_panel_shows_union_bounds_and_is_inert() {
     assert!(panel.is_multi);
     assert!(!panel.visible_sections().compositing);
     assert_eq!(panel.snapshot.kind, "2 items");
-    assert_eq!(panel.snapshot.x, 60);
-    assert_eq!(panel.snapshot.y, 60);
+    assert_eq!(panel.snapshot.x, 60.0);
+    assert_eq!(panel.snapshot.y, 60.0);
     // Union spans Title (y 60..88) + Button group (y 130..166) →
     // x=60, w=240, h≈106.
-    assert!(panel.snapshot.width >= 240);
-    assert!(panel.snapshot.height >= 100);
+    assert!(panel.snapshot.width >= 240.0);
+    assert!(panel.snapshot.height >= 100.0);
     assert!(panel.focus.is_none());
     let rect = Rect {
         origin: Point2D::new(0.0, 0.0),
@@ -89,8 +89,8 @@ fn multi_select_panel_shows_even_when_all_zero_size() {
     assert_eq!(state.selection_count(), 2);
     let panel = PropertyPanel::for_selection(&state).expect("0x0 multi-select must paint");
     assert!(panel.is_multi);
-    assert_eq!(panel.snapshot.width, 0);
-    assert_eq!(panel.snapshot.height, 0);
+    assert_eq!(panel.snapshot.width, 0.0);
+    assert_eq!(panel.snapshot.height, 0.0);
 }
 
 #[test]

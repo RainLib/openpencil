@@ -1,5 +1,8 @@
 use super::{to_sk_rect, NativeBackend};
+use op_editor_ui::render_backend::LINEAR_BURN_SKSL;
 use op_editor_ui::{ImageBlendMode, Rect};
+use skia_safe::{BlendMode, Blender, Data, Paint, RuntimeEffect};
+use std::sync::OnceLock;
 
 impl NativeBackend {
     /// Isolate subsequent draws and composite the finished layer with `mode`.
@@ -9,7 +12,7 @@ impl NativeBackend {
             return;
         }
         let mut paint = skia_safe::Paint::default();
-        paint.set_blend_mode(to_skia_blend_mode(mode));
+        set_color_blend(&mut paint, mode);
         canvas.save_layer(&skia_safe::canvas::SaveLayerRec::default().paint(&paint));
     }
 
@@ -26,7 +29,7 @@ impl NativeBackend {
         let bounds = to_sk_rect(bounds);
         let mut paint = skia_safe::Paint::default();
         paint.set_alpha_f(opacity.clamp(0.0, 1.0));
-        paint.set_blend_mode(to_skia_blend_mode(mode));
+        set_color_blend(&mut paint, mode);
         let rec = skia_safe::canvas::SaveLayerRec::default()
             .bounds(&bounds)
             .paint(&paint);
@@ -45,25 +48,41 @@ impl NativeBackend {
     }
 }
 
-pub(super) fn to_skia_blend_mode(mode: ImageBlendMode) -> skia_safe::BlendMode {
-    match mode {
-        ImageBlendMode::Normal => skia_safe::BlendMode::SrcOver,
-        ImageBlendMode::Darken => skia_safe::BlendMode::Darken,
-        ImageBlendMode::Multiply => skia_safe::BlendMode::Multiply,
-        ImageBlendMode::Screen => skia_safe::BlendMode::Screen,
-        ImageBlendMode::Overlay => skia_safe::BlendMode::Overlay,
-        ImageBlendMode::Lighten => skia_safe::BlendMode::Lighten,
-        ImageBlendMode::Difference => skia_safe::BlendMode::Difference,
-        ImageBlendMode::Hue => skia_safe::BlendMode::Hue,
-        ImageBlendMode::Saturation => skia_safe::BlendMode::Saturation,
-        ImageBlendMode::Color => skia_safe::BlendMode::Color,
-        ImageBlendMode::Luminosity => skia_safe::BlendMode::Luminosity,
-        ImageBlendMode::SoftLight => skia_safe::BlendMode::SoftLight,
-        ImageBlendMode::ColorDodge => skia_safe::BlendMode::ColorDodge,
-        ImageBlendMode::ColorBurn => skia_safe::BlendMode::ColorBurn,
-        ImageBlendMode::HardLight => skia_safe::BlendMode::HardLight,
-        ImageBlendMode::Exclusion => skia_safe::BlendMode::Exclusion,
+pub(in crate::backend) fn set_color_blend(paint: &mut Paint, mode: ImageBlendMode) {
+    if let Some(mode) = to_skia_blend_mode(mode) {
+        paint.set_blend_mode(mode);
+        return;
     }
+    static BURN: OnceLock<Option<Blender>> = OnceLock::new();
+    let blender = BURN.get_or_init(|| {
+        RuntimeEffect::make_for_blender(LINEAR_BURN_SKSL, None)
+            .ok()?
+            .make_blender(Data::new_empty(), None)
+    });
+    paint.set_blender(blender.clone());
+}
+
+pub(in crate::backend) fn to_skia_blend_mode(mode: ImageBlendMode) -> Option<BlendMode> {
+    Some(match mode {
+        ImageBlendMode::Normal => BlendMode::SrcOver,
+        ImageBlendMode::Darken => BlendMode::Darken,
+        ImageBlendMode::Multiply => BlendMode::Multiply,
+        ImageBlendMode::Screen => BlendMode::Screen,
+        ImageBlendMode::Overlay => BlendMode::Overlay,
+        ImageBlendMode::Lighten => BlendMode::Lighten,
+        ImageBlendMode::Difference => BlendMode::Difference,
+        ImageBlendMode::Hue => BlendMode::Hue,
+        ImageBlendMode::Saturation => BlendMode::Saturation,
+        ImageBlendMode::Color => BlendMode::Color,
+        ImageBlendMode::Luminosity => BlendMode::Luminosity,
+        ImageBlendMode::SoftLight => BlendMode::SoftLight,
+        ImageBlendMode::ColorDodge => BlendMode::ColorDodge,
+        ImageBlendMode::ColorBurn => BlendMode::ColorBurn,
+        ImageBlendMode::HardLight => BlendMode::HardLight,
+        ImageBlendMode::Exclusion => BlendMode::Exclusion,
+        ImageBlendMode::LinearBurn => return None,
+        ImageBlendMode::LinearDodge => BlendMode::Plus,
+    })
 }
 
 #[cfg(test)]
@@ -108,7 +127,38 @@ mod tests {
             (ImageBlendMode::HardLight, skia_safe::BlendMode::HardLight),
             (ImageBlendMode::Exclusion, skia_safe::BlendMode::Exclusion),
         ] {
-            assert_eq!(to_skia_blend_mode(scene), skia);
+            assert_eq!(to_skia_blend_mode(scene), Some(skia));
+        }
+    }
+
+    #[test]
+    fn linear_burn_uses_overlap_and_linear_dodge_adds_premultiplied_colors() {
+        let backend = NativeBackend::with_dpi(1.0);
+        let bounds = Rect::xywh(0.0, 0.0, 16.0, 12.0);
+        let source = Paint::new(skia_safe::Color4f::new(0.55, 0.75, 0.50, 0.60), None);
+        let backdrop = Paint::new(skia_safe::Color4f::new(0.80, 0.45, 0.10, 0.50), None);
+        for (mode, expected) in [
+            (ImageBlendMode::LinearBurn, [137, 120, 54, 204]),
+            (ImageBlendMode::LinearDodge, [186, 172, 89, 255]),
+        ] {
+            let mut surface = skia_safe::surfaces::raster_n32_premul((16, 12)).unwrap();
+            surface.canvas().clear(skia_safe::Color::TRANSPARENT);
+            surface
+                .canvas()
+                .draw_rect(skia_safe::Rect::from_xywh(0.0, 0.0, 8.0, 12.0), &backdrop);
+            backend.push_composite_layer(surface.canvas(), bounds, 1.0, mode);
+            surface.canvas().draw_rect(to_sk_rect(bounds), &source);
+            surface.canvas().restore();
+            for (x, expected) in [(4, expected), (12, [140, 191, 128, 153])] {
+                let color = pixel(&mut surface, x, 6);
+                let got = [color.r(), color.g(), color.b(), color.a()];
+                assert!(
+                    got.into_iter()
+                        .zip(expected)
+                        .all(|(byte, expected)| byte.abs_diff(expected) <= 3),
+                    "{mode:?} at x={x}: {got:?} vs {expected:?}",
+                );
+            }
         }
     }
 

@@ -8,9 +8,12 @@ use op_editor_core::EditorState;
 use op_host_native::WidgetHostNative;
 #[cfg(test)]
 use op_host_services::doc_io::active_page_bbox;
+use op_host_services::doc_io::linked_pen::{
+    guard_canonical_target, LinkedPenSession, LinkedPenSessionError,
+};
 use op_host_services::doc_io::{
-    load_editor_state_with_report, preserve_app_preferences, save_to_path, set_file_name_display,
-    ActionOutcome, DocIoError, ErrorKind,
+    load_desktop_editor_state_with_report, preserve_app_preferences, save_to_path,
+    set_file_name_display, ActionOutcome, DocIoError, ErrorKind,
 };
 
 use crate::persistence_error::DocumentOpenError;
@@ -23,18 +26,20 @@ pub(crate) const DOCUMENT_EXTENSIONS: &[&str] = &["op", "pen"];
 /// Pop a Save dialog (rfd native) and write a standalone document to the
 /// chosen path. `Ok(Some(path))` on success, `Ok(None)` on user cancel, `Err`
 /// on IO / encode failure.
-///
-/// Reports `doc_io::DocIoError` — the serializer's own reason — rather than
-/// wrapping it: cancellation is already modelled by `Ok(None)`, so the only
-/// thing that can fail here is the write, and a one-variant wrapper would add
-/// no distinction. (Open is different and does get a wrapper; see
-/// [`crate::persistence_error::DocumentOpenError`].)
 fn save_as_dialog(state: &EditorState) -> Result<Option<PathBuf>, DocIoError> {
     let Some(path) = pick_save_as_path(state) else {
         return Ok(None);
     };
-    save_to_path(state, &path)?;
+    save_canonical_target(state, &path).map_err(|e| DocIoError::Io(e.to_string()))?;
     Ok(Some(path))
+}
+
+pub(crate) fn save_canonical_target(
+    state: &EditorState,
+    path: &std::path::Path,
+) -> Result<(), LinkedPenSessionError> {
+    guard_canonical_target(path)?;
+    Ok(save_to_path(state, path)?)
 }
 
 /// Pop only the native Save-As picker. Every ordinary desktop and close/reload
@@ -47,10 +52,14 @@ pub fn pick_save_as_path(state: &EditorState) -> Option<PathBuf> {
             "dialog.pickerSaveTitle",
         ))
         .add_filter(op_editor_ui::PRODUCT_NAME, DOCUMENT_EXTENSIONS)
-        .set_file_name(format!(
-            "{}.op",
-            op_editor_core::export_name::document_export_stem(state)
-        ))
+        .set_file_name(if state.is_bundled_library() {
+            op_i18n::translate(state.editor_ui.locale, "bundledLibrary.copyName").to_owned()
+        } else {
+            format!(
+                "{}.op",
+                op_editor_core::export_name::document_export_stem(state)
+            )
+        })
         .save_file()
 }
 
@@ -75,14 +84,13 @@ impl SaveActionOutcome {
 }
 
 /// Cmd+S — save to `current_path` if known, else fall through to Save As.
-/// Collaboration-bound Save As returns an explicit background-fork request;
-/// this synchronous residual never detaches a session identity.
+/// Bound and bundled Save As requests return to the background dispatcher.
 pub fn handle_save(
     host: &mut WidgetHostNative,
     current_path: &mut Option<PathBuf>,
     window: Option<&winit::window::Window>,
 ) -> SaveActionOutcome {
-    let action = if current_path.is_some() {
+    let action = if current_path.is_some() || host.editor_state().is_bundled_library() {
         op_editor_core::CollabGateAction::SaveShared
     } else {
         op_editor_core::CollabGateAction::SaveFork
@@ -91,7 +99,12 @@ pub fn handle_save(
         return SaveActionOutcome::Rejected;
     }
     if let Some(path) = current_path.clone() {
-        match save_to_path(host.editor_state(), &path) {
+        if host.has_linked_pen_projection() {
+            let detail = LinkedPenSessionError::SessionRequired(path.clone());
+            show_error_dialog(host, ErrorKind::Save, Some(&path), &detail.to_string());
+            return SaveActionOutcome::Rejected;
+        }
+        match save_canonical_target(host.editor_state(), &path) {
             Err(e) => {
                 eprintln!("[save] {e}");
                 show_error_dialog(host, ErrorKind::Save, Some(&path), &e.to_string());
@@ -155,14 +168,24 @@ pub(crate) fn requires_background_save_as_fork(state: &EditorState) -> bool {
     )
 }
 
-/// Legacy synchronous Save As. Standalone documents still use the native
-/// dialog directly; a collaboration identity is routed back to the desktop's
-/// background fork dispatcher before any picker or write can run.
+/// Legacy synchronous Save As for ordinary standalone documents.
 pub fn handle_save_as(
     host: &mut WidgetHostNative,
     current_path: &mut Option<PathBuf>,
     window: Option<&winit::window::Window>,
 ) -> SaveActionOutcome {
+    if host.editor_state().is_bundled_library() {
+        return SaveActionOutcome::BackgroundForkRequired;
+    }
+    if host.has_linked_pen_projection() {
+        show_error_dialog(
+            host,
+            ErrorKind::Save,
+            current_path.as_deref(),
+            &LinkedPenSessionError::SaveAsUnsupported.to_string(),
+        );
+        return SaveActionOutcome::Rejected;
+    }
     handle_save_as_with(host, current_path, window, save_as_dialog, |host, error| {
         eprintln!("[save as] {error}");
         show_error_dialog(host, ErrorKind::Save, None, &error.to_string());
@@ -209,41 +232,98 @@ fn load_into_host(
     ) {
         return Ok(None);
     }
+    let PreparedDocumentOpen {
+        state,
+        path: bound_path,
+        normal_workspace,
+        pending_project_assets,
+        linked_pen,
+    } = prepare_document_open(host, path)?;
+    if linked_pen.is_some() {
+        return Err(LinkedPenSessionError::SessionRequired(bound_path).into());
+    }
+    if !host.replace_editor_state(state) {
+        return Ok(None);
+    }
+    finish_document_open(host, normal_workspace, pending_project_assets);
+    Ok(Some(bound_path))
+}
+
+pub(crate) struct PreparedDocumentOpen {
+    pub state: EditorState,
+    pub path: PathBuf,
+    pub normal_workspace: bool,
+    pub pending_project_assets: bool,
+    pub linked_pen: Option<LinkedPenSession>,
+}
+
+/// Prepare the complete replacement before unmounting the active document.
+/// A read, parse or conversion failure leaves the current tab untouched.
+pub(crate) fn prepare_document_open(
+    host: &WidgetHostNative,
+    path: &std::path::Path,
+) -> Result<PreparedDocumentOpen, DocumentOpenError> {
     // Home, its recent list, and an ordinary workspace all open into the
     // same simple view. A hidden workspace can belong to a professional
     // editor, so its existence (or the startup preference) is not the mode.
     let open_in_normal_mode = host.home_visible() || host.workspace_visible();
-    let loaded_source_state = crate::figma_import_session::capture_output_state(path)?;
     let locale = host.editor_state().editor_ui.locale;
-    let loaded = load_editor_state_with_report(path, locale);
-    crate::heap_pressure::schedule_relief("document load parse");
-    let loaded = loaded?;
-    let mut state = loaded.state;
+    let (mut state, linked_pen, legacy) = match LinkedPenSession::open_if_linked(path, locale)? {
+        Some((state, session)) => (state, Some(session), None),
+        None => {
+            let loaded_source_state = crate::figma_import_session::capture_output_state(path)?;
+            let loaded = load_desktop_editor_state_with_report(path, locale);
+            crate::heap_pressure::schedule_relief("document load parse");
+            let loaded = loaded?;
+            (
+                loaded.state,
+                None,
+                Some((loaded.report, loaded_source_state)),
+            )
+        }
+    };
     preserve_app_preferences(host.editor_state(), &mut state);
+    state.editor_ui.window_fullscreen = host.editor_state().editor_ui.window_fullscreen;
     state.editor_ui.home.hide();
-    let bound_path = crate::legacy_op_upgrade::prompt_and_save(
-        &mut state,
-        path,
-        &loaded.report,
-        loaded_source_state,
-    )?;
+    let bound_path = if let Some(session) = &linked_pen {
+        session.path().to_owned()
+    } else {
+        let (report, source) = legacy.expect("ordinary open retains its load report");
+        crate::legacy_op_upgrade::prompt_and_save(&mut state, path, &report, source)?
+    };
     set_file_name_display(&mut state, Some(&bound_path));
+    let pending_project_assets = crate::persistence_project_assets::load_for_open(&mut state, path);
     state.clear_selection();
     eprintln!(
         "[open] {} active-page top-level nodes",
         state.active_children().len()
     );
-    if !host.replace_editor_state(state) {
-        return Ok(None);
-    }
-    if open_in_normal_mode {
+    Ok(PreparedDocumentOpen {
+        state,
+        path: bound_path,
+        normal_workspace: open_in_normal_mode,
+        pending_project_assets,
+        linked_pen,
+    })
+}
+
+pub(crate) fn finish_document_open(
+    host: &mut WidgetHostNative,
+    normal_workspace: bool,
+    pending_project_assets: bool,
+) {
+    if normal_workspace {
         open_loaded_normal_workspace(host);
+    }
+    if pending_project_assets {
+        crate::persistence_project_assets::note(host, "projectAssets.linkHint");
     }
     host.editor_state_mut().mark_saved_revision();
     host.force_rotate_layer_panel_owner();
     host.mark_editor_state_dirty();
     host.arm_missing_fonts_detection();
-    Ok(Some(bound_path))
+    #[cfg(target_os = "macos")]
+    crate::browser_presentation::note_unavailable_browser_fonts(host);
 }
 
 /// Reopen existing work without inventing a generation or carrying the
@@ -269,32 +349,24 @@ pub fn handle_open(
     if !crate::persistence_replace_guard::confirm_replace(host, current_path, window) {
         return false;
     }
-    let path = match rfd::FileDialog::new()
+    pick_open_path(host.editor_state(), current_path.as_deref())
+        .is_some_and(|path| open_path(host, path, current_path, window))
+}
+
+pub(crate) fn pick_open_path(
+    state: &EditorState,
+    current_path: Option<&std::path::Path>,
+) -> Option<PathBuf> {
+    let mut dialog = rfd::FileDialog::new()
         .set_title(op_i18n::translate(
-            host.editor_state().editor_ui.locale,
+            state.editor_ui.locale,
             "dialog.pickerOpenTitle",
         ))
-        .add_filter(op_editor_ui::PRODUCT_NAME, DOCUMENT_EXTENSIONS)
-        .pick_file()
-    {
-        Some(p) => p,
-        None => return false,
-    };
-    match load_into_host(host, &path) {
-        Ok(Some(bound_path)) => {
-            fit_loaded_document(host, window);
-            crate::settings_io::touch_recent(host, &bound_path);
-            *current_path = Some(bound_path);
-            refresh_title(current_path, window);
-            true
-        }
-        Ok(None) => false,
-        Err(e) => {
-            eprintln!("[open] {e}");
-            show_error_dialog(host, ErrorKind::Open, Some(&path), &e.to_string());
-            false
-        }
+        .add_filter(op_editor_ui::PRODUCT_NAME, DOCUMENT_EXTENSIONS);
+    if let Some(parent) = current_path.and_then(std::path::Path::parent) {
+        dialog = dialog.set_directory(parent);
     }
+    dialog.pick_file()
 }
 
 /// Open a drag/drop or file-association path without a picker.
@@ -377,6 +449,10 @@ pub fn run_action(
 ) -> ActionOutcome {
     use op_editor_core::editor_ui_state::FileAction;
     match action {
+        FileAction::ActivateDocumentTab(_)
+        | FileAction::CloseDocumentTab(_)
+        | FileAction::OpenChatHistory(_)
+        | FileAction::OpenBundledLibrary => ActionOutcome::Noop,
         FileAction::New => {
             if !crate::persistence_replace_guard::confirm_replace(host, current_path, window) {
                 return ActionOutcome::Noop;
@@ -412,6 +488,10 @@ pub fn run_action(
             ActionOutcome::Noop
         }
         FileAction::Open => ActionOutcome::saved_or_noop(handle_open(host, current_path, window)),
+        FileAction::LinkProjectAssets => {
+            crate::persistence_project_assets::pick_project_root(host, current_path.as_deref());
+            ActionOutcome::Noop
+        }
         FileAction::Save => handle_save(host, current_path, window).into_action_outcome(),
         FileAction::SaveAs => handle_save_as(host, current_path, window).into_action_outcome(),
         FileAction::ExportImage => {
@@ -605,7 +685,7 @@ pub fn run_action(
             ActionOutcome::FigmaImportStarted(path)
         }
         FileAction::FinishFigmaImport(selection) => ActionOutcome::FigmaImportSelection(selection),
-        FileAction::ImportImageOrSvg => {
+        FileAction::ImportImageOrSvg(placement) => {
             if host.gate_collaboration_action(
                 op_editor_core::CollabGateAction::Document(
                     op_editor_core::CollabDocumentMutation::Unsupported(
@@ -614,7 +694,8 @@ pub fn run_action(
                 ),
                 op_editor_core::CollabEditSource::Import,
             ) {
-                crate::persistence_image::handle_import_image_or_svg(host);
+                let viewport = viewport_size_for_window(window);
+                crate::persistence_image::handle_import_image_or_svg(host, viewport, placement);
             }
             ActionOutcome::Noop
         }

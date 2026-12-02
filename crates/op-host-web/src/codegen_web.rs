@@ -597,14 +597,10 @@ fn fire_request<C: RepaintContext + 'static>(
             return;
         }
         match evt {
-            AiEvent::AgentIdentity { .. } => {}
             AiEvent::Delta(t) => {
                 // Tight borrow: append + drop before returning to the browser.
                 shared_cb.borrow_mut().0.buf.push_str(&t);
             }
-            // Reasoning fragments are a chat-transcript affordance; the codegen
-            // pipeline consumes only the answer text.
-            AiEvent::Thinking(_) | AiEvent::QualityReport(_) | AiEvent::Variant(_) => {}
             AiEvent::Done => {
                 // Feed the buffered text into the pipeline, mark complete, queue a
                 // progress delta, then re-drive (next batch req or re-step).
@@ -629,6 +625,8 @@ fn fire_request<C: RepaintContext + 'static>(
                 }
                 drive(inner_cb.clone(), base_cb.clone(), shared_cb.clone());
             }
+            // The codegen pipeline consumes only answer text and settlement.
+            _ => {}
         }
     });
 

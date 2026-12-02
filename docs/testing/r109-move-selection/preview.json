@@ -1,0 +1,25 @@
+{
+  "url": "http://127.0.0.1:4310/",
+  "priorWasmSha256": "037ad3f2f61a3247572dcb0370249302cf4e4794a2d7b0cf5ffd4b30757fcfd0",
+  "servedWasmSha256": "d056a968d866f5c277158141571ca17125b755913b15bf2c44add209d6fca281",
+  "servedModules": {
+    "op_host_web.js": "6d00a5236d0158ba1231b7543cec73099e5524c1aa1600f6342b00907bdcbd1d",
+    "snippets/op-host-web-56f928f93d02d841/src/figma_temp_worker.js": "78c8efed959aec6fd545c39355f0ebe3f606057388a1a4709ae44faf0d17ac6c",
+    "snippets/op-host-web-56f928f93d02d841/src/live_browser_overlay.js": "7ca591f8c4be2da91a5b6f8339650b1427f00643675ce8c75575dbbe227358b6",
+    "snippets/op-host-web-56f928f93d02d841/src/op_ck_adaptive_contrast.js": "95f961ad04837f291680dd56e810b1107f122f2f99790be480f33f0020b12381",
+    "snippets/op-host-web-56f928f93d02d841/src/op_ck_bridge.js": "b7c7edfe14c91e79ae2b3ecac749f1b5354ebfbbb9edb5f1e80bde3afdca5c97",
+    "snippets/op-host-web-56f928f93d02d841/src/op_ck_image_cache.js": "a93431ff40acd7947b6efc66ae45acf43175f1ab0f9f9b9386524c0fdadf02e6",
+    "snippets/op-host-web-56f928f93d02d841/src/op_ck_texture_pipeline.js": "77b9a56a856db5bd1329c7f93dee3dde0249874c1895d8591a2a7100e4f7d00b",
+    "snippets/op-host-web-56f928f93d02d841/src/shader_source_authoring.js": "b3cf54739a1189ae9a9acb656e46bb02bbc6a4959a227fe885ae47ede389cca3"
+  },
+  "projectSha256BeforeAndAfter": "952c362a879e107a085bbb5672f7e86212381577984b5e3830a11ca245c7a9b9",
+  "sameDaemon": true,
+  "browser": {
+    "tool": "Move",
+    "width": 2596,
+    "height": 2058,
+    "served": "http://127.0.0.1:4310/pkg/op_host_web_bg.wasm",
+    "actualFetch": true,
+    "wasmSha256": "d056a968d866f5c277158141571ca17125b755913b15bf2c44add209d6fca281"
+  }
+}

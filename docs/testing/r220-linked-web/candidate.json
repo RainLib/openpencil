@@ -1,0 +1,81 @@
+{
+  "wasm": "1b3c866eaf3b83d2d58b41214252db6be7783d509ea53bbcc2bebe850dcb7d0b",
+  "daemon": "cb41cc4511fcca1d892e18836195870abcd8cbc04eb0cb88a3d75de66609b78a",
+  "prelinked": [
+    {
+      "size": [
+        1298,
+        900
+      ],
+      "source": "608af3acbe14c02705173d641b729b7de2fa7f05dd5483a3b0ae121e1c13ac0f",
+      "placed": {
+        "ref": {
+          "type": "ref",
+          "id": "n1",
+          "name": "Saffron sibling badge",
+          "x": 387,
+          "y": 381,
+          "ref": "nav:badge"
+        },
+        "rendered": 11087,
+        "saved": "4149e3bf6b7a0fdcb8d54013e77f0f71087f2a8c71149ef9551567900e6d6b3b"
+      },
+      "cold": {
+        "rendered": 11468,
+        "sha": "4149e3bf6b7a0fdcb8d54013e77f0f71087f2a8c71149ef9551567900e6d6b3b"
+      }
+    },
+    {
+      "size": [
+        820,
+        760
+      ],
+      "source": "608af3acbe14c02705173d641b729b7de2fa7f05dd5483a3b0ae121e1c13ac0f",
+      "placed": {
+        "ref": {
+          "type": "ref",
+          "id": "n1",
+          "name": "Saffron sibling badge",
+          "x": 148,
+          "y": 311,
+          "ref": "nav:badge"
+        },
+        "rendered": 4315,
+        "saved": "83ff0f3331bfed871e1d2f3d89c51e8396066f8156a428fcda878b370f36f66f"
+      },
+      "cold": {
+        "rendered": 11468,
+        "sha": "83ff0f3331bfed871e1d2f3d89c51e8396066f8156a428fcda878b370f36f66f"
+      }
+    }
+  ],
+  "repair": {
+    "added": {
+      "ref": {
+        "type": "ref",
+        "id": "n1",
+        "name": "Saffron sibling badge",
+        "x": 387,
+        "y": 381,
+        "ref": "lib:badge"
+      },
+      "sha": "af23fe3ff996ae6adba449d17b1c972356554513729e1c5ed112f7b409ead81d"
+    },
+    "repaired": {
+      "sha": "9340c4bf1131192a50604ebce60e914a93524bc490cbee6a4647ec49b4d67dfb",
+      "uri": "moved/sibling.lib.pen"
+    },
+    "reopened": {
+      "rendered": 11468,
+      "ref": {
+        "type": "ref",
+        "id": "n1",
+        "name": "Saffron sibling badge",
+        "x": 387,
+        "y": 381,
+        "ref": "lib:badge"
+      }
+    },
+    "source": "608af3acbe14c02705173d641b729b7de2fa7f05dd5483a3b0ae121e1c13ac0f"
+  }
+}

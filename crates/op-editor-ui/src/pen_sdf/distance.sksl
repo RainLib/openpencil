@@ -1,0 +1,11 @@
+uniform float unitsPerSeedTexel;
+uniform float missingDistance;
+uniform shader seeds;
+uniform shader coverage;
+
+half4 main(float2 p) {
+    float4 seed = float4(seeds.eval(p));
+    float distance = seed.r < 0.0 ? missingDistance : length(unpackSeed(seed) - p) * unitsPerSeedTexel;
+    float direction = coverage.eval(p).a >= 0.5 ? 1.0 : -1.0;
+    return half4(direction * distance, 0, 0, 1);
+}

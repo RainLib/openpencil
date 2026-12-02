@@ -1,7 +1,7 @@
 // Browser-side module-Worker and IndexedDB adapter for `.fig` imports.
 //
 // The editor's WASM instance never receives the raw `.fig` bytes. A separate
-// module Worker loads a second copy of op-host-web, converts the file through
+// module Worker instantiates the prepared companion, converts the file through
 // `FigmaTempWriter`, writes page shards plus a complete canonical `.op` record
 // to IndexedDB, and then returns only a small commit receipt. The main thread
 // terminates the Worker's large WASM instance before reading that record back
@@ -16,6 +16,162 @@ const MANIFESTS_STORE = 'manifests';
 const TEMP_TTL_MS = 24 * 60 * 60 * 1000;
 const IMPORT_TIMEOUT_MS = 10 * 60 * 1000;
 const activeImports = new Map();
+
+// The package recipe stamps this together with the versioned glue and bytes.
+const PACKAGE = null; // @op-figma-codec-package
+const TAG_PREFIX = 'openpencil-figma-v1:';
+const codecStatus = { state: 'idle', preparedWasmBytes: 0, mainInstances: 0, workerInstances: 0 };
+
+function publishPreparation(state, size = 0) {
+  codecStatus.state = state;
+  codecStatus.preparedWasmBytes = size;
+  globalThis.document?.documentElement?.setAttribute('data-op-figma-codec', state);
+}
+
+// No file, clipboard, daemon, compilation or instantiation participates in
+// preparation. Keep glue and verified bytes in this tab's actual memory so
+// offline first use does not depend on HTTP caching, IndexedDB or a worker.
+export function createFigmaCodecPreparation(descriptor, loadGlue, loadBytes, publish) {
+  let prepared;
+  let attempt = 0;
+  return function prepare() {
+    if (prepared) return prepared;
+    publish('pending');
+    prepared = Promise.resolve().then(async () => {
+      if (!descriptor) throw new Error('Figma codec is missing from this editor package');
+      const [module, bytes] = await Promise.all([
+        loadGlue(descriptor.id, attempt++),
+        loadBytes(descriptor.id),
+      ]);
+      const tag = TAG_PREFIX + descriptor.id;
+      const tail = bytes.slice(-tag.length);
+      if (module.opFigmaCodecBuild !== descriptor.id ||
+          typeof module.opFigmaCodecWorkerSource !== 'string' ||
+          typeof module.default !== 'function' ||
+          typeof module.FigmaTempWriter !== 'function' ||
+          typeof module.figmaClipboardSource !== 'function' ||
+          bytes.byteLength !== descriptor.byteLength ||
+          new TextDecoder().decode(tail) !== tag) {
+        throw new Error('Figma codec does not match this editor package');
+      }
+      publish('ready', bytes.byteLength);
+      return { module, bytes };
+    }).catch(error => {
+      prepared = undefined;
+      publish('unavailable');
+      throw error;
+    });
+    return prepared;
+  };
+}
+
+function codecUrl(file, id) {
+  const entry = new URL(import.meta.url);
+  const marker = entry.pathname.lastIndexOf('/snippets/');
+  if (marker < 0) throw new Error('Figma codec loader is not in a staged editor package');
+  if (entry.searchParams.get('v') !== id) throw new Error('Figma loader does not match this editor entry');
+  entry.pathname = entry.pathname.slice(0, marker) + '/' + file;
+  entry.search = '';
+  entry.searchParams.set('v', id);
+  return entry;
+}
+
+const prepareCodec = createFigmaCodecPreparation(PACKAGE, (id, attempt) => {
+  const url = codecUrl('op_web_figma_codec.js', id);
+  // A failed ESM network load can be cached by the module map. Retry only
+  // this pinned release, never silently take another staged version.
+  if (attempt) url.searchParams.set('retry', attempt);
+  return import(url.href);
+}, async id => {
+  const response = await fetch(codecUrl('op_web_figma_codec_bg.wasm', id), {
+    credentials: 'same-origin', redirect: 'error', priority: 'low',
+  });
+  if (!response.ok) throw new Error(`Figma codec request failed (${response.status})`);
+  return response.arrayBuffer();
+}, publishPreparation);
+
+export function opPrepareFigmaCodec() {
+  // Called once by the editor mount after it has painted the initial
+  // canvas. Start after a presentation opportunity and do not await
+  // preparation from mount or ordinary Open.
+  const warm = () => setTimeout(() => { void prepareCodec().catch(() => {}); }, 0);
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(warm);
+  else warm();
+}
+
+export function opFigmaCodecStatus() {
+  return { ...codecStatus, build: PACKAGE?.id ?? null };
+}
+
+function readLocalFileBytes(file) {
+  if (typeof file.arrayBuffer === 'function') return file.arrayBuffer();
+  // Preserve the old FileReader compatibility path without copying the
+  // raw bytes into the editor's Wasm heap.
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (reader.result instanceof ArrayBuffer) resolve(reader.result);
+      else reject(new Error('file read produced no bytes'));
+    };
+    reader.onerror = () => reject(reader.error || new Error('file read failed'));
+    reader.onabort = () => reject(new Error('file read canceled'));
+    reader.readAsArrayBuffer(file);
+  });
+}
+
+export function createFigmaCodecActions(prepare, instantiated) {
+  let mainCodec;
+  let pasteQueue = Promise.resolve();
+
+  async function onMainThread(isCurrent) {
+    const { module, bytes } = await prepare();
+    if (!isCurrent()) return null;
+    if (!mainCodec) {
+      mainCodec = module.default({ module_or_path: bytes }).then(() => {
+        instantiated();
+        return module;
+      }).catch(error => {
+        mainCodec = undefined;
+        throw error;
+      });
+    }
+    return mainCodec;
+  }
+
+  async function importLocally(file, fileName, isCurrent) {
+    if (!isCurrent()) return null;
+    const module = await onMainThread(isCurrent);
+    if (!module || !isCurrent()) return null;
+    const bytes = new Uint8Array(await readLocalFileBytes(file));
+    if (!isCurrent()) return null;
+    const writer = new module.FigmaTempWriter(bytes, fileName);
+    try {
+      // The old main-thread fallback did not require a nonempty page archive.
+      return { fullDocumentJson: writer.full_document_json(), warningsJson: writer.warnings_json() };
+    } finally {
+      writer.free();
+    }
+  }
+
+  function queuePaste(html, isCurrent, install) {
+    const task = pasteQueue.then(async () => {
+      if (!isCurrent()) return;
+      const module = await onMainThread(isCurrent);
+      if (!module || !isCurrent()) return;
+      // Installation is synchronous within this queue item, so even two
+      // immediate pastes each get their own ordered Rust transaction.
+      const source = module.figmaClipboardSource(html);
+      if (typeof source === 'string') install(source);
+    });
+    pasteQueue = task.catch(error => console.warn('[paste-figma]', error));
+    return pasteQueue;
+  }
+  return { importLocally, queuePaste };
+}
+
+const codecActions = createFigmaCodecActions(prepareCodec, () => { codecStatus.mainInstances++; });
+export const opImportFigmaLocally = codecActions.importLocally;
+export const opQueueFigmaPaste = codecActions.queuePaste;
 
 function mainRequestResult(request, label) {
   return new Promise((resolve, reject) => {
@@ -87,29 +243,9 @@ async function readCommittedDocument(sessionId, expectedPageCount) {
   return documentBlob.text();
 }
 
-function generatedWasmModuleUrl() {
-  const url = new URL(import.meta.url);
-  const marker = '/snippets/';
-  const at = url.pathname.lastIndexOf(marker);
-  if (at >= 0) {
-    // wasm-bindgen copies this file to
-    //   <pkg>/snippets/<hash>/src/figma_temp_worker.js
-    // while the generated module remains at <pkg>/op_host_web.js.
-    url.pathname = `${url.pathname.slice(0, at)}/op_host_web.js`;
-    url.search = '';
-    url.hash = '';
-    return url.href;
-  }
-  // Source-tree/dev fallback. Production bundles always take the snippets
-  // branch above, but keeping this deterministic makes direct smoke harnesses
-  // easier to diagnose.
-  return new URL('../pkg-ck/op_host_web.js', import.meta.url).href;
-}
-
 function workerSource() {
-  // Dynamic import keeps the generated module URL a runtime value. It also
-  // means the same source works after the pkg directory is mounted below a
-  // different base path.
+  // Appended to the prepared standalone wasm-bindgen glue in the existing
+  // Blob module Worker. No additional script request or blob import is needed.
   return `
 const DB_NAME = ${JSON.stringify(DB_NAME)};
 const DB_VERSION = ${DB_VERSION};
@@ -225,15 +361,15 @@ async function cleanupExpired(db) {
 }
 
 self.onmessage = async (event) => {
-  const { file, fileName, sessionId, wasmModuleUrl } = event.data;
+  const { file, fileName, sessionId, codecBytes } = event.data;
   let db = null;
   let pageCount = 0;
   let writer = null;
   try {
-    const wasm = await import(wasmModuleUrl);
-    await wasm.default();
+    await opInitFigmaCodec({ module_or_path: codecBytes });
+    self.postMessage({ type: 'codec-instantiated' });
     let bytes = new Uint8Array(await file.arrayBuffer());
-    writer = new wasm.FigmaTempWriter(bytes, fileName);
+    writer = new FigmaTempWriter(bytes, fileName);
     bytes = null;
     pageCount = writer.page_count();
     if (pageCount < 1) throw new Error('Figma import produced no pages');
@@ -339,7 +475,7 @@ self.onmessage = async (event) => {
 /**
  * Start one isolated `.fig` conversion. `done` is called exactly once with a
  * result object. Worker/IndexedDB/CSP failures are reported to Rust, whose
- * caller falls back to the existing main-thread parser.
+ * caller falls back to the same codec on the main thread.
  */
 export function opStartFigmaTempImport(file, fileName, sessionId, done) {
   // The Rust generation guard owns which result may install. Canceling here
@@ -381,12 +517,24 @@ export function opStartFigmaTempImport(file, fileName, sessionId, done) {
   };
   const cancel = () =>
     finish({ ok: false, canceled: true, sessionId, pageCount: 0, error: 'Figma import canceled' });
-  try {
-    const blob = new Blob([workerSource()], { type: 'text/javascript' });
+  activeImports.set(sessionId, { cancel });
+  timeout = setTimeout(
+    () => finish({ ok: false, sessionId, pageCount: 0, error: 'Figma Worker timed out' }),
+    IMPORT_TIMEOUT_MS,
+  );
+  // Own cancellation even while bytes are being prepared. A stale request
+  // must never spawn a Worker or read a File after a new import takes over.
+  void prepareCodec().then(({ module, bytes }) => {
+    if (settled) return;
+    const blob = new Blob([module.opFigmaCodecWorkerSource, workerSource()], { type: 'text/javascript' });
     objectUrl = URL.createObjectURL(blob);
     worker = new Worker(objectUrl, { type: 'module', name: 'openpencil-figma-import' });
     worker.onmessage = async (event) => {
       const receipt = event.data;
+      if (receipt?.type === 'codec-instantiated') {
+        codecStatus.workerInstances++;
+        return;
+      }
       if (!receipt || receipt.ok !== true) {
         finish(receipt);
         return;
@@ -400,7 +548,7 @@ export function opStartFigmaTempImport(file, fileName, sessionId, done) {
         });
         return;
       }
-      // The receipt is intentionally tiny. Tear down the second WASM instance
+      // The receipt is intentionally tiny. Tear down the Worker's codec
       // before materializing the canonical JSON in the main JavaScript realm.
       releaseWorker();
       try {
@@ -429,31 +577,18 @@ export function opStartFigmaTempImport(file, fileName, sessionId, done) {
         pageCount: 0,
         error: 'Figma Worker returned an unreadable message',
       });
-    activeImports.set(sessionId, { cancel });
-    timeout = setTimeout(
-      () =>
-        finish({
-          ok: false,
-          sessionId,
-          pageCount: 0,
-          error: 'Figma Worker timed out',
-        }),
-      IMPORT_TIMEOUT_MS,
-    );
-    worker.postMessage({
-      file,
-      fileName,
-      sessionId,
-      wasmModuleUrl: generatedWasmModuleUrl(),
-    });
-  } catch (error) {
+    // Transfer a copy. The cached bytes must stay attached for subsequent
+    // imports and the Worker/IndexedDB fallback, including while offline.
+    const codecBytes = bytes.slice(0);
+    worker.postMessage({ file, fileName, sessionId, codecBytes }, [codecBytes]);
+  }).catch(error => {
     finish({
       ok: false,
       sessionId,
       pageCount: 0,
       error: error instanceof Error ? error.message : String(error),
     });
-  }
+  });
 }
 
 /** Cancel every in-flight parser Worker before a new document import starts. */

@@ -17,10 +17,23 @@
 
 use super::WidgetHost;
 use op_editor_ui::accessibility_regions::{self as a11y_regions, RegionPlacement};
-
-use super::{TOOLBAR_INSET_X, TOOLBAR_INSET_Y};
+use op_editor_ui::widgets::left_assets_panel::locate_dialog;
+#[cfg(feature = "canvaskit")]
+use op_editor_ui::widgets::presentation_shell::accessibility as play_a11y;
+#[cfg(feature = "canvaskit")]
+use op_preview_core::presentation_host::PresentationHost;
 
 impl WidgetHost {
+    /// Use the clock of the frame just painted. A slow paint must not leave
+    /// the transitional frame stuck on screen until another input arrives.
+    pub(crate) fn dashboard_frame_pending(&self) -> bool {
+        let ui = &self.editor_state.editor_ui;
+        ui.home
+            .dashboard
+            .next_frame(self.now_ms, ui.reduced_motion)
+            .is_some()
+    }
+
     /// Assemble the accessibility tree for the current editor frame.
     ///
     /// Pairs each always-present region with the rect the web paint pass
@@ -34,33 +47,50 @@ impl WidgetHost {
         viewport_width: f32,
         viewport_height: f32,
     ) -> accesskit::TreeUpdate {
+        self.last_viewport_w = viewport_width;
+        self.last_viewport_h = viewport_height;
+        self.editor_state.sync_inspector_viewport(viewport_width);
         // Keep the canvas scene in sync with editor state (cheap no-op when
         // not dirty) so the CanvasViewport widget matches what paint draws.
         self.refresh_layout_scene();
-        self.last_viewport_w = viewport_width;
-        self.last_viewport_h = viewport_height;
 
-        let (canvas_left, _canvas_y, canvas_w, canvas_h) =
-            self.canvas_region(viewport_width, viewport_height);
+        #[cfg(feature = "canvaskit")]
+        if self.is_preview_active() {
+            return play_a11y::tree(
+                self.presentation_shell(viewport_width, viewport_height),
+                &self.editor_state.editor_ui.preview,
+                self.browser_is_fullscreen(),
+            );
+        }
+        if let Some(tree) = locate_dialog::accessibility_tree(
+            &self.editor_state,
+            self.document_epoch,
+            self.now_ms,
+            viewport_width,
+            viewport_height,
+        ) {
+            return tree;
+        }
         let placement = RegionPlacement {
             viewport_width,
             viewport_height,
-            canvas_left,
-            canvas_width: canvas_w,
-            canvas_height: canvas_h,
-            ai_chat_rect: self.ai_chat_rect(viewport_width, viewport_height),
-            status_bar_rect: self.status_bar_rect(viewport_width, viewport_height),
-            toolbar_inset_x: TOOLBAR_INSET_X,
-            toolbar_inset_y: TOOLBAR_INSET_Y,
+            slides_rail: (self.editor_state.editor_ui.sidebar_open
+                && op_editor_ui::widgets::slides_panel_flow::slides_tab_active(&self.editor_state))
+            .then(|| self.slides_panel_rect(viewport_width, viewport_height)),
+            ai_chat_rect: (!self.preview_slideshow_active())
+                .then(|| self.ai_chat_rect(viewport_width, viewport_height))
+                .flatten(),
+            chat_owner: self.chat_panel_owner,
+            status_bar_rect: (!self.preview_slideshow_active())
+                .then(|| self.status_bar_rect(viewport_width, viewport_height))
+                .flatten(),
+            dashboard_trigger: self
+                .top_bar()
+                .home_button_rect(self.top_bar_rect(viewport_width)),
+            file_menu_trigger: self.editor_file_anchor(viewport_width),
         };
         let layer_panel = self.layer_panel();
-        a11y_regions::editor_tree_update(
-            &self.editor_state,
-            &self.layout_scene,
-            &layer_panel,
-            self.now_ms,
-            placement,
-        )
+        self.editor_tree_with_prototype_link(&layer_panel, placement)
     }
 
     /// Route an accessibility action targeting a known editor region back
@@ -71,6 +101,39 @@ impl WidgetHost {
     /// `target` is the raw `accesskit::NodeId.0` (== `WidgetId.0`), and
     /// `is_focus` distinguishes a `focus` event from a `click` activation.
     pub(crate) fn apply_a11y_action(&mut self, target: u64, is_focus: bool) -> bool {
+        #[cfg(feature = "canvaskit")]
+        if self.is_preview_active() {
+            let shell = self.presentation_shell(self.last_viewport_w, self.last_viewport_h);
+            let Some(button) = play_a11y::target(
+                shell,
+                &mut self.editor_state.editor_ui.preview,
+                target,
+                is_focus,
+            ) else {
+                return false;
+            };
+            if !is_focus {
+                self.activate_play_control(button);
+            }
+            self.mark_dirty();
+            return true;
+        }
+        if self.locate_library_owns_input() || locate_dialog::is_id(target) {
+            let changed = locate_dialog::accessibility_action(
+                &mut self.editor_state,
+                self.document_epoch,
+                self.now_ms,
+                self.last_viewport_w,
+                self.last_viewport_h,
+                target,
+                is_focus,
+            )
+            .unwrap_or(false);
+            if changed {
+                self.mark_dirty();
+            }
+            return changed;
+        }
         // The a11y tree only emits the chat node when `ai_chat_rect` is
         // Some, but a stale assistive-tech target could still replay the
         // id, so gate here too — the VS Code embed's chat is MCP-driven
@@ -81,8 +144,21 @@ impl WidgetHost {
         {
             return false;
         }
-        if a11y_regions::apply_region_action(&mut self.editor_state, target, is_focus, self.now_ms)
+        let top_bar_blurred = op_editor_ui::workspace_accessibility::clear_top_bar_focus(
+            &mut self.editor_state,
+            target,
+            is_focus,
+        );
+        let chat_owner = self.chat_panel_owner;
+        if let Some(result) =
+            a11y_regions::editor_control_action(self, chat_owner, target, is_focus)
         {
+            return result;
+        }
+        if let Some(result) = self.numeric_scale_a11y(target, is_focus) {
+            return result;
+        }
+        if a11y_regions::apply_region_action(self, target, is_focus) || top_bar_blurred {
             self.mark_dirty();
             true
         } else {

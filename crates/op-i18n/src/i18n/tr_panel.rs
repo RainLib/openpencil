@@ -6,6 +6,25 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "editorRail.browser" => "Tarayıcı",
+        "editorRail.browserSidebar" => "Tarayıcı kenar çubuğu",
+        "editorRail.openBrowserSidebar" => "Kenar çubuğunda aç",
+        "effects.addInnerShadow" => "İç gölge",
+        "effects.offset" => "Ofset",
+        "settings.system.snapToPixelGrid" => "Piksel ızgarasına yapış",
+        "settings.system.snapToObjects" => "Nesnelere yapış",
+        "settings.system.fitBrowserOnActivate" => "Tarayıcı etkinleşince tuvali kaydır ve yakınlaştır",
+        "layerMenu.openSettings" => "Ayarları aç…",
+        "componentVariants.create" => "Varyant oluştur",
+        "componentVariants.title" => "Varyant özellikleri",
+        "componentVariants.insert" => "Bağlı örnek ekle",
+        "componentVariants.text" => "Örnek metni",
+        "componentVariants.previewTheme" => "Tuval teması önizlemesi",
+        "componentVariants.any" => "Herhangi biri",
+        "effects.addAscii" => "ASCII",
+        "effects.addDispersion" => "Renk dağılımı",
+        "effects.addGlass" => "Arka plan camı",
+        "effects.shader" => "Gölgelendirici efekti",
         "imagePanel.searchPlaceholder" => "Görsel ara…",
         "imagePanel.searching" => "Aranıyor…",
         "imagePanel.noResults" => "Sonuç bulunamadı",
@@ -597,6 +616,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "htmlImport.warn.snapshot.tainted_images" => {
             "Uzak URL olarak tutulan {{count}} adet CORS kirlenmiş görüntü kullanılamıyor."
         }
+        "htmlImport.warn.snapshot.svg_rasterized" => "Bazı SVG öğeleri resim olarak içe aktarıldı.",
+        "htmlImport.warn.snapshot.svg_unavailable" => "Bazı SVG öğeleri yakalanamadı.",
         "htmlImport.warn.snapshot.invalid_rect" => {
             "Dikdörtgeni eksik veya geçersiz olan bir anlık görüntü düğümü atıldı."
         }
@@ -663,7 +684,28 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "assetCenter.style.importEmpty" => "Bu dosya boş ya da bir stil kılavuzu olamayacak kadar kısa.",
         "assetCenter.style.importNotText" => "Bu dosya Markdown metni olarak okunamıyor.",
         "assetCenter.style.importTooLarge" => "Bu dosya 512 KB'tan büyük.",
-        "leftPanel.tab.chat" => "Agent",
+        "topbar.home" => "Ana sayfa",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.documentTabs" => "Belge sekmeleri",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.moreDocumentTabs" => "Daha fazla belge sekmesi göster",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.nextDocumentTab" => "Sonraki belgeye geç",
+        "leftPanel.tab.chat" => "Sohbet",
+        "leftPanel.tab.components" => "Bileşenler",
+        "leftPanel.tab.libraries" => "Kitaplıklar",
+        "leftAssets.search" => "Bileşen ara",
+        "leftAssets.document" => "Bu belgede",
+        "leftAssets.noOrigins" => "Bileşen oluşturmak için bir öğe seç.",
+        "leftAssets.noMatches" => "Eşleşen bileşen yok",
+        "leftAssets.builtIn" => "Yerleşik UI kitleri",
+        "leftAssets.imported" => "İçe aktarılan UI kitleri",
+        "leftAssets.noImported" => "İçe aktarılan UI kiti yok",
+        "leftAssets.browse" => "Tüm UI kitlerine göz at",
+        "leftAssets.import" => "UI kiti içe aktar",
+        "leftAssets.kitsAreCopies" => "UI kiti öğeleri kopya olarak eklenir.",
+        "leftAssets.insertInstance" => "Örnek ekle: {{name}}",
+        "leftAssets.browseKit" => "Kiti aç: {{name}}",
         "slidesPanel.tabSlides" => "Slaytlar",
         "slidesPanel.tabCards" => "Kartlar",
         "slidesPanel.present" => "Sun",
@@ -685,6 +727,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "settings.system.heroTitle" => "Sistem tercihleri",
         "settings.system.heroSubtitle" => "Bu kurulum için görünüm, güncellemeler ve tuval davranışı.",
         "settings.system.appearance" => "Görünüm",
+        "settings.system.showPixelGrid" => "Piksel ızgarasını göster",
+        "settings.system.scrollWheelZoom" => "Yakınlaştırmak ve uzaklaştırmak için kaydırma tekerleğini kullan",
         "settings.system.appearanceLight" => "Açık",
         "settings.system.appearanceDark" => "Koyu",
         "settings.system.pencilCursor" => "Kalem imleci",
@@ -698,7 +742,9 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "tooltip.topbar.import" => "İçe aktar",
         "tooltip.topbar.language" => "Dil",
         "tooltip.topbar.collaboration" => "İş birliği",
+        "tooltip.topbar.shareLive" => "Canlı oturumu paylaş",
         "tooltip.topbar.preview" => "Önizleme",
+        "tooltip.topbar.startPresentation" => "Sunumu başlat",
         "tooltip.topbar.exitPreview" => "Önizlemeden çık",
         "tooltip.topbar.account" => "Hesap",
         "settings.agents.providerRollMore" => "ve {{count}} tane daha",

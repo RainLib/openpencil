@@ -9,7 +9,12 @@ fn zh_cn_returns_chinese_chrome_strings() {
 }
 
 #[test]
-fn en_us_returns_english_chrome_strings() {
+fn en_us_catalog_is_ready_and_keeps_its_embedded_values() {
+    assert!(catalog_ready(Locale::EnUs));
+    assert!(!install_catalog(
+        Locale::EnUs,
+        HashMap::from([("common.untitled".into(), "Runtime replacement".into())]),
+    ));
     assert_eq!(translate(Locale::EnUs, "common.untitled"), "Untitled");
 }
 
@@ -45,9 +50,8 @@ fn native_thai_catalog_remains_embedded() {
 #[test]
 fn runtime_catalog_routes_use_stable_bcp47_codes() {
     assert_eq!(catalog_route(Locale::Ja), "/pkg/assets/i18n/ja.json");
+    assert_eq!(catalog_route(Locale::ZhCn), "/pkg/assets/i18n/zh-CN.json");
     assert_eq!(catalog_route(Locale::ZhTw), "/pkg/assets/i18n/zh-TW.json");
-    assert!(catalog_ready(Locale::EnUs));
-    assert!(catalog_ready(Locale::ZhCn));
 }
 
 #[test]

@@ -1,0 +1,17 @@
+// Opaque F16 data, never color. Integer coordinates (up to 1024) and the
+// two packed 5-bit fractional remainders (up to 1023) are exact in F16.
+float4 emptySeed() {
+    return float4(-1, 0, 0, 1);
+}
+
+float4 packSeed(float2 point) {
+    float2 subpixel = floor(point * 32.0 + 0.5);
+    float2 pixel = floor(subpixel / 32.0);
+    float2 fraction = subpixel - 32.0 * pixel;
+    return float4(pixel, fraction.x + 32.0 * fraction.y, 1);
+}
+
+float2 unpackSeed(float4 data) {
+    float y = floor(data.b / 32.0);
+    return data.rg + float2(data.b - 32.0 * y, y) / 32.0;
+}

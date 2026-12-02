@@ -1,4 +1,4 @@
-//! Track C-6 (`Cmd+P` toggles Preview) + its non-conflict with the
+//! Track C-6 (`Cmd+Enter` toggles Preview) + its non-conflict with the
 //! existing `Cmd+Shift+P` (Export Image) chord. Split out of
 //! `main_tests.rs` to keep that file under the repo's 800-line cap.
 
@@ -7,32 +7,37 @@ use op_editor_core::{agent_settings::SettingsFocus, figma_import_state::ImportSo
 use winit::keyboard::Key;
 
 #[test]
-fn cmd_p_enters_and_exits_preview() {
+fn cmd_enter_enters_and_exits_preview() {
     let mut app = DesktopApp::new(None);
     assert!(!app.host.preview_active());
 
+    app.host.editor_state_mut().editor_ui.home.hide();
     app.zoom_modifier = true;
-    app.handle_key_pressed(&Key::Character("p".into()), Some("p"));
-    assert!(app.host.preview_active(), "Cmd+P must enter preview");
+    app.handle_key_pressed(&Key::Named(winit::keyboard::NamedKey::Enter), None);
+    assert!(app.host.preview_active(), "Cmd+Enter must enter preview");
 
-    app.handle_key_pressed(&Key::Character("p".into()), Some("p"));
-    assert!(!app.host.preview_active(), "Cmd+P again must exit preview");
+    app.handle_key_pressed(&Key::Named(winit::keyboard::NamedKey::Enter), None);
+    assert!(
+        !app.host.preview_active(),
+        "Cmd+Enter again must exit preview"
+    );
 }
 
 #[test]
-fn cmd_p_works_even_while_preview_owns_the_keyboard() {
+fn cmd_enter_works_even_while_preview_owns_the_keyboard() {
     // Preview's own takeover (Tab / arrow keys, gated on
     // `preview_active()`) only claims UNMODIFIED named keys — it must
-    // never shadow the Cmd+P character chord that exits it.
+    // never shadow the Cmd+Enter character chord that exits it.
     let mut app = DesktopApp::new(None);
+    app.host.editor_state_mut().editor_ui.home.hide();
     app.zoom_modifier = true;
-    app.handle_key_pressed(&Key::Character("p".into()), Some("p"));
+    app.handle_key_pressed(&Key::Named(winit::keyboard::NamedKey::Enter), None);
     assert!(app.host.preview_active());
 
-    app.handle_key_pressed(&Key::Character("p".into()), Some("p"));
+    app.handle_key_pressed(&Key::Named(winit::keyboard::NamedKey::Enter), None);
     assert!(
         !app.host.preview_active(),
-        "Cmd+P must exit preview from within preview mode, not be swallowed by its keyboard takeover"
+        "Cmd+Enter must exit preview from within preview mode, not be swallowed by its keyboard takeover"
     );
 }
 

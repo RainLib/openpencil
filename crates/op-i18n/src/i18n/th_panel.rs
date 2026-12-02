@@ -6,6 +6,25 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "editorRail.browser" => "เบราว์เซอร์",
+        "editorRail.browserSidebar" => "แถบด้านข้างของเบราว์เซอร์",
+        "editorRail.openBrowserSidebar" => "เปิดในแถบด้านข้าง",
+        "effects.addInnerShadow" => "เงาด้านใน",
+        "effects.offset" => "ออฟเซต",
+        "settings.system.snapToPixelGrid" => "จัดชิดเส้นตารางพิกเซล",
+        "settings.system.snapToObjects" => "จัดชิดวัตถุ",
+        "settings.system.fitBrowserOnActivate" => "เลื่อนและซูมแคนวาสเมื่อเปิดใช้งานเบราว์เซอร์",
+        "layerMenu.openSettings" => "เปิดการตั้งค่า…",
+        "componentVariants.create" => "สร้างตัวแปรรูปแบบ",
+        "componentVariants.title" => "คุณสมบัติตัวแปรรูปแบบ",
+        "componentVariants.insert" => "แทรกอินสแตนซ์ที่เชื่อมโยง",
+        "componentVariants.text" => "ข้อความอินสแตนซ์",
+        "componentVariants.previewTheme" => "ตัวอย่างธีมแคนวาส",
+        "componentVariants.any" => "ทั้งหมด",
+        "effects.addAscii" => "ASCII",
+        "effects.addDispersion" => "การกระจายสี",
+        "effects.addGlass" => "กระจกพื้นหลัง",
+        "effects.shader" => "เอฟเฟกต์เชดเดอร์",
         "imagePanel.searchPlaceholder" => "ค้นหารูปภาพ…",
         "imagePanel.searching" => "กำลังค้นหา…",
         "imagePanel.noResults" => "ไม่พบผลลัพธ์",
@@ -615,6 +634,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "htmlImport.warn.snapshot.tainted_images" => {
             "ภาพที่ติดข้อจำกัด CORS {{count}} ภาพ ซึ่งเก็บไว้เป็น URL ระยะไกล ไม่พร้อมใช้งาน"
         }
+        "htmlImport.warn.snapshot.svg_rasterized" => "นำเข้า SVG บางส่วนเป็นรูปภาพแล้ว",
+        "htmlImport.warn.snapshot.svg_unavailable" => "จับภาพ SVG บางส่วนไม่ได้",
         "htmlImport.warn.snapshot.invalid_rect" => {
             "โหนดสแนปช็อตที่ไม่มีกรอบสี่เหลี่ยมหรือกรอบไม่ถูกต้อง ถูกตัดออก"
         }
@@ -679,7 +700,28 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "assetCenter.style.importEmpty" => "ไฟล์นี้ว่างเปล่า หรือสั้นเกินกว่าจะเป็นไกด์สไตล์",
         "assetCenter.style.importNotText" => "ไฟล์นี้อ่านเป็นข้อความ Markdown ไม่ได้",
         "assetCenter.style.importTooLarge" => "ไฟล์นี้ใหญ่กว่า 512 KB",
-        "leftPanel.tab.chat" => "Agent",
+        "topbar.home" => "หน้าแรก",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.documentTabs" => "แท็บเอกสาร",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.moreDocumentTabs" => "แสดงแท็บเอกสารเพิ่มเติม",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.nextDocumentTab" => "สลับไปยังเอกสารถัดไป",
+        "leftPanel.tab.chat" => "แชท",
+        "leftPanel.tab.components" => "คอมโพเนนต์",
+        "leftPanel.tab.libraries" => "ไลบรารี",
+        "leftAssets.search" => "ค้นหาคอมโพเนนต์",
+        "leftAssets.document" => "ในเอกสารนี้",
+        "leftAssets.noOrigins" => "เลือกองค์ประกอบเพื่อสร้างคอมโพเนนต์",
+        "leftAssets.noMatches" => "ไม่พบคอมโพเนนต์ที่ตรงกัน",
+        "leftAssets.builtIn" => "ชุด UI ที่มาพร้อมแอป",
+        "leftAssets.imported" => "ชุด UI ที่นำเข้า",
+        "leftAssets.noImported" => "ยังไม่มีชุด UI ที่นำเข้า",
+        "leftAssets.browse" => "เรียกดูชุด UI ทั้งหมด",
+        "leftAssets.import" => "นำเข้าชุด UI",
+        "leftAssets.kitsAreCopies" => "รายการในชุด UI จะแทรกเป็นสำเนา",
+        "leftAssets.insertInstance" => "แทรกอินสแตนซ์: {{name}}",
+        "leftAssets.browseKit" => "เรียกดูชุด: {{name}}",
         "slidesPanel.tabSlides" => "สไลด์",
         "slidesPanel.tabCards" => "การ์ด",
         "slidesPanel.present" => "นำเสนอ",
@@ -701,6 +743,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "settings.system.heroTitle" => "การตั้งค่าระบบ",
         "settings.system.heroSubtitle" => "รูปลักษณ์ การอัปเดต และพฤติกรรมแคนวาสของการติดตั้งนี้",
         "settings.system.appearance" => "รูปลักษณ์",
+        "settings.system.showPixelGrid" => "แสดงเส้นตารางพิกเซล",
+        "settings.system.scrollWheelZoom" => "ใช้ล้อเลื่อนเพื่อซูม",
         "settings.system.appearanceLight" => "สว่าง",
         "settings.system.appearanceDark" => "มืด",
         "settings.system.pencilCursor" => "เคอร์เซอร์ดินสอ",
@@ -714,7 +758,9 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "tooltip.topbar.import" => "นำเข้า",
         "tooltip.topbar.language" => "ภาษา",
         "tooltip.topbar.collaboration" => "การทำงานร่วมกัน",
+        "tooltip.topbar.shareLive" => "แชร์เซสชันสด",
         "tooltip.topbar.preview" => "ตัวอย่าง",
+        "tooltip.topbar.startPresentation" => "เริ่มการนำเสนอ",
         "tooltip.topbar.exitPreview" => "ออกจากตัวอย่าง",
         "tooltip.topbar.account" => "บัญชี",
         "settings.agents.providerRollMore" => "และอีก {{count}} ราย",

@@ -196,6 +196,13 @@ fn resolve_nodes(
                 let Some(component) = lookup.find(&reference.target) else {
                     continue; // Unknown target — drop like TS.
                 };
+                if crate::component_variants::ComponentVariantSet::from_group(component)
+                    .is_some_and(|set| set.native_order())
+                {
+                    // An unresolved native selector must not instantiate
+                    // the entire variant board as if it were one member.
+                    continue;
+                }
                 visited.insert(reference.target.clone());
                 if let Some(resolved) = expand_ref(node, component, lookup, visited) {
                     out.push(resolved);

@@ -23,7 +23,6 @@
 use super::ai_chat_panel::{
     chat_neutral_feedback_color, AIChatPlaceholder, FooterLayout, INPUT_TOOLBAR_HEIGHT, PAD,
 };
-use crate::widgets::ai_chat_panel_controls::draw_label;
 use crate::widgets::icons::{draw_icon, Icon};
 use crate::widgets::PaintCx;
 use crate::{Color, Point2D, Rect, TextLayout};
@@ -32,19 +31,9 @@ use crate::{Color, Point2D, Rect, TextLayout};
 /// very long names truncate with "…" inside the pill.
 pub(crate) const FOOTER_MODEL_PILL_W: f32 = 150.0;
 
-/// Width of the parallel-agents chip — ⚡ icon (12px) + "Nx" label.
-/// "6x" is the longest label (~16px at 11pt) + icon(12) + left-pad(4) + gap(3) = 35px.
-/// Round up to 40px for comfortable click target.
+/// Footprint reserved by the expanded Composer for Run Settings. The
+/// button is centered in it; neighboring controls keep their anchors.
 pub(crate) const FOOTER_SPEED_W: f32 = 40.0;
-
-/// Number of rows in the Parallel Agents picker (1x..6x).
-pub(crate) const PARALLEL_AGENTS_COUNT: u32 = 6;
-/// Height of each row in the Parallel Agents picker overlay.
-/// Exported as `_PUB` so the hit-test module can use it without a re-export dance.
-pub(crate) const PARALLEL_AGENTS_ROW_H_PUB: f32 = 28.0;
-const PARALLEL_AGENTS_ROW_H: f32 = PARALLEL_AGENTS_ROW_H_PUB;
-/// Width of the Parallel Agents picker overlay.
-const PARALLEL_AGENTS_PICKER_W: f32 = 130.0;
 
 /// Width of the bare-icon buttons (attach) in the toolbar.
 pub(crate) const FOOTER_ICON_W: f32 = 24.0;
@@ -112,10 +101,15 @@ impl<'a> AIChatPlaceholder<'a> {
             FOOTER_ICON_W,
         );
 
-        // Parallel-agents chip (⚡ + "Nx") — immediately left of attach.
+        // Run Settings sits in the existing slot immediately left of attach.
         let speed_x = attach_x - FOOTER_GAP - FOOTER_SPEED_W;
-        let speed_h = 22.0;
-        let speed = Rect::xywh(speed_x, cy - speed_h / 2.0, FOOTER_SPEED_W, speed_h);
+        use super::run_settings_layout::{TRIGGER_H, TRIGGER_W};
+        let speed = Rect::xywh(
+            speed_x + (FOOTER_SPEED_W - TRIGGER_W) * 0.5,
+            cy - TRIGGER_H / 2.0,
+            TRIGGER_W,
+            TRIGGER_H,
+        );
 
         // Image-generation toggle (immediately left of ⚡) and thinking-mode
         // toggle (immediately left of that): both answer "how does the next
@@ -226,115 +220,6 @@ pub(crate) fn effort_speed_label(level: op_editor_core::chat::EffortLevel) -> &'
         EffortLevel::Medium => "Med",
         EffortLevel::High => "High",
         EffortLevel::Max => "Max",
-    }
-}
-
-/// Returns the bounding rect of the Parallel Agents picker overlay anchored
-/// above the speed chip. The overlay floats upward from the chip's top edge
-/// with a small gap, so it never clips into the toolbar strip.
-///
-/// Since #38 the ⚡ chip is in the RIGHT cluster. The picker right-aligns to the
-/// stop button's right edge so it doesn't overflow the panel boundary.
-pub(crate) fn parallel_agents_picker_rect(footer: &FooterLayout) -> Rect {
-    let total_h = PARALLEL_AGENTS_ROW_H * PARALLEL_AGENTS_COUNT as f32 + 32.0; // 32 = title row
-    let bottom = footer.speed.origin.y - 4.0;
-    // Right-align the picker to the stop button's right edge (keeps it within the panel).
-    let picker_right = footer.stop.origin.x + footer.stop.size.x;
-    let picker_x = picker_right - PARALLEL_AGENTS_PICKER_W;
-    Rect::xywh(
-        picker_x,
-        bottom - total_h,
-        PARALLEL_AGENTS_PICKER_W,
-        total_h,
-    )
-}
-
-/// Paint the Parallel Agents picker overlay above the ⚡ chip.
-///
-/// Draws a card with a "PARALLEL AGENTS" header and 6 rows "1x"–"6x".
-/// The current value (`selected`) is highlighted. The hovered row
-/// (`hover`) receives a subtle wash.
-pub(crate) fn paint_parallel_agents_picker(
-    cx: &mut PaintCx<'_>,
-    theme: &crate::theme::Theme,
-    footer: &FooterLayout,
-    selected: u32,
-    hover: Option<u32>,
-) {
-    let picker = parallel_agents_picker_rect(footer);
-
-    // Card background + border.
-    cx.backend.fill_round_rect(picker, 8.0, theme.card);
-    cx.backend
-        .stroke_round_rect(picker, 8.0, (theme.border).with_alpha(0.8), 1.0);
-
-    // Title row — "PARALLEL AGENTS" in muted small caps.
-    let title_x = picker.origin.x + 10.0;
-    let title_y = picker.origin.y + 20.0; // baseline
-    let title_label = TextLayout::single_run(
-        "PARALLEL AGENTS",
-        "system-ui",
-        9.0,
-        (theme.muted_foreground).to_jian(),
-        Point2D::new(0.0, 0.0),
-    );
-    cx.backend
-        .draw_text(&title_label, Point2D::new(title_x, title_y));
-
-    // Rows 1x–6x.
-    let rows_top = picker.origin.y + 32.0;
-    for i in 1..=PARALLEL_AGENTS_COUNT {
-        let row_y = rows_top + (i - 1) as f32 * PARALLEL_AGENTS_ROW_H;
-        let row = Rect::xywh(
-            picker.origin.x + 4.0,
-            row_y,
-            picker.size.x - 8.0,
-            PARALLEL_AGENTS_ROW_H,
-        );
-
-        // Hover / selected highlight.
-        let is_selected = i == selected;
-        let is_hovered = hover == Some(i);
-        if is_selected {
-            cx.backend
-                .fill_round_rect(row, 5.0, (theme.primary).with_alpha(0.18));
-        } else if is_hovered {
-            cx.backend
-                .fill_round_rect(row, 5.0, (theme.muted).with_alpha(0.25));
-        }
-
-        // "Nx" label — gold when selected, muted-foreground otherwise.
-        let label = format!("{}x", i);
-        let label_color = if is_selected {
-            theme.speed_accent
-        } else {
-            theme.muted_foreground
-        };
-        let label_baseline = row_y + PARALLEL_AGENTS_ROW_H / 2.0 + 11.0 * 0.35;
-        let text = TextLayout::single_run(
-            &label,
-            "system-ui",
-            11.0,
-            label_color.to_jian(),
-            Point2D::new(0.0, 0.0),
-        );
-        cx.backend
-            .draw_text(&text, Point2D::new(row.origin.x + 10.0, label_baseline));
-
-        // ⚡ icon in gold to the right for the selected row, for visual flair.
-        if is_selected {
-            draw_icon(
-                cx.backend,
-                Icon::Zap,
-                Point2D::new(
-                    row.origin.x + row.size.x - 20.0,
-                    row_y + (PARALLEL_AGENTS_ROW_H - 12.0) / 2.0,
-                ),
-                12.0,
-                theme.speed_accent,
-                1.6,
-            );
-        }
     }
 }
 
@@ -537,40 +422,14 @@ pub(crate) fn paint_bottom_toolbar(
         }
     }
 
-    // --- Parallel-agents chip (#32) — ⚡ in gold + "{N}x" label, no background ---
-    // Repurposed from the old effort/speed chip. The chip shows the current
-    // agent_team_size multiplier and opens the Parallel Agents picker on click.
-    let speed_hover = widget.footer_hover == Some(ChatFooterButton::SpeedChip)
-        || widget.footer_pressed == Some(ChatFooterButton::SpeedChip);
-    if speed_hover {
-        cx.backend.fill_round_rect(
+    if !streaming {
+        super::ai_chat_run_settings::paint_trigger(
+            cx,
+            widget,
             footer.speed,
-            5.0,
-            chat_neutral_feedback_color(
-                &widget.theme,
-                widget.footer_pressed == Some(ChatFooterButton::SpeedChip),
-            ),
+            widget.run_trigger_hot || widget.footer_hover == Some(ChatFooterButton::SpeedChip),
         );
     }
-    let speed_color = widget.theme.speed_accent;
-    draw_icon(
-        cx.backend,
-        Icon::Zap,
-        Point2D::new(footer.speed.origin.x + 4.0, toolbar_center_y - 6.0),
-        12.0,
-        speed_color,
-        1.6,
-    );
-    // Show "{N}x" where N = agent_team_size (1–6).
-    let agents_lbl = format!("{}x", widget.state.agent_team_size);
-    draw_label(
-        cx,
-        &agents_lbl,
-        11.0,
-        speed_color,
-        footer.speed.origin.x + 19.0,
-        footer_label_baseline(toolbar_center_y, 11.0),
-    );
 
     // --- Attach button — bare paperclip icon ---
     let attach_rect = footer.attach;

@@ -1,6 +1,7 @@
 use super::WidgetHost;
 use op_editor_core::chat::{AgentProvider, ModelEntry};
 use op_editor_core::{EditorState, NodeId, PathAnchorMenuState, Tool};
+use op_editor_ui::widgets::host_canvas_geometry::usable_canvas_rect;
 use op_editor_ui::widgets::{AIChatPlaceholder, AlignToolbar, TOP_BAR_HEIGHT};
 use op_editor_ui::{Point2D, Rect};
 
@@ -35,7 +36,8 @@ fn seed_stale_chat_and_lower_hover(host: &mut WidgetHost) {
     ui.chat_design_block_hover = Some((0, 0));
     ui.chat_footer_hover = Some(op_editor_core::ChatFooterButton::Send);
     ui.chat_example_hover = Some(0);
-    ui.parallel_agents_picker_hover = Some(1);
+    ui.run_settings.hover =
+        Some(op_editor_core::editor_ui_state::run_settings::RunControl::Count(1));
     ui.hovered_layer_id = Some(NodeId::new("stale-layer"));
     ui.canvas_hover_node = Some(NodeId::new("stale-canvas"));
     ui.property_action_hover = Some(2);
@@ -48,7 +50,7 @@ fn assert_chat_and_lower_hover_cleared(host: &WidgetHost) {
     assert_eq!(ui.chat_design_block_hover, None);
     assert_eq!(ui.chat_footer_hover, None);
     assert_eq!(ui.chat_example_hover, None);
-    assert_eq!(ui.parallel_agents_picker_hover, None);
+    assert_eq!(ui.run_settings.hover, None);
     assert_eq!(ui.hovered_layer_id, None);
     assert_eq!(ui.canvas_hover_node, None);
     assert_eq!(ui.property_action_hover, None);
@@ -76,8 +78,10 @@ fn cursor_move_tracks_hovered_design_json_card_for_copy_reveal() {
     // Stamp with the host's real owner, mirroring production: `design_block_hover_at`
     // resolves the transcript cache, which debug-asserts against the UNOWNED sentinel.
     let panel = AIChatPlaceholder::from_editor(&host.editor_state).owned_by(host.chat_panel_owner);
-    let point = Point2D::new(chat_rect.origin.x + 24.0, chat_rect.origin.y + 52.0);
-    assert_eq!(panel.design_block_hover_at(chat_rect, point), Some((0, 0)));
+    let point = (0..(chat_rect.size.y / 2.0) as u32)
+        .map(|y| chat_rect.origin + Point2D::new(24.0, y as f32 + 0.5))
+        .find(|point| panel.design_block_hover_at(chat_rect, *point) == Some((0, 0)))
+        .expect("the first design card has a hover target below the pinned header");
 
     assert!(host.apply_cursor_move(point.x, point.y));
 
@@ -272,8 +276,9 @@ fn composer_card_wins_when_overlapping_tall_variables_panel() {
     // is retired; the chat surface that can still overlap it is the
     // composer card at the canvas floor, under a VariablesPanel the
     // user stretched tall. The point is derived from BOTH live rects.
+    host.editor_state.editor_ui.sidebar_open = false;
     host.editor_state.editor_ui.variables_panel_open = true;
-    host.editor_state.editor_ui.variables_panel_size = Some((744.0, 760.0));
+    host.editor_state.editor_ui.variables_panel_size = Some((744.0, viewport_h));
     host.editor_state.editor_ui.variables_panel_hover =
         Some(op_editor_core::VariablesPanelButton::Close);
     host.editor_state.editor_ui.canvas_hover_node = Some(NodeId::new("stale-canvas"));
@@ -312,15 +317,12 @@ fn align_toolbar_whole_card_wins_over_chat_surface() {
     // else the chat is composer-only, so put the rail on its home.
     host.editor_state.editor_ui.enter_chat_tab();
     seed_two_selected_rects(&mut host);
+    host.editor_state.editor_ui.property_panel_collapsed = true;
     let (viewport_w, viewport_h) = (1440.0, 900.0);
     host.last_viewport_w = viewport_w;
     host.last_viewport_h = viewport_h;
 
-    let (cx, _, cw, ch) = host.canvas_region(viewport_w, viewport_h);
-    let canvas_region = Rect {
-        origin: Point2D::new(cx, TOP_BAR_HEIGHT),
-        size: Point2D::new(cw, ch),
-    };
+    let canvas_region = usable_canvas_rect(&host.editor_state, viewport_w, viewport_h);
     let toolbar =
         AlignToolbar::for_canvas_region(canvas_region, &host.editor_state).expect("align toolbar");
     let rect = toolbar.rect();
@@ -581,7 +583,8 @@ fn open_model_picker_blocks_layer_and_lower_hover_dispatch() {
         ui.chat_tab_hover = Some(0);
         ui.chat_footer_hover = Some(op_editor_core::ChatFooterButton::Send);
         ui.chat_example_hover = Some(0);
-        ui.parallel_agents_picker_hover = Some(1);
+        ui.run_settings.hover =
+            Some(op_editor_core::editor_ui_state::run_settings::RunControl::Count(1));
         ui.variables_panel_hover = Some(op_editor_core::VariablesPanelButton::Close);
         ui.variables_preset_menu_hover =
             Some(op_editor_core::variables_panel_state::PresetMenuButton::SaveCurrent);
@@ -597,7 +600,7 @@ fn open_model_picker_blocks_layer_and_lower_hover_dispatch() {
     assert_eq!(ui.chat_tab_hover, None);
     assert_eq!(ui.chat_footer_hover, None);
     assert_eq!(ui.chat_example_hover, None);
-    assert_eq!(ui.parallel_agents_picker_hover, None);
+    assert_eq!(ui.run_settings.hover, None);
     assert_eq!(ui.variables_panel_hover, None);
     assert_eq!(ui.variables_preset_menu_hover, None);
     assert!(
@@ -708,9 +711,11 @@ fn import_menu_owns_hover_above_model_picker() {
 #[test]
 fn model_picker_hover_wins_when_overlapping_variables_panel() {
     let mut host = WidgetHost::new();
-    let (viewport_w, viewport_h) = (1440.0, 600.0);
+    let (viewport_w, viewport_h) = (1440.0, 900.0);
     host.last_viewport_w = viewport_w;
     host.last_viewport_h = viewport_h;
+    host.editor_state.editor_ui.sidebar_open = false;
+    host.editor_state.editor_ui.variables_panel_size = Some((744.0, viewport_h));
     host.editor_state.editor_ui.variables_panel_open = true;
     open_model_picker(&mut host);
     host.editor_state.editor_ui.variables_panel_hover =
@@ -755,7 +760,7 @@ fn model_picker_without_visible_bounds_closes_and_releases_layer_hover() {
         "the narrow viewport cannot lay out a visible chat picker"
     );
     assert!(
-        host.update_layer_hover(point.x, point.y, viewport_h),
+        host.update_layer_hover(point.x, point.y, viewport_w, viewport_h),
         "stale open state without bounds must not block layer hover cleanup"
     );
     assert_eq!(host.editor_state.editor_ui.hovered_layer_id, None);

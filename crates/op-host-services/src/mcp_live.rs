@@ -5,7 +5,7 @@
 //! requests a fresh snapshot from the UI thread for each HTTP request,
 //! then sends write commands back for the UI thread to apply.
 
-use std::collections::{HashSet, VecDeque};
+use std::collections::VecDeque;
 use std::net::TcpListener;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, SyncSender, TryRecvError};
@@ -13,12 +13,10 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use jian_ops_schema::node::PenNode;
-use op_editor_core::pen_node_ext::PenNodeExt;
-use op_editor_core::{
-    CollabEditSource, CollabGateAction, CollabGatePolicy, EditorCommand, EditorState,
-};
+use op_editor_core::canvas_write_activity::can_add_canvas_content;
+use op_editor_core::{CollabEditSource, CollabGateAction, EditorCommand, EditorState};
 
+mod client_sessions;
 pub mod error;
 #[cfg(feature = "mcp-debug-tools")]
 pub mod screenshot;
@@ -67,22 +65,6 @@ pub struct McpLiveServer {
     quit_flag: Arc<AtomicBool>,
     req_rx: Receiver<UiRequest>,
     stop_tx: Sender<()>,
-    /// The connected MCP client's declared identity — `(name, color)`,
-    /// captured from `initialize`'s `params.clientInfo.name` the first
-    /// time a connection thread sees it (`Arc<Mutex<_>>`: written from
-    /// whichever connection thread handles that request, read from the
-    /// UI thread in `pump` when tagging a `batch_design` root). A fixed
-    /// neutral colour, not the in-app persona pool — an external MCP
-    /// client is not one of the app's own named agents.
-    client_identity: Arc<Mutex<Option<(String, String)>>>,
-    /// The last epoch this server minted for a `batch_design` write, or
-    /// `0` before the first one. `pump`'s indicator hook reuses it
-    /// (rather than starting a fresh epoch) while its reveal queue is
-    /// still draining, so a burst of back-to-back `batch_design` calls
-    /// reads as one continuous generation instead of each call clipping
-    /// the previous one's tail animation. UI-thread-only (`pump` takes
-    /// `&mut self`), so a plain field — no interior mutability needed.
-    last_mcp_epoch: u64,
     /// Validated extension evidence waiting for the desktop's asynchronous
     /// provider worker. Kept separate from `EditorState`: this route neither
     /// reads nor mutates the live document.
@@ -118,12 +100,8 @@ enum UiRequest {
         ack: SyncSender<op_mcp::ListPages>,
     },
     Apply {
-        /// The MCP tool that produced `cmd` — `McpLiveServer::pump` reads
-        /// this to gate canvas-generation indicators (frame glow + reveal
-        /// sweep) on `"batch_design"` specifically, mirroring how the
-        /// in-app design-agent loop only animates that one tool
-        /// (`design_agent_tools.rs::should_register_batch_reveals`).
         tool_name: String,
+        client_name: Option<Arc<str>>,
         cmd: EditorCommand,
         ack: SyncSender<ApplyAck>,
     },
@@ -131,8 +109,7 @@ enum UiRequest {
     /// is parsed/loaded OFF the UI thread (so a large document never pins the
     /// UI thread, and the stateful lock is held only for the swap); the UI pump
     /// just swaps the already-loaded document into the live `EditorState`. The
-    /// The bool ack is false when the current collaboration session rejects
-    /// whole-document replacement.
+    /// The bool ack is false when the mounted document rejects replacement.
     ReplaceDocument {
         doc: Box<jian_ops_schema::PenDocument>,
         editor_meta: op_pen_loader::EditorMeta,
@@ -141,8 +118,8 @@ enum UiRequest {
     /// Editor-only live-sync update. Page switches must not install an
     /// identical whole document as an undoable replacement.
     UpdateEditorMeta {
-        editor_meta: op_pen_loader::EditorMeta,
-        ack: SyncSender<()>,
+        patch: crate::mcp_serve::DocumentViewPatch,
+        ack: SyncSender<bool>,
     },
     GenerateDesignMd {
         request: PendingDesignMdRequest,
@@ -192,21 +169,9 @@ impl McpLiveServer {
         let quit_flag = Arc::new(AtomicBool::new(false));
         let server_quit = Arc::clone(&quit_flag);
         let wake_ui: UiWake = Arc::new(wake_ui);
-        let client_identity = Arc::new(Mutex::new(None));
-        let server_identity = Arc::clone(&client_identity);
         thread::Builder::new()
             .name("op-mcp-live-http".into())
-            .spawn(move || {
-                server_loop(
-                    listener,
-                    req_tx,
-                    stop_rx,
-                    admission,
-                    server_quit,
-                    wake_ui,
-                    server_identity,
-                )
-            })
+            .spawn(move || server_loop(listener, req_tx, stop_rx, admission, server_quit, wake_ui))
             .map_err(|e| McpLiveError::Startup(format!("spawn MCP live server: {e}")))?;
         eprintln!("openpencil-desktop mcp: listening on 127.0.0.1:{bound_port}/mcp");
         Ok(Self {
@@ -215,8 +180,6 @@ impl McpLiveServer {
             quit_flag,
             req_rx,
             stop_tx,
-            client_identity,
-            last_mcp_epoch: 0,
             pending_design_md: VecDeque::new(),
         })
     }
@@ -237,6 +200,11 @@ impl McpLiveServer {
     }
 
     pub fn pump(&mut self, state: &mut EditorState) -> McpPumpOutcome {
+        self.pump_at(state, 0)
+    }
+
+    /// Apply queued writes against the same clock the viewport paints with.
+    pub fn pump_at(&mut self, state: &mut EditorState, now_ms: u64) -> McpPumpOutcome {
         let mut outcome = McpPumpOutcome::default();
         for _ in 0..UI_PUMP_REQUEST_BUDGET {
             match self.req_rx.try_recv() {
@@ -258,14 +226,15 @@ impl McpLiveServer {
                 }
                 Ok(UiRequest::Apply {
                     tool_name,
+                    client_name,
                     cmd,
                     ack,
                 }) => {
-                    if let Err(reason) = CollabGatePolicy::from(&state.editor_ui.collab)
-                        .check_command(&cmd, CollabEditSource::Mcp)
+                    if let Err(reason) =
+                        state.gate_document_action(cmd.collab_gate_action(), CollabEditSource::Mcp)
                     {
-                        state.editor_ui.collab.set_notice(
-                            reason.notice_kind(),
+                        state.notify_document_rejection(
+                            reason,
                             crate::design_agent_tools::reveal_now_millis(),
                         );
                         let _ = ack.send(ApplyAck { applied: false });
@@ -273,21 +242,21 @@ impl McpLiveServer {
                         continue;
                     }
                     let layout_dirty = command_invalidates_layout(&cmd);
-                    // Snapshot BEFORE apply, only for the one tool the canvas
-                    // radar-scan cares about — `design_agent_tools.rs`'s
-                    // `should_register_batch_reveals` gates the in-app
-                    // design-agent loop's reveal registration the exact same
-                    // way, for the exact same reason (every other write tool
-                    // is a targeted property tweak, not a "generation").
-                    let ids_before = (tool_name == "batch_design")
+                    let ids_before = can_add_canvas_content(&cmd)
                         .then(|| crate::design_agent_tools::collect_active_node_ids(state));
                     let repair_scope = crate::mcp_serve::mobile_repair_scope(&tool_name, state);
-                    let applied = state.apply(cmd);
+                    let applied = state.apply_canvas_authoring_command(cmd);
                     if applied {
                         let write_repairs =
                             crate::mcp_serve::run_write_repairs_after_apply(state, &repair_scope);
                         if let Some(ids_before) = ids_before {
-                            self.register_mcp_generation(&ids_before, state);
+                            let name = client_name.as_deref().unwrap_or(MCP_CLIENT_FALLBACK_NAME);
+                            state.record_canvas_write(
+                                &ids_before,
+                                name.to_owned(),
+                                MCP_CLIENT_COLOR.to_owned(),
+                                now_ms,
+                            );
                         }
                         outcome.layout_dirty |= write_repairs;
                     }
@@ -302,11 +271,12 @@ impl McpLiveServer {
                     editor_meta,
                     ack,
                 }) => {
-                    if let Err(reason) = CollabGatePolicy::from(&state.editor_ui.collab)
-                        .check(CollabGateAction::ReplaceDocument, CollabEditSource::Mcp)
-                    {
-                        state.editor_ui.collab.set_notice(
-                            reason.notice_kind(),
+                    if let Err(reason) = state.gate_document_action(
+                        CollabGateAction::ReplaceDocument,
+                        CollabEditSource::Mcp,
+                    ) {
+                        state.notify_document_rejection(
+                            reason,
                             crate::design_agent_tools::reveal_now_millis(),
                         );
                         let _ = ack.send(false);
@@ -324,9 +294,13 @@ impl McpLiveServer {
                     outcome.layout_dirty = true;
                     outcome.document_replaced = true;
                 }
-                Ok(UiRequest::UpdateEditorMeta { editor_meta, ack }) => {
-                    op_pen_loader::apply_editor_meta(state, editor_meta);
-                    let _ = ack.send(());
+                Ok(UiRequest::UpdateEditorMeta { patch, ack }) => {
+                    if state.is_bundled_library() {
+                        let _ = ack.send(false);
+                        continue;
+                    }
+                    patch.apply(state);
+                    let _ = ack.send(true);
                     outcome.repaint = true;
                     outcome.layout_dirty = true;
                 }
@@ -355,113 +329,6 @@ impl McpLiveServer {
     pub fn stop(&mut self) {
         let _ = self.stop_tx.send(());
     }
-
-    /// Tag a JUST-APPLIED `batch_design` write's genuinely new content
-    /// with canvas-generation indicators, so the radar-scan (root frame
-    /// glow — `op_editor_ui`'s `canvas_generation_scan` gates purely on
-    /// `AgentIndicators.frames` being non-empty) and the per-node reveal
-    /// entrance animation activate for MCP-driven generation the same
-    /// way they already do for the in-app design-agent loop. A no-op
-    /// when nothing new landed (a `batch_design` Direct-op call that
-    /// only tweaked an existing node's properties, say).
-    fn register_mcp_generation(&mut self, ids_before: &HashSet<String>, state: &EditorState) {
-        let now_ms = crate::design_agent_tools::reveal_now_millis();
-        let mut saw_new_content = false;
-        for node in state.active_children() {
-            if !ids_before.contains(node.id_str()) {
-                saw_new_content = true;
-                break;
-            }
-        }
-        if !saw_new_content {
-            // Reveals can still land nested under an EXISTING root (an
-            // "add a section to this screen" follow-up) even when no
-            // top-level id is new — `register_new_node_reveals` below
-            // walks the whole tree, so check that shape too before
-            // giving up entirely.
-            saw_new_content = state
-                .active_children()
-                .iter()
-                .any(|node| subtree_has_new_id(node, ids_before));
-        }
-        if !saw_new_content {
-            return;
-        }
-        let epoch = self.resolve_mcp_epoch(now_ms);
-        let (name, color) = self
-            .client_identity
-            .lock()
-            .ok()
-            .and_then(|guard| guard.clone())
-            .unwrap_or_else(|| {
-                (
-                    MCP_CLIENT_FALLBACK_NAME.to_string(),
-                    MCP_CLIENT_COLOR.to_string(),
-                )
-            });
-        // Only a genuinely NEW top-level Frame is a fresh generation
-        // root — mirrors `design_loop_indicator.rs::register_new_frames`
-        // (Frame-only) and `run_screen_groups.rs::insert_screen_group_roots`
-        // (new-vs-existing top-level diff), the two established places
-        // this codebase already tags a root frame.
-        for node in state.active_children() {
-            if matches!(node, PenNode::Frame(_)) && !ids_before.contains(node.id_str()) {
-                op_editor_core::agent_indicators::add_frame(epoch, node.id_str(), &color, &name);
-            }
-        }
-        crate::design_agent_tools::register_new_node_reveals(
-            ids_before,
-            state,
-            Some(epoch),
-            now_ms,
-        );
-        self.last_mcp_epoch = epoch;
-        // Each `batch_design` call is its own self-contained turn — no
-        // idle-timeout bookkeeping needed. `finish_if_epoch` is the
-        // established graceful-drain: `run_active` drops immediately but
-        // the already-queued reveals keep animating at their own pace
-        // (`agent_indicators.rs`'s paint-side maintenance retires the
-        // epoch once the queue empties), so this is safe to call even
-        // though the call that just landed is still visually settling.
-        op_editor_core::agent_indicators::finish_if_epoch(epoch);
-    }
-
-    /// Reuse the last MCP epoch while its reveal queue is still
-    /// draining (`latest_reveal_end_ms` is the same "is anything still
-    /// animating" check the orchestrator's own tree-restructure gate
-    /// polls), so a burst of back-to-back `batch_design` calls (a
-    /// multi-screen design, one call per screen) reads as one
-    /// continuous generation instead of each call clipping the
-    /// previous one's tail animation via `begin()`'s "bump epoch +
-    /// clear every map" semantics. Starts fresh once the queue empties.
-    fn resolve_mcp_epoch(&self, now_ms: u64) -> u64 {
-        if self.last_mcp_epoch != 0 {
-            if let Some(end_ms) =
-                op_editor_core::agent_indicators::latest_reveal_end_ms(self.last_mcp_epoch)
-            {
-                if now_ms < end_ms {
-                    return self.last_mcp_epoch;
-                }
-            }
-        }
-        op_editor_core::agent_indicators::begin()
-    }
-}
-
-/// Whether `node` or any descendant carries an id not in `ids_before` —
-/// the "did ANY new content land, even nested under an existing root"
-/// check `register_mcp_generation` needs before deciding whether a
-/// `batch_design` call is worth animating at all.
-fn subtree_has_new_id(node: &PenNode, ids_before: &HashSet<String>) -> bool {
-    if !ids_before.contains(node.id_str()) {
-        return true;
-    }
-    if let Some(children) = node.children() {
-        return children
-            .iter()
-            .any(|child| subtree_has_new_id(child, ids_before));
-    }
-    false
 }
 
 impl Drop for McpLiveServer {

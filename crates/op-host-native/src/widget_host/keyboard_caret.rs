@@ -7,6 +7,7 @@
 use super::WidgetHostNative;
 use op_editor_core::host_keyboard_transitions as shared;
 use op_editor_core::host_preset_name_draft as preset_name;
+use op_editor_ui::widgets::chat_click_flow::step_chat_input_vertically as step_chat;
 
 impl WidgetHostNative {
     /// Up / Down arrow on a focused numeric property input — steps
@@ -14,6 +15,14 @@ impl WidgetHostNative {
     /// stepper). Returns `false` when no numeric property input is
     /// focused, so the caller falls back to nudging the selection.
     pub fn apply_property_step(&mut self, delta: f32) -> bool {
+        if op_editor_ui::widgets::property_panel_inner_shadow::step(
+            &mut self.editor_state,
+            delta,
+            self.now_ms,
+        ) {
+            self.mark_dirty();
+            return true;
+        }
         // Effect-parameter focus: step the value, commit via
         // `SetEffectParam`, and reflect it back into the draft.
         if let Some(ef) = self.editor_state.editor_ui.effect_param_focus {
@@ -76,6 +85,14 @@ impl WidgetHostNative {
             let _ = op_editor_ui::widgets::property_panel_commit::discard_property_focus(
                 &mut self.editor_state,
             );
+            self.mark_dirty();
+            return true;
+        }
+        if op_editor_ui::widgets::property_panel_commit::step_workspace_line_height(
+            &mut self.editor_state,
+            delta,
+            self.now_ms,
+        ) {
             self.mark_dirty();
             return true;
         }
@@ -190,33 +207,7 @@ impl WidgetHostNative {
     /// first / last row too (collapsing to text start / end), which is what
     /// keeps it off `apply_nudge` and the selected node.
     pub fn apply_chat_input_vertical_caret(&mut self, down: bool, extend: bool) -> bool {
-        if !self.editor_state.chat.focused {
-            return false;
-        }
-        // A live preedit belongs to the input method; moving the caret under
-        // it would desync the composing region. Swallow, do nothing.
-        if self.editor_state.chat.input.composition().is_some() {
-            return true;
-        }
-        let Some(chat_rect) = self.ai_chat_rect(self.last_viewport_w, self.last_viewport_h) else {
-            return true;
-        };
-        let offset = op_editor_ui::widgets::AIChatPlaceholder::from_editor_at(
-            &self.editor_state,
-            self.now_ms,
-        )
-        .input_vertical_caret_offset(chat_rect, down);
-        if let Some(offset) = offset {
-            let now_ms = self.now_ms;
-            let chat = &mut self.editor_state.chat;
-            if extend {
-                chat.input.drag_to(offset, now_ms);
-            } else {
-                chat.input.set_caret(offset, now_ms);
-            }
-            self.mark_dirty();
-        }
-        true
+        step_chat(self, down, extend)
     }
 
     /// Left / Right arrow in the Prompt Center's focused input.
@@ -262,6 +253,9 @@ impl WidgetHostNative {
 
     /// Arrow-key nudge — translate selection by (dx, dy) doc px.
     pub fn apply_nudge(&mut self, dx: f32, dy: f32) -> bool {
+        if self.step_primary_gradient_format(dy) {
+            return true;
+        }
         if self.input_active() {
             return false;
         }

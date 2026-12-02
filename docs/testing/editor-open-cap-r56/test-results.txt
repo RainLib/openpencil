@@ -1,0 +1,29 @@
+R56 baseline 962d0498b. Both baseline and product used locked/offline op-host-web-server and wasm32 CanvasKit builds with the generated wasm-bindgen bundle. No test renderer or user document was loaded.
+
+PASS OPENPENCIL_R56_REFERENCE=1 node tools/replay-stroke-geometry-pen.mjs OUT
+Fresh Pen scratch, 1298×1029 DPR2, dark, offline before changes. Horizontal and diagonal 24px Center endpoints, None/Round/Square, Undo back to Round.
+
+PASS node tools/replay-open-cap-product.mjs OUT BUNDLE observe (actual integrated baseline)
+PASS node tools/replay-open-cap-product.mjs OUT BUNDLE verify (new Canvas Play)
+PASS OPENPENCIL_R56_PLAY=deck node tools/replay-open-cap-product.mjs OUT BUNDLE verify (new Deck actual size)
+Each ran 1298×1029 and 820×700 at DPR 1 and 2. Actual File downloads, selected PNG and SVG byte-exact against baseline, trusted Play/Esc, actual selection/backspace/one undo and Save/open. None/Round/Square geometry comes from editable fixture variants because OpenPencil does not have a line/path Cap control. Primary Web replay additionally exercises Zoom 200% through the real menu.
+PASS node tools/compare-open-cap-receipts.mjs BASE WEB DECK SKIA. All four fallback control regions equal the integrated baseline, matched view/device scale/membership, and exact Undo/reopen captures.
+
+PASS cargo test --locked --offline -p op-host-native --features gl-host,bundled-design-fonts --test open_cap_canvas --test stroke_geometry_canvas -- --nocapture
+1298×1029 @1x Native Skia Cap / canonical style Undo / Save and Play PASS
+1298×1029 @2x Native Skia Cap / canonical style Undo / Save and Play PASS
+820×700 @1x Native Skia Cap / canonical style Undo / Save and Play PASS
+820×700 @2x Native Skia Cap / canonical style Undo / Save and Play PASS
+R52 Join also passed the same native width/DPR cross-product, including existing undo/save, Canvas and Deck Play controls.
+
+PASS cargo test --locked --offline -p op-render-export --test file_open_cap_outputs --test file_stroke_outputs --test stroke_geometry_routes (7)
+Real configured native file writer at 1×/2× (the same PNG/SVG dispatch as desktop after choosing a path). Half-alpha seam and body, actual vector and fixed page bounds. Selected path/line/frame match raw legacy export. Rotation, clip crossing, unclipped branch, dash, fills, varied width, mask, layer blur and backdrop keep old SVG and PNG behavior. R52 isolated rectangular negative tests leave the unrelated open-path control unauthored so they still measure rectangle fallback only.
+PASS cargo test --locked --offline -p op-editor-core --lib svg_path_data (2)
+PASS cargo test --locked --offline -p op-pen-loader --lib open_segment_cap (2)
+PASS cargo test --locked --offline -p op-host-desktop --test svg_leaf_isolation_receipt --test svg_layer_blur_receipt --test svg_blur_shapes_receipt (7)
+PASS OPENPENCIL_R52_FILE=verify OPENPENCIL_R52_PLAY=canvas node tools/replay-stroke-geometry-canvas.mjs OUT BUNDLE verify, including selected downloads and R52 wide/narrow corner probes at both DPRs.
+PASS node tools/replay-mixed-stroke.mjs OUT BUNDLE edges (R44, 1298 and 820)
+PASS node tools/replay-mixed-stroke.mjs OUT BUNDLE paint (R41, 1298 and 820)
+PASS cargo fmt --all -- --check, git diff --check and Node replay syntax.
+
+Headless macOS Skia host is not physical OS window or screen-reader evidence. No device/routed/dynamic Play or motion output was certified. Neither MP4 nor Jian was edited. Jian remains 1963ccb80995acc2a9de7b2810e57a8b54ef29cc. No push or deploy.

@@ -1,0 +1,481 @@
+{
+  "wasmGzipBytes": 6232383,
+  "wasmGzipCeiling": 6291456,
+  "wasmEnvImports": 0,
+  "localeKeys": 2309,
+  "rust": {
+    "goodies": 19,
+    "shaderEffects": 5,
+    "nativeEditorMenus": 26
+  },
+  "lanes": {
+    "wide": {
+      "view": [
+        1298,
+        1029,
+        2
+      ],
+      "artifacts": {
+        "wasm": "d938cb623d9e74d0c895068a42c8537e2078c9423199c91591fdbde8450dbf0f",
+        "server": "d79f17d2ed16fb86303e8579e5dd13175c4da993958b1eecbe7d99d58de3c7bd"
+      },
+      "fixture": "9b724a0069a4c1d0c1ae6001efd3fee6b4423982fc7ecfbf5a72e4353c056f0e",
+      "stack": {
+        "tile": [
+          665,
+          210,
+          277.5,
+          156.09375
+        ],
+        "panel": [
+          16,
+          66,
+          1266,
+          897
+        ],
+        "example": [
+          673,
+          316.09375,
+          261.5,
+          20
+        ],
+        "apply": [
+          673,
+          338.09375,
+          261.5,
+          20
+        ],
+        "metrics": [
+          20,
+          269.5,
+          50
+        ],
+        "paintChange": 20868
+      },
+      "press": {
+        "kind": "pointerdown",
+        "key": null,
+        "tag": "CANVAS",
+        "at": [
+          803.75,
+          348.09375
+        ],
+        "modifiers": 0
+      },
+      "effectStack": [
+        {
+          "type": "shadow",
+          "offsetX": 0,
+          "offsetY": 4,
+          "blur": 4,
+          "spread": 0,
+          "color": "#00000040"
+        },
+        {
+          "type": "shader",
+          "preset": "ascii"
+        }
+      ],
+      "save": {
+        "status": 200,
+        "sha256": "70580aba3d7663e4c70b6d29a17db542fffa071567da57eadb61efe2b76c93c7"
+      },
+      "coldOpened": {
+        "unbind": 200,
+        "layer": "R144 Frame"
+      },
+      "coldPicker": {
+        "mode": "selectSingle",
+        "events": [
+          {
+            "kind": "input",
+            "trusted": true,
+            "files": [
+              [
+                "saved.op",
+                "",
+                2661
+              ]
+            ]
+          },
+          {
+            "kind": "change",
+            "trusted": true,
+            "files": [
+              [
+                "saved.op",
+                "",
+                2661
+              ]
+            ]
+          }
+        ]
+      },
+      "coldSaveAs": {
+        "name": "saved.op",
+        "sha256": "70580aba3d7663e4c70b6d29a17db542fffa071567da57eadb61efe2b76c93c7"
+      },
+      "example": {
+        "id": "n1",
+        "undo": true
+      },
+      "warmTrustedEvents": 57,
+      "coldTrustedEvents": 9,
+      "frameHashes": {
+        "01-baseline": "a9eadd4d92ee7d681c06cd0ad0cd9a5dd3f2cec6dd4a7f7ce3157755f9c1059e",
+        "02-idle": "8cfb6894fc7348e9267ef5bc0e3cff33fe82b741ebc5e760fa9d4af0963991b8",
+        "03-hover": "061eea61cb5e89f8bf64283ea5f7874c5529f31639afa666a73a9d1b7d684cde",
+        "04-hover-row": "2846d901f184a0ca5f51dc7e312ce525bc07463da8a5e923cb7b953d7b15c1c9",
+        "05-leave": "8cfb6894fc7348e9267ef5bc0e3cff33fe82b741ebc5e760fa9d4af0963991b8",
+        "06-keyboard": "54ec712112b15ddf27198d40aeca428d0f08cf6b75ed09f2c1a092b0d7b555bb",
+        "07-escape": "9f4074082f70e480977ec609b89654d80acd2567b2c23fd6139328aca4e92284",
+        "08-parent-effect": "3ea647b6a7b2e747223aff122161b306665a6b027d93ae3dcf0984f21619dcad",
+        "09-effect-row": "6321fc3d03b7e0bc2a5b2ff33c8cbbaf2577329563d6683e0778bdada50f1fb8",
+        "10-child-retained": "62ad6d920df737cb195cbde147fc6139ef892b2b21a663e757b7eb2c9cea5bf6",
+        "11-undo": "9f4074082f70e480977ec609b89654d80acd2567b2c23fd6139328aca4e92284",
+        "12-redo": "3ea647b6a7b2e747223aff122161b306665a6b027d93ae3dcf0984f21619dcad",
+        "13-frame-fill": "e29b544695ee50df395e97eb7bbaa63f5c2e3c65f02470e97ad71e41f99635f4",
+        "14-mixed-no-effect": "c26f58abd15dfc09ec1d7f27447710c995cd773b41a7c5e0b18adfafe34dd33f",
+        "15-text-effect": "56a28b2c6d55ceef8fe93d02f8ee8f1fe8722ad1787588938056b07d43c8e0d2",
+        "15b-ascii-example": "cbb3347c90e3187c37774d86ce2da0da968e1d02f762e34c8c881bc050849673",
+        "16-cold-open": "7f8506274021cd9cbd19c7fa36671ea143e97c5cc45364b2fce4d078b3fcd452"
+      },
+      "paint": {
+        "08-parent-effect": {
+          "glyph": {
+            "sampled": 5694,
+            "changed": 5694,
+            "max": 235
+          },
+          "vector": {
+            "sampled": 24192,
+            "changed": 24192,
+            "max": 144
+          },
+          "paper": {
+            "sampled": 10080,
+            "changed": 10080,
+            "max": 165
+          },
+          "outside": {
+            "sampled": 10400,
+            "changed": 0,
+            "max": 0
+          }
+        },
+        "13-frame-fill": {
+          "glyph": {
+            "sampled": 5694,
+            "changed": 0,
+            "max": 0
+          },
+          "vector": {
+            "sampled": 24192,
+            "changed": 0,
+            "max": 0
+          },
+          "paper": {
+            "sampled": 10080,
+            "changed": 7911,
+            "max": 84
+          },
+          "outside": {
+            "sampled": 10400,
+            "changed": 0,
+            "max": 0
+          }
+        },
+        "15-text-effect": {
+          "glyph": {
+            "sampled": 5694,
+            "changed": 5694,
+            "max": 230
+          },
+          "vector": {
+            "sampled": 24192,
+            "changed": 0,
+            "max": 0
+          },
+          "paper": {
+            "sampled": 10080,
+            "changed": 0,
+            "max": 0
+          },
+          "outside": {
+            "sampled": 10400,
+            "changed": 0,
+            "max": 0
+          }
+        },
+        "16-cold-open": {
+          "glyph": {
+            "sampled": 5694,
+            "changed": 5694,
+            "max": 235
+          },
+          "vector": {
+            "sampled": 24192,
+            "changed": 24192,
+            "max": 144
+          },
+          "paper": {
+            "sampled": 10080,
+            "changed": 10080,
+            "max": 165
+          },
+          "outside": {
+            "sampled": 10400,
+            "changed": 0,
+            "max": 0
+          }
+        }
+      },
+      "focusedRow": {
+        "id": 43590,
+        "name": "Show ASCII shader effect",
+        "role": "button",
+        "expanded": "true",
+        "box": [
+          370,
+          179,
+          80,
+          19
+        ]
+      }
+    },
+    "narrow": {
+      "view": [
+        760,
+        760,
+        2
+      ],
+      "artifacts": {
+        "wasm": "d938cb623d9e74d0c895068a42c8537e2078c9423199c91591fdbde8450dbf0f",
+        "server": "d79f17d2ed16fb86303e8579e5dd13175c4da993958b1eecbe7d99d58de3c7bd"
+      },
+      "fixture": "9b724a0069a4c1d0c1ae6001efd3fee6b4423982fc7ecfbf5a72e4353c056f0e",
+      "stack": {
+        "tile": [
+          396,
+          210,
+          154.2030029296875,
+          86.73919677734375
+        ],
+        "panel": [
+          16,
+          66,
+          728,
+          628
+        ],
+        "example": [
+          404,
+          254.73919677734375,
+          138.2030029296875,
+          16
+        ],
+        "apply": [
+          404,
+          272.73919677734375,
+          138.2030029296875,
+          16
+        ],
+        "metrics": [
+          16,
+          146.203,
+          42
+        ],
+        "paintChange": 8805
+      },
+      "press": {
+        "kind": "pointerdown",
+        "key": null,
+        "tag": "CANVAS",
+        "at": [
+          473.10150146484375,
+          280.73919677734375
+        ],
+        "modifiers": 0
+      },
+      "effectStack": [
+        {
+          "type": "shadow",
+          "offsetX": 0,
+          "offsetY": 4,
+          "blur": 4,
+          "spread": 0,
+          "color": "#00000040"
+        },
+        {
+          "type": "shader",
+          "preset": "ascii"
+        }
+      ],
+      "save": {
+        "status": 200,
+        "sha256": "70580aba3d7663e4c70b6d29a17db542fffa071567da57eadb61efe2b76c93c7"
+      },
+      "coldOpened": {
+        "unbind": 200,
+        "layer": "R144 Frame"
+      },
+      "coldPicker": {
+        "mode": "selectSingle",
+        "events": [
+          {
+            "kind": "input",
+            "trusted": true,
+            "files": [
+              [
+                "saved.op",
+                "",
+                2661
+              ]
+            ]
+          },
+          {
+            "kind": "change",
+            "trusted": true,
+            "files": [
+              [
+                "saved.op",
+                "",
+                2661
+              ]
+            ]
+          }
+        ]
+      },
+      "coldSaveAs": {
+        "name": "saved.op",
+        "sha256": "70580aba3d7663e4c70b6d29a17db542fffa071567da57eadb61efe2b76c93c7"
+      },
+      "example": {
+        "id": "n1",
+        "undo": true
+      },
+      "warmTrustedEvents": 57,
+      "coldTrustedEvents": 9,
+      "frameHashes": {
+        "01-baseline": "e065fae600a6af20d964245f3b3071f4bd624637ddee3179dfb78c5ae3c38dee",
+        "02-idle": "fa2bcde4655e8a34c62aa58d7f075a7299b44357a606732925a3b4e6c43d897b",
+        "03-hover": "360cbe07bee14ae5ad7402978c638ccfc651334b201918f5204ef21893bfe4db",
+        "04-hover-row": "4c8fa094c5b845ab13ca721539a9a4655b9a00147f70ec1178f8729524ef84fe",
+        "05-leave": "fa2bcde4655e8a34c62aa58d7f075a7299b44357a606732925a3b4e6c43d897b",
+        "06-keyboard": "76fe61005d04f31c921a5c1047178b9a77a76155366621355a986c739fc090da",
+        "07-escape": "cd22918426b34a310a2e237609907fdd147ce0364605e641c173dd74b0a60486",
+        "08-parent-effect": "23522d3f03cfd5da68717a03ce9d98ec59d38b3a045d7b5fb7dc90effefe6138",
+        "09-effect-row": "883a000bac0fabd299b7fc9898ba9d0332b451bb0aa1208b513df411c0059cf6",
+        "10-child-retained": "a1f321df02040b36fe6d562f6854c21f9c6ab0ef48ad35d63bea2e4bd6c21617",
+        "11-undo": "aa5fdf3afc32c5f7434014ed27034918dc0c7b707a3b7ce054e144ebde6d096f",
+        "12-redo": "61774343cd7225e9566fcef78052089ea593cc31ee1e00471bebe8835db53b0d",
+        "13-frame-fill": "d86a9948346520237ec4414437578d203ad9db7ac32795e3ef3dcd4f9253c219",
+        "14-mixed-no-effect": "eb311c2e4a5c107b98a74cfc744cf489617408402659252f49e2bd81b26a48e9",
+        "15-text-effect": "cd32160538d5c486f9fbfac152952bc77321af2e3dda897278851c8ace9996e1",
+        "15b-ascii-example": "3ec3e6bc1528b4466ba34c1a7a8204ba00f0e2842c19bb20c09144804c394ce2",
+        "16-cold-open": "98efe963bc2e39b4532f19fab7cc221964952384cfa1790a75bbce5d50bdc786"
+      },
+      "paint": {
+        "08-parent-effect": {
+          "glyph": {
+            "sampled": 5694,
+            "changed": 5694,
+            "max": 235
+          },
+          "vector": {
+            "sampled": 24192,
+            "changed": 24192,
+            "max": 144
+          },
+          "paper": {
+            "sampled": 10080,
+            "changed": 10080,
+            "max": 165
+          },
+          "outside": {
+            "sampled": 10400,
+            "changed": 0,
+            "max": 0
+          }
+        },
+        "13-frame-fill": {
+          "glyph": {
+            "sampled": 5694,
+            "changed": 0,
+            "max": 0
+          },
+          "vector": {
+            "sampled": 24192,
+            "changed": 0,
+            "max": 0
+          },
+          "paper": {
+            "sampled": 10080,
+            "changed": 7905,
+            "max": 86
+          },
+          "outside": {
+            "sampled": 10400,
+            "changed": 0,
+            "max": 0
+          }
+        },
+        "15-text-effect": {
+          "glyph": {
+            "sampled": 5694,
+            "changed": 5694,
+            "max": 230
+          },
+          "vector": {
+            "sampled": 24192,
+            "changed": 0,
+            "max": 0
+          },
+          "paper": {
+            "sampled": 10080,
+            "changed": 0,
+            "max": 0
+          },
+          "outside": {
+            "sampled": 10400,
+            "changed": 0,
+            "max": 0
+          }
+        },
+        "16-cold-open": {
+          "glyph": {
+            "sampled": 5694,
+            "changed": 5694,
+            "max": 235
+          },
+          "vector": {
+            "sampled": 24192,
+            "changed": 24192,
+            "max": 144
+          },
+          "paper": {
+            "sampled": 10080,
+            "changed": 10080,
+            "max": 165
+          },
+          "outside": {
+            "sampled": 10400,
+            "changed": 0,
+            "max": 0
+          }
+        }
+      },
+      "focusedRow": {
+        "id": 43590,
+        "name": "Show ASCII shader effect",
+        "role": "button",
+        "expanded": "true",
+        "box": [
+          370,
+          179,
+          80,
+          19
+        ]
+      }
+    }
+  }
+}

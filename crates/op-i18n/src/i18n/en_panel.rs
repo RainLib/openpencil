@@ -1,11 +1,23 @@
-//! Overflow-shard strings for this locale.
-//!
-//! The main table sits at the repo's 800-line file cap, so `en_git`
-//! falls through here for the `imagePanel.*` popover keys and the
-//! `providerProbe.*` keys the Antigravity / Grok Build CLI probes emit.
+//! English panel, canvas and model-provider strings.
 
-pub fn lookup(key: &str) -> Option<&'static str> {
-    Some(match key {
+english_shard! {
+    match key {
+        "effects.addInnerShadow" => "Inner Shadow",
+        "effects.offset" => "Offset",
+        "settings.system.snapToPixelGrid" => "Snap to pixel grid",
+        "settings.system.snapToObjects" => "Snap to objects",
+        "settings.system.fitBrowserOnActivate" => "Pan and zoom to browser on canvas when activated",
+        "layerMenu.openSettings" => "Open settings…",
+        "componentVariants.create" => "Create variants",
+        "componentVariants.title" => "Variant properties",
+        "componentVariants.insert" => "Insert linked instance",
+        "componentVariants.text" => "Instance text",
+        "componentVariants.previewTheme" => "Canvas theme preview",
+        "componentVariants.any" => "Any",
+        "effects.addAscii" => "ASCII",
+        "effects.addDispersion" => "Chromatic dispersion",
+        "effects.addGlass" => "Backdrop glass",
+        "effects.shader" => "Shader effect",
         "preview.device.phone" => "Phone",
         "preview.device.desktop" => "Desktop",
         "preview.device.canvas" => "Canvas",
@@ -607,6 +619,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "htmlImport.warn.snapshot.tainted_images" => {
             "{{count}} CORS-tainted images, kept as remote URLs, are unavailable."
         }
+        "htmlImport.warn.snapshot.svg_rasterized" => "Some SVG artwork was imported as images.",
+        "htmlImport.warn.snapshot.svg_unavailable" => "Some SVG artwork could not be captured.",
         "htmlImport.warn.snapshot.invalid_rect" => {
             "A snapshot node with a missing or invalid rect was dropped."
         }
@@ -671,7 +685,63 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "assetCenter.style.importEmpty" => "That file is empty, or too short to be a style guide.",
         "assetCenter.style.importNotText" => "That file does not read as Markdown text.",
         "assetCenter.style.importTooLarge" => "That file is larger than 512 KB.",
-        "leftPanel.tab.chat" => "Agent",
+        "editorRail.move" => "Move",
+        "editorRail.moveTools" => "Move Tools",
+        "editorRail.scale" => "Scale",
+        "editorRail.primitives" => "Primitives",
+        "editorRail.sidebar" => "Sidebar",
+        "editorRail.findLayers" => "Find layers",
+        "editorRail.commands" => "Command palette",
+        "editorRail.searchActions" => "Search actions…",
+        "editorRail.layerSearchHelp" => "Searches names, text, and IDs",
+        "editorRail.noLayersMatch" => "No layers match",
+        "editorRail.emptyCanvas" => "Empty canvas.",
+        "editorRail.emptyCanvasHelp" => "Draw something on the canvas to see its layers here.",
+        "editorRail.noActionsMatch" => "No actions match",
+        "editorRail.nothingSelected" => "Nothing selected",
+        "editorRail.noHistory" => "Nothing to apply",
+        "editorRail.liveHistory" => "Use session history",
+        "editorRail.designNotes" => "Design notes",
+        "editorRail.comments" => "Comment mode",
+        "editorRail.motionTimeline" => "Motion timeline",
+        "editorRail.presentBrowser" => "Present browser",
+        "editorRail.note" => "Note",
+        "canvasChat.new" => "New",
+        "canvasChat.inspectFrame" => "Inspect {{frame}} frame.",
+        "canvasChat.inspectFrameVariables" => "Inspect {{frame}} frame and variables.",
+        "canvasChat.activity" => "Toggle agent activity",
+        "canvasChat.history" => "Chat history",
+        "canvasNote.sendToAgent" => "Send to Agent",
+        "editorRail.browser" => "Browser",
+        "editorRail.browserSidebar" => "Browser sidebar",
+        "editorRail.openBrowserSidebar" => "Open in sidebar",
+        "editorRail.browserPresentationFailed" => "This Browser layer could not open in presentation mode.",
+        "editorRail.zoom50" => "Zoom to 50%",
+        "editorRail.zoom100" => "Zoom to 100%",
+        "editorRail.zoom200" => "Zoom to 200%",
+        "editorRail.zoomFit" => "Zoom to fit",
+        "editorRail.zoomSelection" => "Zoom to selection",
+        "topbar.home" => "Home",
+        // The controls are native-only, but the browser's runtime catalog
+        // validator uses the complete English key set.
+        "topbar.documentTabs" => "Document tabs",
+        "topbar.moreDocumentTabs" => "Show more document tabs",
+        "topbar.nextDocumentTab" => "Switch to next document",
+        "leftPanel.tab.chat" => "Chat",
+        "leftPanel.tab.components" => "Components",
+        "leftPanel.tab.libraries" => "Libraries",
+        "leftAssets.search" => "Search components",
+        "leftAssets.document" => "In this document",
+        "leftAssets.noOrigins" => "Select an element to create a component.",
+        "leftAssets.noMatches" => "No matching components",
+        "leftAssets.builtIn" => "Built-in UI kits",
+        "leftAssets.imported" => "Imported UI kits",
+        "leftAssets.noImported" => "No imported UI kits",
+        "leftAssets.browse" => "Browse all UI kits",
+        "leftAssets.import" => "Import UI kit",
+        "leftAssets.kitsAreCopies" => "UI kit items are inserted as copies.",
+        "leftAssets.insertInstance" => "Insert instance: {{name}}",
+        "leftAssets.browseKit" => "Browse kit: {{name}}",
         "slidesPanel.tabSlides" => "Slides",
         "slidesPanel.tabCards" => "Cards",
         "slidesPanel.present" => "Present",
@@ -693,6 +763,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "settings.system.heroTitle" => "System preferences",
         "settings.system.heroSubtitle" => "Appearance, updates and canvas behaviour for this install.",
         "settings.system.appearance" => "Appearance",
+        "settings.system.showPixelGrid" => "Show pixel grid",
+        "settings.system.scrollWheelZoom" => "Use scroll wheel to zoom",
         "settings.system.appearanceLight" => "Light",
         "settings.system.appearanceDark" => "Dark",
         "settings.system.pencilCursor" => "Pencil cursor",
@@ -706,7 +778,9 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "tooltip.topbar.import" => "Import",
         "tooltip.topbar.language" => "Language",
         "tooltip.topbar.collaboration" => "Collaboration",
+        "tooltip.topbar.shareLive" => "Share live session",
         "tooltip.topbar.preview" => "Preview",
+        "tooltip.topbar.startPresentation" => "Start presentation",
         "tooltip.topbar.exitPreview" => "Exit preview",
         "tooltip.topbar.account" => "Account",
         "settings.agents.providerRollMore" => "and {{count}} more",
@@ -720,5 +794,5 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "ai.styleCard.imported" => "Imported DESIGN.md",
         "ai.styleCard.documentDesignMd" => "Document design.md",
         _ => return super::en_collab::lookup(key),
-    })
+    }
 }

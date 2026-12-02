@@ -7,8 +7,7 @@ use crate::{op_editor_press, op_editor_release, op_pointer, OpStatus};
 use op_editor_core::preview_slideshow::SlideshowToolbarButton;
 use op_editor_core::scene_template_catalog::TemplateScene;
 use op_editor_core::size_class::EditorSizeClass;
-use op_editor_ui::widgets::SlideshowToolbar;
-use op_editor_ui::{Point2D, Rect};
+use op_editor_ui::widgets::PresentationShell;
 
 const SLIDE_DECK: &str = include_str!("../../op-editor-core/assets/scene_templates/slide-deck.op");
 const START: (f32, f32) = (260.0, 220.0);
@@ -52,20 +51,8 @@ fn slide_index(engine: &mut OpEngine) -> usize {
 fn toolbar_point(engine: &mut OpEngine, button: SlideshowToolbarButton) -> (f32, f32) {
     let session = engine.session_mut_for_test();
     let viewport = session.editor_viewport();
-    let label = session
-        .editor()
-        .expect("editor host")
-        .editor_state()
-        .preview_slideshow()
-        .expect("slideshow")
-        .counter_label();
-    // Presenting touch layouts own the complete safe-area-local viewport.
-    let canvas = Rect {
-        origin: Point2D::new(0.0, 0.0),
-        size: Point2D::new(viewport.0, viewport.1),
-    };
-    let rect = SlideshowToolbar::button_rects(canvas, &label)
-        .into_iter()
+    let rect = PresentationShell::new(viewport.0, viewport.1, true, true)
+        .button_rects()
         .find(|(candidate, _)| *candidate == button)
         .expect("toolbar button")
         .1;

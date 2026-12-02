@@ -1,0 +1,113 @@
+{
+  "wasm": "07178d06ede91898b7ecddc84ae21e002803e741bab174aee00ea7e26ec857fa",
+  "daemon": "7eae60763f91d6d4d6dc08343adde12e6fa0ffccf0b5dd9cf70aefcabd49b3e0",
+  "views": [
+    {
+      "viewport": [
+        1280,
+        1130
+      ],
+      "dpr": 2,
+      "expand": [
+        346,
+        106.5,
+        28,
+        28
+      ],
+      "dividerY": 146,
+      "normal": [
+        8,
+        99,
+        378,
+        1023
+      ],
+      "expanded": [
+        8,
+        99,
+        820,
+        1023
+      ],
+      "dock": [
+        992,
+        56,
+        280,
+        1066
+      ],
+      "zoom": "81%",
+      "draftedPixels": 676,
+      "newDraftPixels": 676,
+      "restoredPixels": 0,
+      "documentUnchangedByChat": true,
+      "templateCheck": {
+        "entries": 96,
+        "first": "screenshot-tutorial",
+        "templateBoards": 5,
+        "metadataFetchedOnlyAfterOpen": true,
+        "preservedExistingDesign": true
+      },
+      "historyCheck": {
+        "entry": [
+          20,
+          68,
+          29,
+          29
+        ],
+        "chatStart": 52,
+        "independentOfComments": true,
+        "opensFromLayers": true,
+        "escapeRestores": true,
+        "pixelsAfterHistory": 0
+      }
+    },
+    {
+      "viewport": [
+        820,
+        760
+      ],
+      "dpr": 2,
+      "expand": [
+        268,
+        106.5,
+        28,
+        28
+      ],
+      "dividerY": 146,
+      "normal": [
+        8,
+        99,
+        300,
+        653
+      ],
+      "expanded": [
+        8,
+        99,
+        363,
+        653
+      ],
+      "dock": [
+        532,
+        56,
+        280,
+        696
+      ],
+      "zoom": "32%",
+      "draftedPixels": 676,
+      "newDraftPixels": 676,
+      "restoredPixels": 0,
+      "documentUnchangedByChat": true,
+      "historyCheck": {
+        "entry": [
+          20,
+          68,
+          29,
+          29
+        ],
+        "chatStart": 52,
+        "independentOfComments": true,
+        "opensFromLayers": true,
+        "escapeRestores": true,
+        "pixelsAfterHistory": 0
+      }
+    }
+  ]
+}

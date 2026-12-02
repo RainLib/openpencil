@@ -11,6 +11,9 @@ use op_editor_core::host_preset_name_draft as preset_name;
 
 impl WidgetHostNative {
     pub fn apply_backspace(&mut self) -> bool {
+        if self.primary_gradient_format_has_focus() {
+            return true;
+        }
         // Home's overlays own Backspace above the sheet draft (the same
         // precedence `apply_text` gives them).
         if self.editor_state.editor_ui.home.visible
@@ -284,7 +287,7 @@ impl WidgetHostNative {
             return true;
         }
         // Selected timeline keyframes take Delete before the canvas.
-        if self.delete_motion_keyframes() {
+        if self.delete_motion_keyframes() || self.editor_state.svg_path_point_edit().is_some() {
             return true;
         }
         if !self.collab_allows_document_mutation(op_editor_core::CollabDocumentMutation::NodeDelete)
@@ -301,6 +304,9 @@ impl WidgetHostNative {
     /// Delete — pops a char from rename / text-edit when active;
     /// otherwise deletes the selected node.
     pub fn apply_delete(&mut self) -> bool {
+        if self.primary_gradient_format_has_focus() {
+            return true;
+        }
         if let Some(changed) = self.home_delete() {
             return changed;
         }
@@ -431,11 +437,12 @@ impl WidgetHostNative {
             }
             return changed;
         }
-        if self.editor_state.chat.focused
-            && self.editor_state.chat.delete_input_selection(self.now_ms)
-        {
-            self.mark_dirty();
-            return true;
+        if self.editor_state.chat.focused {
+            let changed = self.editor_state.chat.delete_forward_input(self.now_ms);
+            if changed {
+                self.mark_dirty();
+            }
+            return changed;
         }
         // Don't delete the selected node when a chrome text input or
         // search overlay owns the keyboard. Those branches ran above
@@ -444,7 +451,7 @@ impl WidgetHostNative {
         if shared::delete_owned_by_chrome_input(&self.editor_state) {
             return false;
         }
-        if self.delete_motion_keyframes() {
+        if self.delete_motion_keyframes() || self.editor_state.svg_path_point_edit().is_some() {
             return true;
         }
         if !self.collab_allows_document_mutation(op_editor_core::CollabDocumentMutation::NodeDelete)

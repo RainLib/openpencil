@@ -1,0 +1,179 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>OpenPencil project texture proof</title>
+<style>body{margin:0} #op{width:100vw;height:100vh;display:block}</style>
+<canvas id="op" width="1280" height="800"></canvas>
+<script src="/canvaskit/canvaskit.js"></script>
+<script type="module">
+// Mount the real editor on the daemon origin, including its project snapshot.
+// The test records GPU pixels and product downloads, it does not resolve assets.
+const el = document.getElementById('op');
+const CK = await window.CanvasKitInit({locateFile: f => `/canvaskit/${f}`});
+const makeGPU = CK.MakeWebGLCanvasSurface;
+let surface;
+CK.MakeWebGLCanvasSurface = (id, cs, opts) => {
+  surface = makeGPU.call(CK, id, cs, {...opts, preserveDrawingBuffer: 1});
+  return surface;
+};
+window.CanvasKitInit = async () => CK;
+const mod = await import('/pkg/op_host_web.js');
+await mod.default();
+await mod.mount_ck('op');
+
+const tick = () => new Promise(requestAnimationFrame);
+const testOrigin = 'http://127.0.0.1:18842';
+const assetURL = `${testOrigin}/cors-image.png`;
+const send = async (name, body) => {
+  const payload = body instanceof Blob ? await body.arrayBuffer() : body;
+  const response = await fetch(`${testOrigin}/receipts/${name}`, {method: 'POST', body: payload});
+  if (!response.ok) throw new Error(`Could not save ${name}: ${response.status}`);
+};
+const saveJSON = (name, value) => send(name, JSON.stringify(value, null, 2));
+
+function view() {
+  const {width, height} = el;
+  const rgba = surface?.getCanvas().readPixels(0, 0, {
+    width, height, colorType: CK.ColorType.RGBA_8888,
+    alphaType: CK.AlphaType.Unpremul, colorSpace: CK.ColorSpace.SRGB,
+  });
+  if (!rgba) return null;
+  let l = width, t = height, r = 0;
+  for (let i = 0; i < rgba.length; i += 4) {
+    if (rgba[i] !== 15 || rgba[i+1] !== 250 || rgba[i+2] !== 124 || rgba[i+3] !== 255) continue;
+    const at = i / 4;
+    l = Math.min(l, at % width);
+    t = Math.min(t, Math.floor(at / width));
+    r = Math.max(r, at % width + 1);
+  }
+  if (r <= l) return null;
+  const zoom = (r - l) / 16, ox = l - 8 * zoom, oy = t - 4 * zoom;
+  const pixelOffset = (x, y) => 4 * (Math.floor(oy + y * zoom) * width + Math.floor(ox + x * zoom));
+  const sample = (x, y) => {
+    const at = pixelOffset(x, y);
+    return Array.from(rgba.subarray(at, at + 4));
+  };
+  const saveCrop = async label => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 224;
+    const ctx = c.getContext('2d');
+    const data = ctx.createImageData(224, 224);
+    for (let y = 0; y < 224; y++) {
+      for (let x = 0; x < 224; x++) {
+        const at = pixelOffset(x + 0.5, y + 0.5);
+        data.data.set(rgba.subarray(at, at + 4), (y * 224 + x) * 4);
+      }
+    }
+    ctx.putImageData(data, 0, 0);
+    await send(`web-${label}.png`, await new Promise(resolve => c.toBlob(resolve)));
+  };
+  return {sample, saveCrop, zoom};
+}
+
+function fallback(sample) {
+  return sample(38, 38)[0] === 84 && sample(134, 38)[0] === 54;
+}
+
+async function evidence(label, localRendered, parentRendered) {
+  for (let i = 0; i < 100; i++) {
+    await tick();
+    if (i < 5 || i % 3) continue;
+    const frame = view();
+    if (!frame || (localRendered
+      ? frame.sample(38, 38)[0] !== 245 || frame.sample(134, 38)[0] !== 245
+      : !fallback(frame.sample))) continue;
+    const renderParent = frame.sample(38, 86)[0] === 32;
+    if (renderParent !== parentRendered) continue;
+    const report = {
+      gpu: surface.reportBackendTypeIsGPU(), dpr: devicePixelRatio, devicePixelsPerDocPixel: frame.zoom,
+      viewport: [el.clientWidth, el.clientHeight], ua: navigator.userAgent,
+      rows: Object.fromEntries([['local', 38], ['parent', 86], ['denied', 134], ['http', 182]]
+        .map(([name, y]) => [name, [38, 88, 134, 184].map(x => frame.sample(x, y))])),
+    };
+    await saveJSON(`web-${label}.json`, report);
+    await frame.saveCrop(label);
+    return report;
+  }
+  const frame = view();
+  throw new Error(`Expected ${label} grant did not render. Samples ${JSON.stringify(frame && [frame.sample(38,38),frame.sample(38,86)])}`);
+}
+
+function click(x, y) {
+  for (const type of ['mousemove', 'mousedown', 'mouseup']) {
+    el.dispatchEvent(new MouseEvent(type, {bubbles:true, cancelable:true, button:0,
+      buttons:type === 'mousedown' ? 1 : 0, clientX:x, clientY:y}));
+  }
+}
+
+async function dropAuthored(blob) {
+  const data = blob || await fetch('/pkg/shader-project.op').then(r => r.blob());
+  const transfer = new DataTransfer();
+  transfer.items.add(new File([data], 'shader-project.op', {type:'application/json'}));
+  el.dispatchEvent(new DragEvent('drop', {bubbles:true, cancelable:true, dataTransfer:transfer}));
+  await tick();
+}
+
+// Reveal the actual picker only for an automation verified folder upload.
+// The native input still owns the selection and generates the change event.
+const inputClick = HTMLInputElement.prototype.click;
+let exposeFolder = false;
+const pickedPaths = [];
+HTMLInputElement.prototype.click = function () {
+  if (exposeFolder && this.hasAttribute('webkitdirectory')) {
+    exposeFolder = false;
+    this.id = 'qa-project-folder';
+    this.setAttribute('aria-label', 'QA project folder');
+    this.removeAttribute('aria-hidden');
+    this.style = 'display:block;position:fixed;left:300px;top:56px;z-index:1000';
+    this.addEventListener('change', () => {
+      pickedPaths.push(...Array.from(this.files, f => f.webkitRelativePath));
+      void saveJSON('folder-files.json', pickedPaths);
+    }, {capture:true, once:true});
+    return;
+  }
+  return inputClick.call(this);
+};
+
+const blobs = new Map();
+const createURL = URL.createObjectURL.bind(URL), revokeURL = URL.revokeObjectURL.bind(URL);
+URL.createObjectURL = blob => {
+  const url = createURL(blob);
+  blobs.set(url, blob);
+  return url;
+};
+URL.revokeObjectURL = url => { blobs.delete(url); revokeURL(url); };
+const anchorClick = HTMLAnchorElement.prototype.click;
+let saveAs, lastSaved;
+HTMLAnchorElement.prototype.click = function () {
+  const blob = blobs.get(this.href);
+  if (saveAs && this.download.endsWith('.op') && blob) {
+    void send(saveAs, blob);
+    lastSaved = blob;
+    saveAs = undefined;
+    return;
+  }
+  return anchorClick.call(this);
+};
+
+async function corsControl() {
+  // Test-only positive control, not an asset mounted inside the editor cache.
+  const response = await fetch(`${assetURL}?proof=manual-control`, {mode:'cors'});
+  const bitmap = await createImageBitmap(await response.blob());
+  const c = document.createElement('canvas');
+  c.width = bitmap.width;
+  c.height = bitmap.height;
+  const ctx = c.getContext('2d');
+  ctx.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  const result = {ok: response.ok, type: response.type, url: response.url, pixels: [3, 17]
+    .map(x => Array.from(ctx.getImageData(x, 4, 1, 1).data))};
+  await saveJSON('cors-control.json', result);
+  return result;
+}
+
+window.fx = {view, click, evidence, dropAuthored, pickedPaths, corsControl,
+  allowFolderAutomation: () => { exposeFolder = true; },
+  captureSaveAs: name => { saveAs = name; },
+  reopenSaveAs: () => { if (!lastSaved) throw new Error('No .op download yet'); return dropAuthored(lastSaved); },
+};
+document.documentElement.dataset.fx = 'ready';
+</script>

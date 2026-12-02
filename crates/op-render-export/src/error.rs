@@ -68,6 +68,8 @@ pub enum ExportError {
     },
     /// Skia refused to allocate the offscreen raster surface.
     SurfaceAlloc,
+    /// The completed CPU raster could not be exposed as straight RGBA8.
+    RasterPixelsUnavailable,
     MotionReadback,
     EmptyMotionClip,
     MotionDurationRequired,
@@ -149,6 +151,9 @@ impl fmt::Display for ExportError {
                  lower the scale / padding or export a smaller node"
             ),
             ExportError::SurfaceAlloc => f.write_str("alloc surface"),
+            ExportError::RasterPixelsUnavailable => {
+                f.write_str("could not expose the rendered RGBA pixels")
+            }
             ExportError::MotionReadback => f.write_str("could not read the rendered motion frame"),
             ExportError::EmptyMotionClip => {
                 f.write_str("no animation matches the requested trigger")

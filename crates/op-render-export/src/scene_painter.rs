@@ -6,10 +6,9 @@
 //! typeface and no styled runs). This module retires the mirror:
 //! raster painting routes through the SAME scene painter the editor
 //! canvas uses ([`op_editor_ui::widgets::canvas_viewport_paint`]),
-//! driven over the export's offscreen `skia_safe::Canvas` via
-//! [`op_host_native::NativeFrameBackend`]. One painter, one set of
-//! pixels — what an LLM agent sees in a screenshot is what the user
-//! sees on the canvas.
+//! driven by [`op_host_native::NativeFrameBackend`] on the export's own
+//! Skia surface. Only the actual still-raster target installs the native
+//! Pen ports, not the image discovery probe or a caller's bare Canvas.
 //!
 //! The caller's canvas matrix already carries the export scale and the
 //! margin translation (`render_raster_bytes`), so the shared painter
@@ -18,24 +17,62 @@
 //!
 //! Vector writers stay on their own paths: `svg.rs` is a
 //! hand-rolled SVG serializer (divergence documented there), while
-//! `export_pdf.rs` paints through this bridge too — skia's PDF canvas
-//! is a `skia_safe::Canvas`, so it inherits the same parity.
+//! `pdf.rs` uses the same shared painter but its canvas has no native
+//! color surface to bind.
 
+#[cfg(target_os = "macos")]
+use op_editor_core::browser_fonts::BrowserFonts;
 use op_editor_ui::layout_scene::SceneNode;
 use op_editor_ui::widgets::{canvas_viewport_paint, PaintCx};
 use op_editor_ui::{Point2D, Rect};
-use op_host_native::{NativeBackend, NativeFrameBackend};
-use skia_safe::Canvas;
-use std::cell::RefCell;
+use op_host_native::{NativeBackend, NativeFrameBackend, NativeFrameResources};
+use skia_safe::{Canvas, Surface};
+use std::rc::Rc;
 
 thread_local! {
-    /// Per-thread `NativeBackend` so repeated exports / screenshots
+    /// Per-thread renderer so repeated exports / screenshots
     /// don't re-pay the constructor's CJK font prewarm and keep the
-    /// decoded-image + typeface caches warm across captures. The
-    /// backend is frame-scoped by design (every method takes the
-    /// canvas), so reusing it across surfaces is safe.
-    static EXPORT_BACKEND: RefCell<NativeBackend> =
-        RefCell::new(NativeBackend::with_dpi(1.0));
+    /// decoded-image and typeface caches warm across captures. The Pen
+    /// compile caches are also retained, but not the frame surfaces.
+    static EXPORT_BACKEND: Rc<NativeFrameResources> =
+        NativeFrameResources::new(NativeBackend::with_dpi(1.0));
+}
+
+/// Use the document's browser font assets for one synchronous export scope.
+/// The previous renderer-local faces are restored even if rendering fails.
+#[cfg(target_os = "macos")]
+pub fn with_browser_font_assets<R>(fonts: &BrowserFonts, render: impl FnOnce() -> R) -> R {
+    struct Restore<'a> {
+        backend: &'a NativeFrameResources,
+        previous: BrowserFonts,
+    }
+
+    impl Drop for Restore<'_> {
+        fn drop(&mut self) {
+            self.backend
+                .backend_mut()
+                .replace_browser_fonts(&self.previous);
+        }
+    }
+
+    EXPORT_BACKEND.with(|backend| {
+        let previous = backend.backend_mut().replace_browser_fonts(fonts);
+        let _restore = Restore { backend, previous };
+        render()
+    })
+}
+
+/// Scope export to the document's fonts on platforms that load them.
+pub fn with_editor_fonts<R>(state: &op_editor_core::EditorState, render: impl FnOnce() -> R) -> R {
+    #[cfg(target_os = "macos")]
+    {
+        with_browser_font_assets(&state.browser_fonts, render)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = state;
+        render()
+    }
 }
 
 /// Cull rect covering all finite doc-space geometry. Export never
@@ -52,25 +89,79 @@ fn no_cull() -> Rect {
 /// shared canvas painter (images, `clip_content`, styled text runs,
 /// gradients, effects — full live-canvas semantics).
 pub fn paint_node(canvas: &Canvas, node: &SceneNode) {
-    paint_nodes(canvas, std::slice::from_ref(node));
+    paint_with_images(canvas, ScenePaint::Node(node));
 }
 
-/// Paint top-level page nodes in live-canvas z-order. Scene children
-/// are ordered topmost-first (layer-panel order), so the painter walks
-/// them in reverse — same as `canvas_viewport.rs`'s paint loop.
-pub fn paint_nodes(canvas: &Canvas, nodes: &[SceneNode]) {
-    EXPORT_BACKEND.with(|cell| {
-        let mut backend = cell.borrow_mut();
-        ensure_images_decoded(&mut backend, nodes);
+/// A File SVG patch admitted with an already decoded PNG. Do not depend on
+/// the global discovery queue or reuse a reduced-resolution preview raster.
+pub(super) fn paint_svg_bitmap(
+    canvas: &Canvas,
+    node: &SceneNode,
+    id: u64,
+    image: skia_safe::Image,
+) {
+    EXPORT_BACKEND.with(|resources| {
+        let mut backend = resources.backend_mut();
+        backend.install_raster_image(id, image, u32::MAX);
         let mut frame = NativeFrameBackend::new(&mut backend, canvas);
-        let mut cx = PaintCx {
-            backend: &mut frame,
-        };
-        for node in nodes.iter().rev() {
-            // `paint_node` is the off-canvas public entry: base scene only,
-            // no editor overlays (reveal/hover/selection/pen).
-            canvas_viewport_paint::paint_node(&mut cx, node, Point2D::ZERO, 1.0, no_cull());
+        ScenePaint::Node(node).draw(&mut frame);
+    });
+}
+
+/// Paint top-level page nodes as siblings, preserving the live canvas's
+/// draw order and mask scope.
+pub fn paint_nodes(canvas: &Canvas, nodes: &[SceneNode]) {
+    paint_with_images(canvas, ScenePaint::Siblings(nodes));
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum ScenePaint<'a> {
+    Node(&'a SceneNode),
+    Siblings(&'a [SceneNode]),
+    AuthoredPage(&'a [SceneNode], &'a op_pen_loader::CanvasStrokeGeometry),
+}
+
+impl ScenePaint<'_> {
+    fn draw(self, frame: &mut NativeFrameBackend<'_>) {
+        let cx = &mut PaintCx { backend: frame };
+        match self {
+            Self::Node(node) => {
+                canvas_viewport_paint::paint_node(cx, node, Point2D::ZERO, 1.0, no_cull());
+            }
+            Self::Siblings(nodes) => {
+                canvas_viewport_paint::paint_scene_nodes(cx, nodes, Point2D::ZERO, 1.0, no_cull());
+            }
+            Self::AuthoredPage(nodes, stroke_geometry) => {
+                canvas_viewport_paint::paint_scene_nodes_with_stroke_geometry(
+                    cx,
+                    nodes,
+                    Point2D::ZERO,
+                    1.0,
+                    no_cull(),
+                    stroke_geometry,
+                    true,
+                );
+            }
         }
+    }
+}
+
+pub(super) fn paint_raster(surface: &mut Surface, scale: f32, paint: ScenePaint<'_>) {
+    EXPORT_BACKEND.with(|resources| {
+        ensure_images_decoded(&mut resources.backend_mut(), paint);
+        // The decode lease has ended. Calls from detached replay may now
+        // enter the same renderer again on their own compatible surfaces.
+        let mut frame = NativeFrameBackend::from_surface(resources, surface);
+        frame.with_raster_scene_painters(scale, |frame| paint.draw(frame));
+    });
+}
+
+fn paint_with_images(canvas: &Canvas, paint: ScenePaint<'_>) {
+    EXPORT_BACKEND.with(|resources| {
+        let mut backend = resources.backend_mut();
+        ensure_images_decoded(&mut backend, paint);
+        let mut frame = NativeFrameBackend::new(&mut backend, canvas);
+        paint.draw(&mut frame);
     });
 }
 
@@ -106,7 +197,7 @@ static DECODE_PUMP: std::sync::Mutex<()> = std::sync::Mutex::new(());
 /// suppressed from re-recording the released id — the export returned
 /// without the bitmap and shipped placeholder art (windows-x86_64 CI,
 /// 2026-08-29, the stolen-decode regression test).
-fn ensure_images_decoded(backend: &mut NativeBackend, nodes: &[SceneNode]) {
+fn ensure_images_decoded(backend: &mut NativeBackend, paint: ScenePaint<'_>) {
     use op_editor_ui::widgets::canvas_viewport_image::{
         cached_bytes_for, has_in_flight_decodes, mark_decode_done, take_pending_decodes,
     };
@@ -124,12 +215,7 @@ fn ensure_images_decoded(backend: &mut NativeBackend, nodes: &[SceneNode]) {
         };
         {
             let mut frame = NativeFrameBackend::new(backend, surface.canvas());
-            let mut cx = PaintCx {
-                backend: &mut frame,
-            };
-            for node in nodes.iter().rev() {
-                canvas_viewport_paint::paint_node(&mut cx, node, Point2D::ZERO, 1.0, no_cull());
-            }
+            paint.draw(&mut frame);
         }
         let pending = take_pending_decodes(usize::MAX);
         if pending.is_empty() {

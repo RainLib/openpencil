@@ -72,8 +72,8 @@ pub(super) fn rebuild_registry(
     register_tool!("get_style_guide", get_style_guide_snapshot());
     register_tool!("list_style_guides", list_style_guides_snapshot());
     register_tool!("get_guidelines", get_guidelines_snapshot());
-    // Phase 0: always register spawn_agents (validates + returns request result).
-    // Actual parallel execution is deferred to Phase 3 (Task 3.1).
+    // The external MCP registry offers validation only. It is never the
+    // in-editor desktop scheduler, even when served by the desktop app.
     register_tool!("spawn_agents", spawn_agents_snapshot());
     register_tool!(
         "ToolSearch",

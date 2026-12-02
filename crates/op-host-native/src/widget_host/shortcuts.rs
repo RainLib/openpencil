@@ -13,7 +13,7 @@ impl WidgetHostNative {
         let editor_ui = &self.editor_state.editor_ui;
         if editor_ui.home.visible
             || self.preview.is_some()
-            || editor_ui.comments.owns_keyboard()
+            || self.editor_state.comment_input_owns_keyboard()
             || editor_ui.collab_join_input_active()
             || editor_ui.font_picker.open
             || editor_ui.image_panel.search_open
@@ -84,7 +84,7 @@ impl WidgetHostNative {
             return true;
         }
         // Clipboard is transient editor state — no paint change.
-        self.editor_state.copy_selected()
+        op_editor_ui::widgets::editor_navigation_host::copy_document_selection(self)
     }
 
     /// Cmd/Ctrl+X — copy then delete the selection.
@@ -322,6 +322,18 @@ impl WidgetHostNative {
         ok
     }
 
+    pub fn apply_chat_draft_history(&mut self, redo: bool) -> bool {
+        if !self.chat_input_owns_keyboard_pub()
+            || !self.editor_state.chat.has_inline_layer_context()
+        {
+            return false;
+        }
+        if self.editor_state.chat.undo_draft(redo, self.now_ms) {
+            self.mark_dirty();
+        }
+        true
+    }
+
     pub fn apply_redo(&mut self) -> bool {
         if self.editor_state.editor_ui.workspace.visible
             && !op_editor_core::workspace_history::WorkspaceHistory::for_editor(&self.editor_state)
@@ -530,7 +542,8 @@ impl WidgetHostNative {
                 .layer_rename
                 .as_ref()
                 .map(|rename| match &rename.target {
-                    op_editor_core::ui_draft::LayerContextTarget::Layer(_) => {
+                    op_editor_core::ui_draft::LayerContextTarget::Layer(_)
+                    | op_editor_core::ui_draft::LayerContextTarget::Canvas => {
                         op_editor_core::CollabDocumentMutation::NodeProperty(
                             op_editor_core::CollabNodeField::Name,
                         )
@@ -573,12 +586,6 @@ impl WidgetHostNative {
         acted
     }
 
-    /// Space held / released — transient canvas pan (TS space-drag
-    /// parity): while held, a canvas press pans regardless of tool.
-    pub fn set_space_pan(&mut self, held: bool) {
-        self.space_pan = held;
-    }
-
     /// Cmd+, — open / close the floating agent-settings modal.
     pub fn apply_toggle_agent_settings(&mut self) -> bool {
         self.cancel_agent_settings_touch_gesture();
@@ -586,6 +593,7 @@ impl WidgetHostNative {
         self.editor_state.editor_ui.blur_collab_join_input();
         let opening = !self.editor_state.editor_ui.agent_settings_open;
         if opening {
+            op_editor_ui::widgets::account_press_flow::close_account_menu(&mut self.editor_state);
             // Settings covers the Property surface. Commit and release every
             // Property-owned input before the modal becomes visible so a
             // hidden field cannot keep receiving text / IME events.
@@ -614,8 +622,7 @@ impl WidgetHostNative {
             ) {
                 ui.close_font_picker();
             }
-            ui.agent_settings_open = false;
-            ui.agent_settings_drag = None;
+            ui.escape_agent_settings_modal();
             ui.ime_preedit = None;
         }
         self.mark_dirty();
@@ -664,6 +671,14 @@ impl WidgetHostNative {
     /// DISCARDS any in-flight pen path (TS `onToolChange` resets the
     /// pen preview without committing, `skia-pen-tool.ts:38-50`).
     pub fn apply_set_tool(&mut self, tool: op_editor_core::Tool) {
+        if !self.editor_state.allows_canvas_tool(tool) {
+            return;
+        }
+        self.cancel_move_selection();
+        self.cancel_scale_gesture();
+        if self.rotate_drag.take().is_some() {
+            self.invalidate_live_scene_for_rebuild();
+        }
         self.exit_image_crop_edit();
         self.commit_variable_row_focus_if_any();
         if !self.cancel_pen_on_tool_switch(tool) {

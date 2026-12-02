@@ -1,0 +1,41 @@
+{
+  "version": "1.0.0",
+  "name": "Cold component previews",
+  "editorMeta": {"activePageIndex": 0, "preserveAuthoredGeometry": false},
+  "themes": {"Appearance": ["Blue", "Violet"]},
+  "variables": {"brand": {"type": "color", "value": [
+    {"value": "#165FCE", "theme": {"Appearance": "Blue"}},
+    {"value": "#8B43E1", "theme": {"Appearance": "Violet"}}
+  ]}},
+  "pages": [
+    {"id": "screens", "name": "Screens", "children": []},
+    {"id": "source", "name": "Source Page", "children": [
+      {"type": "group", "id": "variant-set", "name": "Variants", "x": 42, "y": 160, "layout": "none",
+        "explain": "op:component-variants {\"version\":1,\"axes\":[{\"name\":\"variant\",\"values\":[\"Cobalt\",\"Cherry\"]}],\"members\":[{\"componentId\":\"default-body\",\"choices\":[0]},{\"componentId\":\"alternate-body\",\"choices\":[1]}]}",
+        "children": [
+          {"type": "frame", "id": "default-body", "name": "Cobalt", "reusable": true, "x": 0, "y": 0,
+            "width": 144, "height": 74, "layout": "none", "cornerRadius": 8,
+            "fill": [{"type":"solid", "color":"$brand"}], "children": [
+              {"type": "image", "id": "art-tile", "name": "Image chip", "x": 14, "y": 12, "width": 31, "height": 29,
+                "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP436L1HwAG4AKt8LDrWAAAAABJRU5ErkJggg=="},
+              {"type": "ref", "id": "badge-ref", "ref": "badge-source", "x": 101, "y": 13},
+              {"type": "text", "id": "variant-label", "name": "Variant label", "x": 14, "y": 49,
+                "content":"Continue", "fontSize":14, "textGrowth":"auto", "fill":[{"type":"solid","color":"#FFFFFF"}]}
+            ]},
+          {"type": "frame", "id": "alternate-body", "name": "Cherry", "reusable": true, "x": 164, "y": 0,
+            "width": 144, "height": 74, "layout":"none", "fill": [{"type":"solid", "color":"#C93665"}]}
+        ]},
+      {"type": "frame", "id": "layout-parent", "name": "Auto-layout context", "x": 42, "y": 290,
+        "width": 238, "height": 110, "layout":"vertical", "padding":19, "children": [
+          {"type":"frame", "id":"fill-width", "name":"Flow banner", "reusable":true,
+            "width":"fill_container", "height":62,
+            "fill":[{"type":"solid","color":"#E19B32"}]}
+        ]}
+    ]},
+    {"id": "symbols", "name": "Symbols", "children": [
+      {"type":"frame", "id":"badge-source", "name":"Badge symbol", "reusable":true,
+        "width":28, "height":25, "layout":"none", "fill":[{"type":"solid","color":"#34D58D"}]}
+    ]}
+  ],
+  "children": []
+}

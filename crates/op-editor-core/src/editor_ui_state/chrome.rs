@@ -5,6 +5,13 @@
 //! Split out of the `editor_ui_state` spine (800-line file ceiling);
 //! every type is re-exported from there, so import paths are unchanged.
 
+/// Transient state for the standalone editor wordmark and its canvas-only view.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ProductMenuState {
+    pub showing_resources: bool,
+    pub canvas_only: bool,
+}
+
 /// Light / dark UI theme switch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ThemeMode {
@@ -64,6 +71,15 @@ pub enum WindowControlRequest {
     Zoom,
 }
 
+/// Host-supplied File menu capability, never a value from a document.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum BrowserLibraryMenu {
+    #[default]
+    Unavailable,
+    OpenInNewTab,
+    DownloadCopy,
+}
+
 /// File-menu actions the host runner has to handle (rfd dialogs +
 /// serde live host-side, not here). `ExportImage` opens the picker;
 /// `ExportImageConfirm` commits.
@@ -72,7 +88,15 @@ pub enum FileAction {
     /// Show the drafting-table Home surface over the current document.
     Home,
     New,
+    #[cfg(not(target_arch = "wasm32"))]
+    ActivateDocumentTab(super::document_tabs::DocumentTabId),
+    #[cfg(not(target_arch = "wasm32"))]
+    CloseDocumentTab(super::document_tabs::DocumentTabId),
+    #[cfg(not(target_arch = "wasm32"))]
+    OpenChatHistory(super::onboarding::HistoryTarget),
     Open,
+    OpenBundledLibrary,
+    LinkProjectAssets,
     Save,
     SaveAs,
     ExportImage,
@@ -115,11 +139,9 @@ pub enum FileAction {
     /// opens a file dialog for a saved page / snapshot and hands the
     /// path to the background HTML import worker.
     ImportHtml,
-    /// User chose `Import image or SVG…` in the toolbar shape picker
-    /// — host opens a file dialog, then inserts the raster image as a
-    /// new Image node (or parses the SVG into nodes; SVG path lands
-    /// as a follow-up).
-    ImportImageOrSvg,
+    /// File picker for a raster Image or editable SVG. The initiating
+    /// surface selects the SVG Linear placement, independently of the filename.
+    ImportImageOrSvg(crate::svg_import::SvgLinearPlacement),
     /// User clicked the `图片` fill body row — host opens a file
     /// dialog and writes the chosen image into the selected node's
     /// primary fill as `PenFill::Image { url: <data-url> }`.
@@ -188,6 +210,19 @@ pub struct RecentFile {
     pub path: String,
     /// Unix seconds when last touched.
     pub modified_at: u64,
+}
+
+impl RecentFile {
+    pub fn file_name(&self) -> &str {
+        Self::file_name_from_path(&self.path)
+    }
+
+    /// A recent entry may come from a different OS than the current host.
+    pub fn file_name_from_path(path: &str) -> &str {
+        path.rsplit(['/', '\\'])
+            .find(|part| !part.is_empty())
+            .unwrap_or(path)
+    }
 }
 
 /// Maximum number of recent files shown in the File menu.

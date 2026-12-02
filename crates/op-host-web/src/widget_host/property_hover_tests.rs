@@ -8,16 +8,7 @@ use op_editor_ui::widgets::{PropertyPanel, TOP_BAR_HEIGHT};
 use op_editor_ui::{Point2D, Rect};
 
 fn property_rect(host: &WidgetHost) -> Rect {
-    Rect {
-        origin: Point2D::new(
-            host.last_viewport_w - host.editor_state.editor_ui.property_panel_width,
-            TOP_BAR_HEIGHT,
-        ),
-        size: Point2D::new(
-            host.editor_state.editor_ui.property_panel_width,
-            (host.last_viewport_h - TOP_BAR_HEIGHT).max(0.0),
-        ),
-    }
+    host.property_rect(host.last_viewport_w, host.last_viewport_h)
 }
 
 fn point_inside_property_panel_without_target(host: &WidgetHost) -> Point2D {
@@ -123,10 +114,8 @@ fn effect_add_menu_hover_clears_overlapped_property_action_hover() {
     host.editor_state
         .set_single_selection(op_editor_core::NodeId::new("hover-overlap"));
     host.mark_dirty();
-    // The inspector stack has grown past 800 px (compositing rows,
-    // size toggles, per-corner radius) — give the window enough height
-    // that the Effects section (and the Interactions rows its popup
-    // drops over) are on screen.
+    // Keep the Effects and Export buttons in view. The menu overlaps
+    // the body's actions, but should own hover until it is dismissed.
     host.last_viewport_w = 1200.0;
     host.last_viewport_h = 1180.0;
 
@@ -135,9 +124,7 @@ fn effect_add_menu_hover_clears_overlapped_property_action_hover() {
     host.editor_state.editor_ui.toggle_effect_add_picker();
     let popup_panel = PropertyPanel::for_selection(&host.editor_state).expect("property panel");
 
-    // The Effects popup drops over the Interactions section in this layout.
-    // Resolve the painted popup once, then walk its short centre line to find
-    // row 1 without baking private row metrics into the host test.
+    // Resolve the painted popup without hardcoding its overlap row.
     let menu = popup_panel
         .effect_add_menu_rect(rect)
         .expect("effect menu bounds");
@@ -148,19 +135,19 @@ fn effect_add_menu_hover_clears_overlapped_property_action_hover() {
                 menu.origin.x + dx as f32 + 0.5,
                 menu.origin.y + dy as f32 + 0.5,
             );
-            if popup_panel.effect_add_menu_row_at(rect, point) == Some(1) {
+            if let Some(row) = popup_panel.effect_add_menu_row_at(rect, point) {
                 if let Some(action_hover) = base_panel.action_hover_index(rect, point) {
-                    overlap = Some((point, action_hover));
+                    overlap = Some((point, action_hover, row));
                     break 'popup;
                 }
             }
         }
     }
-    let (point, stale_action_hover) = overlap.expect("effect menu overlaps a property action");
+    let (point, stale_action_hover, row) = overlap.expect("effect menu overlaps a property action");
     host.editor_state.editor_ui.property_action_hover = Some(stale_action_hover);
 
     assert!(host.apply_cursor_move(point.x, point.y));
-    assert_eq!(host.editor_state.editor_ui.effect_add_menu_hover, Some(1));
+    assert_eq!(host.editor_state.editor_ui.effect_add_menu_hover, Some(row));
     assert_eq!(
         host.editor_state.editor_ui.property_action_hover, None,
         "the popup must clear the inspector action hover beneath it"
@@ -239,14 +226,14 @@ fn status_bar_press_sets_and_release_clears_pressed_button() {
     let r = host
         .status_bar_rect(viewport_w, viewport_h)
         .expect("status bar visible at this size");
-    let x = r.origin.x + 5.0;
+    let x = r.origin.x + r.size.x - op_editor_ui::widgets::STATUS_BAR_WIDTH / 2.0;
     let y = r.origin.y + r.size.y / 2.0;
 
     assert!(host.apply_press(x, y, viewport_w, viewport_h));
     assert_eq!(
         host.editor_state.editor_ui.pressed_button,
         Some(op_editor_core::ButtonPressTarget::StatusBar(
-            op_editor_core::StatusBarButton::Search
+            op_editor_core::StatusBarButton::ZoomMenu
         ))
     );
 

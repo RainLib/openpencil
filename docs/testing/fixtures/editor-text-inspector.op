@@ -1,0 +1,26 @@
+{
+  "version": "1.1",
+  "name": "R17 Inspector",
+  "children": [],
+  "pages": [
+    {"id": "inspector", "name": "Text & shapes", "backgroundColor": "#18181B", "children": [
+      {"type": "frame", "id": "panel-board", "name": "Frame 1", "x": 0, "y": 0,
+        "width": 546, "height": 346, "layout": "none", "clipContent": true,
+        "fill": [{"type": "solid", "color": "#FFFFFF"}],
+        "children": [
+          {"type": "text", "id": "studio-text", "name": "Text", "x": 68, "y": 97,
+            "width": 95, "height": 22, "content": "Studio notes", "fontSize": 16,
+            "textGrowth": "auto", "lineHeight": 1.2, "letterSpacing": 0,
+            "fill": [{"type": "solid", "color": "#000000"}]},
+          {"type": "rectangle", "id": "studio-rect", "name": "Rectangle", "x": 287, "y": 130,
+            "width": 126, "height": 105, "opacity": 0.65,
+            "fill": [{"type": "solid", "color": "#B6BDC8"}]},
+          {"type": "rectangle", "id": "studio-third", "name": "Third layer", "x": 160, "y": 242,
+            "width": 92, "height": 32,
+            "fill": [{"type": "solid", "color": "#F9B75F"}]}
+        ]}
+    ]},
+    {"id": "untouched-r17", "name": "Untouched page", "backgroundColor": "#20202A", "children": []}
+  ],
+  "editorMeta": {"activePageIndex": 0}
+}

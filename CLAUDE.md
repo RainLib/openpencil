@@ -16,6 +16,7 @@ Tooling is **Cargo** (Rust — the product). The root has **no `package.json`**;
 - **Web dev server (Rust):** `bash scripts/start-web-rust.sh`
 - **Build (Rust):** `cargo build --workspace --release`
 - **Run all tests (Rust):** `cargo test --workspace`; single crate: `cargo test -p <crate>`
+- **Parallel worktree verification:** `bash scripts/cargo-local-verify.sh test --locked -p <crate>` in the build owner. Keep one stable `CARGO_TARGET_DIR` for the batch (default `target`), serialize heavy native builds in that worktree, and reuse the executable or web bundle for other checks. The wrapper disables incremental and verification debug info, not the normal debugger workflow. Keep the deliverable names `openpencil-desktop`, `op`, and `op_host_web_bg.wasm`. Cargo's hashed intermediate files are not deliverables.
 - **Type check:** `cargo check --workspace`; wasm: `cargo check --target wasm32-unknown-unknown -p op-host-web --no-default-features --features web`
 - **Lint / format (Rust):** `cargo clippy --workspace --all-targets -- -D warnings` / `cargo fmt --all`
 - **Lint / format (remaining TS SDK):** from `packages/`: `bun run lint` (oxlint) / `bun run format` (oxfmt)

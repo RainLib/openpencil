@@ -1,0 +1,45 @@
+{
+  "editorSha256": "b52b60a3bc0b2d515315cd3f2ec57352ab4097ef5c6e27f3cd02807b14dd9247",
+  "editorGzipBytes": 6285459,
+  "unchangedEditorGzipLimit": 6291456,
+  "remainingGzipHeadroom": 5997,
+  "editorEnvImports": 0,
+  "figmaEnvImports": 0,
+  "wasmOpt": "132",
+  "localeCatalogs": 15,
+  "translationKeysEach": 2389,
+  "webBridgeTests": 13,
+  "rustSuites": {
+    "linkedPenServices": {
+      "passed": 30,
+      "ignored": 0
+    },
+    "desktopDocumentTabs": {
+      "passed": 44,
+      "ignored": 0
+    },
+    "editorCoreVariants": {
+      "passed": 7,
+      "ignored": 0
+    },
+    "penLoaderLibrary": {
+      "passed": 309,
+      "ignored": 2
+    }
+  },
+  "rustPassed": 390,
+  "realBrowserScenarios": [
+    "R287 native group and member append",
+    "R274 canonical .op variant canvas",
+    "R286 native variant refs and overrides"
+  ],
+  "nativeColdRenderNodes": 3,
+  "cargoTarget": "target/",
+  "stagedPackage": "target/web-package-build/",
+  "previewPortsUntouched": [
+    4329,
+    4336
+  ],
+  "newWorktrees": 0,
+  "duplicationRatchet": "Existing failures reproduced unchanged on parent 65bd47a99. R287 introduces none."
+}

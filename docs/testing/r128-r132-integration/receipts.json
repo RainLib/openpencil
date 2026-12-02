@@ -1,0 +1,563 @@
+{
+  "build": {
+    "sha256": "308c794e04e09fa536cdb9f57b0dd97db5940085d089d8c72fd3e7f654ef48cf",
+    "gzipBytes": 6136841,
+    "gzipLimit": 6291456,
+    "envImports": 0,
+    "rustTestExecutions": 575,
+    "fixedTarget": "target",
+    "sdkFeatureSplitKeepsEditorRawBytes": true
+  },
+  "preview": {
+    "url": "http://127.0.0.1:4317/",
+    "wasmSha256": "308c794e04e09fa536cdb9f57b0dd97db5940085d089d8c72fd3e7f654ef48cf",
+    "viewport": [
+      1298,
+      1029,
+      2
+    ],
+    "region": [
+      665,
+      410,
+      965,
+      600
+    ],
+    "changedRgb": 102130,
+    "screenshotSha256": "293e94f601f40f275e5fe7511bc3bd3c0a0f64f26b155bb9afef1d1b4379e1a8",
+    "readOnly": true,
+    "unchangedFile": "74f1447354b73b4d988796737bda2ec7bc51c3e5ca0ae4685f7d1af8a1d68ef8"
+  },
+  "shaderExamples": {
+    "normal": {
+      "wide": {
+        "viewport": [
+          1298,
+          1029,
+          2,
+          false
+        ],
+        "canvas-center": {
+          "preselection": [
+            868.0,
+            514.5
+          ],
+          "projected-frame": [
+            868.0,
+            514.5
+          ]
+        },
+        "canvas-motion": {
+          "region": [
+            665,
+            410,
+            965,
+            600
+          ],
+          "changed-rgb-bytes": 101228
+        },
+        "save": {
+          "statuses": [
+            200
+          ],
+          "sha256": "74f1447354b73b4d988796737bda2ec7bc51c3e5ca0ae4685f7d1af8a1d68ef8"
+        },
+        "cold-reopen": {
+          "layer": "Iridescent Glass \u2014 Shader Example",
+          "all-authored-fields-match": true
+        },
+        "undo": "empty document and no selection"
+      },
+      "narrow": {
+        "viewport": [
+          562,
+          720,
+          2,
+          false
+        ],
+        "canvas-center": {
+          "preselection": [
+            488.0,
+            360.0
+          ],
+          "projected-frame": [
+            488.0,
+            360.0
+          ]
+        },
+        "canvas-motion": {
+          "region": [
+            430,
+            260,
+            539,
+            460
+          ],
+          "changed-rgb-bytes": 59482
+        },
+        "save": {
+          "statuses": [
+            200
+          ],
+          "sha256": "c7c1b225341e27263ab08ad92cb6af1dfe035544e0ac8453e40543be8482733c"
+        },
+        "cold-reopen": {
+          "layer": "Iridescent Glass \u2014 Shader Example",
+          "all-authored-fields-match": true
+        },
+        "undo": "empty document and no selection"
+      }
+    },
+    "reduced": {
+      "wide": {
+        "viewport": [
+          1298,
+          1029,
+          2,
+          true
+        ],
+        "canvas-center": {
+          "preselection": [
+            868.0,
+            514.5
+          ],
+          "projected-frame": [
+            868.0,
+            514.5
+          ]
+        },
+        "canvas-motion": {
+          "region": [
+            665,
+            410,
+            965,
+            600
+          ],
+          "changed-rgb-bytes": 101354
+        },
+        "save": {
+          "statuses": [
+            200
+          ],
+          "sha256": "74f1447354b73b4d988796737bda2ec7bc51c3e5ca0ae4685f7d1af8a1d68ef8"
+        },
+        "cold-reopen": {
+          "layer": "Iridescent Glass \u2014 Shader Example",
+          "all-authored-fields-match": true
+        },
+        "undo": "empty document and no selection"
+      },
+      "narrow": {
+        "viewport": [
+          562,
+          720,
+          2,
+          true
+        ],
+        "canvas-center": {
+          "preselection": [
+            488.0,
+            360.0
+          ],
+          "projected-frame": [
+            488.0,
+            360.0
+          ]
+        },
+        "canvas-motion": {
+          "region": [
+            430,
+            260,
+            539,
+            460
+          ],
+          "changed-rgb-bytes": 59445
+        },
+        "save": {
+          "statuses": [
+            200
+          ],
+          "sha256": "c7c1b225341e27263ab08ad92cb6af1dfe035544e0ac8453e40543be8482733c"
+        },
+        "cold-reopen": {
+          "layer": "Iridescent Glass \u2014 Shader Example",
+          "all-authored-fields-match": true
+        },
+        "undo": "empty document and no selection"
+      }
+    }
+  },
+  "selection": {
+    "multi": {
+      "selection-before": [
+        "Visible A",
+        "Visible B"
+      ],
+      "new-fills": {
+        "visible-a": [
+          {
+            "type": "shader",
+            "preset": "iridescent_glass"
+          },
+          {
+            "type": "solid",
+            "color": "#CCDAF4",
+            "opacity": 0.8
+          },
+          {
+            "type": "solid",
+            "color": "#107384"
+          }
+        ],
+        "visible-b": [
+          {
+            "type": "shader",
+            "preset": "iridescent_glass"
+          },
+          {
+            "type": "solid",
+            "color": "#FFB4C5",
+            "opacity": 0.56
+          },
+          {
+            "type": "solid",
+            "color": "#652457"
+          }
+        ]
+      },
+      "undo": "original document and same selection"
+    },
+    "hidden": {
+      "selection-before": [
+        "Hidden Rectangle"
+      ],
+      "new-fills": {
+        "hidden-rect": [
+          {
+            "type": "shader",
+            "preset": "iridescent_glass"
+          },
+          {
+            "type": "solid",
+            "color": "#292945",
+            "opacity": 0.37
+          },
+          {
+            "type": "solid",
+            "color": "#4093A0"
+          }
+        ]
+      },
+      "undo": "original document and same selection"
+    },
+    "mixed-visible-hidden": {
+      "selection-before": [
+        "Hidden Rectangle",
+        "Visible B"
+      ],
+      "new-fills": {
+        "visible-b": [
+          {
+            "type": "shader",
+            "preset": "iridescent_glass"
+          },
+          {
+            "type": "solid",
+            "color": "#FFB4C5",
+            "opacity": 0.56
+          },
+          {
+            "type": "solid",
+            "color": "#652457"
+          }
+        ],
+        "hidden-rect": [
+          {
+            "type": "shader",
+            "preset": "iridescent_glass"
+          },
+          {
+            "type": "solid",
+            "color": "#292945",
+            "opacity": 0.37
+          },
+          {
+            "type": "solid",
+            "color": "#4093A0"
+          }
+        ]
+      },
+      "undo": "original document and same selection"
+    },
+    "mixed-group": {
+      "selection-before": [
+        "Skipped Group",
+        "Visible A"
+      ],
+      "new-fills": {
+        "visible-a": [
+          {
+            "type": "shader",
+            "preset": "iridescent_glass"
+          },
+          {
+            "type": "solid",
+            "color": "#CCDAF4",
+            "opacity": 0.8
+          },
+          {
+            "type": "solid",
+            "color": "#107384"
+          }
+        ]
+      },
+      "undo": "original document and same selection"
+    },
+    "group-only": {
+      "selection-before": [
+        "Skipped Group"
+      ],
+      "result": "blocked, same layers and selection"
+    },
+    "locked": {
+      "selection-before": [
+        "Locked Rectangle"
+      ],
+      "result": "blocked, same layers and selection"
+    },
+    "mixed-locked": {
+      "selection-before": [
+        "Locked Rectangle",
+        "Visible A"
+      ],
+      "result": "blocked, same layers and selection"
+    },
+    "mixed-text": {
+      "selection-before": [
+        "Unsupported Text",
+        "Visible A"
+      ],
+      "result": "blocked, same layers and selection"
+    }
+  },
+  "responsive": {
+    "shader562": {
+      "preselection": [
+        488.0,
+        360.0
+      ],
+      "authored-projection": [
+        488.0,
+        360.0
+      ],
+      "canvas": [
+        362,
+        52,
+        562,
+        720
+      ],
+      "animatedRgbBytes": 23434
+    },
+    "shader760": {
+      "preselection": [
+        599.0,
+        360.0
+      ],
+      "authored-projection": [
+        599.0,
+        360.0
+      ],
+      "canvas": [
+        386,
+        52,
+        760,
+        720
+      ],
+      "animatedRgbBytes": 23607
+    },
+    "shape562": {
+      "no-selection": "hidden",
+      "selected": "hidden",
+      "fresh-compact-then-wide": "header",
+      "sidebar-closed": "header",
+      "header-body-press": "header",
+      "disclosed": "full",
+      "disclosed-but-sidebar-reopened": "hidden",
+      "disclosed-and-sidebar-reclosed": "full",
+      "folded": "header",
+      "keyboard-disclosed": "full",
+      "deselected": "hidden",
+      "canvas-reselected": "header",
+      "sidebar-reopened": "hidden",
+      "explicit-fold-at-wide": "header"
+    },
+    "shape760": {
+      "no-selection": "hidden",
+      "selected": "hidden",
+      "fresh-compact-then-wide": "header",
+      "sidebar-closed": "header",
+      "header-body-press": "header",
+      "disclosed": "full",
+      "disclosed-but-sidebar-reopened": "hidden",
+      "disclosed-and-sidebar-reclosed": "full",
+      "folded": "header",
+      "keyboard-disclosed": "full",
+      "deselected": "hidden",
+      "canvas-reselected": "header",
+      "sidebar-reopened": "hidden",
+      "explicit-fold-at-wide": "header"
+    },
+    "shape820": {
+      "no-selection": "hidden",
+      "selected": "full",
+      "wide-shrunk": "hidden",
+      "restored-at-768": "full",
+      "restored-wide": "full",
+      "wide-explicit-fold": "header",
+      "folded-shrunk": "hidden",
+      "folded-return": "header"
+    }
+  },
+  "styles": {
+    "first-use": {
+      "catalogue": {
+        "version": 1,
+        "count": 63,
+        "bytes": 742347,
+        "sha256": "f01183ea8cfff1b87d140c232f97ce1b1c78acf440ef398b07cc68d226b2f38b"
+      },
+      "observedRequests": [
+        {
+          "resourceType": "XHR",
+          "status": 200,
+          "sha256": "f01183ea8cfff1b87d140c232f97ce1b1c78acf440ef398b07cc68d226b2f38b"
+        }
+      ],
+      "steps": [
+        "home",
+        "editor",
+        "templates-cold",
+        "styles-awaiting-response",
+        "styles-first-page",
+        "built-in-search-result",
+        "built-in-pinned-grid",
+        "built-in-composer",
+        "built-in-receipt",
+        "built-in-hover",
+        "catalogue-reopened"
+      ]
+    },
+    "failure-and-retry": {
+      "catalogue": {
+        "version": 1,
+        "count": 63,
+        "bytes": 742347,
+        "sha256": "f01183ea8cfff1b87d140c232f97ce1b1c78acf440ef398b07cc68d226b2f38b"
+      },
+      "observedRequests": [
+        {
+          "resourceType": "XHR",
+          "status": 503
+        },
+        {
+          "resourceType": "XHR",
+          "status": 200,
+          "sha256": "f01183ea8cfff1b87d140c232f97ce1b1c78acf440ef398b07cc68d226b2f38b"
+        }
+      ],
+      "steps": [
+        "home",
+        "editor",
+        "templates-cold",
+        "styles-awaiting-response",
+        "import",
+        "import-visible",
+        "failed-catalogue-local-still-visible",
+        "local-pinned-grid",
+        "local-composer",
+        "local-receipt",
+        "local-hover",
+        "recovered-with-local-and-built-in",
+        "built-in-search-result",
+        "built-in-pinned-grid",
+        "built-in-composer",
+        "built-in-receipt",
+        "built-in-hover",
+        "catalogue-reopened"
+      ]
+    }
+  },
+  "gradient": {
+    "wide": {
+      "view": [
+        1100,
+        760,
+        2
+      ],
+      "trustedInputs": 50,
+      "inspectorDisclosure": null,
+      "isolatedStop": {
+        "undo": "only stop drag",
+        "keptSelection": true,
+        "keptPopover": true
+      },
+      "editor": [
+        603,
+        388.5,
+        264,
+        233
+      ]
+    },
+    "narrow": {
+      "view": [
+        760,
+        760,
+        2
+      ],
+      "trustedInputs": 56,
+      "inspectorDisclosure": [
+        714,
+        60,
+        24,
+        24
+      ],
+      "isolatedStop": {
+        "undo": "only stop drag",
+        "keptSelection": true,
+        "keptPopover": true
+      },
+      "editor": [
+        263,
+        388.5,
+        264,
+        233
+      ]
+    }
+  },
+  "dock": {
+    "wide": {
+      "fourLines": [
+        329.5,
+        882.5,
+        639,
+        134.5
+      ],
+      "trustedInputs": 26
+    },
+    "narrow": {
+      "fourLines": [
+        90.5,
+        753.5,
+        639,
+        134.5
+      ],
+      "trustedInputs": 33
+    }
+  },
+  "sdk": {
+    "wasmSha256": "fb9753723d75b453cea7a0a33799edd6732ed83d1ac6001b1964b129ef094237",
+    "envImports": 0,
+    "matching": 4968,
+    "ready": {
+      "pages": 1
+    }
+  }
+}

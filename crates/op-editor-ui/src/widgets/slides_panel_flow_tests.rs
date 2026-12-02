@@ -3,7 +3,6 @@
 //! the scroll seam.
 
 use super::*;
-use crate::widgets::slides_panel::DRAG_THRESHOLD_PX;
 use crate::widgets::slides_panel_actions::ACTION_BAR_HEIGHT;
 use op_editor_core::scene_template_catalog::TemplateScene;
 
@@ -52,7 +51,14 @@ fn scene() -> LayoutScene {
 
 fn laid_out(state: &EditorState) -> (Vec<BoardChip>, SlidesPanelLayout) {
     let chips = slides(state);
-    let layout = layout(state, &chips, &scene(), PANEL).expect("the rail has room");
+    let layout = layout(
+        state,
+        &chips,
+        &scene(),
+        PANEL,
+        PANEL.origin.y + PANEL.size.y,
+    )
+    .expect("the rail has room");
     (chips, layout)
 }
 
@@ -119,18 +125,19 @@ fn presenting_hides_the_row_and_an_empty_desktop_deck_keeps_it() {
 #[test]
 fn the_rail_body_starts_below_the_tab_row() {
     let empty = deck_state(r#"{"version":"1.0.0","children":[]}"#);
-    assert_eq!(
-        layers_content_rect(&empty, PANEL).origin.y,
-        PANEL.origin.y + crate::widgets::slides_panel::SLIDES_TAB_ROW_HEIGHT,
-        "the row heads the rail even with nothing to list"
-    );
-
     let deck = deck_state(THREE_BOARDS);
-    let content = layers_content_rect(&deck, PANEL);
-    assert_eq!(
-        content.origin.y,
-        PANEL.origin.y + crate::widgets::slides_panel::SLIDES_TAB_ROW_HEIGHT
-    );
+    for state in [&empty, &deck] {
+        let row = tab_row(state, PANEL)
+            .expect("the row heads the rail even with nothing to list")
+            .row;
+        // The professional editor uses the measured 43 px strip, not the
+        // legacy 44 px tab row. Empty and populated rails share this top band.
+        assert_eq!(row.size.y, 43.0);
+        assert_eq!(
+            layers_content_rect(state, PANEL).origin.y,
+            row.origin.y + row.size.y
+        );
+    }
 }
 
 #[test]
@@ -152,7 +159,14 @@ fn a_stale_slides_tab_cannot_strand_a_document_with_nothing_to_list() {
     let mut empty = deck_state(r#"{"version":"1.0.0","children":[]}"#);
     empty.editor_ui.slides_panel.tab = LeftPanelTab::Slides;
     assert!(!slides_tab_active(&empty));
-    assert!(layout(&empty, &slides(&empty), &scene(), PANEL).is_none());
+    assert!(layout(
+        &empty,
+        &slides(&empty),
+        &scene(),
+        PANEL,
+        PANEL.origin.y + PANEL.size.y
+    )
+    .is_none());
 }
 
 #[test]
@@ -182,68 +196,13 @@ fn every_board_reports_its_own_aspect() {
         .all(|a| (a - DEFAULT_BOARD_ASPECT).abs() < 0.001));
 }
 
-#[test]
-fn clicking_a_row_activates_that_slide() {
-    let mut deck = deck_state(THREE_BOARDS);
-    let (_, layout) = laid_out(&deck);
-    let point = row_centre(&layout, 1);
-    assert_eq!(
-        press(&mut deck, &layout, point),
-        SlidesPress::Claimed(Some(SlidesPanelTarget::Slide(1)))
-    );
-    assert_eq!(release(&mut deck, &layout), SlidesRelease::Activate(1));
-    assert_eq!(deck.editor_ui.slides_panel.pressed, None);
+fn release_plain(deck: &mut EditorState, layout: &SlidesPanelLayout) -> SlidesRelease {
+    let chips = slides(deck);
+    release(deck, layout, &chips, false)
 }
 
-#[test]
-fn a_press_off_the_rail_is_not_the_panels() {
-    let mut deck = deck_state(THREE_BOARDS);
-    let (_, layout) = laid_out(&deck);
-    assert_eq!(
-        press(&mut deck, &layout, Point2D::new(900.0, 400.0)),
-        SlidesPress::Missed
-    );
-    assert_eq!(release(&mut deck, &layout), SlidesRelease::Idle);
-}
-
-#[test]
-fn releasing_off_the_pressed_row_cancels() {
-    let mut deck = deck_state(THREE_BOARDS);
-    let (_, layout) = laid_out(&deck);
-    press(&mut deck, &layout, row_centre(&layout, 0));
-    // The cursor wandered onto a different row without travelling far
-    // enough to be a drag: neither slide activates.
-    deck.editor_ui.slides_panel.hover = Some(SlidesPanelTarget::Slide(2));
-    assert_eq!(release(&mut deck, &layout), SlidesRelease::Cancelled);
-}
-
-#[test]
-fn dragging_a_row_past_a_neighbour_reorders() {
-    let mut deck = deck_state(THREE_BOARDS);
-    let (_, layout) = laid_out(&deck);
-    press(&mut deck, &layout, row_centre(&layout, 0));
-    let target = row_centre(&layout, 2);
-    assert!(cursor_move(&mut deck, &layout, target), "the drag moved");
-    assert_eq!(
-        release(&mut deck, &layout),
-        SlidesRelease::Reorder { from: 0, to: 1 },
-        "dropping on row 2's lower half lands after row 1"
-    );
-}
-
-#[test]
-fn a_drag_dropped_where_it_started_changes_nothing() {
-    let mut deck = deck_state(THREE_BOARDS);
-    let (_, layout) = laid_out(&deck);
-    let start = row_centre(&layout, 1);
-    press(&mut deck, &layout, start);
-    cursor_move(
-        &mut deck,
-        &layout,
-        Point2D::new(start.x, start.y + DRAG_THRESHOLD_PX + 1.0),
-    );
-    assert_eq!(release(&mut deck, &layout), SlidesRelease::Cancelled);
-}
+#[path = "slides_panel_pointer_tests.rs"]
+mod pointer_tests;
 
 #[test]
 fn the_reorder_is_the_shared_deck_move_command() {
@@ -270,7 +229,7 @@ fn the_tabs_switch_and_dropping_the_slides_tab_drops_its_gesture() {
     );
     press(&mut deck, &layout, layers_tab);
     assert_eq!(
-        release(&mut deck, &layout),
+        release_plain(&mut deck, &layout),
         SlidesRelease::SelectTab(LeftPanelTab::Layers)
     );
 
@@ -320,7 +279,7 @@ fn the_footer_button_asks_to_present() {
         press(&mut deck, &layout, point),
         SlidesPress::Claimed(Some(SlidesPanelTarget::Present))
     );
-    assert_eq!(release(&mut deck, &layout), SlidesRelease::Present);
+    assert_eq!(release_plain(&mut deck, &layout), SlidesRelease::Present);
 }
 
 #[test]
@@ -332,6 +291,7 @@ fn the_wheel_scrolls_the_list_only_over_the_rail() {
         &[DEFAULT_BOARD_ASPECT; 20],
         0.0,
         crate::widgets::SlidesActionState::default(),
+        PANEL.origin.y + PANEL.size.y,
     )
     .expect("layout");
     let over = Point2D::new(120.0, 300.0);
@@ -344,40 +304,26 @@ fn the_wheel_scrolls_the_list_only_over_the_rail() {
     );
 }
 
-/// The tab row's mode has to reach the product through the LOCALE, not
-/// just through a hand-passed label: the flow is the only place either
-/// host resolves the set from, so this is where "Vietnamese at 240 px
-/// shows icons" is either true or a lie the unit tests cannot catch.
+/// The professional strip retains localized titles for both the compact
+/// icons and the chat label, and their geometry stays disjoint.
 #[test]
-fn the_tab_row_mode_follows_the_documents_own_labels() {
+fn the_workbench_strip_reserves_space_for_real_tabs_in_each_locale() {
     let mut deck = deck_state(THREE_BOARDS);
-    let wide = Rect {
-        origin: PANEL.origin,
-        size: Point2D::new(440.0, PANEL.size.y),
-    };
-
-    deck.editor_ui.locale = op_editor_core::Locale::EnUs;
-    let (chat, layers, slides) = tab_labels(&deck);
-    assert_eq!((chat, layers, slides), ("Agent", "Layers", "Slides"));
-    assert!(
-        !tab_row(&deck, PANEL).expect("tab row").compact,
-        "English fits the default rail three ways, so it keeps its words"
-    );
-
-    deck.editor_ui.locale = op_editor_core::Locale::Vi;
-    let (chat, layers, slides) = tab_labels(&deck);
-    assert!(
-        !chat.is_empty() && !layers.is_empty() && !slides.is_empty(),
-        "the Vietnamese catalogue answers for all three tabs"
-    );
-    assert!(
-        tab_row(&deck, PANEL).expect("tab row").compact,
-        "Vietnamese does not fit the default rail three ways, so it falls back to icons"
-    );
-    assert!(
-        !tab_row(&deck, wide).expect("tab row").compact,
-        "and gets its words back at the maximum width"
-    );
+    for locale in [op_editor_core::Locale::EnUs, op_editor_core::Locale::Vi] {
+        deck.editor_ui.locale = locale;
+        let (chat, layers, slides) = tab_labels(&deck);
+        assert!(!chat.is_empty() && !layers.is_empty() && !slides.is_empty());
+        for width in [240.0, 440.0] {
+            let rail = Rect::xywh(PANEL.origin.x, PANEL.origin.y, width, PANEL.size.y);
+            let tabs = tab_row(&deck, rail).expect("tab row");
+            assert!(tabs.compact);
+            assert!(tabs.chat.origin.x + tabs.chat.size.x <= tabs.layers.origin.x);
+            assert!(tabs.layers.origin.x + tabs.layers.size.x <= tabs.slides.origin.x);
+            for rect in [tabs.chat, tabs.layers, tabs.slides] {
+                assert!(rect.size.x > 0.0 && rail.contains(rect.origin + rect.size / 2.0));
+            }
+        }
+    }
 }
 
 /// The scenario still only picks the WORD, and the word is what the
@@ -402,6 +348,8 @@ fn test_row() -> SlidesTabRow<'static> {
         chat_label: chat,
         layers_label: layers,
         slides_label: slides,
+        components_label: "Components",
+        libraries_label: "Libraries",
         chat_available: true,
         slides_available: true,
     }
@@ -426,7 +374,7 @@ fn press_release(
         "the panel claims a press at {point:?}"
     );
     cursor_move(state, layout, point);
-    release(state, layout)
+    release_plain(state, layout)
 }
 
 fn button_centre(rect: Rect) -> Point2D {
@@ -481,7 +429,14 @@ fn the_layers_tab_gets_no_action_bar() {
     deck.editor_ui.slides_panel.tab = LeftPanelTab::Layers;
     let chips = slides(&deck);
     assert!(
-        layout(&deck, &chips, &scene(), PANEL).is_none(),
+        layout(
+            &deck,
+            &chips,
+            &scene(),
+            PANEL,
+            PANEL.origin.y + PANEL.size.y
+        )
+        .is_none(),
         "no slides layout under the Layers tab means no bar and no menu"
     );
     // The tab row is still there — the rail keeps working, it just has
@@ -546,7 +501,7 @@ fn a_press_outside_the_open_menu_dismisses_it_and_is_swallowed() {
     assert_eq!(press(&mut deck, &l, outside), SlidesPress::Claimed(None));
     assert!(!deck.editor_ui.slides_panel.export_menu_open);
     assert_eq!(
-        release(&mut deck, &l),
+        release_plain(&mut deck, &l),
         SlidesRelease::Idle,
         "the dismiss armed nothing, so its release activates nothing"
     );
@@ -563,14 +518,22 @@ fn the_menus_chrome_swallows_presses_meant_for_the_rows_it_covers() {
     let mut deck = deck_state(&source);
     deck.editor_ui.slides_panel.export_menu_open = true;
     let chips = slides(&deck);
-    let l = layout(&deck, &chips, &scene, PANEL).expect("the rail has room");
+    let l = layout(&deck, &chips, &scene, PANEL, PANEL.origin.y + PANEL.size.y)
+        .expect("the rail has room");
     let menu = l.actions.menu.expect("open");
     let padding = Point2D::new(menu.origin.x + 4.0, menu.origin.y + 2.0);
 
     // There really is a slide row under that point — otherwise the test
     // would pass for the wrong reason.
     let plain = deck_state(&source);
-    let plain_layout = layout(&plain, &slides(&plain), &scene, PANEL).expect("layout");
+    let plain_layout = layout(
+        &plain,
+        &slides(&plain),
+        &scene,
+        PANEL,
+        PANEL.origin.y + PANEL.size.y,
+    )
+    .expect("layout");
     assert_eq!(plain_layout.actions.menu, None, "the control has no menu");
     assert!(
         plain_layout.row_at(padding).is_some(),
@@ -582,7 +545,7 @@ fn the_menus_chrome_swallows_presses_meant_for_the_rows_it_covers() {
         deck.editor_ui.slides_panel.export_menu_open,
         "chrome keeps the menu open"
     );
-    assert_eq!(release(&mut deck, &l), SlidesRelease::Idle);
+    assert_eq!(release_plain(&mut deck, &l), SlidesRelease::Idle);
 }
 
 /// "Export all slides" queues the very file action the TopBar's PDF row
@@ -677,7 +640,7 @@ fn nothing_selected_makes_the_selected_row_unclickable() {
     // Pressing it is swallowed by the menu's surface and activates
     // nothing — it does not fall through to a slide row either.
     assert_eq!(press(&mut deck, &l, row), SlidesPress::Claimed(None));
-    assert_eq!(release(&mut deck, &l), SlidesRelease::Idle);
+    assert_eq!(release_plain(&mut deck, &l), SlidesRelease::Idle);
     assert!(deck.editor_ui.slides_panel.export_menu_open);
 }
 

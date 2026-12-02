@@ -41,6 +41,17 @@ pub(super) fn serve_ai_route<S: Read + Write>(
     ctx: &ConnCtx<'_>,
     cors_origin: Option<&str>,
 ) -> Result<Option<bool>> {
+    if req.method == "GET" && req.path == "/api/ai/skills" {
+        let body = serde_json::to_string(crate::chat_turn_context::bundled_catalog().as_ref())
+            .expect("skill metadata is strings");
+        crate::mcp_serve::write_mcp_http_response_with_origin(
+            stream,
+            "200 OK",
+            &body,
+            cors_origin,
+        )?;
+        return Ok(Some(false));
+    }
     if req.method == "GET" && req.path == "/api/ai/hosted/models" {
         let body = if ctx.mode.is_online() {
             r#"{"status":"unavailable","revision":0,"routes":[]}"#.to_string()
@@ -60,6 +71,33 @@ pub(super) fn serve_ai_route<S: Read + Write>(
     }
     let state = ctx.state;
     match req.path.as_str() {
+        op_editor_core::svg_generation_session::QUIVER_SVG_ROUTE => {
+            let reply = quiver_svg_route::serve(req, state, ctx.mode);
+            crate::mcp_serve::write_mcp_http_response_with_origin(
+                stream,
+                reply.status,
+                &reply.body,
+                cors_origin,
+            )?;
+            Ok(Some(false))
+        }
+        op_editor_core::agent_team::STOP_TEAM_MEMBER_ROUTE => {
+            // Same sensitive-POST and online tenant/write-scope admission as
+            // the standard stream. A per-stream token is additionally needed.
+            let teams = state
+                .lock()
+                .unwrap_or_else(|error| error.into_inner())
+                .active_ai_teams
+                .clone();
+            let reply = teams.stop(&req.body);
+            crate::mcp_serve::write_mcp_http_response_with_origin(
+                stream,
+                reply.status,
+                &reply.body,
+                cors_origin,
+            )?;
+            Ok(Some(false))
+        }
         // Browser-local credentials never enter daemon settings. This route
         // accepts exactly one request-scoped provider config, applies the
         // public-endpoint dial policy, and returns a bounded runtime catalog.

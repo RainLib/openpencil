@@ -4,24 +4,23 @@
 //! Split out of `batch_design.rs` (at the 800-line cap) because this needs a
 //! document snapshot. TS's `runBatchDesignDsl` returns each binding's inserted
 //! node id in-process; Rust defers id allocation to the host apply
-//! (`cmd_insert_subtree` remaps every id). For a single-user localhost MCP the
-//! tool's snapshot == the live doc at apply, and the apply runs the EXACT same
-//! allocation (`remap_subtree_ids_mapping`), so the tool can PREDICT the
-//! host-assigned ids off a CLONE of the forest and report them — while the
-//! emitted `InsertSubtree` command is unchanged. Non-operations / Direct /
-//! parse-error paths fall back to the flat `dispatch_batch_design`.
+//! (ordinary subtree inserts remap every id). The operations path allocates
+//! against the snapshot with the same remapper and commits those exact ids.
+//! If the live document changed and an id now collides, apply rejects the
+//! write instead of returning ids that were never committed.
 
 use std::collections::{BTreeMap, HashSet};
 
 use jian_ops_schema::node::PenNode;
 use jian_ops_schema::promote::PromoteNote;
+use op_editor_core::command::CanvasLayerIds;
 use op_editor_core::command_node::remap_subtree_ids_mapping;
 use op_editor_core::{EditorState, NodeId, PenNodeExt};
 use serde_json::{json, Value};
 
 use super::batch_design::{
-    dispatch_batch_design, expand_script_arg, parse_operations, select_batch_input, BatchInputKind,
-    ParsedOperations,
+    dispatch_batch_design, expand_script_arg, parse_operations_with_stacking, select_batch_input,
+    BatchInputKind, ParsedOperations,
 };
 use super::batch_direct_ops::is_direct_image_operation;
 use super::batch_page::optional_page_id;
@@ -29,8 +28,8 @@ use super::read_nodes::{page_nodes_snapshots, PageNodes};
 use super::{EditorCommand, McpTool, ToolErrorCode, ToolOutcome};
 
 /// `batch_design` — insert a node forest in one shot. Holds a document snapshot
-/// (page node sets + the doc-wide id state) so the operations path can report
-/// the TS result; the mutation still flows through `EditorCommand::InsertSubtree`.
+/// (page node sets + the doc-wide id state) so the operations path can return
+/// real bindings and apply them in the same atomic write.
 pub struct BatchDesign {
     /// Full editor-state snapshot — the multi-op DSL program executor
     /// (`batch_program.rs`) simulates each program line against a clone
@@ -74,14 +73,17 @@ impl McpTool for BatchDesign {
                 "operations argument is missing".into(),
             );
         };
-        match parse_operations(operations) {
+        let stack_freeform = args.get("_line_policy").map(String::as_str) != Some("best_effort");
+        match parse_operations_with_stacking(operations, stack_freeform) {
             Ok(ParsedOperations::Insert {
                 parent_id,
                 nodes,
                 count: _,
                 bindings,
                 promoted,
-            }) => self.insert_with_result(args, parent_id, nodes, bindings, promoted),
+            }) => {
+                self.insert_with_result(args, parent_id, nodes, bindings, promoted, stack_freeform)
+            }
             // G() needs the document snapshot to size the generated image to
             // its target slot. The flat direct parser has no parent geometry,
             // so route even a single G through the program simulator.
@@ -119,6 +121,7 @@ impl BatchDesign {
         mut nodes: Vec<PenNode>,
         bindings: Vec<String>,
         promoted: Vec<PromoteNote>,
+        stack_freeform: bool,
     ) -> ToolOutcome {
         let post_processed = args
             .get("postProcess")
@@ -156,13 +159,16 @@ impl BatchDesign {
             return dispatch_batch_design(args, None);
         };
 
-        // Each binding-node carries its binding as its pre-assignment authored
-        // id, so map entries whose old id is a binding give binding -> new id.
-        let binding_set: HashSet<&String> = bindings.iter().collect();
-        let results: Vec<Value> = map
+        // Remapping walks the assembled canvas tree. Results follow the DSL
+        // source lines even when stacking or interleaved parents change that walk.
+        let assigned: BTreeMap<_, _> = map.iter().map(|(old, new)| (old.as_str(), new)).collect();
+        let results: Vec<Value> = bindings
             .iter()
-            .filter(|(old, _)| binding_set.contains(old))
-            .map(|(old, new)| json!({ "binding": old, "nodeId": new }))
+            .filter_map(|binding| {
+                assigned
+                    .get(binding.as_str())
+                    .map(|id| json!({"binding":binding,"nodeId":id}))
+            })
             .collect();
 
         // TS nodeCount = countNodes(getDocChildren(doc, pageId)) AFTER insert =
@@ -203,16 +209,26 @@ impl BatchDesign {
             parent_id = NodeId::NONE;
         }
         let hoist = super::batch_design::hoist_generation_state(&mut nodes);
+        let page_id = optional_page_id(args);
+        let insert = if stack_freeform {
+            EditorCommand::InsertCanvasLayers {
+                nodes,
+                parent_id,
+                page_id,
+                ids: CanvasLayerIds::Authored {
+                    replace_empty_root: true,
+                },
+            }
+        } else {
+            EditorCommand::InsertAuthoredSubtree {
+                nodes,
+                parent_id,
+                page_id,
+            }
+        };
         ToolOutcome::OkJsonWithCommand(
             result.to_string(),
-            super::batch_design::with_hoisted_state(
-                hoist,
-                EditorCommand::InsertAuthoredSubtree {
-                    nodes,
-                    parent_id,
-                    page_id: optional_page_id(args),
-                },
-            ),
+            super::batch_design::with_hoisted_state(hoist, insert),
         )
     }
 

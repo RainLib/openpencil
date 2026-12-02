@@ -4,7 +4,6 @@
 //! per-topic modules' `use super::*` reaching `design_session`'s items.
 
 use super::*;
-use op_editor_ui::widgets::TOP_BAR_HEIGHT;
 
 #[cfg(test)]
 mod spawn_worker_tests {
@@ -342,39 +341,31 @@ mod viewport_fit_tests {
     fn design_canvas_size_reserves_the_right_rail_only_when_the_panel_is_visible() {
         const VIEWPORT_WIDTH: f32 = 1200.0;
         const VIEWPORT_HEIGHT: f32 = 800.0;
-        const PROPERTY_PANEL_WIDTH: f32 = 280.0;
-
         let mut state = state_with_root(844.0);
         state.editor_ui.sidebar_open = false;
-        state.editor_ui.property_panel_width = PROPERTY_PANEL_WIDTH;
         state.editor_ui.property_tab = op_editor_core::PropertyTab::Design;
         state.clear_selection();
-
-        assert_eq!(
-            design_canvas_size(&state, VIEWPORT_WIDTH, VIEWPORT_HEIGHT),
-            (VIEWPORT_WIDTH, VIEWPORT_HEIGHT - TOP_BAR_HEIGHT),
-            "Design with no selection must use the full canvas width"
-        );
+        let measure =
+            |state: &EditorState| design_canvas_size(state, VIEWPORT_WIDTH, VIEWPORT_HEIGHT);
+        let empty = measure(&state);
+        assert_eq!(empty.0, VIEWPORT_WIDTH);
+        assert!(empty.1 > 0.0 && empty.1 < VIEWPORT_HEIGHT);
 
         state.set_single_selection(op_editor_core::NodeId::new("root"));
-        assert_eq!(
-            design_canvas_size(&state, VIEWPORT_WIDTH, VIEWPORT_HEIGHT),
-            (
-                VIEWPORT_WIDTH - PROPERTY_PANEL_WIDTH,
-                VIEWPORT_HEIGHT - TOP_BAR_HEIGHT
-            ),
-            "Design with a live selection must reserve the property rail"
+        let selected = measure(&state);
+        let inspector = op_editor_ui::widgets::editor_workspace::EditorWorkspaceLayout::inspector(
+            &state,
+            VIEWPORT_WIDTH,
+            VIEWPORT_HEIGHT,
         );
+        assert_eq!(selected.0, inspector.origin.x);
 
         state.clear_selection();
         state.editor_ui.property_tab = op_editor_core::PropertyTab::Code;
         assert_eq!(
-            design_canvas_size(&state, VIEWPORT_WIDTH, VIEWPORT_HEIGHT),
-            (
-                VIEWPORT_WIDTH - PROPERTY_PANEL_WIDTH,
-                VIEWPORT_HEIGHT - TOP_BAR_HEIGHT
-            ),
-            "Code remains selection-independent and must reserve the property rail"
+            measure(&state),
+            selected,
+            "Code remains selection-independent"
         );
     }
 
@@ -745,6 +736,7 @@ Calm and focused.
 #[test]
 fn the_design_fit_uses_the_docked_workspace_canvas() {
     let mut state = op_editor_core::EditorState::starter();
+    state.editor_ui.sidebar_open = false;
     let plain = design_canvas_size(&state, 1440.0, 900.0);
     // Open the workspace the way production does: the left rail IS the
     // dock now, so the opener is what puts the chrome in the docked

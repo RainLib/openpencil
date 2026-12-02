@@ -28,6 +28,7 @@ fn set_node_stroke_width_preserves_sided_edges() {
         cap: None,
         dash_pattern: None,
         dash_offset: None,
+        dash_placement: None,
         fill: None,
     });
 
@@ -64,6 +65,7 @@ fn commit_property_edit_writes_one_stroke_edge() {
         cap: None,
         dash_pattern: None,
         dash_offset: None,
+        dash_placement: None,
         fill: None,
     });
 
@@ -99,6 +101,7 @@ fn commit_property_edit_single_stroke_mode_writes_all_edges() {
         cap: None,
         dash_pattern: None,
         dash_offset: None,
+        dash_placement: None,
         fill: None,
     });
 

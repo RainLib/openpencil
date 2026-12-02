@@ -44,6 +44,33 @@ fn standard_body_with_credential_at(api_key: &str, base_url: &str) -> String {
 }
 
 #[test]
+fn variation_mode_is_typed_and_only_applies_to_sequential_routes() {
+    use op_editor_core::{chat::IterationMode, LaunchRoute};
+
+    let mut body = serde_json::json!({
+        "model": "test-model", "user": "Design a dashboard",
+        "launchRoute": "sequentialVariants", "variantCount": 6,
+    });
+    let parse = |body: &serde_json::Value| parse_standard_turn_body(&body.to_string());
+    let parsed = parse(&body).unwrap();
+    assert_eq!(parsed.launch_route, LaunchRoute::SequentialVariants(6));
+    assert_eq!(parsed.iteration_mode, IterationMode::Layout);
+    for (value, mode) in [
+        ("style", IterationMode::Style),
+        ("creative", IterationMode::Creative),
+    ] {
+        body["iterationMode"] = value.into();
+        assert_eq!(parse(&body).unwrap().iteration_mode, mode);
+    }
+    body["iterationMode"] = "whatever".into();
+    assert!(parse(&body).is_none());
+    body["launchRoute"] = "variants".into();
+    let parsed = parse(&body).unwrap();
+    assert_eq!(parsed.launch_route, LaunchRoute::Variants(6));
+    assert_eq!(parsed.iteration_mode, IterationMode::Layout);
+}
+
+#[test]
 fn transient_credential_is_applied_only_to_the_turn_snapshot() {
     let body = standard_body_with_credential("sk-transient");
     let req = parse_standard_turn_body(&body).expect("request parses");
@@ -246,8 +273,12 @@ fn stream_chat_route_passes_history_and_attachments_to_provider() {
         agent_team_size: None,
         history: history.clone(),
         attachments: attachments.clone(),
+        font_families: Vec::new(),
+        canvas_note_id: None,
         transient_builtin: None,
         launch_route: op_editor_core::LaunchRoute::Auto,
+        iteration_mode: Default::default(),
+        variant_models: Vec::new(),
         locale: None,
     };
     let seen = Arc::new(Mutex::new(None));
@@ -264,6 +295,34 @@ fn stream_chat_route_passes_history_and_attachments_to_provider() {
     assert_eq!(captured.user_message, "current request");
     assert_eq!(captured.history, history);
     assert_eq!(captured.attachments, attachments);
+}
+
+#[test]
+fn r279_web_standard_resolves_selected_skill_and_passes_font_and_file_to_runtime() {
+    let mut request = parse_standard_turn_body(&serde_json::json!({
+        "user": "Fixture request",
+        "skills": ["dashboard"],
+        "fontFamilies": ["Fixture Sans"],
+        "attachments": [{"name":"fixture.txt","media_type":"text/plain","data_base64":"Zml4dHVyZQ=="}],
+    }).to_string()).unwrap();
+    let context = request.resolve_mention_context().unwrap();
+    let seen = Arc::new(Mutex::new(None));
+    let provider = context.wrap(Box::new(CaptureProvider { seen: seen.clone() }));
+    stream_chat_route(
+        &mut Vec::new(),
+        &request,
+        &EditorState::new(),
+        provider.as_ref(),
+        None,
+    )
+    .unwrap();
+    let captured = seen.lock().unwrap();
+    let captured = captured.as_ref().unwrap();
+    let skill = op_ai_skills::loader::get_skill_by_name("dashboard").unwrap();
+    assert_eq!(captured.user_message, "Fixture request");
+    assert!(captured.system_prompt.contains(&skill.content));
+    assert!(captured.system_prompt.contains("Fixture Sans"));
+    assert_eq!(captured.attachments[0].data.as_slice(), b"fixture");
 }
 
 #[test]
@@ -296,6 +355,36 @@ fn request_snapshot_restores_editor_meta_before_design_response_updates() {
     let live = state.lock().expect("live state");
     assert_eq!(live.editor.ui.active_page_index, 1);
     assert!(live.editor.editor_ui.preserve_authored_geometry);
+}
+
+#[test]
+fn r110_selection_targets_are_applied_only_to_the_standard_turn_snapshot() {
+    let mut editor = EditorState::new();
+    editor.set_single_selection(NodeId::new("canvas"));
+    let original = serde_json::to_vec(&editor.doc).unwrap();
+    let state = Mutex::new(WebCanvasState::new(editor, 3100));
+    for ids in [vec![], vec!["draft"]] {
+        let body = serde_json::json!({
+            "model": "default",
+            "user": "local serialization only",
+            "selectedIds": ids,
+        })
+        .to_string();
+        let req = parse_standard_turn_body(&body).unwrap();
+        let snapshot = apply_request_snapshot(&req, &state, &SseHub::default(), None).unwrap();
+        assert_eq!(
+            snapshot
+                .selection
+                .set
+                .iter()
+                .map(NodeId::as_str)
+                .collect::<Vec<_>>(),
+            ids
+        );
+        let live = state.lock().unwrap();
+        assert_eq!(live.editor.selection.set, [NodeId::new("canvas")]);
+        assert_eq!(serde_json::to_vec(&live.editor.doc).unwrap(), original);
+    }
 }
 
 #[test]
@@ -416,4 +505,18 @@ fn web_progress_label_subtask_retry_format() {
         }),
         "  ▸ retry #2: zero nodes generated"
     );
+}
+
+#[test]
+fn browser_canvas_note_keeps_its_source_separate_from_the_editable_frame() {
+    let body = r#"{"model":"example","user":"Update the frame","canvasNoteId":"note","selectedIds":["frame"]}"#;
+    let mut turn = parse_standard_turn_body(body).expect("valid web turn");
+    assert_eq!(turn.selected_ids, ["frame"]);
+    let context = turn.resolve_mention_context().unwrap();
+    let mut request = op_ai::chat_provider::ChatRequest {
+        user_message: turn.ai.user,
+        ..Default::default()
+    };
+    context.apply(&mut request);
+    assert!(request.user_message.ends_with(r#"reference): "note""#));
 }

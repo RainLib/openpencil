@@ -93,14 +93,14 @@ fn per_corner_expand_emits_grid_focuses_and_shifts_later_sections() {
         backend.texts
     };
     let collapsed_texts = paint_texts(&collapsed);
-    assert!(collapsed_texts.iter().any(|text| text == "R"));
+    assert!(collapsed_texts.iter().any(|text| text == "⌑"));
     let expanded_texts = paint_texts(&panel);
-    assert!(expanded_texts.iter().all(|text| text != "R"));
+    assert!(expanded_texts.iter().all(|text| text != "⌑"));
     for prefix in ["TL", "TR", "BL", "BR"] {
         assert!(expanded_texts.iter().any(|text| text == prefix));
     }
 
-    let size_y = |panel: &PropertyPanel| {
+    let fill_y = |panel: &PropertyPanel| {
         sections::editable_input_rects(
             rect,
             visible_for(panel),
@@ -108,14 +108,14 @@ fn per_corner_expand_emits_grid_focuses_and_shifts_later_sections() {
             &panel.snapshot.effects,
         )
         .into_iter()
-        .find(|(focus, _)| *focus == PropertyFocus::SizeW)
+        .find(|(focus, _)| *focus == PropertyFocus::FillHex(0))
         .unwrap()
         .1
         .origin
         .y
     };
     assert_eq!(
-        size_y(&panel) - size_y(&collapsed),
+        fill_y(&panel) - fill_y(&collapsed),
         super::property_panel_corner::CORNER_GRID_EXTRA_HEIGHT
     );
 }

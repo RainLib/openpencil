@@ -1,27 +1,19 @@
 //! Shared PropertyPanel action dispatch.
 //!
-//! `apply_property_action` used to exist as two ~500-line near-verbatim
-//! copies (`op-host-native/src/widget_host/property_dispatch.rs` and its
-//! `op-host-web` twin). Every arm that only writes `EditorState` lives
-//! here now; the hosts keep the platform glue (layout-scene size
-//! resolution, file dialogs, clipboard, font enumeration, crop-edit
-//! entry) and drive it through the returned outcome / follow-up.
-//!
-//! Ordering contract the hosts must preserve, in this order:
-//!   1. commit the image-fill tile-scale draft,
-//!   2. snapshot for history when [`updates_document`],
-//!   3. [`apply_instance_lifecycle_action`] (acts on the REAL Ref node,
-//!      so it runs BEFORE the instance-write redirect),
-//!   4. resolve the Fill/Hug pixel fallback off the real layout scene,
-//!   5. `begin_instance_write_for_anchor()`,
-//!   6. [`apply_property_action`] + the host's own `HostOwned` match,
-//!   7. `finish_instance_write` / history push / `mark_dirty`.
+//! Hosts commit the tile-scale draft, snapshot for [`updates_document`],
+//! run [`apply_instance_lifecycle_action`] on the real Ref, and capture
+//! layout-scene sizes before redirecting the instance write. After this
+//! dispatch and any host follow-up, they finish the redirect, push a
+//! changed snapshot and mark the view dirty.
 
 use op_editor_core::{EditorState, NodeId};
 
 use crate::widgets::property_panel_action::CompositingTarget;
-use crate::widgets::property_panel_layout_ops as layout_ops;
 use crate::widgets::PropertyPanelAction;
+use crate::widgets::{
+    property_panel_inner_shadow::{apply_shader_source_action, shader_input},
+    property_panel_layout_ops as layout_ops,
+};
 
 // The Code-panel action half, the effect-param focus seed and the
 // font / colour resolution helpers live in a sibling module (800-line
@@ -29,7 +21,8 @@ use crate::widgets::PropertyPanelAction;
 // entry point.
 use crate::widgets::property_panel_dispatch_support::font_picker_family_at;
 pub use crate::widgets::property_panel_dispatch_support::{
-    apply_codegen_action, color_target, color_variable_name_at, focus_effect_param, CodegenFollowUp,
+    apply_codegen_action, color_target, color_variable_name_at, focus_effect_param,
+    updates_document, CodegenFollowUp,
 };
 
 /// Platform work the shared dispatcher cannot do itself.
@@ -72,36 +65,26 @@ pub enum InstanceLifecycleOutcome {
     },
 }
 
-/// Host-owned state the shared arms need to touch. Built inline at the
-/// call site so the borrows stay disjoint from `&mut EditorState`.
+impl InstanceLifecycleOutcome {
+    const STAY: Self = Self::Handled {
+        page_switched: false,
+        select: None,
+    };
+}
+
 pub struct PropertyActionContext<'a> {
     pub now_ms: u64,
     /// Fill/Hug pixel size read off the real layout scene BEFORE the
     /// instance-write redirect swapped in a merged display node.
     pub resolved_sizing_fallback: Option<f64>,
+    /// Width and height of the rendered Text before changing its Resize mode.
+    pub resolved_text_box: (Option<f64>, Option<f64>),
     pub image_adjustment_drag: &'a mut Option<op_editor_core::ImageAdjustmentField>,
     pub effect_radius_drag: &'a mut Option<usize>,
 }
 
-/// Does this action write the document through a lightweight core
-/// mutator that doesn't capture history itself? Those need the host's
-/// snapshot-and-compare choke point so an instance redirect finishes
-/// before equality is tested and a same-value selection never creates
-/// an empty undo entry.
-pub fn updates_document(action: &PropertyPanelAction) -> bool {
-    matches!(
-        action,
-        PropertyPanelAction::SetNodeBlendMode(_)
-            | PropertyPanelAction::SetNodeMaskType(_)
-            | PropertyPanelAction::SetFillBlendMode { .. }
-            | PropertyPanelAction::SetImageFillMode(_)
-            | PropertyPanelAction::ClearPageBackground
-    )
-}
-
 pub use crate::widgets::property_panel_collab::collab_gate_action;
 
-/// Translate the widget-facade compositing target into the core one.
 pub fn compositing_picker_target(
     target: CompositingTarget,
 ) -> op_editor_core::CompositingPickerTarget {
@@ -114,22 +97,26 @@ pub fn compositing_picker_target(
     }
 }
 
-/// Instance / component lifecycle actions. They act on the REAL Ref
-/// node, so they dispatch BEFORE the instance-write redirect swaps in
-/// the merged display node.
+/// Dispatch actions that must target authored nodes before instance projection.
 pub fn apply_instance_lifecycle_action(
     state: &mut EditorState,
     action: &PropertyPanelAction,
 ) -> InstanceLifecycleOutcome {
     use PropertyPanelAction as A;
     match action {
+        A::OpenAsciiMotionPane(_)
+        | A::CloseAsciiMotionPane
+        | A::SetAsciiMotionSource(_)
+        | A::AddEffect(super::property_panel::EffectKind::ShaderAsciiMotion) => {
+            super::property_panel::ascii_motion::apply(state, action);
+            InstanceLifecycleOutcome::STAY
+        }
+        A::ComponentVariant(variant) => super::property_panel_variants::apply(state, *variant),
         A::GoToComponent => {
             let mut page_switched = false;
             let mut select = None;
             if let Some(jian_ops_schema::node::PenNode::Ref(reference)) = state.selected_node() {
                 let master = NodeId::new(reference.target.clone());
-                // Cross-page master: selection resolves against the
-                // ACTIVE page only, so switch pages first.
                 if let Some(pages) = state.doc.pages.as_ref() {
                     let target_page = pages.iter().position(|page| {
                         op_editor_core::walkers::find_node(&page.children, &master).is_some()
@@ -153,36 +140,26 @@ pub fn apply_instance_lifecycle_action(
             if id.is_real() {
                 let _ = state.detach_component(&id);
             }
-            InstanceLifecycleOutcome::Handled {
-                page_switched: false,
-                select: None,
-            }
+            InstanceLifecycleOutcome::STAY
         }
         A::ToggleInstanceComponentPicker => {
             let anchor = state.selection.anchor.as_str().to_string();
             state.editor_ui.toggle_instance_component_picker(&anchor);
             state.editor_ui.close_fill_type_picker();
             state.editor_ui.close_compositing_picker();
-            InstanceLifecycleOutcome::Handled {
-                page_switched: false,
-                select: None,
-            }
+            InstanceLifecycleOutcome::STAY
         }
         A::SetInstanceComponent(component_id) => {
             let instance_id = state.selection.anchor.clone();
             let component_id = NodeId::new(component_id.clone());
             let _ = state.set_instance_component(&instance_id, &component_id);
             state.editor_ui.close_instance_component_picker();
-            InstanceLifecycleOutcome::Handled {
-                page_switched: false,
-                select: None,
-            }
+            InstanceLifecycleOutcome::STAY
         }
         _ => InstanceLifecycleOutcome::Ignored,
     }
 }
 
-/// Apply the editor-state half of a PropertyPanel action.
 pub fn apply_property_action(
     state: &mut EditorState,
     action: &PropertyPanelAction,
@@ -192,15 +169,42 @@ pub fn apply_property_action(
     use PropertyActionOutcome::{FollowUp, Handled, HostOwned};
     use PropertyPanelAction as A;
     match action {
-        // Dispatched by `apply_instance_lifecycle_action` before the
-        // instance-write scope opened; unreachable here.
+        A::Shape(action) => {
+            super::property_panel::shape::apply(state, *action);
+            Handled
+        }
+        A::Scale(_) => Handled,
+        A::TogglePrimaryLinearGradient => {
+            op_editor_core::primary_gradient::open(state);
+            Handled
+        }
+        A::OpenAsciiMotionPane(_) | A::CloseAsciiMotionPane | A::SetAsciiMotionSource(_) => {
+            super::property_panel::ascii_motion::apply(state, action);
+            Handled
+        }
         A::GoToComponent
         | A::DetachInstance
         | A::DetachComponent
         | A::ToggleInstanceComponentPicker
-        | A::SetInstanceComponent(_) => Handled,
+        | A::SetInstanceComponent(_)
+        | A::ComponentVariant(_) => Handled,
         A::SetPropertyTab(tab) => {
+            if *tab != op_editor_core::PropertyTab::Design {
+                op_editor_core::inner_shadow::close(state);
+            }
             state.editor_ui.set_property_tab(*tab);
+            Handled
+        }
+        A::OpenBrowserImport => {
+            if op_editor_core::browser_layer::can_toggle_sidebar(state)
+                && !state
+                    .editor_ui
+                    .editor_navigation
+                    .browser_presentation
+                    .sidebar_open
+            {
+                op_editor_core::browser_layer::request_sidebar_toggle(state);
+            }
             Handled
         }
         A::ToggleCompositingPicker(target) => {
@@ -289,8 +293,7 @@ pub fn apply_property_action(
             Handled
         }
         A::SetLayoutAlignment { justify, align } => {
-            layout_ops::set_selected_layout_justify(state, *justify);
-            layout_ops::set_selected_layout_align(state, *align);
+            layout_ops::set_selected_layout_alignment(state, *justify, *align);
             Handled
         }
         A::CreateComponent => {
@@ -310,11 +313,28 @@ pub fn apply_property_action(
             Handled
         }
         A::SetFillType { index, fill_type } => {
+            if *fill_type == op_editor_core::FillType::Shader {
+                return apply_property_action(state, &A::OpenShaderSourcePicker(*index), ctx);
+            }
             state.set_selected_fill_type_at(*index, *fill_type);
             let ui = &mut state.editor_ui;
             ui.close_fill_type_picker();
             ui.image_fill_popover_open = false;
             ui.close_color_variable_picker();
+            Handled
+        }
+        A::OpenShaderSourcePicker(index) => {
+            let ui = &mut state.editor_ui;
+            ui.open_shader_source_picker_for(*index);
+            ui.close_compositing_picker();
+            ui.image_fill_popover_open = false;
+            ui.close_color_variable_picker();
+            Handled
+        }
+        A::SetShaderSource { index, source } => {
+            let result = super::property_panel_shader_model::choose_source(state, *index, *source);
+            super::property_panel_commit::store_shader_result(state, *index, None, result);
+            state.editor_ui.close_fill_type_picker();
             Handled
         }
         A::AddFill => {
@@ -400,7 +420,7 @@ pub fn apply_property_action(
             Handled
         }
         A::SetTextGrowth(value) => {
-            layout_ops::set_selected_text_growth(state, *value);
+            layout_ops::set_selected_text_growth(state, *value, ctx.resolved_text_box);
             Handled
         }
         A::ToggleFontFamilyPicker => {
@@ -522,6 +542,10 @@ pub fn apply_property_action(
             let _ = state.set_selected_padding_mode_shape(*mode);
             Handled
         }
+        A::PathStroke(button) => {
+            super::property_panel::path_stroke::apply(state, *button);
+            Handled
+        }
         A::ToggleStrokeModePopover => {
             let ui = &mut state.editor_ui;
             ui.stroke_mode_popover_open = !ui.stroke_mode_popover_open;
@@ -636,31 +660,41 @@ pub fn apply_property_action(
             Handled
         }
         A::ToggleEffectAddPicker => {
+            op_editor_core::inner_shadow::close(state);
             state.editor_ui.toggle_effect_add_picker();
             Handled
         }
         A::AddEffect(kind) => {
-            use crate::widgets::property_panel_snapshot::EffectKind;
-            match kind {
-                EffectKind::Shadow => {
-                    state.add_drop_shadow_to_selected();
-                }
-                EffectKind::LayerBlur => {
-                    state.add_layer_blur_to_selected();
-                }
-                EffectKind::BackgroundBlur => {
-                    state.add_background_blur_to_selected();
-                }
-            }
-            state.editor_ui.close_effect_add_picker();
+            super::property_panel_effects::add_effect(state, *kind);
+            Handled
+        }
+        A::FocusShaderEffectSource(_)
+        | A::FocusShaderEffectParameter { .. }
+        | A::ImportShaderEffectImage { .. }
+        | A::SetShaderEffectTextureMode { .. } => shader_input::apply(state, action, ctx.now_ms),
+        A::SetShaderEffectSource { .. }
+        | A::ImportShaderEffectFile(_)
+        | A::SelectShaderEffectSample { .. }
+        | A::OpenShaderEffectGallery(_) => {
+            apply_shader_source_action(state, action, ctx.now_ms);
+            Handled
+        }
+        A::OpenInnerShadow(index) => {
+            op_editor_core::inner_shadow::open(state, *index);
             Handled
         }
         A::SetEffectVisible(index, visible) => {
-            let _ = state.set_selected_effect_visible(*index, *visible);
+            op_editor_core::inner_shadow::set_visible(state, *index, *visible);
             Handled
         }
         A::RemoveEffect(index) => {
+            op_editor_core::inner_shadow::close(state);
             let _ = state.remove_selected_effect(*index);
+            Handled
+        }
+        A::MoveEffect { from, to } => {
+            op_editor_core::inner_shadow::close(state);
+            state.move_selected_effect(*from, *to);
             Handled
         }
         A::AdjustEffectParam {
@@ -724,6 +758,10 @@ pub fn apply_property_action(
             state.editor_ui.close_interaction_menu();
             Handled
         }
+        A::MarkPrototypeScreen => {
+            state.mark_selected_frame_as_screen();
+            Handled
+        }
         A::EditInteraction(edit) => {
             let _ = state.apply_selected_interaction_edit(edit);
             state.editor_ui.close_interaction_menu();
@@ -744,8 +782,6 @@ pub fn apply_property_action(
             state.editor_ui.close_interaction_menu();
             Handled
         }
-        // Image Search / Generate popovers ride host-owned selection
-        // drag + input-blur glue.
         A::ToggleImageSearchPopover
         | A::ToggleImageGeneratePopover
         | A::RunImageSearch
@@ -754,9 +790,6 @@ pub fn apply_property_action(
         | A::ApplyGeneratedImage
         | A::RetryImageGenerate
         | A::OpenImageGenSettings => HostOwned,
-        // Clipboard / download / bundle export are platform IO. Compact touch
-        // layouts do not expose the Code panel, so direct action dispatch is
-        // inert there as well as through paint / hit-testing.
         A::Codegen(_) if !state.editor_ui.code_property_tab_available() => Handled,
         A::Codegen(_) => HostOwned,
     }

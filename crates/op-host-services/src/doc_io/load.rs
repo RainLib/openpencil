@@ -36,7 +36,7 @@ pub fn load_editor_state_without_thumbnails(
     locale: op_editor_core::Locale,
 ) -> Result<EditorState, DocIoError> {
     SKIP_THUMBNAILS.with(|flag| flag.set(true));
-    let outcome = load_editor_state_with_report(path, locale).map(|loaded| loaded.state);
+    let outcome = load_from_file(path, locale, false, false).map(|loaded| loaded.state);
     SKIP_THUMBNAILS.with(|flag| flag.set(false));
     outcome
 }
@@ -45,13 +45,31 @@ pub fn load_editor_state_with_report(
     path: &std::path::Path,
     locale: op_editor_core::Locale,
 ) -> Result<LoadedEditorState, DocIoError> {
+    load_from_file(path, locale, true, false)
+}
+
+/// Font decoding is restricted to an explicit local Desktop Open; generic
+/// loads (including daemon/MCP documents) do not parse native font bytes.
+pub fn load_desktop_editor_state_with_report(
+    path: &std::path::Path,
+    locale: op_editor_core::Locale,
+) -> Result<LoadedEditorState, DocIoError> {
+    load_from_file(path, locale, true, true)
+}
+
+fn load_from_file(
+    path: &std::path::Path,
+    locale: op_editor_core::Locale,
+    import_project_sources: bool,
+    _open_desktop_browser_fonts: bool,
+) -> Result<LoadedEditorState, DocIoError> {
     let file = std::fs::File::open(path).map_err(|e| DocIoError::Io(e.to_string()))?;
     let file_len = file
         .metadata()
         .map_err(|e| DocIoError::Io(e.to_string()))?
         .len();
     if file_len == 0 {
-        let (state, embedded_meta, report) = parse_editor_state_source("", locale)?;
+        let (state, embedded_meta, report) = parse_editor_state_source("", locale, true, None)?;
         return Ok(finish_loaded_state_with_report(
             state,
             embedded_meta,
@@ -72,26 +90,45 @@ pub fn load_editor_state_with_report(
                 .replace("{{detail}}", &error.to_string()),
         )
     })?;
-    let (state, embedded_meta, report) = parse_editor_state_source(src, locale)?;
-    Ok(finish_loaded_state_with_report(
-        state,
-        embedded_meta,
-        report,
-        path,
-    ))
+    let (state, embedded_meta, report) =
+        parse_editor_state_source(src, locale, true, import_project_sources.then_some(path))?;
+    let loaded = finish_loaded_state_with_report(state, embedded_meta, report, path);
+    #[cfg(target_os = "macos")]
+    let loaded = {
+        let mut loaded = loaded;
+        if _open_desktop_browser_fonts && super::browser_fonts::is_op(path) {
+            super::browser_fonts::load(src, &mut loaded.state);
+        }
+        loaded
+    };
+    Ok(loaded)
 }
 
 pub fn load_editor_state_from_source(
     src: &str,
     locale: op_editor_core::Locale,
 ) -> Result<EditorState, DocIoError> {
-    let (state, embedded_meta, _) = parse_editor_state_source(src, locale)?;
+    let (state, embedded_meta, _) = parse_editor_state_source(src, locale, true, None)?;
+    Ok(finish_loaded_state(state, embedded_meta))
+}
+
+/// The desktop session will report the actual external binding results, not
+/// the canonical shadow's lack of library resolution.
+pub(super) fn load_linked_editor_shadow(
+    src: &str,
+    locale: op_editor_core::Locale,
+    local_source_path: Option<&std::path::Path>,
+) -> Result<EditorState, DocIoError> {
+    let (state, embedded_meta, _) =
+        parse_editor_state_source(src, locale, false, local_source_path)?;
     Ok(finish_loaded_state(state, embedded_meta))
 }
 
 fn parse_editor_state_source(
     src: &str,
     locale: op_editor_core::Locale,
+    log_external_refs: bool,
+    local_source_path: Option<&std::path::Path>,
 ) -> Result<(EditorState, Option<EditorMeta>, DocumentLoadReport), DocIoError> {
     let embedded = extract_editor_meta_with_report(src);
     let canonical = match op_pen_loader::payload::load_canonical_with_compatibility(src) {
@@ -107,7 +144,7 @@ fn parse_editor_state_source(
             return Err(DocIoError::Schema(error.to_string()));
         }
     };
-    let loaded = canonical.loaded;
+    let mut loaded = canonical.loaded;
     if skip_thumbnails() {
         // Drop the pending thumbnail seed BEFORE `EditorState::from_document`
         // consumes the document, because that is what activates it — and
@@ -119,6 +156,17 @@ fn parse_editor_state_source(
     }
     for warning in &loaded.warnings {
         eprintln!("[open] schema warning: {warning:?}");
+    }
+    for diagnostic in &canonical.compatibility.pen_dev_diagnostics {
+        if !log_external_refs
+            && matches!(
+                &diagnostic.issue,
+                op_pen_loader::PenDevImportIssue::ExternalComponentNotLoaded { .. }
+            )
+        {
+            continue;
+        }
+        eprintln!("[open] {diagnostic}");
     }
     let malformed_format_version = loaded
         .value
@@ -140,7 +188,11 @@ fn parse_editor_state_source(
             .is_some_and(|extraction| extraction.inferred_preserve_authored_geometry),
         used_legacy_sidecar: false,
         rewrite_blocked_by_schema_warning,
+        pen_dev_diagnostics: canonical.compatibility.pen_dev_diagnostics,
     };
+    if let Some(path) = local_source_path {
+        super::project_shader_sources::import(&mut loaded.value, path);
+    }
     Ok((
         EditorState::from_document(loaded.value),
         embedded.map(|extraction| extraction.meta),

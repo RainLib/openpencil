@@ -1,0 +1,171 @@
+{
+  "view": [
+    760,
+    760,
+    2
+  ],
+  "artifacts": {
+    "wasm": "ecbbe6d68a9df01b4d51606eb61bbcb6fa320f0e5c8c8839074dd2bb1812823e",
+    "daemon": "d4840283d5e3d2b497e781b24eec70283fe17a5fcb0653d8d3388bab9ea17525"
+  },
+  "lanes": {
+    "r139": {
+      "source": {
+        "name": "linear-geometry.svg",
+        "bytes": 1155,
+        "sha256": "e2b55d3163b05198ddde1829adf4ced381f2b98e80ab8eb171f6976763bf6c2c"
+      },
+      "chooser": {
+        "mode": "selectSingle",
+        "events": [
+          {
+            "kind": "input",
+            "trusted": true,
+            "files": [
+              [
+                "linear-geometry.svg",
+                "image/svg+xml",
+                1155
+              ]
+            ]
+          },
+          {
+            "kind": "change",
+            "trusted": true,
+            "files": [
+              [
+                "linear-geometry.svg",
+                "image/svg+xml",
+                1155
+              ]
+            ]
+          }
+        ]
+      },
+      "selected": [
+        "n6"
+      ],
+      "mountedOrigin": [
+        265,
+        305
+      ],
+      "save": {
+        "status": 200,
+        "sha256": "78a192995a1eeca1c8f1386f842a5dd71eb5055ca72d40001306bcfa1f3fb4ac",
+        "frameId": "n6"
+      },
+      "undo": true,
+      "coldOrigin": [
+        265,
+        305
+      ],
+      "mounted": {
+        "outside": {
+          "endpointError": 0,
+          "pixelError": 1
+        },
+        "diagonal": {
+          "endpointError": 0,
+          "pixelError": 1
+        },
+        "transformed": {
+          "endpointError": 7.105427357601002e-14,
+          "pixelError": 1
+        }
+      },
+      "cold": {
+        "outside": {
+          "endpointError": 0,
+          "pixelError": 1
+        },
+        "diagonal": {
+          "endpointError": 0,
+          "pixelError": 1
+        },
+        "transformed": {
+          "endpointError": 7.105427357601002e-14,
+          "pixelError": 1
+        }
+      }
+    },
+    "isolates": {
+      "source": {
+        "name": "affine-isolates.svg",
+        "bytes": 1454,
+        "sha256": "0dce14bbbe848fe1556b2cad50239c30267e6db6b85e848ef5d85207256ba072"
+      },
+      "chooser": {
+        "mode": "selectSingle",
+        "events": [
+          {
+            "kind": "input",
+            "trusted": true,
+            "files": [
+              [
+                "affine-isolates.svg",
+                "image/svg+xml",
+                1454
+              ]
+            ]
+          },
+          {
+            "kind": "change",
+            "trusted": true,
+            "files": [
+              [
+                "affine-isolates.svg",
+                "image/svg+xml",
+                1454
+              ]
+            ]
+          }
+        ]
+      },
+      "selected": [
+        "n5"
+      ],
+      "mountedOrigin": [
+        265,
+        305
+      ],
+      "save": {
+        "status": 200,
+        "sha256": "d38484a32b63b652bc877205fe0cbbc59f6557a71fb82eb3fc8c9188b260c149",
+        "frameId": "n5"
+      },
+      "undo": true,
+      "coldOrigin": [
+        265,
+        305
+      ],
+      "mounted": {
+        "box-gradient": {
+          "endpointError": 0.010817270839083903,
+          "pixelError": 1
+        },
+        "box-shape": {
+          "endpointError": 0.0002222522128647597,
+          "pixelError": 1
+        },
+        "user-shape": {
+          "endpointError": 0.0003782724311633956,
+          "pixelError": 1
+        }
+      },
+      "cold": {
+        "box-gradient": {
+          "endpointError": 0.010817270839083903,
+          "pixelError": 1
+        },
+        "box-shape": {
+          "endpointError": 0.0002222522128647597,
+          "pixelError": 1
+        },
+        "user-shape": {
+          "endpointError": 0.0003782724311633956,
+          "pixelError": 1
+        }
+      }
+    }
+  }
+}

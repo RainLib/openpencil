@@ -13,6 +13,7 @@ mod property_compositing_dispatch;
 mod property_input_dispatch;
 
 use super::WidgetHostNative;
+use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 use op_editor_ui::widgets::property_panel_dispatch as dispatch;
 use op_editor_ui::widgets::PropertyPanelAction;
 
@@ -21,8 +22,12 @@ impl WidgetHostNative {
         use dispatch::{
             InstanceLifecycleOutcome, PropertyActionFollowUp as F, PropertyActionOutcome as O,
         };
+        use op_editor_ui::widgets::property_panel_inner_shadow as inner_shadow;
         use PropertyPanelAction as A;
-        if !self.collab_allows_user_action(dispatch::collab_gate_action(&action)) {
+        let reveal_shadow = inner_shadow::requests_add(&action);
+        if !self.collab_allows_user_action(dispatch::collab_gate_action(&action))
+            || self.apply_numeric_scale_action(&action)
+        {
             return;
         }
         // ImageTileScale lives in the floating image-fill editor. Any button
@@ -31,6 +36,9 @@ impl WidgetHostNative {
         // disappear. Regular PropertyPanel presses already blur inputs; this
         // also covers popup-owned actions and direct dispatch in tests/hosts.
         self.commit_image_tile_scale_focus_if_any();
+        if self.apply_live_inspector_alignment(&action) {
+            return;
+        }
         // The compositing/page actions below use lightweight core
         // mutators. Capture history at the host choke point so an
         // instance redirect is finished before equality is tested and
@@ -68,6 +76,16 @@ impl WidgetHostNative {
             }
             _ => None,
         };
+        let resolved_text_box = if matches!(action, A::SetTextGrowth(_))
+            && op_editor_ui::widgets::editor_workspace::active(&self.editor_state)
+        {
+            (
+                self.resolved_selected_sizing_axis(true),
+                self.resolved_selected_sizing_axis(false),
+            )
+        } else {
+            (None, None)
+        };
         // CHOKE POINT (GAP #10): when the anchor is a Ref, swap in
         // the merged display node so every anchor-keyed mutator below
         // writes into it; `finish_instance_write` then routes the
@@ -80,6 +98,7 @@ impl WidgetHostNative {
             dispatch::PropertyActionContext {
                 now_ms: self.now_ms,
                 resolved_sizing_fallback,
+                resolved_text_box,
                 image_adjustment_drag: &mut self.image_adjustment_drag,
                 effect_radius_drag: &mut self.effect_radius_drag,
             },
@@ -112,6 +131,9 @@ impl WidgetHostNative {
         // keyboard is already visible must reveal it immediately. This is
         // idempotent for ordinary actions and complements body-row focus,
         // which is seeded directly by the press tier.
+        if reveal_shadow {
+            inner_shadow::reveal_added(self);
+        }
         self.reveal_property_keyboard_owner();
         self.mark_dirty();
     }
@@ -180,6 +202,9 @@ impl WidgetHostNative {
             }
             CodegenFollowUp::Download => {
                 self.editor_state.codegen.pending_download = true;
+            }
+            CodegenFollowUp::SaveDesignMarkup(html) => {
+                self.editor_state.codegen.pending_markup_download = Some(html);
             }
             CodegenFollowUp::ExportBundle => {
                 self.editor_state.codegen.pending_export_bundle = true;

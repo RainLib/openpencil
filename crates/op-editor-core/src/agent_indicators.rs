@@ -16,6 +16,10 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::{LazyLock, Mutex};
 
+#[path = "agent_canvas_placements.rs"]
+mod placements;
+pub use placements::queue_canvas_placements;
+
 /// Window after a reveal starts during which the entrance animation
 /// (scale-pop) plays and the reveal counts as "animating" for redraw
 /// scheduling. While a run is active reveals are retained past this

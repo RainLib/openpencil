@@ -459,6 +459,7 @@ fn sensitive_browser_posts_include_credentials_and_ai_routes() {
             content_type: None,
             authorization: None,
             cookie: None,
+            mcp_session_id: None,
             query: None,
         };
         assert!(is_sensitive_browser_post(&request), "path={path}");
@@ -588,6 +589,34 @@ fn post_file_save_requires_a_known_daemon_path() {
     assert!(r.status.starts_with("400"), "{}", r.body);
     assert!(r.body.contains("No file path"), "{}", r.body);
     assert_eq!(s.version, 0);
+}
+
+#[test]
+fn stale_file_save_preserves_newer_live_work_and_the_file() {
+    let original = r#"{"version":"1.0.0","children":[]}"#;
+    let path = write_temp_op("save-stale", original);
+    let mut state = WebCanvasState::new_with_path(EditorState::new(), 3100, Some(path.clone()));
+    let advanced = handle_web_canvas_request("POST", "/api/mcp/document", SYNC_BODY, &mut state);
+    assert_eq!(advanced.status, "200 OK");
+
+    let stale = r#"{"document":{"version":"1.0.0","children":[]},"baseVersion":0}"#;
+    let refused = handle_web_canvas_request("POST", "/api/file/save", stale, &mut state);
+    assert_eq!(refused.status, "409 Conflict");
+    let error: serde_json::Value = serde_json::from_str(&refused.body).unwrap();
+    assert_eq!(error["error"], "version-conflict");
+    assert_eq!(error["version"], 1);
+    assert_eq!(state.version, 1);
+    assert_eq!(state.editor.active_children().len(), 1);
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), original);
+
+    let current = SYNC_BODY.replacen(r#""sourceClientId":"web""#, r#""baseVersion":1"#, 1);
+    let saved = handle_web_canvas_request("POST", "/api/file/save", &current, &mut state);
+    assert_eq!(saved.status, "200 OK");
+    assert_eq!(state.version, 2);
+    assert!(std::fs::read_to_string(&path)
+        .unwrap()
+        .contains("Synced Rect"));
+    let _ = std::fs::remove_file(path);
 }
 
 #[test]

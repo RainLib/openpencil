@@ -41,8 +41,9 @@ impl<'a> MissingFontsNotice<'a> {
         .then_some(Self { state })
     }
     pub fn rect(&self, viewport_w: f32, viewport_h: f32) -> Option<Rect> {
-        let canvas =
-            crate::widgets::host_canvas_geometry::canvas_rect(self.state, viewport_w, viewport_h);
+        let canvas = crate::widgets::host_canvas_geometry::usable_canvas_rect(
+            self.state, viewport_w, viewport_h,
+        );
         let width = (canvas.size.x - 24.0).min(560.0);
         (width >= 216.0 && canvas.size.y >= NOTICE_HEIGHT + 24.0).then_some(Rect::xywh(
             canvas.origin.x + (canvas.size.x - width) / 2.0,
@@ -145,7 +146,11 @@ pub fn paint(cx: &mut PaintCx<'_>, state: &EditorState, viewport_w: f32, viewpor
 /// Only automatic fits reserve room above the artwork for the notice.
 pub fn fit_canvas_rect(state: &EditorState, viewport_w: f32, viewport_h: f32) -> Rect {
     let mut canvas =
-        crate::widgets::host_canvas_geometry::canvas_rect(state, viewport_w, viewport_h);
+        crate::widgets::host_canvas_geometry::usable_canvas_rect(state, viewport_w, viewport_h);
+    if let Some(dock) = super::editor_workspace::canvas_composer_rect(state, viewport_w, viewport_h)
+    {
+        canvas.size.y = (dock.origin.y - canvas.origin.y - super::editor_workspace::INSET).max(1.0);
+    }
     if let Some(rect) =
         MissingFontsNotice::for_editor(state).and_then(|notice| notice.rect(viewport_w, viewport_h))
     {

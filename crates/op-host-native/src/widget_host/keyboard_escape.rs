@@ -6,11 +6,33 @@
 
 use super::WidgetHostNative;
 use op_editor_core::host_escape_transitions as escape;
+use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 
 impl WidgetHostNative {
     /// Escape — priority cascade: rename → property → pickers →
     /// chat → selection. One layer per press.
     pub fn apply_escape(&mut self) -> bool {
+        if self.cancel_prototype_link() || self.cancel_component_placement() {
+            return true;
+        }
+        if self.escape_move_selection() || self.cancel_scale_gesture() {
+            return true;
+        }
+        if self.rotate_drag.take().is_some() {
+            self.invalidate_live_scene_for_rebuild();
+            return true;
+        }
+        if self.preview_active() {
+            self.exit_preview();
+            return true;
+        }
+        if self.editor_state.editor_ui.slides_panel.cancel_drag() {
+            self.mark_dirty();
+            return true;
+        }
+        if self.dismiss_editor_navigation() {
+            return true;
+        }
         if self.editor_state.editor_ui.escape_missing_fonts() {
             self.mark_dirty();
             return true;
@@ -69,20 +91,23 @@ impl WidgetHostNative {
                 self.mark_dirty();
                 return true;
             }
-            if self.editor_state.editor_ui.escape_chat_model_picker() {
+            if self.editor_state.editor_ui.escape_chat_pickers() {
                 self.mark_dirty();
                 return true;
             }
         }
-        // Escape EXITS preview mode (top priority) — drops the runtime
-        // and returns to the design surface.
-        if self.preview.is_some() {
-            self.exit_preview();
-            return true;
-        }
         // The save-name dialog is modal: Escape cancels it and nothing else.
         if self.editor_state.editor_ui.save_name_dialog.open {
             self.editor_state.editor_ui.save_name_dialog.close();
+            self.mark_dirty();
+            return true;
+        }
+        let ui = &self.editor_state.editor_ui;
+        if !ui.agent_settings_open
+            && !ui.login_modal_open
+            && op_editor_ui::widgets::account_menu::AccountMenu::is_open(ui)
+        {
+            op_editor_ui::widgets::account_press_flow::close_account_menu(&mut self.editor_state);
             self.mark_dirty();
             return true;
         }
@@ -265,7 +290,11 @@ impl WidgetHostNative {
             self.mark_dirty();
             return true;
         }
-        if self.editor_state.editor_ui.escape_layer_context_menu() {
+        if op_editor_ui::widgets::editor_menus::escape(
+            &mut self.editor_state.editor_ui,
+            op_editor_core::editor_ui_state::editor_menus::MenuKind::Layer,
+            self.now_ms,
+        ) {
             self.mark_dirty();
             return true;
         }
@@ -285,7 +314,7 @@ impl WidgetHostNative {
             self.mark_dirty();
             return true;
         }
-        if self.editor_state.editor_ui.escape_effect_add_picker() {
+        if escape::escape_effect_overlays(&mut self.editor_state) {
             self.mark_dirty();
             return true;
         }
@@ -298,19 +327,17 @@ impl WidgetHostNative {
             self.mark_dirty();
             return true;
         }
-        if escape::escape_effect_param_focus(&mut self.editor_state) {
-            self.mark_dirty();
-            return true;
-        }
-        if escape::escape_property_focus(&mut self.editor_state) {
-            self.mark_dirty();
+        if self.escape_inspector_inputs() {
             return true;
         }
         if self.editor_state.editor_ui.escape_locale_picker() {
             self.mark_dirty();
             return true;
         }
-        if self.editor_state.editor_ui.escape_shape_picker() {
+        if op_editor_ui::widgets::editor_menus::escape_rail_disclosures(
+            &mut self.editor_state.editor_ui,
+            self.now_ms,
+        ) {
             self.mark_dirty();
             return true;
         }
@@ -318,7 +345,9 @@ impl WidgetHostNative {
             self.mark_dirty();
             return true;
         }
-        if self.editor_state.editor_ui.escape_chat_model_picker() {
+        if op_editor_ui::widgets::ai_chat_run_settings::escape(&mut self.editor_state, self.now_ms)
+            || self.editor_state.editor_ui.escape_chat_pickers()
+        {
             self.mark_dirty();
             return true;
         }
@@ -412,7 +441,16 @@ impl WidgetHostNative {
             self.mark_dirty();
             return true;
         }
-        if escape::escape_selection(&mut self.editor_state) {
+        if self.editor_state.finish_svg_path_point_edit() {
+            self.last_hover_probe = None;
+            self.mark_dirty();
+            return true;
+        }
+        if self.editor_state.tool == op_editor_core::Tool::Scale {
+            self.apply_set_tool(op_editor_core::Tool::Select);
+            return true;
+        }
+        if op_editor_ui::widgets::slides_panel_framing::escape_selection(self) {
             self.mark_dirty();
             return true;
         }

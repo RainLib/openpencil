@@ -17,13 +17,14 @@ use op_orchestrator::{
 
 use super::events::{
     progress_label, web_identity_seed, write_agent_identity_event, write_delta_event,
-    write_done_event, write_error_event, write_thinking_event,
+    write_done_event, write_error_event, write_team_event, write_thinking_event,
 };
 use super::quality;
 use super::reference;
 use super::sink::WebDesignDocSink;
 use super::{admit_document_write, design_request_for, CanvasWriteTarget, WebStandardTurnRequest};
 use crate::chat_provider_llm::ChatProviderLlmClient;
+use crate::chat_turn_context::ResolvedChatContext;
 use crate::pre_validator::LintPreValidator;
 use crate::web_canvas_server::{SseHub, WebCanvasState};
 
@@ -65,8 +66,28 @@ pub(super) fn stream_modify_route<W: Write>(
     hub: &SseHub,
     write_barrier: Option<&crate::web_canvas_server::WriteBarrier>,
 ) -> std::io::Result<()> {
-    write_delta_event(out, STANDARD_MODIFY_STEP)?;
+    use op_editor_core::canvas_write_activity::CanvasModifyEvent;
     let target_frame_ids = plan.target_frame_ids;
+    let source_generation = state
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .editor
+        .document_generation();
+    if let Some(target) = target_frame_ids.first() {
+        if let Some(identity) =
+            op_orchestrator::agent_identity::assign_agent_identities_seeded(1, web_identity_seed())
+                .pop()
+        {
+            write_agent_identity_event(out, &identity)?;
+            super::events::write_canvas_modify_event(
+                out,
+                &CanvasModifyEvent::Inspect {
+                    target: target.clone(),
+                },
+            )?;
+        }
+    }
+    write_delta_event(out, STANDARD_MODIFY_STEP)?;
     let request = ChatRequest {
         system_prompt: plan.system_prompt,
         user_message: plan.user_message,
@@ -90,44 +111,48 @@ pub(super) fn stream_modify_route<W: Write>(
     let nodes = crate::chat_intent::parse_modify_nodes(&full_response);
     if !nodes.is_empty() {
         write_delta_event(out, &format!("\n{full_response}"))?;
-        let (applied, tick) = {
+        let (applied, tick, receipt) = {
             let mut guard = state.lock().unwrap_or_else(|p| p.into_inner());
             // `apply_design_modification` writes a batch straight into the
             // editor, so the gate runs before it rather than per command.
-            if guard
-                .gate_daemon_mutation(
-                    op_editor_core::CollabGateAction::Document(
-                        op_editor_core::CollabDocumentMutation::NodePropertyBatch,
-                    ),
-                    op_editor_core::CollabEditSource::Ai,
-                )
-                .is_err()
+            if source_generation != guard.editor.document_generation()
+                || guard
+                    .gate_daemon_mutation(
+                        op_editor_core::CollabGateAction::Document(
+                            op_editor_core::CollabDocumentMutation::NodePropertyBatch,
+                        ),
+                        op_editor_core::CollabEditSource::Ai,
+                    )
+                    .is_err()
             {
-                (0, None)
+                (0, None, None)
             } else {
                 // Shutting down: the reply still streams, the document is left
                 // exactly as the flush will find it.
                 let admitted = admit_document_write(write_barrier).ok();
-                let (count, mutated) = if admitted.is_none() {
-                    (0, false)
+                let (count, receipt) = if admitted.is_none() {
+                    (0, None)
                 } else {
-                    crate::chat_canvas_tools::apply_design_modification(
+                    crate::chat_canvas_tools::apply_design_modification_with_receipt(
                         &mut guard.editor,
                         &nodes,
                         &target_frame_ids,
                     )
                 };
-                let tick = if mutated {
+                let tick = if receipt.is_some() {
                     guard.version += 1;
                     Some(guard.sse_tick())
                 } else {
                     None
                 };
-                (count, tick)
+                (count, tick, receipt)
             }
         };
         if let Some(tick) = tick {
             hub.broadcast(tick);
+        }
+        if let Some(receipt) = receipt {
+            super::events::write_canvas_modify_event(out, &receipt)?;
         }
         if applied > 0 {
             write_delta_event(out, "\n\n<!-- APPLIED -->")?;
@@ -162,18 +187,29 @@ pub(super) fn stream_new_design_route<W: Write>(
     provider: Box<dyn ChatProvider>,
     model: Option<String>,
     target: CanvasWriteTarget<'_>,
+    context: &ResolvedChatContext,
 ) -> std::io::Result<()> {
     let prompt = req.ai.user.clone();
     let mut request = design_request_for(&req, &snapshot, model.clone());
     let provider_arc: Arc<dyn ChatProvider> = Arc::from(provider);
-    let llm = ChatProviderLlmClient::new(provider_arc.clone()).with_model(model.clone());
+    let context = context.clone().with_files(
+        req.attachments
+            .iter()
+            .filter(|file| !file.is_image())
+            .cloned()
+            .collect(),
+    );
+    let llm = ChatProviderLlmClient::new(context.wrap_shared(provider_arc.clone()))
+        .with_model(model.clone());
+    let reference_llm = ChatProviderLlmClient::new(provider_arc.clone()).with_model(model.clone());
     let mut sink = WebDesignDocSink::new(target.state, target.hub, target.write_barrier, snapshot);
     let abort = AbortFlag::new();
+    let _team_lease = crate::web_chat_team_control::begin(out, target.state, &abort, false)?;
     let image_model = request.model.clone();
     let image_provider = request.provider.clone();
     let reference_result = crate::chat_runtime::block_on_anywhere(
         crate::reference_context::resolve_reference_context(
-            &llm,
+            &reference_llm,
             &prompt,
             request.model.clone(),
             request.provider.clone(),
@@ -252,9 +288,16 @@ pub(super) fn stream_new_design_route<W: Write>(
     let summary = {
         let out_ref = &mut *out;
         let quality_ref = &mut folded_quality;
+        let abort_ref = &abort;
         let mut on_progress = move |p: Progress| {
             crate::run_quality::fold_quality_event(quality_ref, &p);
-            let _ = write_thinking_event(out_ref, &format!("\n{}", progress_label(&p)));
+            let written = match &p {
+                Progress::Team(event) => write_team_event(out_ref, event),
+                _ => write_thinking_event(out_ref, &format!("\n{}", progress_label(&p))),
+            };
+            if written.is_err() {
+                abort_ref.set();
+            }
         };
         crate::chat_runtime::block_on_anywhere(Orchestrator::new().with_indicator_epoch(epoch).run(
             request,

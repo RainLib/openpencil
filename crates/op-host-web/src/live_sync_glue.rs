@@ -42,11 +42,11 @@
 //! document authority, rather than by browser-side capture.
 
 use std::cell::{Cell, RefCell};
-use std::io::{self, Write};
 use std::rc::{Rc, Weak};
 
+use op_editor_core::compact_pen_json::{self, CompactPenJsonError};
 use op_editor_core::sync_gate::SyncGate;
-use op_editor_core::web_sync::{self, WebSyncClient};
+use op_editor_core::web_sync::{self, ScenarioUpdate, WebSyncClient};
 
 use crate::live_sync;
 use crate::repaint_ctx::RepaintContext;
@@ -59,60 +59,13 @@ const PUSH_INTERVAL_MS: i32 = 2000;
 /// are not pushed (warned once), mirroring the renderer's oversize guard.
 const SYNC_MAX_BODY_BYTES: usize = 2 * 1024 * 1024;
 
-enum SyncDocumentJson {
-    Ready(String),
-    Oversize,
-    Failed,
-}
-
-struct CappedJsonWriter {
-    bytes: Vec<u8>,
-    exceeded: bool,
-}
-
-impl CappedJsonWriter {
-    fn new() -> Self {
-        Self {
-            bytes: Vec::new(),
-            exceeded: false,
-        }
-    }
-}
-
-impl Write for CappedJsonWriter {
-    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        if self.bytes.len().saturating_add(bytes.len()) > SYNC_MAX_BODY_BYTES {
-            self.exceeded = true;
-            return Err(io::Error::new(
-                io::ErrorKind::FileTooLarge,
-                "sync document exceeds limit",
-            ));
-        }
-        self.bytes.extend_from_slice(bytes);
-        Ok(bytes.len())
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
-    }
-}
-
 /// Serialize directly into a capped buffer. A giant Figma document therefore
 /// never creates a giant temporary `String` merely to discover that live sync
 /// cannot send it.
-fn serialize_sync_document(doc: &op_editor_core::PenDocument) -> SyncDocumentJson {
-    let mut writer = CappedJsonWriter::new();
-    if serde_json::to_writer(&mut writer, doc).is_err() {
-        return if writer.exceeded {
-            SyncDocumentJson::Oversize
-        } else {
-            SyncDocumentJson::Failed
-        };
-    }
-    match String::from_utf8(writer.bytes) {
-        Ok(json) => SyncDocumentJson::Ready(json),
-        Err(_) => SyncDocumentJson::Failed,
-    }
+fn serialize_sync_document(
+    doc: &op_editor_core::PenDocument,
+) -> Result<String, CompactPenJsonError> {
+    compact_pen_json::document(doc, Some(SYNC_MAX_BODY_BYTES))
 }
 
 /// Shared sync state: the gate deciding pull/push eligibility, the wire-level
@@ -211,7 +164,7 @@ fn poll_version<C: RepaintContext + 'static>(
     fetch_busy: &Rc<Cell<bool>>,
     last_selection_key: &Rc<RefCell<Option<String>>>,
 ) {
-    if fetch_busy.get() {
+    if fetch_busy.get() || inner.borrow().host().web_pen_picker_busy() {
         return;
     }
     let pair = current_pair(&*inner.borrow());
@@ -328,7 +281,7 @@ fn maybe_auto_resolve_conflict_in_session<C: RepaintContext + 'static>(
 }
 
 /// Apply a `GET /api/mcp/document` response to the live shell.
-/// `WebSyncClient::sync_with_editor_meta` runs the apply closure only for a
+/// `WebSyncClient::sync_snapshot` runs the apply closure only for a
 /// newer document and commits that exact version only when the closure returns
 /// `true` (swap + repaint both succeeded) — so the committed version is never
 /// stale and a failed repaint is retried on the next poll. On success the local
@@ -347,6 +300,9 @@ fn apply_document_response<C: RepaintContext + 'static>(
         return;
     };
     let inner_ref = &mut *inner_mut;
+    if inner_ref.host().web_pen_picker_busy() {
+        return;
+    }
     // Apply-time re-check: a local edit may have landed while the fetch was
     // in flight; re-read the CURRENT pair and re-run `pull_allowed` before
     // taking any mutable borrow of the controller. Borrow ends at the end of
@@ -362,52 +318,90 @@ fn apply_document_response<C: RepaintContext + 'static>(
         .try_borrow()
         .map(|s| s.client.initialized())
         .unwrap_or(false);
-    // The `WebSyncClient::sync_with_editor_meta` closure runs while `sync` is held
+    // The `WebSyncClient::sync_snapshot` closure runs while `sync` is held
     // mutably borrowed (via `s` below) — it must never itself touch `sync`;
     // it only touches `inner_ref`, which is a separate RefCell.
+    let mut file_bound = false;
     let applied = sync
         .try_borrow_mut()
         .ok()
         .and_then(|mut s| {
             s.client
-                .sync_with_editor_meta(
-                    body,
-                    |doc,
-                     _version,
-                     active_page_index,
-                     preserve_authored_geometry,
-                     wire_scenario| {
-                        let host = inner_ref.host_mut();
-                        host.replace_document_from_sync(doc, undoable);
-                        // A daemon new enough to send `scenario` is the
-                        // authority (the browser boots with `None`, and a deck
-                        // must present as a deck). An older daemon omits the
-                        // field — keep whatever the open document already had
-                        // rather than letting every sync erase its tag.
-                        let scenario = wire_scenario.or(host.editor_state().editor_ui.scenario);
-                        let pinned_style_guide =
-                            host.editor_state().editor_ui.pinned_style_guide.clone();
-                        // The share recipe is not on this wire either.
-                        let share_recipe = host.editor_state().editor_ui.home.recipe.clone();
-                        // Nor is the import origin: keep the open document's.
-                        let imported_from =
-                            host.editor_state().editor_ui.home.imported_from.clone();
-                        let work_family = host.editor_state().editor_ui.home.work_family;
-                        op_pen_loader::apply_editor_meta(
-                            host.editor_state_mut(),
-                            op_pen_loader::EditorMeta {
-                                work_family,
-                                active_page_index,
-                                preserve_authored_geometry,
-                                scenario,
-                                pinned_style_guide,
-                                share_recipe,
-                                imported_from,
-                            },
+                .sync_snapshot(body, |next| {
+                    file_bound = next.project_file_name.is_some();
+                    let (viewport_w, viewport_h) = inner_ref.viewport_size();
+                    let host = inner_ref.host_mut();
+                    let scenario = next
+                        .scenario
+                        .resolve(host.editor_state().editor_ui.scenario);
+                    let pen = next
+                        .pen_file
+                        .and_then(crate::widget_host::WebPenSnapshot::decode);
+                    let old_binding = host.web_pen_binding_id();
+                    let new_binding = pen.as_ref().map(|file| file.binding_id.as_str());
+                    let binding_changed = old_binding != new_binding;
+                    let same_bound_document = old_binding.is_some()
+                        && !binding_changed
+                        && host.editor_state().doc == next.document;
+                    // Scene updates and chat receipts arrive independently. Preserve a
+                    // live inspection only across a pull of the same open document.
+                    let feedback = (!same_bound_document
+                        && undoable
+                        && !binding_changed
+                        && next.project_file_name
+                            == host.editor_state().editor_ui.file_name_display)
+                        .then(|| host.editor_state_mut().take_canvas_modification())
+                        .flatten();
+                    if !same_bound_document {
+                        host.replace_document_from_sync(
+                            next.document,
+                            undoable && !binding_changed,
                         );
-                        inner_ref.repaint().is_ok()
-                    },
-                )
+                    }
+                    let state = host.editor_state_mut();
+                    state.project_images = next.project_images;
+                    if let Some(name) = next.project_file_name {
+                        state.editor_ui.file_name_display = Some(name);
+                        if !undoable
+                            && op_editor_core::project_images::relative_image_sources(&state.doc)
+                                .len()
+                                > state.project_images.len()
+                        {
+                            crate::dom_io::note_link_project_assets(state);
+                        }
+                    }
+                    // Only an older peer omitting the field falls back to
+                    // the local scene. Explicit null cleared it above.
+                    let pinned_style_guide =
+                        host.editor_state().editor_ui.pinned_style_guide.clone();
+                    // The share recipe is not on this wire either.
+                    let share_recipe = host.editor_state().editor_ui.home.recipe.clone();
+                    // Nor is the import origin: keep the open document's.
+                    let imported_from = host.editor_state().editor_ui.home.imported_from.clone();
+                    let work_family = host.editor_state().editor_ui.home.work_family;
+                    op_pen_loader::apply_editor_meta(
+                        host.editor_state_mut(),
+                        op_pen_loader::EditorMeta {
+                            work_family,
+                            active_page_index: next.active_page_index,
+                            preserve_authored_geometry: next.preserve_authored_geometry,
+                            scenario,
+                            pinned_style_guide,
+                            share_recipe,
+                            imported_from,
+                        },
+                    );
+                    if let Some(feedback) = feedback {
+                        let now = host.now_ms();
+                        host.editor_state_mut()
+                            .restore_synced_canvas_modification(feedback, now);
+                    }
+                    host.mount_web_pen(pen);
+                    if !undoable || binding_changed {
+                        host.anchor_initial_document_in_canvas(viewport_w, viewport_h);
+                    }
+                    inner_ref.repaint().is_ok()
+                })
                 .ok()
         })
         .unwrap_or(false);
@@ -420,15 +414,21 @@ fn apply_document_response<C: RepaintContext + 'static>(
         // push tick compares apples to apples (serde normalization differs
         // from the daemon's wire bytes).
         let state = inner_ref.host().editor_state();
+        let file_identity = (
+            inner_ref.host().document_epoch(),
+            state.document_generation(),
+        );
         let active_page_index = state.ui.active_page_index;
         let preserve_authored_geometry = state.editor_ui.preserve_authored_geometry;
         let serialized = serialize_sync_document(&state.doc);
         if let Ok(mut s) = sync.try_borrow_mut() {
+            s.bound_file_identity = file_bound.then_some(file_identity);
             // Always baseline the two scalar fields. Oversized documents skip
             // their byte hash, but must not look metadata-dirty forever.
             s.client
                 .note_applied_editor_meta(active_page_index, preserve_authored_geometry);
-            if let SyncDocumentJson::Ready(json) = serialized {
+            s.client.note_synced_scenario(state.editor_ui.scenario);
+            if let Ok(json) = serialized {
                 s.client.note_applied_snapshot_with_editor_meta(
                     &json,
                     active_page_index,
@@ -477,13 +477,15 @@ fn push_document_if_changed<C: RepaintContext + 'static>(
     if busy {
         return;
     }
-    let (pair, doc_json, active_page_index, preserve_authored_geometry, reasons) = {
+    let (pair, doc_json, active_page_index, preserve_authored_geometry, scenario, reasons) = {
         let Ok(mut b) = inner.try_borrow_mut() else {
             return;
         };
-        // Consume the hint — NEVER a gate. A false positive here just costs
-        // one wasted `needs_push` check below; a false negative would be
-        // caught by the gate anyway since it reads the live pair directly.
+        if b.host().web_pen_picker_busy() {
+            return;
+        }
+        // The live pair decides pushes, not this hint. A held gradient drag
+        // still must never serialize its transient preview.
         let _ = b.host_mut().take_doc_sync_dirty();
         let pair = current_pair(&*b);
         let state = b.host().editor_state();
@@ -495,7 +497,7 @@ fn push_document_if_changed<C: RepaintContext + 'static>(
             active_page_index,
             preserve_authored_geometry,
         );
-        if !reasons.any() {
+        if !reasons.any() || op_editor_core::primary_gradient::drag_kind(state).is_some() {
             return;
         }
         let oversize_identity = current_oversize_identity(&*b);
@@ -503,8 +505,8 @@ fn push_document_if_changed<C: RepaintContext + 'static>(
             return;
         }
         let json = match serialize_sync_document(&b.host().editor_state().doc) {
-            SyncDocumentJson::Ready(json) => json,
-            SyncDocumentJson::Oversize => {
+            Ok(json) => json,
+            Err(CompactPenJsonError::LimitExceeded) => {
                 sync.borrow_mut().oversize_identity = Some(oversize_identity);
                 if !oversize_warned.replace(true) {
                     web_sys::console::warn_1(
@@ -517,22 +519,24 @@ fn push_document_if_changed<C: RepaintContext + 'static>(
                 }
                 return;
             }
-            SyncDocumentJson::Failed => return,
+            Err(CompactPenJsonError::SerializationFailed) => return,
         };
         (
             pair,
             json,
             active_page_index,
             preserve_authored_geometry,
+            state.editor_ui.scenario,
             reasons,
         )
     };
 
     let should_push = if reasons.content {
-        sync.borrow().client.should_push_with_editor_meta(
+        sync.borrow().client.should_push_scene_snapshot(
             &doc_json,
             active_page_index,
             preserve_authored_geometry,
+            scenario,
         )
     } else {
         // A daemon Save acknowledgement intentionally leaves the large typed
@@ -585,13 +589,18 @@ fn push_document_if_changed<C: RepaintContext + 'static>(
     sync.borrow_mut().oversize_identity = None;
     oversize_warned.set(false);
     let base_version = sync.borrow().client.last_version();
-    let body = WebSyncClient::wrap_push_body_with_base_editor_meta_and_mode(
+    let mut body = WebSyncClient::wrap_push_body_with_scenario(
         &doc_json,
         base_version,
         active_page_index,
         preserve_authored_geometry,
         !reasons.content,
+        ScenarioUpdate::Set(scenario),
     );
+    let identity = (inner.borrow().host().document_epoch(), pair.0);
+    if reasons.content && sync.borrow().bound_file_identity == Some(identity) {
+        mark_bound_file_edit(&mut body);
+    }
     sync.borrow_mut().push_busy = true;
     let sync_done = sync.clone();
     // The pair captured AT SERIALIZATION TIME (above), not whatever the
@@ -617,6 +626,9 @@ fn push_document_if_changed<C: RepaintContext + 'static>(
                 preserve_authored_geometry,
                 version,
             );
+            if reasons.content {
+                s.client.note_synced_scenario(scenario);
+            }
             s.gate.note_synced(pushed_pair.0, pushed_pair.1);
         }
         // Neither shape recognized (network/parse failure): dropped
@@ -680,11 +692,7 @@ mod tests {
         let doc = minimal_document();
         let expected = serde_json::to_string(&doc).expect("regular serialization should succeed");
 
-        match serialize_sync_document(&doc) {
-            SyncDocumentJson::Ready(actual) => assert_eq!(actual, expected),
-            SyncDocumentJson::Oversize => panic!("small document should fit under the cap"),
-            SyncDocumentJson::Failed => panic!("small document should serialize"),
-        }
+        assert_eq!(serialize_sync_document(&doc).unwrap(), expected);
     }
 
     #[test]
@@ -692,24 +700,10 @@ mod tests {
         let mut doc = minimal_document();
         doc.name = Some("x".repeat(SYNC_MAX_BODY_BYTES));
 
-        assert!(matches!(
+        assert_eq!(
             serialize_sync_document(&doc),
-            SyncDocumentJson::Oversize
-        ));
-    }
-
-    #[test]
-    fn capped_writer_accepts_exact_limit_then_rejects_another_byte() {
-        let mut writer = CappedJsonWriter::new();
-        let exact_limit = vec![b'x'; SYNC_MAX_BODY_BYTES];
-        writer
-            .write_all(&exact_limit)
-            .expect("the exact cap should be accepted");
-        assert_eq!(writer.bytes.len(), SYNC_MAX_BODY_BYTES);
-
-        assert!(writer.write_all(b"x").is_err());
-        assert!(writer.exceeded);
-        assert_eq!(writer.bytes.len(), SYNC_MAX_BODY_BYTES);
+            Err(CompactPenJsonError::LimitExceeded)
+        );
     }
 
     #[test]
@@ -752,7 +746,10 @@ thread_local! {
 
 #[path = "live_sync_controller.rs"]
 mod live_sync_controller;
-pub(crate) use live_sync_controller::{acknowledge_daemon_save, SharedSync, SyncController};
+pub(crate) use live_sync_controller::{
+    acknowledge_daemon_save, acknowledge_pen_stage, daemon_pen_picker_version,
+    daemon_save_sync_context, mark_bound_file_edit, SharedSync, SyncController,
+};
 // Spine-local: the two identity pairs every gating decision here is keyed on.
 use live_sync_controller::{current_oversize_identity, current_pair};
 

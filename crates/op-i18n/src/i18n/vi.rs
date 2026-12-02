@@ -2,6 +2,13 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "editorRail.note" => "Ghi chú",
+        "canvasChat.new" => "Mới",
+        "canvasChat.inspectFrame" => "Kiểm tra khung {{frame}}.",
+        "canvasChat.inspectFrameVariables" => "Kiểm tra khung {{frame}} và các biến.",
+        "canvasChat.activity" => "Hiện hoặc ẩn hoạt động của tác nhân",
+        "canvasChat.history" => "Lịch sử trò chuyện",
+        "canvasNote.sendToAgent" => "Gửi cho tác nhân",
         "common.rename" => "Đổi tên",
         "common.duplicate" => "Nhân bản",
         "common.delete" => "Xoá",
@@ -308,6 +315,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "ai.loadingModels" => "Đang tải mô hình...",
         "ai.noModelsConnected" => "Chưa kết nối mô hình nào",
         "ai.searchModels" => "Tìm kiếm mô hình...",
+        "ai.chooseModel" => "Chọn mô hình",
+        "ai.models" => "Mô hình",
         "ai.noModelsFound" => "Không tìm thấy mô hình",
         "ai.quickAction.loginScreen" => "Thiết kế màn hình đăng nhập di động",
         "ai.quickAction.loginScreenPrompt" => "Thiết kế màn hình đăng nhập di động hiện đại với ô nhập email, ô nhập mật khẩu, nút đăng nhập và các tuỳ chọn đăng nhập bằng mạng xã hội",

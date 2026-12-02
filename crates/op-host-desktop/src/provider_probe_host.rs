@@ -185,6 +185,7 @@ impl DesktopApp {
     /// as the connection store — the picker mutates state in the widget
     /// layer, which cannot reach the store).
     pub(crate) fn persist_ui_pref_changes(&mut self) {
+        crate::ui_prefs::welcome::persist(&mut self.host);
         let ui = &self.host.editor_state().editor_ui;
         let snapshot = crate::ui_prefs::UiPrefsSnapshot {
             pencil_cursor: ui.pencil_cursor_style,

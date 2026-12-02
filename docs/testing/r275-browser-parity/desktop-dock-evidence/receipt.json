@@ -1,0 +1,55 @@
+{
+  "scope": "Native macOS OpenPencil editor, debug build and isolated profile",
+  "canvasRegion": [
+    432,
+    85,
+    1008,
+    650
+  ],
+  "windowFrames": {
+    "before": {
+      "size": [
+        1024,
+        700
+      ],
+      "canvasWitness": "65d36312e8a0652b33efa302f460ba828c474e8e603ae85587514e392f685236",
+      "sha256": "c1b5267e96795ce868853ad0ff49d92d760ad713c4a1372c427653a4f2845dbb",
+      "position": [
+        130,
+        80
+      ]
+    },
+    "open": {
+      "size": [
+        1512,
+        700
+      ],
+      "canvasWitness": "65d36312e8a0652b33efa302f460ba828c474e8e603ae85587514e392f685236",
+      "sha256": "a75af586b00ef910500d6b2614fb0f55dcb4ec795e8a1c915b3184b1f4d5c668",
+      "position": [
+        130,
+        80
+      ]
+    },
+    "restored": {
+      "size": [
+        1024,
+        700
+      ],
+      "canvasWitness": "65d36312e8a0652b33efa302f460ba828c474e8e603ae85587514e392f685236",
+      "sha256": "a980911087d55c76dd3cd165c718bd74f49886d7547080c6f3854aa08334ed5a",
+      "position": [
+        130,
+        80
+      ]
+    }
+  },
+  "documentSha256": "c255c1464ef42f00a8867181c0566a3b11ae8bcd6187b9cd399092c45312a2d3",
+  "sourceRevision": "6795bac433210f91daf7f6a76326cc32c48779d6",
+  "executedBinarySha256": "2dee4fe9ae230da3268f959b356a9bac5189d9d88e80ec335550f5b3f4615209",
+  "input": {
+    "open": "globe AXPress",
+    "close": "native Browser \u00d7 via pointer"
+  },
+  "sameWindow": true
+}

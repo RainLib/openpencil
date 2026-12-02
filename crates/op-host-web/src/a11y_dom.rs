@@ -1,17 +1,6 @@
-//! Hidden ARIA DOM mirror for the CanvasKit web shell (#57).
-//!
-//! The editor renders to an opaque `<canvas>`, so a screen reader sees
-//! nothing. This module builds a parallel, visually-hidden DOM tree —
-//! one focusable element per accessibility node — from the same
-//! `accesskit::TreeUpdate` the platform-free assembler
-//! (`op_editor_ui::accessibility`) produces. Each mirror element carries
-//! an ARIA `role`, an `aria-label`, and a `tabindex` so VoiceOver /
-//! Narrator / Orca can read + tab through the editor's regions.
-//!
-//! The mirror is NOT `display:none` (which removes it from the
-//! accessibility tree); it uses the standard `.sr-only` clip technique so
-//! it stays screen-reader-visible while being invisible + zero-area on
-//! screen.
+//! A screen-reader-visible DOM mirror of the opaque CanvasKit canvas.
+//! A clipped (not hidden) node carries the shared AccessKit role, label,
+//! and keyboard order for its corresponding editor control.
 //!
 //! ## Why this module is platform-only (no `WidgetHost`)
 //!
@@ -22,14 +11,10 @@
 //! `widget_host/a11y_bridge.rs`, which is `canvaskit`-only because it
 //! pulls `op-editor-core`.
 //!
-//! ## Update strategy (v1)
+//! ## Update strategy
 //!
-//! Rebuild-on-change: each refresh clears the container and re-creates one
-//! element per node. The tree is tiny (~8 always-present regions), so a
-//! full rebuild per dirty frame is cheaper than diffing and keeps the
-//! NodeId→element mapping trivially consistent. The map is retained so the
-//! event-routing layer can resolve a focused/clicked element back to its
-//! `accesskit::NodeId`.
+//! Reconcile by NodeId when the tree changes. A moving dock changes its
+//! bounds every frame without replacing its focused DOM control.
 //!
 //! Under the `web` stub feature the mirror compiles for CI coverage but
 //! has no caller (the host enumeration is `canvaskit`-only), so its public
@@ -41,6 +26,19 @@ use std::collections::HashMap;
 use accesskit::{NodeId, Role, TreeUpdate};
 use wasm_bindgen::JsCast;
 use web_sys::{Document, Element, HtmlElement};
+
+use crate::ime_input::{SEARCH_COMPOSITION_ATTR, SEARCH_VALUE_ATTR};
+use op_editor_ui::accessibility_regions::{
+    composer_context_a11y as context, composer_model_a11y as model, is_ascii_motion_focus,
+    is_ascii_motion_text_focus, is_chat_mention_suggestion, is_effect_inspector_focus,
+    is_file_menu_id, is_gradient_picker_control, is_pinned_chat_header_control, is_rail_menu_root,
+    is_team_roster_control, is_zoom_menu_id, left_assets_a11y_ids as assets,
+    pinned_composer_footer_focus, scale_a11y_ids as scale, slides_a11y_ids as slides,
+    AI_CHAT_WIDGET_ID, DASHBOARD_DIALOG_ID, DASHBOARD_TRIGGER_ID, EDITOR_NAV_INPUT_ID,
+    EDITOR_NAV_PANEL_ID, FILE_MENU_ID, FILE_MENU_TRIGGER_ID, GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID,
+    MOVE_TOOLS_TRIGGER_ID, RUN_SETTINGS_DIALOG_ID, RUN_SETTINGS_SEARCH_ID, ZOOM_MENU_ID,
+    ZOOM_TRIGGER_ID,
+};
 
 /// `data-*` attribute holding the stable `accesskit::NodeId` of a mirror
 /// element. The event-routing layer reads it back to map a DOM event to a
@@ -59,17 +57,15 @@ padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);\
 clip-path:inset(50%);white-space:nowrap;border:0;left:0;top:0;";
 
 /// The hidden ARIA DOM mirror. Owns the container element and the live
-/// `NodeId → element` map rebuilt on every `update`.
+/// `NodeId → element` map, shared with event routing.
 pub(crate) struct A11yDomMirror {
     document: Document,
     container: HtmlElement,
-    /// NodeId → focusable mirror element. Rebuilt each `update`; retained
+    /// NodeId → stable focusable mirror element, retained
     /// so event routing can resolve a DOM target back to its NodeId.
     elements: HashMap<NodeId, HtmlElement>,
     /// Hash of the last tree we rendered. The CanvasKit mount calls `update`
-    /// after EVERY repaint (caret blink, hover…); skipping the rebuild when
-    /// the tree is unchanged avoids destroying + recreating the focused
-    /// element each frame (which would churn screen-reader / keyboard focus).
+    /// after every repaint (caret blink, hover); skip unchanged trees.
     /// `None` until the first build.
     signature: Option<u64>,
 }
@@ -86,7 +82,11 @@ impl A11yDomMirror {
         // Reuse an existing container across re-mounts so we don't leak a
         // second hidden tree onto the page.
         let container: HtmlElement = match document.get_element_by_id(CONTAINER_ID) {
-            Some(el) => el.dyn_into::<HtmlElement>().ok()?,
+            Some(el) => {
+                let el = el.dyn_into::<HtmlElement>().ok()?;
+                el.set_inner_html("");
+                el
+            }
             None => {
                 let el = document.create_element("div").ok()?;
                 el.set_id(CONTAINER_ID);
@@ -97,6 +97,7 @@ impl A11yDomMirror {
                 // linearly — so arrow keys reach the canvas shortcuts.
                 let _ = el.set_attribute("role", "application");
                 let _ = el.set_attribute("aria-label", "OpenPencil editor");
+                let _ = el.set_attribute("tabindex", "-1");
                 // Insert as a sibling right after the canvas when possible
                 // (keeps it adjacent in source order); else append to body.
                 if let Some(parent) = canvas.parent_node() {
@@ -116,79 +117,482 @@ impl A11yDomMirror {
         })
     }
 
-    /// Rebuild the mirror from a freshly assembled `TreeUpdate`.
+    /// Reconcile the mirror from a freshly assembled `TreeUpdate`.
     ///
-    /// Clears the container and re-creates one focusable element per node
+    /// Reuses one focusable element per node
     /// (skipping the synthetic root `Window`, which the container already
-    /// represents as `role=application`). The map is repopulated so the
+    /// represents as `role=application`). The map is reconciled so the
     /// event-routing layer can resolve targets.
     pub(crate) fn update(&mut self, tree: &TreeUpdate) {
-        // Skip the rebuild entirely when the tree is unchanged — the mount
-        // calls this every repaint, and a full rebuild would destroy the
-        // focused element each frame, churning focus (see `signature`).
         let signature = tree_signature(tree);
         if self.signature == Some(signature) {
             return;
         }
         self.signature = Some(signature);
 
-        // Remember whether focus currently lives inside the mirror, so we can
-        // restore it after the rebuild without stealing focus from elsewhere
-        // on the page.
-        let focus_was_in_mirror = self
-            .document
-            .active_element()
-            .map(|active| self.container.contains(active.dyn_ref::<web_sys::Node>()))
-            .unwrap_or(false);
+        let was_goodies = self.elements.contains_key(&NodeId(GOODIES_DIALOG_ID));
+        let is_goodies = tree.nodes.iter().any(|(id, _)| id.0 == GOODIES_DIALOG_ID);
+        let was_dashboard = self.elements.contains_key(&NodeId(DASHBOARD_DIALOG_ID));
+        let is_dashboard = tree.nodes.iter().any(|(id, _)| id.0 == DASHBOARD_DIALOG_ID);
+        let was_file = self.elements.contains_key(&NodeId(FILE_MENU_ID));
+        let was_zoom = self.elements.contains_key(&NodeId(ZOOM_MENU_ID));
+        let focus_file = matches!(tree.focus.0, FILE_MENU_ID | FILE_MENU_TRIGGER_ID);
+        let focus_zoom = tree.focus.0 == ZOOM_MENU_ID;
+        let focus_stroke_edge =
+            op_editor_ui::accessibility_regions::is_mixed_stroke_edge_focus(tree.focus.0);
+        let run_settings = tree
+            .nodes
+            .iter()
+            .any(|(id, _)| id.0 == RUN_SETTINGS_DIALOG_ID);
+        let search_id = NodeId(EDITOR_NAV_INPUT_ID);
+        let is_search = tree.nodes.iter().any(|(id, _)| *id == search_id);
+        let was_search = self.elements.contains_key(&search_id);
+        for id in [search_id, NodeId(model::SEARCH)] {
+            if self.elements.contains_key(&id) && !tree.nodes.iter().any(|(next, _)| *next == id) {
+                self.release_editor_search_input(id);
+            }
+        }
+        let menu = |id: NodeId| is_rail_menu_root(id.0);
+        let was_rail_menu = self.elements.keys().copied().any(menu);
+        let is_rail_menu = tree.nodes.iter().any(|(id, _)| menu(*id));
+        let focused_id = self.document.active_element().and_then(|element| {
+            self.container
+                .contains(element.dyn_ref::<web_sys::Node>())
+                .then(|| Self::node_id_for_target(&element))
+                .flatten()
+        });
+        let inspector_focus = |id| {
+            op_editor_ui::accessibility_regions::is_inspector_alignment_focus(id)
+                || op_editor_ui::accessibility_regions::is_path_context_focus(id)
+                || op_editor_ui::accessibility_regions::is_path_appearance_focus(id)
+                || op_editor_ui::accessibility_regions::is_path_stroke_focus(id)
+                || is_ascii_motion_focus(id)
+                || scale::owns_focus(id)
+                || is_effect_inspector_focus(id)
+        };
 
-        // Clear previous mirror.
-        self.container.set_inner_html("");
-        self.elements.clear();
-
-        // The first node is the root host frame (`ROOT_WIDGET_ID`,
-        // Role::Window) — the container stands in for it, so mirror only
-        // its descendants. Falling back to mirroring all nodes is safe if
-        // the assembler ever changes the ordering.
+        // Remove obsolete nodes from their actual parent, including modal children.
         let root_id = tree.tree.as_ref().map(|t| t.root);
-
+        self.elements.retain(|id, el| {
+            let keep = tree.nodes.iter().any(|(next, node)| {
+                next == id
+                    && Some(*next) != root_id
+                    && el.get_attribute("role").as_deref() == Some(aria_role_for(node.role()))
+            });
+            if !keep {
+                if let Some(parent) = el.parent_node() {
+                    let _ = parent.remove_child(el);
+                }
+            }
+            keep
+        });
         for (id, node) in &tree.nodes {
             if Some(*id) == root_id {
                 continue;
             }
-            if let Some(el) = self.build_node_element(*id, node) {
-                let _ = self.container.append_child(&el);
+            if let Some(el) = self.elements.get(id) {
+                Self::update_node_element(el, node);
+            } else if let Some(el) = self.build_node_element(*id, node) {
                 self.elements.insert(*id, el);
             }
         }
+        for (id, node) in &tree.nodes {
+            if Some(*id) == root_id {
+                self.reconcile_children(&self.container, node.children().iter().copied());
+            } else if let Some(parent) = self.elements.get(id) {
+                self.reconcile_children(parent, node.children().iter().copied());
+            }
+        }
+        if !tree.nodes.iter().any(|(id, _)| Some(*id) == root_id) {
+            self.reconcile_children(&self.container, tree.nodes.iter().map(|(id, _)| *id));
+        }
 
-        // Restore focus to the tree's focus target if focus had been in the
-        // mirror — otherwise the rebuild silently drops it.
-        if focus_was_in_mirror {
-            if let Some(el) = self.elements.get(&tree.focus) {
+        // Only the current, visible slide participates in sequential Tab.
+        // Other rows remain actionable by arrows or assistive technology.
+        if let Some((_, list)) = tree.nodes.iter().find(|(id, _)| id.0 == slides::TREE) {
+            if let Some(el) = self.elements.get(&NodeId(slides::TREE)) {
+                let _ = el.set_attribute("tabindex", "-1");
+            }
+            for row in list.children() {
+                if let Some(el) = self.elements.get(row) {
+                    let _ = el.set_attribute(
+                        "tabindex",
+                        if Some(*row) == list.active_descendant() {
+                            "0"
+                        } else {
+                            "-1"
+                        },
+                    );
+                }
+            }
+        }
+
+        // Active dialogs own focus. The ordinary dock preserves browser
+        // focus while it animates. Goodies pointer dismissals go to the editor.
+        if was_goodies
+            && !is_goodies
+            && !is_dashboard
+            && !run_settings
+            && !is_search
+            && !is_rail_menu
+            && !focus_file
+            && !focus_zoom
+            && tree.focus.0 != GOODIES_TRIGGER_ID
+            && !is_effect_inspector_focus(tree.focus.0)
+        {
+            let _ = self.container.focus();
+            return;
+        }
+        if (run_settings && tree.focus.0 == RUN_SETTINGS_SEARCH_ID
+            || tree.focus.0 == assets::SEARCH_ID
+            || op_editor_ui::accessibility_regions::is_path_context_text_focus(tree.focus.0)
+            || op_editor_ui::accessibility_regions::is_path_appearance_text_focus(tree.focus.0)
+            || op_editor_ui::accessibility_regions::is_path_stroke_text_focus(tree.focus.0)
+            || is_ascii_motion_text_focus(tree.focus.0)
+            || scale::text_focus(tree.focus.0)
+            || is_effect_inspector_focus(tree.focus.0)
+                && tree
+                    .nodes
+                    .iter()
+                    .any(|(id, node)| *id == tree.focus && node.role() == Role::TextInput))
+            && self
+                .document
+                .active_element()
+                .is_some_and(|element| element.id() == "op-ime-input")
+        {
+            return;
+        }
+        let focus = if was_goodies
+            || is_goodies
+            || was_dashboard
+            || is_dashboard
+            || run_settings
+            || is_search
+            || model::owns_id(tree.focus.0)
+            || context::owns_id(tree.focus.0)
+            || pinned_composer_footer_focus(tree)
+            || is_rail_menu
+            || focus_file
+            || focus_zoom
+            || focus_stroke_edge
+            || is_gradient_picker_control(tree.focus.0)
+            || inspector_focus(tree.focus.0)
+            || focused_id.is_some_and(|id| inspector_focus(id.0))
+            || slides::is_control(tree.focus.0)
+            || focused_id.is_some_and(|id| slides::is_control(id.0))
+            || assets::owns_focus(tree.focus.0)
+            || is_team_roster_control(tree.focus.0)
+            || focused_id.is_some_and(|id| is_team_roster_control(id.0))
+            || is_pinned_chat_header_control(tree.focus.0)
+            || focused_id.is_some_and(|id| is_pinned_chat_header_control(id.0))
+        {
+            self.elements.get(&tree.focus)
+        } else if was_search || was_zoom || was_file {
+            // Leaving search returns to the editor keyboard domain. Do not
+            // restore a rail button or focus the outgoing visual shell.
+            None
+        } else if was_rail_menu {
+            self.elements.get(&tree.focus)
+        } else {
+            focused_id.and_then(|id| {
+                self.elements
+                    .get(&id)
+                    .or_else(|| self.elements.get(&tree.focus))
+            })
+        };
+        if let Some(el) = focus {
+            if !self
+                .document
+                .active_element()
+                .is_some_and(|active| active.is_same_node(Some(el)))
+            {
                 let _ = el.focus();
+            }
+        }
+    }
+
+    fn release_editor_search_input(&mut self, id: NodeId) {
+        let Some(input) = self.elements.remove(&id) else {
+            return;
+        };
+        // A pending commit may be delivered as the browser blurs the input.
+        // Mark its old owner without blocking ordinary typing on the next open.
+        if input.has_attribute(SEARCH_COMPOSITION_ATTR) {
+            let _ = input.set_attribute(SEARCH_COMPOSITION_ATTR, "");
+        }
+        let _ = input.blur();
+        if input.id() != crate::ime_input::INPUT_ID {
+            if let Some(parent) = input.parent_node() {
+                let _ = parent.remove_child(&input);
+            }
+            return;
+        }
+        for attr in [
+            NODE_ID_ATTR,
+            "role",
+            "aria-label",
+            "aria-expanded",
+            "aria-controls",
+            "aria-activedescendant",
+            "aria-autocomplete",
+            "data-op-bounds",
+            SEARCH_VALUE_ATTR,
+        ] {
+            let _ = input.remove_attribute(attr);
+        }
+        let _ = input.set_attribute("aria-hidden", "true");
+        let _ = input.set_attribute("tabindex", "-1");
+        if let Some(input) = input.dyn_ref::<web_sys::HtmlInputElement>() {
+            input.set_value("");
+        }
+        if let Some(parent) = self.container.parent_node() {
+            let _ = parent.append_child(&input);
+        }
+    }
+
+    fn reconcile_children(&self, parent: &HtmlElement, children: impl Iterator<Item = NodeId>) {
+        let mut next = parent.first_child();
+        for el in children.filter_map(|id| self.elements.get(&id)) {
+            // Keep already ordered controls attached through bounds-only
+            // repaints, but preserve the semantic modal hierarchy.
+            if next
+                .as_ref()
+                .is_some_and(|node| node.is_same_node(Some(el)))
+            {
+                next = el.next_sibling();
+            } else {
+                let _ = parent.insert_before(el, next.as_ref());
             }
         }
     }
 
     /// Build one focusable mirror element for an accessibility node.
     fn build_node_element(&self, id: NodeId, node: &accesskit::Node) -> Option<HtmlElement> {
-        let el = self.document.create_element("div").ok()?;
-        let el: HtmlElement = el.dyn_into::<HtmlElement>().ok()?;
+        let tag = if node.role() == Role::Button {
+            "button"
+        } else {
+            "div"
+        };
+        let el: HtmlElement = if is_search_input_id(id) {
+            // Reparent the actual input into its semantic dialog/search
+            // region. Existing composition listeners stay on the same node.
+            self.document
+                .get_element_by_id(crate::ime_input::INPUT_ID)?
+                .dyn_into()
+                .ok()?
+        } else {
+            self.document.create_element(tag).ok()?.dyn_into().ok()?
+        };
 
         let _ = el.set_attribute("role", aria_role_for(node.role()));
+        if tag == "button" {
+            let _ = el.set_attribute("type", "button");
+        }
+        let _ = el.set_attribute("tabindex", "0");
+        let _ = el.set_attribute(NODE_ID_ATTR, &id.0.to_string());
+        if is_search_input_id(id) {
+            let _ = el.remove_attribute("aria-hidden");
+            let _ = el.set_attribute("aria-autocomplete", "list");
+        } else {
+            el.set_id(&mirror_dom_id(id));
+        }
+        Self::update_node_element(&el, node);
+        Some(el)
+    }
+
+    fn update_node_element(el: &HtmlElement, node: &accesskit::Node) {
+        let is_checkable = matches!(
+            node.role(),
+            Role::MenuItemRadio | Role::MenuItemCheckBox | Role::Switch
+        );
+        let toggled = node
+            .toggled()
+            .map(|value| value == accesskit::Toggled::True);
+        for (name, value) in [
+            ("aria-selected", node.is_selected()),
+            ("aria-expanded", node.is_expanded()),
+            (
+                "aria-multiline",
+                (node.role() == Role::MultilineTextInput).then_some(true),
+            ),
+            ("aria-readonly", node.is_read_only().then_some(true)),
+            ("aria-modal", node.is_modal().then_some(true)),
+            ("aria-disabled", node.is_disabled().then_some(true)),
+            ("aria-pressed", toggled.filter(|_| !is_checkable)),
+            ("aria-checked", toggled.filter(|_| is_checkable)),
+        ] {
+            if let Some(value) = value {
+                let _ = el.set_attribute(name, if value { "true" } else { "false" });
+            } else {
+                let _ = el.remove_attribute(name);
+            }
+        }
+        if let Some(level) = node.level() {
+            let _ = el.set_attribute("aria-level", &level.to_string());
+        } else {
+            let _ = el.remove_attribute("aria-level");
+        }
+        if node.role() == Role::Slider {
+            for (name, value) in [
+                ("aria-valuemin", node.min_numeric_value()),
+                ("aria-valuemax", node.max_numeric_value()),
+                ("aria-valuenow", node.numeric_value()),
+            ] {
+                if let Some(value) = value.filter(|v| v.is_finite()) {
+                    let _ = el.set_attribute(name, &value.to_string());
+                } else {
+                    let _ = el.remove_attribute(name);
+                }
+            }
+        }
+        if Self::node_id_for_target(el.as_ref()).is_some_and(|id| slides::is_row(id.0)) {
+            for (attr, value) in [
+                ("aria-posinset", node.position_in_set()),
+                ("aria-setsize", node.size_of_set()),
+            ] {
+                if let Some(value) = value {
+                    let _ = el.set_attribute(attr, &value.to_string());
+                }
+            }
+        }
+        let asset_id = Self::node_id_for_target(el.as_ref()).map(|id| id.0);
+        let asset_search = asset_id == Some(assets::SEARCH_ID);
+        let effect_inspector = asset_id.is_some_and(is_effect_inspector_focus);
+        let property_input = node.role() == Role::MultilineTextInput
+            || effect_inspector && node.role() == Role::TextInput
+            || Self::node_id_for_target(el.as_ref()).is_some_and(|id| {
+                op_editor_ui::accessibility_regions::is_path_appearance_text_focus(id.0)
+                    || op_editor_ui::accessibility_regions::is_path_stroke_text_focus(id.0)
+                    || is_ascii_motion_text_focus(id.0)
+                    || scale::text_focus(id.0)
+            });
+        let can_focus = !node.is_disabled()
+            && asset_id != Some(assets::LIST_ID)
+            && !(node.role() == Role::Label || property_input && node.is_read_only());
+        let _ = el.set_attribute("tabindex", if can_focus { "0" } else { "-1" });
+        if matches!(
+            node.role(),
+            Role::MenuItem | Role::MenuItemRadio | Role::MenuItemCheckBox
+        ) || Self::node_id_for_target(el.as_ref()).is_some_and(|id| {
+            (model::owns_id(id.0) && !model::sequential_focus(id.0))
+                || (context::owns_id(id.0) && node.role() == Role::Menu)
+                || is_chat_mention_suggestion(id.0)
+        }) {
+            let _ = el.set_attribute("tabindex", "-1");
+        }
+        if node.has_popup() == Some(accesskit::HasPopup::Menu)
+            || Self::node_id_for_target(el.as_ref()).is_some_and(|id| {
+                matches!(
+                    id.0,
+                    FILE_MENU_TRIGGER_ID | ZOOM_TRIGGER_ID | slides::EXPORT | MOVE_TOOLS_TRIGGER_ID
+                )
+            })
+        {
+            let _ = el.set_attribute("aria-haspopup", "menu");
+        }
+        if node.has_popup() == Some(accesskit::HasPopup::Dialog) {
+            let _ = el.set_attribute("aria-haspopup", "dialog");
+        }
+        if node.controls().is_empty() {
+            let _ = el.remove_attribute("aria-controls");
+        } else {
+            let ids = node
+                .controls()
+                .iter()
+                .copied()
+                .map(mirror_dom_id)
+                .collect::<Vec<_>>()
+                .join(" ");
+            let _ = el.set_attribute("aria-controls", &ids);
+        }
+        if let Some(shortcut) = node.keyboard_shortcut() {
+            let _ = el.set_attribute("aria-keyshortcuts", shortcut);
+        } else {
+            let _ = el.remove_attribute("aria-keyshortcuts");
+        }
         // Label precedence: explicit value (e.g. property panel kind) wins
         // over the static region label, mirroring how a sighted user reads
         // the selected node's kind in the property panel header.
-        let label = node.value().or_else(|| node.label()).unwrap_or("");
+        let editor_search =
+            node.role() == Role::EditableComboBox && el.id() == crate::ime_input::INPUT_ID;
+        if editor_search {
+            let query = node.value().unwrap_or("");
+            let _ = el.set_attribute(SEARCH_VALUE_ATTR, query);
+            if el.get_attribute(SEARCH_COMPOSITION_ATTR).as_deref() != node.label() {
+                if let Some(input) = el.dyn_ref::<web_sys::HtmlInputElement>() {
+                    if input.value() != query {
+                        input.set_value(query);
+                    }
+                }
+            }
+        }
+        if let Some(id) = Self::node_id_for_target(el.as_ref())
+            .filter(|id| is_editor_navigation_node(id.0) || id.0 == model::SEARCH)
+        {
+            if let Some(active) = node.active_descendant() {
+                let _ = el.set_attribute("aria-activedescendant", &mirror_dom_id(active));
+            } else {
+                let _ = el.remove_attribute("aria-activedescendant");
+            }
+            if id.0 != EDITOR_NAV_INPUT_ID && node.is_disabled() {
+                let _ = el.set_attribute("aria-disabled", "true");
+                let _ = el.set_attribute("aria-description", node.description().unwrap_or(""));
+            } else {
+                let _ = el.remove_attribute("aria-disabled");
+                let _ = el.remove_attribute("aria-description");
+            }
+        }
+        let stroke_edge = node.role() == Role::ComboBox
+            && Self::node_id_for_target(el.as_ref()).is_some_and(|id| {
+                op_editor_ui::accessibility_regions::is_mixed_stroke_edge_focus(id.0)
+            });
+        if stroke_edge || property_input || asset_search {
+            let _ = el.set_attribute("aria-description", node.value().unwrap_or(""));
+        }
+        if Self::node_id_for_target(el.as_ref()).is_some_and(|id| {
+            is_team_roster_control(id.0)
+                || id.0 == AI_CHAT_WIDGET_ID
+                || is_chat_mention_suggestion(id.0)
+                || model::owns_id(id.0)
+                || context::owns_id(id.0)
+                || assets::owns_focus(id.0) && !asset_search
+        }) || effect_inspector && !property_input
+        {
+            if let Some(description) = node.description() {
+                let _ = el.set_attribute("aria-description", description);
+            } else {
+                let _ = el.remove_attribute("aria-description");
+            }
+        }
+        if node.role() == Role::ListBox
+            && Self::node_id_for_target(el.as_ref())
+                .is_some_and(|id| is_chat_mention_suggestion(id.0))
+        {
+            if let Some(active) = node.active_descendant() {
+                let _ = el.set_attribute("aria-activedescendant", &mirror_dom_id(active));
+            } else {
+                let _ = el.remove_attribute("aria-activedescendant");
+            }
+        }
+        let label = if editor_search || stroke_edge || property_input || asset_search {
+            node.label()
+        } else {
+            node.value().or_else(|| node.label())
+        }
+        .unwrap_or("");
         if !label.is_empty() {
             let _ = el.set_attribute("aria-label", label);
+        } else {
+            let _ = el.remove_attribute("aria-label");
         }
-        // Every mirror node is tab-focusable so a keyboard / screen-reader
-        // user can move through the editor's regions in reading order.
-        let _ = el.set_attribute("tabindex", "0");
-        let _ = el.set_attribute(NODE_ID_ATTR, &id.0.to_string());
-
-        Some(el)
+        if let Some(rect) = node.bounds() {
+            let _ = el.set_attribute(
+                "data-op-bounds",
+                &format!("{},{},{},{}", rect.x0, rect.y0, rect.x1, rect.y1),
+            );
+        } else {
+            let _ = el.remove_attribute("data-op-bounds");
+        }
     }
 
     /// The mirror container element — event-routing attaches delegated
@@ -203,6 +607,30 @@ impl A11yDomMirror {
     pub(crate) fn node_id_for_target(target: &Element) -> Option<NodeId> {
         let raw = target.get_attribute(NODE_ID_ATTR)?;
         raw.parse::<u64>().ok().map(NodeId)
+    }
+}
+
+pub(crate) fn is_dashboard_id(id: u64) -> bool {
+    (DASHBOARD_TRIGGER_ID..DASHBOARD_TRIGGER_ID + 100).contains(&id)
+}
+
+fn is_editor_navigation_node(id: u64) -> bool {
+    (EDITOR_NAV_PANEL_ID..EDITOR_NAV_PANEL_ID + 300).contains(&id)
+        || is_file_menu_id(id)
+        || is_zoom_menu_id(id)
+}
+
+fn is_search_input_id(id: NodeId) -> bool {
+    matches!(id.0, EDITOR_NAV_INPUT_ID | model::SEARCH)
+}
+
+fn mirror_dom_id(id: NodeId) -> String {
+    if is_search_input_id(id) {
+        crate::ime_input::INPUT_ID.to_owned()
+    } else if is_editor_navigation_node(id.0) {
+        format!("op-editor-nav-{}", id.0)
+    } else {
+        format!("op-accesskit-{}", id.0)
     }
 }
 
@@ -239,8 +667,25 @@ fn aria_role_for(role: Role) -> &'static str {
         Role::Canvas => "img",
         Role::Toolbar => "toolbar",
         Role::Dialog => "dialog",
+        Role::TabList => "tablist",
+        Role::Tab => "tab",
+        Role::TabPanel => "tabpanel",
+        Role::Button => "button",
+        Role::Link => "link",
+        Role::Slider => "slider",
+        Role::Switch => "switch",
         Role::ListBox => "listbox",
+        Role::ListBoxOption => "option",
+        Role::ComboBox | Role::EditableComboBox => "combobox",
+        Role::TextInput | Role::MultilineTextInput => "textbox",
+        Role::Search => "search",
+        Role::Status => "status",
+        Role::Label => "note",
         Role::Menu => "menu",
+        Role::MenuItem => "menuitem",
+        Role::MenuItemCheckBox => "menuitemcheckbox",
+        Role::MenuItemRadio => "menuitemradio",
+        Role::TreeItem => "treeitem",
         // PropertyPanel / AIChat / StatusBar all advertise `Group`; a plain
         // labelled `group` is the right neutral container.
         Role::Group | Role::GenericContainer => "group",
@@ -250,14 +695,12 @@ fn aria_role_for(role: Role) -> &'static str {
     }
 }
 
-/// Hash of the parts of a tree the mirror renders (node ids + roles +
-/// labels/values + focus). Used to skip a DOM rebuild when the tree is
+/// Hash of the parts of a tree the mirror renders. Used to skip a DOM update when the tree is
 /// unchanged between repaints, which keeps screen-reader focus stable.
 ///
 /// Per-node sub-hashes are combined with XOR so the signature depends only on
 /// the SET of nodes + their content + focus, NOT on the `nodes` vec iteration
-/// order — a future reorder (or a map-backed source) can't spuriously force a
-/// rebuild. Node ids are unique, so distinct nodes never cancel.
+/// order. Child order within a node still determines keyboard navigation.
 fn tree_signature(tree: &TreeUpdate) -> u64 {
     use std::hash::{Hash, Hasher};
 
@@ -269,6 +712,47 @@ fn tree_signature(tree: &TreeUpdate) -> u64 {
         format!("{:?}", node.role()).hash(&mut h);
         node.label().unwrap_or("").hash(&mut h);
         node.value().unwrap_or("").hash(&mut h);
+        node.is_selected().hash(&mut h);
+        if node.role() == Role::Slider {
+            [
+                node.min_numeric_value(),
+                node.max_numeric_value(),
+                node.numeric_value(),
+            ]
+            .map(|value| value.map(f64::to_bits))
+            .hash(&mut h);
+        }
+        node.is_read_only().hash(&mut h);
+        if id.0 == slides::TREE {
+            node.active_descendant().hash(&mut h);
+        }
+        if slides::is_row(id.0) {
+            node.position_in_set().hash(&mut h);
+            node.size_of_set().hash(&mut h);
+        }
+        if is_editor_navigation_node(id.0)
+            || is_team_roster_control(id.0)
+            || id.0 == AI_CHAT_WIDGET_ID
+            || is_chat_mention_suggestion(id.0)
+            || model::owns_id(id.0)
+            || is_effect_inspector_focus(id.0)
+            || assets::owns_focus(id.0)
+        {
+            node.description().unwrap_or("").hash(&mut h);
+            node.active_descendant().hash(&mut h);
+        }
+        node.is_expanded().hash(&mut h);
+        node.level().hash(&mut h);
+        node.is_disabled().hash(&mut h);
+        node.is_modal().hash(&mut h);
+        node.controls().hash(&mut h);
+        for child in node.children() {
+            child.0.hash(&mut h);
+        }
+        node.toggled().map(|value| value as u8).hash(&mut h);
+        node.bounds()
+            .map(|rect| [rect.x0, rect.y0, rect.x1, rect.y1].map(f64::to_bits))
+            .hash(&mut h);
         h.finish()
     }
 
@@ -277,74 +761,11 @@ fn tree_signature(tree: &TreeUpdate) -> u64 {
         acc ^= node_hash(*id, node);
     }
     let mut fh = std::collections::hash_map::DefaultHasher::new();
+    tree.tree.as_ref().map(|t| t.root.0).hash(&mut fh);
     tree.focus.0.hash(&mut fh);
     acc ^ fh.finish()
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn signature_is_stable_and_label_sensitive() {
-        fn node(role: Role, label: &str) -> accesskit::Node {
-            let mut n = accesskit::Node::new(role);
-            n.set_label(label);
-            n
-        }
-        let mk = |label: &str| TreeUpdate {
-            nodes: vec![(NodeId(1), node(Role::Toolbar, label))],
-            tree: Some(accesskit::Tree::new(NodeId(0))),
-            tree_id: accesskit::TreeId::ROOT,
-            focus: NodeId(1),
-        };
-        // Same tree → same signature (no rebuild); changed label → different.
-        assert_eq!(tree_signature(&mk("A")), tree_signature(&mk("A")));
-        assert_ne!(tree_signature(&mk("A")), tree_signature(&mk("B")));
-    }
-
-    #[test]
-    fn signature_is_independent_of_node_order() {
-        fn node(role: Role, label: &str) -> accesskit::Node {
-            let mut n = accesskit::Node::new(role);
-            n.set_label(label);
-            n
-        }
-        let a = (NodeId(1), node(Role::Toolbar, "Toolbar"));
-        let b = (NodeId(2), node(Role::Tree, "Layers"));
-        let forward = TreeUpdate {
-            nodes: vec![a.clone(), b.clone()],
-            tree: Some(accesskit::Tree::new(NodeId(0))),
-            tree_id: accesskit::TreeId::ROOT,
-            focus: NodeId(1),
-        };
-        let reversed = TreeUpdate {
-            nodes: vec![b, a],
-            tree: Some(accesskit::Tree::new(NodeId(0))),
-            tree_id: accesskit::TreeId::ROOT,
-            focus: NodeId(1),
-        };
-        // Same node set + focus, different vec order → identical signature.
-        assert_eq!(tree_signature(&forward), tree_signature(&reversed));
-    }
-
-    #[test]
-    fn known_roles_map_to_expected_aria_tokens() {
-        assert_eq!(aria_role_for(Role::Window), "application");
-        assert_eq!(aria_role_for(Role::Header), "banner");
-        assert_eq!(aria_role_for(Role::Tree), "tree");
-        assert_eq!(aria_role_for(Role::Canvas), "img");
-        assert_eq!(aria_role_for(Role::Toolbar), "toolbar");
-        assert_eq!(aria_role_for(Role::Group), "group");
-        assert_eq!(aria_role_for(Role::GenericContainer), "group");
-        assert_eq!(aria_role_for(Role::Dialog), "dialog");
-        assert_eq!(aria_role_for(Role::ListBox), "listbox");
-        assert_eq!(aria_role_for(Role::Menu), "menu");
-    }
-
-    #[test]
-    fn unmapped_role_falls_back_to_group() {
-        // A role outside the v1 region set must still yield a valid token.
-        assert_eq!(aria_role_for(Role::Button), "group");
-    }
-}
+#[path = "a11y_dom_tests.rs"]
+mod tests;

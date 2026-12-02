@@ -4,16 +4,43 @@
 //!
 //! What each rung *does* is single-sourced in
 //! `op_editor_core::host_escape_transitions`; the ORDER is host-side
-//! because the browser bundle has no preview mode, pen tool, or Git
-//! sub-forms to step through. The two documented behavioural
-//! divergences from the native ladder are commented inline below.
+//! because some native draft surfaces have no browser counterpart.
 
 use super::WidgetHost;
 use op_editor_core::host_escape_transitions as escape;
+use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 
 impl WidgetHost {
     /// Escape — handles one layer per press.
     pub fn apply_escape(&mut self) -> bool {
+        if self.locate_library_owns_input() {
+            self.editor_state
+                .editor_ui
+                .left_assets
+                .dismiss_locate_library();
+            self.mark_dirty();
+            return true;
+        }
+        if self.cancel_prototype_link() || self.cancel_component_placement() {
+            return true;
+        }
+        if self.escape_move_selection()
+            || self.cancel_scale_gesture()
+            || self.finish_rotation_drag()
+        {
+            return true;
+        }
+        if self.is_preview_active() {
+            self.do_exit_preview(self.last_viewport_w, self.last_viewport_h);
+            return true;
+        }
+        if self.editor_state.editor_ui.slides_panel.cancel_drag() {
+            self.mark_dirty();
+            return true;
+        }
+        if self.dismiss_editor_navigation() {
+            return true;
+        }
         if self.editor_state.editor_ui.escape_missing_fonts() {
             self.mark_dirty();
             return true;
@@ -22,14 +49,6 @@ impl WidgetHost {
         // timeline's screen dropdown — native's rung, same place.
         if escape::escape_motion_timeline(&mut self.editor_state) {
             self.mark_dirty();
-            return true;
-        }
-        // Slideshow presentation consumes Escape to exit. This must run
-        // before all the property/panel/modal escapes so presentation gets
-        // priority when it is active. Use the cached viewport dimensions,
-        // which are updated on every press/paint.
-        if self.preview_slideshow_active() {
-            self.do_exit_preview(self.last_viewport_w, self.last_viewport_h);
             return true;
         }
         // Home peels its own overlays (connect card, 更多, replace strip,
@@ -103,7 +122,11 @@ impl WidgetHost {
             self.mark_dirty();
             return true;
         }
-        if self.editor_state.editor_ui.escape_layer_context_menu() {
+        if op_editor_ui::widgets::editor_menus::escape(
+            &mut self.editor_state.editor_ui,
+            op_editor_core::editor_ui_state::editor_menus::MenuKind::Layer,
+            self.now_ms,
+        ) {
             self.mark_dirty();
             return true;
         }
@@ -119,7 +142,7 @@ impl WidgetHost {
             self.mark_dirty();
             return true;
         }
-        if self.editor_state.editor_ui.escape_effect_add_picker() {
+        if escape::escape_effect_overlays(&mut self.editor_state) {
             self.mark_dirty();
             return true;
         }
@@ -128,12 +151,7 @@ impl WidgetHost {
             self.mark_dirty();
             return true;
         }
-        if escape::escape_effect_param_focus(&mut self.editor_state) {
-            self.mark_dirty();
-            return true;
-        }
-        if escape::escape_property_focus(&mut self.editor_state) {
-            self.mark_dirty();
+        if self.escape_inspector_inputs() {
             return true;
         }
         // Escape blurs the variables search box, keeping the filter.
@@ -180,7 +198,10 @@ impl WidgetHost {
             self.mark_dirty();
             return true;
         }
-        if self.editor_state.editor_ui.escape_shape_picker() {
+        if op_editor_ui::widgets::editor_menus::escape_rail_disclosures(
+            &mut self.editor_state.editor_ui,
+            self.now_ms,
+        ) {
             self.mark_dirty();
             return true;
         }
@@ -230,7 +251,9 @@ impl WidgetHost {
         if self.exit_image_crop_edit() {
             return true;
         }
-        if self.editor_state.editor_ui.escape_chat_model_picker() {
+        if op_editor_ui::widgets::ai_chat_run_settings::escape(&mut self.editor_state, self.now_ms)
+            || self.editor_state.editor_ui.escape_chat_pickers()
+        {
             self.mark_dirty();
             return true;
         }
@@ -238,7 +261,15 @@ impl WidgetHost {
             self.mark_dirty();
             return true;
         }
-        if escape::escape_selection(&mut self.editor_state) {
+        if self.editor_state.finish_svg_path_point_edit() {
+            self.mark_dirty();
+            return true;
+        }
+        if self.editor_state.tool == op_editor_core::Tool::Scale {
+            self.apply_set_tool(op_editor_core::Tool::Select);
+            return true;
+        }
+        if op_editor_ui::widgets::slides_panel_framing::escape_selection(self) {
             self.mark_dirty();
             return true;
         }

@@ -21,9 +21,12 @@ use jian_core::text_input::TextInputState;
 use crate::editor_ui_state::{EditorUiState, VariableRowFocus};
 use crate::figma_import_state::ImportSource;
 use crate::state::EditorState;
-use crate::ui_draft::PropertyFocus;
 use crate::walkers::ReorderDirection;
 use crate::Tool;
+
+#[path = "property_keyboard_gate.rs"]
+mod property_keyboard_gate;
+pub use property_keyboard_gate::property_focus_accepts;
 
 pub use crate::prompt_center_keyboard::{
     backspace as prompt_center_backspace, delete_forward as prompt_center_delete_forward,
@@ -237,6 +240,13 @@ pub fn chat_input_text(state: &mut EditorState, c: char, now_ms: u64) -> bool {
     true
 }
 
+/// Insert a multiline payload after the host has resolved focus to chat.
+pub fn chat_input_paste(state: &mut EditorState, text: &str, now_ms: u64) -> bool {
+    let mut normalized = text.replace("\r\n", "\n").replace('\r', "\n");
+    normalized.retain(|ch| !ch.is_control() || ch == '\n');
+    state.chat.insert_input_text(&normalized, now_ms)
+}
+
 /// Backspace in the focused chat input.
 pub fn chat_input_backspace(state: &mut EditorState, now_ms: u64) -> Option<bool> {
     if !state.chat.focused {
@@ -260,40 +270,6 @@ pub fn numeric_draft_accepts(input: &TextInputState, c: char) -> bool {
     c.is_ascii_digit()
         || (c == '-' && pos == 0 && (replacing_all || !draft.starts_with('-')))
         || (c == '.' && (replacing_all || !draft.contains('.')))
-}
-
-/// Property-panel input gate. Free-text rows take any printable char;
-/// hex rows cap at the focus's `#RRGGBB(AA)` width with a sticky `#`
-/// prefix; everything else is numeric.
-///
-/// Caret byte-index is also the char index (drafts are ASCII). `-` /
-/// `#` are gated on the caret being at the start, NOT on the draft
-/// being empty: typing `-` at the head of an existing `40` is a valid
-/// edit (`-40`).
-pub fn property_focus_accepts(focus: PropertyFocus, input: &TextInputState, c: char) -> bool {
-    let replacing_all = input.is_select_all();
-    let draft = input.text();
-    let pos = if replacing_all {
-        0
-    } else {
-        input.caret().min(draft.len())
-    };
-    if focus.is_free_text() {
-        // Widget text rows (placeholder / value / label / icon names /
-        // bind key) take any non-control character.
-        !c.is_control()
-    } else if focus.is_hex() {
-        // Most colour rows cap at `#RRGGBB`; fill and page background
-        // rows additionally author `#RRGGBBAA`. Keep that exception on
-        // the focus type so adding it cannot silently widen fill /
-        // stroke inputs.
-        (replacing_all || draft.len() < focus.hex_max_len().unwrap_or(7))
-            && (c.is_ascii_hexdigit() || (c == '#' && pos == 0 && !draft.starts_with('#')))
-    } else {
-        c.is_ascii_digit()
-            || (c == '-' && pos == 0 && (replacing_all || !draft.starts_with('-')))
-            || (c == '.' && focus.accepts_decimal() && (replacing_all || !draft.contains('.')))
-    }
 }
 
 /// Variables-panel row / cell draft gate — per-kind (free text,
@@ -556,11 +532,7 @@ pub fn chat_input_caret(state: &mut EditorState, forward: bool, extend: bool, no
     if state.chat.input.composition().is_some() {
         return true;
     }
-    if forward {
-        state.chat.input.move_right(extend, now_ms);
-    } else {
-        state.chat.input.move_left(extend, now_ms);
-    }
+    state.chat.move_draft_caret(forward, extend, now_ms);
     true
 }
 
@@ -730,6 +702,13 @@ pub fn paste_clipboard_at_default_offset(state: &mut EditorState, next_node_id: 
 /// host routes that through its own `cancel_pen_on_tool_switch`
 /// helper, which the pen module owns.
 pub fn set_active_tool(state: &mut EditorState, tool: Tool) {
+    if !state.allows_canvas_tool(tool) {
+        return;
+    }
+    state.finish_svg_path_point_edit();
+    if state.tool != tool {
+        state.editor_ui.inspector_alignment_focus = None;
+    }
     // Leaving Select must drop the hover outline immediately — cursor
     // moves stop updating it for other tools.
     state.editor_ui.canvas_hover_node = None;
@@ -737,11 +716,19 @@ pub fn set_active_tool(state: &mut EditorState, tool: Tool) {
     if state.editor_ui.comments.mode {
         crate::comment_ui::toggle_comment_mode(state);
     }
+    if tool.is_selection() {
+        state.editor_ui.editor_menus.last_selection_tool = tool;
+    } else if state.tool.is_selection() {
+        // Shape completion can restore Move directly. Remember the mode
+        // actually displayed before another non-selection tool takes over.
+        state.editor_ui.editor_menus.last_selection_tool = state.tool;
+    }
     state.tool = tool;
     if matches!(
         tool,
-        Tool::Rect | Tool::Ellipse | Tool::Polygon | Tool::Line | Tool::Pen
-    ) {
+        Tool::Rect | Tool::Ellipse | Tool::Polygon | Tool::Line
+    ) || (tool == Tool::Pen && state.editor_ui.touch_chrome())
+    {
         state.editor_ui.shape_tool = tool;
     }
 }

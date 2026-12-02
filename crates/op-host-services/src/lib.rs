@@ -23,12 +23,14 @@ pub mod ai_proxy;
 pub mod ai_proxy_error;
 pub mod brand_extract;
 pub mod builtin_model_discovery;
+pub mod canvas_codex;
 pub mod chat_agent_loop;
 pub mod chat_attachment;
 #[cfg(test)]
 mod chat_avatar_modify_tests;
 pub mod chat_builtin_http;
 mod chat_builtin_http_wire;
+pub mod chat_canvas_authoring;
 pub mod chat_canvas_tools;
 pub mod chat_claude;
 pub mod chat_copilot;
@@ -49,6 +51,7 @@ mod chat_subprocess_parse;
 pub mod chat_subprocess_quirks;
 mod chat_subprocess_safety;
 pub mod chat_system_prompt;
+pub mod chat_turn_context;
 pub mod cli_model_discovery;
 pub mod cli_modes;
 pub mod cli_probe_error;
@@ -126,6 +129,7 @@ pub mod run_quality;
 pub mod site_import;
 pub mod site_import_error;
 pub mod site_import_route;
+pub mod svg_generation;
 #[cfg(all(test, not(target_os = "windows")))]
 mod table_snapshot_export_tests;
 #[cfg(test)]
@@ -141,6 +145,7 @@ pub(crate) mod web_auth;
 pub mod web_canvas_server;
 pub mod web_canvas_server_error;
 pub mod web_chat_standard;
+mod web_chat_team_control;
 pub mod web_credential_policy;
 pub mod web_credentials;
 pub mod web_credentials_error;

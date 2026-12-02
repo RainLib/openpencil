@@ -1,0 +1,410 @@
+{
+  "view": [
+    1298,
+    900,
+    2
+  ],
+  "browser": "Chrome/158.0.8127.37",
+  "capturedAt": "2026-11-28T22:17:22.656Z",
+  "origin": "https://app.pen.dev",
+  "offlineBeforeInput": true,
+  "network": {
+    "staticGets": 47,
+    "deliveredServiceRequests": 0,
+    "blocked": 19,
+    "editorChunk": "/_next/static/chunks/app/(editor)/page-de931e5f62c3b46b.js"
+  },
+  "trustedEventCount": 482,
+  "frame": {
+    "name": "R141 Screen A",
+    "nameBox": [
+      1081,
+      60,
+      163,
+      24
+    ],
+    "context": {
+      "tag": "BUTTON",
+      "label": "Context",
+      "box": [1085,133,191,22],
+      "value": undefined,
+      "placeholder": null,
+      "expanded": "true"
+    },
+    "description": {
+      "tag": "TEXTAREA",
+      "label": "",
+      "box": [1085,161,191,56],
+      "value": "",
+      "placeholder": "Context information",
+      "expanded": null
+    },
+    "inputs": [
+      ["R141 Screen A",[1081,60,163,24]],
+      ["-275",[1085,345,92.5,24]],
+      ["-200",[1183.5,345,92.5,24]],
+      ["0°",[1085,375,92.5,24]],
+      ["212",[1085,503,92.5,24]],
+      ["220",[1183.5,503,92.5,24]],
+      ["100",[1085,601,78.5,24]],
+      ["0",[1169.5,601,78.5,24]],
+      ["1B4F77",[1085,699,90,24]],
+      ["100",[1176,699,48,24]]
+    ],
+    "pngSha256": "8c5023a9607b9c6197ed43333d3f56af2ec51a6969aa48dbdaa1c07b7423bab1"
+  },
+  "button": {
+    "name": "R141 Button A",
+    "nameBox": [
+      1081,
+      60,
+      163,
+      24
+    ],
+    "context": {
+      "tag": "BUTTON",
+      "label": "Context",
+      "box": [1085,133,191,22],
+      "value": undefined,
+      "placeholder": null,
+      "expanded": "true"
+    },
+    "description": {
+      "tag": "TEXTAREA",
+      "label": "",
+      "box": [1085,161,191,56],
+      "value": "",
+      "placeholder": "Context information",
+      "expanded": null
+    },
+    "inputs": [
+      ["R141 Button A",[1081,60,163,24]],
+      ["54",[1085,345,92.5,24]],
+      ["142",[1183.5,345,92.5,24]],
+      ["0°",[1085,375,92.5,24]],
+      ["100",[1085,467,92.5,24]],
+      ["36",[1183.5,467,92.5,24]],
+      ["100",[1085,565,78.5,24]],
+      ["0",[1169.5,565,78.5,24]],
+      ["CCCCCC",[1085,641,90,24]],
+      ["100",[1176,641,48,24]]
+    ],
+    "pngSha256": "9bf5380e89a23fd6f5cc974e190092f251385310c81afa6e475d21cd7dab3c19"
+  },
+  "layers": [
+    {
+      "name": "R141 Screen B",
+      "level": 1,
+      "box": [9,149,376,28]
+    },
+    {
+      "name": "R141 Button B",
+      "level": 2,
+      "box": [9,177,376,28]
+    },
+    {
+      "name": "R141 Screen A",
+      "level": 1,
+      "box": [9,205,376,28]
+    },
+    {
+      "name": "R141 Button A",
+      "level": 2,
+      "box": [9,233,376,28]
+    }
+  ],
+  "badge": {
+    "point": [
+      625,
+      266
+    ],
+    "cursor": "pointer",
+    "canvasTarget": "DIV",
+    "beforeFocus": {
+      "tag": "BUTTON",
+      "role": null,
+      "label": null,
+      "editable": false
+    },
+    "clickedFocus": {
+      "tag": "BUTTON",
+      "role": null,
+      "label": null,
+      "editable": false
+    },
+    "drag": [
+      {"type":"pointerdown","tag":"DIV","key":null,"data":null,"at":[625,266],"buttons":1},
+      {"type":"pointermove","tag":"DIV","key":null,"data":null,"at":[647.6666870117188,273.5],"buttons":1},
+      {"type":"pointermove","tag":"DIV","key":null,"data":null,"at":[670.3333129882812,281],"buttons":1},
+      {"type":"pointermove","tag":"DIV","key":null,"data":null,"at":[693,288.5],"buttons":1},
+      {"type":"pointermove","tag":"DIV","key":null,"data":null,"at":[715.6666870117188,296],"buttons":1},
+      {"type":"pointermove","tag":"DIV","key":null,"data":null,"at":[738.3333129882812,303.5],"buttons":1},
+      {"type":"pointermove","tag":"DIV","key":null,"data":null,"at":[761,311],"buttons":1},
+      {"type":"pointerup","tag":"DIV","key":null,"data":null,"at":[761,311],"buttons":0}
+    ],
+    "gapCss": [
+      643,
+      235,
+      703,
+      360
+    ],
+    "gapChangedDevicePixels": 0
+  },
+  "sourceContextMenu": [
+    {
+      "label": "Copy\n⌘C",
+      "box": [517,410,168.453,28],
+      "disabled": false,
+      "expanded": null
+    },
+    {
+      "label": "Copy as",
+      "box": [517,438,168.453,28],
+      "disabled": false,
+      "expanded": "false"
+    },
+    {
+      "label": "Paste here",
+      "box": [517,466,168.453,28],
+      "disabled": false,
+      "expanded": null
+    },
+    {
+      "label": "Paste to replace\n⌘⇧R",
+      "box": [517,494,168.453,28],
+      "disabled": false,
+      "expanded": null
+    },
+    {
+      "label": "Bring to Front\n]",
+      "box": [517,531,168.453,28],
+      "disabled": false,
+      "expanded": null
+    },
+    {
+      "label": "Send to Back\n[",
+      "box": [517,559,168.453,28],
+      "disabled": false,
+      "expanded": null
+    },
+    {
+      "label": "Group selection\n⌘G",
+      "box": [517,596,168.453,28],
+      "disabled": false,
+      "expanded": null
+    },
+    {
+      "label": "Frame selection\n⌘⌥G",
+      "box": [517,624,168.453,28],
+      "disabled": false,
+      "expanded": null
+    },
+    {
+      "label": "Add flex layout\n⇧A",
+      "box": [517,652,168.453,28],
+      "disabled": false,
+      "expanded": null
+    },
+    {
+      "label": "Create Component\n⌘⌥K",
+      "box": [517,689,168.453,28],
+      "disabled": false,
+      "expanded": null
+    },
+    {
+      "label": "Flip horizontal\n⇧H",
+      "box": [517,726,168.453,28],
+      "disabled": false,
+      "expanded": null
+    },
+    {
+      "label": "Flip vertical\n⇧V",
+      "box": [517,754,168.453,28],
+      "disabled": false,
+      "expanded": null
+    },
+    {
+      "label": "Delete\n⌫",
+      "box": [517,791,168.453,28],
+      "disabled": false,
+      "expanded": null
+    },
+    {
+      "label": "Settings",
+      "box": [517,828,168.453,28],
+      "disabled": false,
+      "expanded": "false"
+    }
+  ],
+  "appMenu": [
+    {
+      "label": "Follow @pendev on X",
+      "box": [17,53,200,28],
+      "disabled": false,
+      "expanded": null
+    },
+    {
+      "label": "Get support on Discord",
+      "box": [17,81,200,28],
+      "disabled": false,
+      "expanded": null
+    },
+    {
+      "label": "Our YouTube Channel",
+      "box": [17,109,200,28],
+      "disabled": false,
+      "expanded": null
+    },
+    {
+      "label": "Open pen.dev website",
+      "box": [17,137,200,28],
+      "disabled": false,
+      "expanded": null
+    },
+    {
+      "label": "Toggle Light/Dark mode",
+      "box": [17,174,200,28],
+      "disabled": false,
+      "expanded": null
+    },
+    {
+      "label": "Show/Hide UI\n⌘\\",
+      "box": [17,202,200,28],
+      "disabled": false,
+      "expanded": null
+    },
+    {
+      "label": "'pen' CLI docs",
+      "box": [17,239,200,28],
+      "disabled": false,
+      "expanded": null
+    }
+  ],
+  "paletteSource": "R141 Button A",
+  "queries": {
+    "prototype": {
+      "text": "No actions match “prototype”",
+      "options": []
+    },
+    "hotspot": {
+      "text": "No actions match “hotspot”",
+      "options": []
+    },
+    "interaction": {
+      "text": "No actions match “interaction”",
+      "options": []
+    },
+    "connector": {
+      "text": "No actions match “connector”",
+      "options": []
+    },
+    "trigger": {
+      "text": "No actions match “trigger”",
+      "options": []
+    },
+    "on tap": {
+      "text": "Text tool\nT",
+      "options": [["Text tool\nT",true]]
+    },
+    "navigate": {
+      "text": "No actions match “navigate”",
+      "options": []
+    },
+    "transition": {
+      "text": "No actions match “transition”",
+      "options": []
+    },
+    "duration": {
+      "text": "No actions match “duration”",
+      "options": []
+    },
+    "link": {
+      "text": "Detach Instance\nSelect an instance\n⌘\n⌥\nX\nDetach Component\nSelect a component\n⌘\n⌥\nK",
+      "options": [["Detach Instance\nSelect an instance\n⌘\n⌥\nX",false],["Detach Component\nSelect a component\n⌘\n⌥\nK",false]]
+    },
+    "screen": {
+      "text": "Full screen chat\n⌘\n⇧\n\\\nCopy as PNG\n⌘\n⇧\nC\nPresent browser",
+      "options": [["Full screen chat\n⌘\n⇧\n\\",true],["Copy as PNG\n⌘\n⇧\nC",true],["Present browser",false]]
+    },
+    "slide": {
+      "text": "Show slides\nStart presentation\n⌘\n↩︎",
+      "options": [["Show slides",true],["Start presentation\n⌘\n↩︎",true]]
+    },
+    "present": {
+      "text": "Start presentation\n⌘\n↩︎\nPresent browser\nShow slides",
+      "options": [["Start presentation\n⌘\n↩︎",true],["Present browser",false],["Show slides",true]]
+    },
+    "page": {
+      "text": "Include HTML metadata when importing pages\nPresent browser",
+      "options": [["Include HTML metadata when importing pages",true],["Present browser",false]]
+    },
+    "new page": {
+      "text": "No actions match “new page”",
+      "options": []
+    },
+    "add page": {
+      "text": "No actions match “add page”",
+      "options": []
+    },
+    "switch page": {
+      "text": "No actions match “switch page”",
+      "options": []
+    },
+    "open file": {
+      "text": "Open dashboard",
+      "options": [["Open dashboard",true]]
+    },
+    "open .pen": {
+      "text": "No actions match “open .pen”",
+      "options": []
+    }
+  },
+  "presentation": {
+    "button": [
+      641.566037735849,
+      638.0909090909091
+    ],
+    "opened": "742D56",
+    "afterButton": "1B4F77",
+    "afterNext": "742D56",
+    "slides": [
+      {"name":"R141 Screen A","index":"1","box":[20,155,354,160]},
+      {"name":"R141 Screen B","index":"2","box":[20,319,354,160]}
+    ],
+    "selectionBeforePresent": [
+      ["R141 Screen A",true],
+      ["R141 Screen B",false]
+    ],
+    "start": {
+      "controls": [{"label":"Stop Presenting","box":[1258,12,28,28],"disabled":false},{"label":"Previous slide","box":[1226,860,28,28],"disabled":false},{"label":"Next slide","box":[1258,860,28,28],"disabled":false}],
+      "paint": [{"hex":"1B4F77","pixels":0,"bounds":null},{"hex":"742D56","pixels":143496,"bounds":[255,65,1043,853]}],
+      "pngSha256": "91cf464c630e45472ccb6ff5c3b8a15a70530e0f335c64d3c4f14549f2b78eb8"
+    },
+    "afterButtonClick": {
+      "controls": [{"label":"Stop Presenting","box":[1258,12,28,28],"disabled":false},{"label":"Previous slide","box":[1226,860,28,28],"disabled":false},{"label":"Next slide","box":[1258,860,28,28],"disabled":false}],
+      "paint": [{"hex":"1B4F77","pixels":143310,"bounds":[255,65,1043,853]},{"hex":"742D56","pixels":0,"bounds":null}],
+      "pngSha256": "f76c9e7270fe6da2d12e80e5c49f91116a6747d705b3815037cfd0bde3a37bf1"
+    },
+    "afterNextControl": {
+      "controls": [{"label":"Stop Presenting","box":[1258,12,28,28],"disabled":false},{"label":"Previous slide","box":[1226,860,28,28],"disabled":false},{"label":"Next slide","box":[1258,860,28,28],"disabled":false}],
+      "paint": [{"hex":"1B4F77","pixels":0,"bounds":null},{"hex":"742D56","pixels":143496,"bounds":[255,65,1043,853]}],
+      "pngSha256": "b93f02aafc7aeb4d0499761366891ddf15325e5bf5c74d0b69be2932d7c7dc6c"
+    },
+    "exit": {
+      "controls": [{"label":"Start presentation","box":[1250,12,28,28],"disabled":false},{"label":"Slides","box":[285,64,29,29],"disabled":false},{"label":"Present","box":[16,753,174,32],"disabled":false}],
+      "paint": [{"hex":"1B4F77","pixels":14283,"bounds":[125,159,607,471]},{"hex":"742D56","pixels":15951,"bounds":[125,251,917,473]}],
+      "pngSha256": "008a797fb3a8c3161345a874f281cce4259b902236ca58ae7b3221f284a0020d"
+    },
+    "previousControl": {
+      "controls": [{"label":"Stop Presenting","box":[1258,12,28,28],"disabled":false},{"label":"Previous slide","box":[1226,860,28,28],"disabled":false},{"label":"Next slide","box":[1258,860,28,28],"disabled":false}],
+      "paint": [{"hex":"1B4F77","pixels":143310,"bounds":[255,65,1043,853]},{"hex":"742D56","pixels":0,"bounds":null}],
+      "pngSha256": "da3646fd448a97c945f80ccb87194b0d5a904b61530f646a97524245736fbd68"
+    }
+  },
+  "screenshotSha256": {
+    "pen-context.png": "8c5023a9607b9c6197ed43333d3f56af2ec51a6969aa48dbdaa1c07b7423bab1",
+    "pen-badge-held.png": "86495ed336b50e5b50348534b47f18de74db4695afdb5da2463a2462d41df4f6",
+    "pen-slides.png": "c39bbd3e1fc3ead8d408a959289450004747befc66613868fdf9bf11e0ffe4f7",
+    "pen-next-slide.png": "b93f02aafc7aeb4d0499761366891ddf15325e5bf5c74d0b69be2932d7c7dc6c"
+  }
+}

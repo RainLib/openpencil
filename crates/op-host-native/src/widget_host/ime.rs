@@ -17,7 +17,7 @@
 //!   carets; the desktop shell supplies a cursor-position fallback for older
 //!   focused fields that have not yet published their own geometry.
 
-use op_editor_ui::widgets::PropertyPanel;
+use op_editor_ui::widgets::{editor_navigation_host::NavigationHost, PropertyPanel};
 use op_editor_ui::Rect;
 
 use super::WidgetHostNative;
@@ -58,6 +58,19 @@ impl WidgetHostNative {
     /// desktop Home composer accepts typing without a prior click; touch
     /// Home follows its field's explicit focus.
     pub fn text_input_focus_active(&self) -> bool {
+        if self.linked_library_locate_owns_input()
+            || self.editor_state.editor_ui.composer_context_focus.open()
+        {
+            return false;
+        }
+        use op_editor_ui::widgets::ai_chat_model_picker::composer;
+        if composer::owns_keyboard(&self.editor_state) {
+            return composer::search_focused(&self.editor_state);
+        }
+        use op_editor_ui::widgets::ai_chat_run_settings as run_settings;
+        if run_settings::visible(&self.editor_state) {
+            return run_settings::search_active(&self.editor_state);
+        }
         if self.editor_state.editor_ui.home.visible {
             if !self.editor_state.editor_ui.home_composer_owns_keyboard() {
                 return self.editor_state.active_text_input().is_some()
@@ -96,6 +109,12 @@ impl WidgetHostNative {
     /// `Ime::Preedit` — canvas text edit and chat paint inline composition;
     /// other inputs keep the legacy no-floating-overlay behavior.
     pub fn apply_ime_preedit(&mut self, text: &str, cursor: Option<(usize, usize)>) -> bool {
+        if self.editor_state.editor_ui.welcome.step.is_some() && !self.welcome_modal_open() {
+            return true;
+        }
+        if self.linked_library_locate_owns_input() {
+            return true;
+        }
         let had = self.editor_state.editor_ui.ime_preedit.take().is_some();
         if self.editor_state.editor_ui.home_composer_owns_keyboard() {
             return self.home_ime_preedit(text, cursor) || had;
@@ -164,16 +183,11 @@ impl WidgetHostNative {
             return changed || had;
         }
         if self.chat_input_owns_keyboard_pub() {
-            let input = &mut self.editor_state.chat.input;
-            let changed = if text.is_empty() {
-                let changed = input.composition().is_some();
-                input.clear_composition();
-                changed
-            } else {
-                let (start, end) = cursor.unwrap_or((text.len(), text.len()));
-                input.set_composing_text(text, start, end, self.now_ms);
-                true
-            };
+            let (start, end) = cursor.unwrap_or((text.len(), text.len()));
+            let changed = self
+                .editor_state
+                .chat
+                .set_draft_preedit(text, start, end, self.now_ms);
             if changed || had {
                 self.mark_dirty();
             }
@@ -188,8 +202,19 @@ impl WidgetHostNative {
     /// `Ime::Commit` — clear the preedit and land the candidate
     /// string into whichever input owns the keyboard.
     pub fn apply_ime_commit(&mut self, text: &str) -> bool {
+        if self.editor_state.editor_ui.welcome.step.is_some() && !self.welcome_modal_open() {
+            return true;
+        }
+        if self.linked_library_locate_owns_input() {
+            return true;
+        }
         if self.editor_state.editor_ui.ime_preedit.take().is_some() {
             self.mark_dirty();
+        }
+        if op_editor_ui::widgets::ai_chat_model_picker::composer::owns_keyboard(&self.editor_state)
+            || op_editor_ui::widgets::left_assets_panel::search_focused(&self.editor_state)
+        {
+            return self.insert_editor_navigation_text(text);
         }
         // Modal save-name dialog first — same priority as `apply_text`.
         if self.editor_state.editor_ui.save_name_dialog.open {
@@ -278,16 +303,18 @@ impl WidgetHostNative {
             return consumed;
         }
         if self.chat_input_owns_keyboard_pub() {
-            let had_composition = self.editor_state.chat.input.composition().is_some();
-            if text.is_empty() {
-                self.editor_state.chat.input.clear_composition();
-                if had_composition {
-                    self.mark_dirty();
-                }
-                return had_composition;
+            let changed = self
+                .editor_state
+                .chat
+                .commit_draft_preedit(text, self.now_ms);
+            if changed {
+                self.mark_dirty();
             }
-            self.editor_state.chat.input.commit_text(text, self.now_ms);
-            self.mark_dirty();
+            return changed;
+        }
+        if self.editor_state.ui.property_focus == Some(op_editor_core::PropertyFocus::NodeContext)
+            && self.insert_multiline_property_text(text)
+        {
             return true;
         }
         let mut consumed = false;
@@ -302,6 +329,46 @@ impl WidgetHostNative {
     /// Focused-input caret rect for candidate-window anchoring. Persistent
     /// image-popover inputs take priority over a stale chat-focus bit.
     pub fn ime_anchor_rect(&mut self, viewport_w: f32, viewport_h: f32) -> Option<Rect> {
+        use op_editor_ui::widgets::ai_chat_model_picker::composer;
+        let welcome = &self.editor_state.editor_ui.welcome;
+        if !self.welcome_modal_open() && welcome.step.is_some() {
+            return None;
+        }
+        if !self.welcome_modal_open() && welcome.landing {
+            let panel = op_editor_ui::widgets::AIChatPlaceholder::from_editor_at(
+                &self.editor_state,
+                self.now_ms,
+            );
+            let rect = op_editor_ui::widgets::welcome::landing_composer_rect(
+                &self.editor_state,
+                viewport_w,
+                viewport_h,
+                self.now_ms,
+            );
+            if composer::search_focused(&self.editor_state) {
+                return composer::ime_anchor(&self.editor_state, rect);
+            }
+            if self.editor_state.chat.focused {
+                return Some(panel.input_text_rect(rect));
+            }
+        }
+        if composer::search_focused(&self.editor_state) {
+            return composer::ime_anchor(
+                &self.editor_state,
+                self.ai_chat_rect(viewport_w, viewport_h)?,
+            );
+        }
+        if let Some(rect) = self.run_settings_ime_anchor(viewport_w, viewport_h) {
+            return Some(rect);
+        }
+        if let Some(rect) = op_editor_ui::widgets::editor_navigation::ime_anchor(
+            &self.editor_state,
+            viewport_w,
+            viewport_h,
+            self.now_ms,
+        ) {
+            return Some(rect);
+        }
         if self.editor_state.editor_ui.home_composer_owns_keyboard() {
             let home =
                 op_editor_ui::widgets::HomeSurface::for_editor_at(&self.editor_state, self.now_ms)?;
@@ -348,6 +415,15 @@ impl WidgetHostNative {
             let panel = PropertyPanel::for_selection(&self.editor_state)?;
             let property_rect = self.property_rect(viewport_w, viewport_h);
             return panel.image_popover_input_caret_rect(property_rect);
+        }
+        if let Some(rect) =
+            op_editor_ui::widgets::property_panel_commit::workspace_text_inspector_ime_rect(
+                &self.editor_state,
+                viewport_w,
+                viewport_h,
+            )
+        {
+            return Some(rect);
         }
         if self.editor_state.chat.focused {
             let chat_rect = self.ai_chat_rect(viewport_w, viewport_h)?;

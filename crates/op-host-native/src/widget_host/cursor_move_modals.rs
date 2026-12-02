@@ -101,10 +101,8 @@ impl WidgetHostNative {
             }
             return Some(changed);
         }
-        // Signed-in account dropdown — owns the cursor while open.
-        if self.editor_state.editor_ui.account_ui_available
-            && self.editor_state.editor_ui.account_menu_open
-        {
+        // Account dropdown — owns the cursor while open.
+        if op_editor_ui::widgets::account_menu::AccountMenu::is_open(&self.editor_state.editor_ui) {
             let changed = hover_flow::account_menu_hover(
                 &mut self.editor_state,
                 self.last_viewport_w,
@@ -166,25 +164,6 @@ impl WidgetHostNative {
             let panel = picker.rect(self.last_viewport_w, self.last_viewport_h);
             if panel.contains(Point2D::new(x, y)) {
                 self.clear_lower_overlay_hover();
-                return Some(true);
-            }
-        }
-        // Live preview owns canvas cursor moves (hover + drag into the
-        // runtime). Runs below the modal guards (they own the cursor
-        // while open); floating overlays are excluded inside
-        // `preview_dispatch_move` via `over_topmost_panel`, and
-        // off-canvas moves fall through so top-bar hover still works
-        // while previewing.
-        if self.preview.is_some() {
-            // Neither switcher paints while a deck is presenting, so only the
-            // presenting toolbar tracks the cursor there.
-            if self.preview_slideshow_active() {
-                self.slideshow_toolbar_hover(x, y, self.last_viewport_w, self.last_viewport_h);
-            } else {
-                self.screen_switcher_hover(x, y, self.last_viewport_w, self.last_viewport_h);
-                self.preview_switcher_hover(x, y, self.last_viewport_w, self.last_viewport_h);
-            }
-            if self.preview_dispatch_move(x, y) {
                 return Some(true);
             }
         }

@@ -36,6 +36,9 @@ impl crate::DesktopApp {
         if ui.reduced_motion != reduced {
             ui.reduced_motion = reduced;
             self.host.mark_editor_state_dirty();
+            if self.advance_document_tab_motion() {
+                self.request_redraw(true);
+            }
         }
     }
 }

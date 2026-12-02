@@ -1,6 +1,6 @@
 //! Canvas comment threads — the editor side of `PenDocument.comments`.
 //!
-//! GUI hosts and MCP tools both mutate threads through
+//! Canonical GUI comments and MCP tools both mutate threads through
 //! [`EditorCommand::Comment`](crate::EditorCommand::Comment), so the
 //! validation rules (unique ids, non-blank text, lifecycle transitions)
 //! live in one place. Producers supply the thread id and the timestamp:
@@ -10,6 +10,8 @@
 //! Comment edits ride the normal undo history like any other document
 //! edit. Excluding them would let undoing an older node edit restore a
 //! snapshot that predates a newer comment and silently drop it.
+//! A bundled library's separate local provider reuses these transitions
+//! without entering the document or its undo history.
 
 use crate::node_id::NodeId;
 use crate::pen_node_ext::PenNodeExt;
@@ -287,51 +289,7 @@ impl EditorState {
             return false;
         }
         let comments = self.doc.comments.get_or_insert_with(Vec::new);
-        match cmd {
-            CommentCommand::Add {
-                id,
-                anchor,
-                author,
-                text,
-                at_ms,
-            } => comments.push(CanvasComment {
-                id,
-                status: CommentStatus::Pending,
-                anchor,
-                messages: vec![CommentMessage {
-                    author,
-                    text: text.trim().to_owned(),
-                    created_at: at_ms,
-                }],
-                updated_at: Some(at_ms),
-            }),
-            CommentCommand::Reply {
-                comment_id,
-                author,
-                text,
-                at_ms,
-            } => {
-                if let Some(c) = comments.iter_mut().find(|c| c.id == comment_id) {
-                    c.messages.push(CommentMessage {
-                        author,
-                        text: text.trim().to_owned(),
-                        created_at: at_ms,
-                    });
-                    c.updated_at = Some(at_ms);
-                }
-            }
-            CommentCommand::SetStatus {
-                comment_id,
-                status,
-                at_ms,
-            } => {
-                if let Some(c) = comments.iter_mut().find(|c| c.id == comment_id) {
-                    c.status = status;
-                    c.updated_at = Some(at_ms);
-                }
-            }
-            CommentCommand::Delete { comment_id } => comments.retain(|c| c.id != comment_id),
-        }
+        apply_to_comment_list(comments, cmd);
         if comments.is_empty() {
             self.doc.comments = None;
         }
@@ -339,7 +297,57 @@ impl EditorState {
     }
 }
 
-fn check_anchor<L: CommentLookup + ?Sized>(
+/// Shared transitions after the caller has validated the command against
+/// its own thread source and checked its own write authority.
+pub(crate) fn apply_to_comment_list(comments: &mut Vec<CanvasComment>, cmd: CommentCommand) {
+    match cmd {
+        CommentCommand::Add {
+            id,
+            anchor,
+            author,
+            text,
+            at_ms,
+        } => comments.push(CanvasComment {
+            id,
+            status: CommentStatus::Pending,
+            anchor,
+            messages: vec![CommentMessage {
+                author,
+                text: text.trim().to_owned(),
+                created_at: at_ms,
+            }],
+            updated_at: Some(at_ms),
+        }),
+        CommentCommand::Reply {
+            comment_id,
+            author,
+            text,
+            at_ms,
+        } => {
+            if let Some(c) = comments.iter_mut().find(|c| c.id == comment_id) {
+                c.messages.push(CommentMessage {
+                    author,
+                    text: text.trim().to_owned(),
+                    created_at: at_ms,
+                });
+                c.updated_at = Some(at_ms);
+            }
+        }
+        CommentCommand::SetStatus {
+            comment_id,
+            status,
+            at_ms,
+        } => {
+            if let Some(c) = comments.iter_mut().find(|c| c.id == comment_id) {
+                c.status = status;
+                c.updated_at = Some(at_ms);
+            }
+        }
+        CommentCommand::Delete { comment_id } => comments.retain(|c| c.id != comment_id),
+    }
+}
+
+pub(crate) fn check_anchor<L: CommentLookup + ?Sized>(
     lookup: &L,
     anchor: &CommentAnchor,
 ) -> Result<(), CommentError> {
@@ -372,7 +380,7 @@ fn check_anchor<L: CommentLookup + ?Sized>(
     }
 }
 
-fn check_text(text: &str) -> Result<(), CommentError> {
+pub(crate) fn check_text(text: &str) -> Result<(), CommentError> {
     let trimmed = text.trim();
     if trimmed.is_empty() {
         return Err(CommentError::EmptyText);

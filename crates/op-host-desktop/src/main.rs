@@ -18,10 +18,13 @@ mod app_poll;
 mod app_state;
 mod asset_fetch_error;
 mod brand_extract_host;
+mod browser_presentation;
 mod builtin_model_refresh_host;
 mod bundled_fonts;
 mod chat_acp;
 mod chat_attachment;
+mod chat_mentions;
+mod chat_project_context;
 mod chat_session;
 mod clipboard;
 mod codegen_export;
@@ -36,6 +39,7 @@ mod design_loop_indicator;
 mod design_md_error;
 mod design_md_host;
 mod design_session;
+mod document_tabs;
 mod drag_cursor;
 mod figma_import_session;
 mod font_import_host;
@@ -83,12 +87,14 @@ mod mcp_serve;
 mod menu;
 mod menu_action;
 mod message_dialog;
+mod mp4_worker_cli;
 mod persistence;
 mod persistence_error;
 mod persistence_export_batch;
 mod persistence_export_html;
 mod persistence_export_pptx;
 mod persistence_image;
+mod persistence_project_assets;
 mod persistence_replace_guard;
 mod persistence_share;
 mod prompt_center_store;
@@ -101,11 +107,15 @@ mod save_session;
 mod scene_template_generate;
 mod scene_template_open;
 mod settings_io;
+mod shader_catalog_host;
+mod shader_effect_image_host;
+mod shader_effect_source_host;
 mod single_instance;
 mod site_import_host;
 mod style_import_host;
 mod sub_agent_session;
 mod sub_agent_spawn_error;
+mod svg_generation_host;
 mod tcc_selftest;
 mod test_config_root;
 mod theme_preset_host;
@@ -120,10 +130,10 @@ mod window_resize;
 mod window_state;
 mod workspace_phase;
 
-use op_host_native::{NativeBackend, SharedSkiaContext, SharedSkiaError, WidgetHostNative};
+use op_host_native::{NativeFrameResources, SharedSkiaContext, SharedSkiaError, WidgetHostNative};
 use std::ffi::OsStr;
 use std::path::PathBuf;
-use std::time::Instant;
+use std::{rc::Rc, time::Instant};
 use winit::event_loop::{ControlFlow, EventLoop, EventLoopProxy};
 use winit::window::Window;
 
@@ -147,23 +157,27 @@ enum DesktopEvent {
     /// A bounded collaboration network worker queued typed input for the
     /// GUI-owned session/editor actor.
     CollabWake,
-    /// A background image decode completed and can be installed.
     ImageDecodeReady,
+    ChatProjectReady,
     /// A second launch forwarded a document to this instance (see
     /// `single_instance`). Wakes the loop to drain the forward queue + raise
     /// the window.
     ForwardedFileReady,
-    /// The OS accessibility adapter reported activation (a screen reader
-    /// attached). `DesktopA11y`'s cached tree may be stale or empty at this
-    /// exact instant (the activation callback runs off the render loop, see
-    /// `a11y.rs`), so this wakes the loop to force a repaint — the next
-    /// painted frame republishes a current full tree via the normal
-    /// `RedrawRequested` a11y push.
-    A11yActivated,
+    /// A native accessibility adapter activated or queued a new action
+    /// batch. Wake the idle window to apply actions and publish its tree.
+    A11yWake,
     /// A background document save finished. The UI thread drains the
     /// completion, applies its generation-scoped revision ack, and surfaces
     /// any native error dialog.
     SaveReady,
+    #[cfg(target_os = "macos")]
+    BrowserUi(
+        u64,
+        browser_presentation::Mode,
+        browser_presentation::BrowserAction,
+    ),
+    #[cfg(target_os = "macos")]
+    BrowserCaptureReady,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -176,14 +190,17 @@ struct PaintedPageIdentity {
 }
 
 struct DesktopApp {
+    browser_presentation: browser_presentation::BrowserPresentation,
     window: Option<Window>,
     /// OS accessibility bridge (#67) — publishes the assembled
     /// `accesskit::TreeUpdate` to VoiceOver / Narrator / Orca and queues
     /// incoming action requests. `None` until the window is created.
     a11y: Option<a11y::DesktopA11y>,
     ctx: Option<SharedSkiaContext>,
-    backend: Option<NativeBackend>,
+    backend: Option<Rc<NativeFrameResources>>,
     host: WidgetHostNative,
+    /// The OS window width before reserving a desktop Browser dock.
+    window_content_width: f32,
     /// Cached LOGICAL viewport size (refreshed on Resumed + Resized).
     viewport_width: f32,
     viewport_height: f32,
@@ -236,8 +253,13 @@ struct DesktopApp {
     /// reused for every CursorHint::Rotate to avoid re-decoding
     /// the bitmap every move. None until the event loop is ready.
     rotate_cursor: Option<winit::window::CustomCursor>,
-    /// Path of the currently-open .pen/.op document; None when unsaved.
-    current_path: Option<PathBuf>,
+    current_path: Option<PathBuf>, // Saved binding of the mounted design, if any.
+    shader_catalog_job: Option<shader_catalog_host::Job>,
+    shader_catalog_clipboard: Option<arboard::Clipboard>,
+    shader_source_job: Option<shader_effect_source_host::Job>,
+    shader_image_job: Option<shader_effect_image_host::Job>,
+    document_tabs: document_tabs::DesktopDocumentTabs,
+    chat_project: chat_project_context::ProjectContext,
     /// At most one background document serialization / atomic write. Keeping
     /// saves serialized prevents an older snapshot from committing after a
     /// newer Save request to the same path.
@@ -458,7 +480,7 @@ struct DesktopApp {
     /// this to the actually-bound port (it never mutates persisted settings
     /// for a forced launch).
     force_live_mcp_port: Option<u16>,
-    /// Test-only override for the CLI-integration home dir. When set, MCP
+    /// Isolated test or debug profile for the CLI-integration home dir. When set, MCP
     /// CLI detection + config writes target this dir (env-free), so tests
     /// don't have to mutate process-global `CODEX_HOME`/`HOME`. `None` in
     /// production (real home via `dirs::home_dir`).
@@ -610,6 +632,11 @@ where
 }
 
 fn main() {
+    // The explicitly opted-in local CPU MP4 path needs no profile, single
+    // instance, daemon, agent, or native window initialization.
+    if mp4_worker_cli::run_if_requested() {
+        return;
+    }
     // FIRST, before any thread exists: graft the login-shell PATH and proxy
     // exports onto this process. A Dock/Finder launch inherits launchd's
     // minimal environment — CLI agents (codex is a node-shebang script) and
@@ -691,6 +718,9 @@ fn main() {
     {
         use winit::platform::macos::{ActivationPolicy, EventLoopBuilderExtMacOS};
         event_loop_builder.with_activation_policy(ActivationPolicy::Regular);
+        if op_config_store::configured_user_root().is_some() {
+            event_loop_builder.with_activate_ignoring_other_apps(false);
+        }
     }
     let event_loop = match event_loop_builder.build() {
         Ok(el) => el,

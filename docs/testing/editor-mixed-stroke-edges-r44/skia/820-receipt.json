@@ -1,0 +1,43 @@
+{
+  "viewport": [
+    820.0,
+    700.0
+  ],
+  "dpr": 2,
+  "host": "Native Skia raster",
+  "weight": [
+    715.5,
+    661.0
+  ],
+  "join": [
+    607.0,
+    664.0,
+    685.5,
+    688.0
+  ],
+  "font": [
+    729.5,
+    664.0
+  ],
+  "selected": [
+    "studio-text",
+    "studio-rect"
+  ],
+  "historyAfterReopen": 0,
+  "authoredStroke": {
+    "thickness": 0.0,
+    "align": "inside",
+    "join": "round",
+    "cap": "square",
+    "fill": [
+      {
+        "type": "solid",
+        "color": "#000000"
+      }
+    ]
+  },
+  "text": {
+    "fontSize": 24.0,
+    "leading": 1.5
+  }
+}

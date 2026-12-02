@@ -20,12 +20,18 @@ use op_ai::chat_provider::ChatProvider;
 use op_editor_core::variant_wire::VariantEventWire;
 use op_editor_core::{EditorState, LaunchRoute, Locale};
 use op_orchestrator::variants::choose_variant_style_guides;
+use op_orchestrator::variants_run::VariantSchedule;
 use op_orchestrator::{AbortFlag, DesignRequest, Progress};
 
-use super::events::{progress_label, write_delta_event, write_done_event, write_error_event};
+use super::events::{
+    write_delta_event, write_done_event, write_error_event, write_team_event,
+    write_variant_thinking,
+};
 use super::{CanvasWriteTarget, WebDesignDocSink};
 use crate::chat_provider_llm::ChatProviderLlmClient;
-use crate::design_variants::{drive_design_variants, localize_variant_plans, VariantsRun};
+use crate::design_variants::{
+    drive_design_variants, localize_variant_plans, VariantModelBackend, VariantsRun,
+};
 
 /// What one web variants turn asks for.
 pub(super) struct WebVariantsRun {
@@ -35,6 +41,8 @@ pub(super) struct WebVariantsRun {
     pub(super) count: u8,
     /// Locale the direction names are written in.
     pub(super) locale: Locale,
+    pub(super) models: Vec<Option<VariantModelBackend>>,
+    pub(super) iteration_mode: Option<op_editor_core::chat::IterationMode>,
 }
 
 /// The `variant` frame for a direction-level report; `None` for every
@@ -72,6 +80,8 @@ pub(super) fn stream_variants_route<W: Write>(
         request,
         count,
         locale,
+        models,
+        iteration_mode,
     } = run;
     let count = LaunchRoute::Variants(count)
         .variant_count()
@@ -82,11 +92,15 @@ pub(super) fn stream_variants_route<W: Write>(
         count as usize,
     );
     localize_variant_plans(&mut plans, locale);
-    // Reference pages and screenshots feed one design's skeleton; a
-    // variants run has no single skeleton to feed (desktop parity), so the
-    // turn's attachments are simply not used here.
+    // The caller binds the user-selected context to this run's providers.
     let provider_arc: Arc<dyn ChatProvider> = Arc::from(provider);
     let llm = ChatProviderLlmClient::new(provider_arc.clone()).with_model(request.model.clone());
+    let sequential = iteration_mode.is_some();
+    let (llm, schedule) = if let Some(mode) = iteration_mode {
+        (llm.with_joined_calls(), VariantSchedule::Sequential(mode))
+    } else {
+        (llm, VariantSchedule::Parallel)
+    };
     let mut sink = WebDesignDocSink::new(
         target.state,
         target.hub,
@@ -94,6 +108,13 @@ pub(super) fn stream_variants_route<W: Write>(
         snapshot.clone(),
     );
     let abort = AbortFlag::new();
+    let _team_lease = crate::web_chat_team_control::begin(out, target.state, &abort, sequential)?;
+    if sequential && _team_lease.is_none() {
+        return write_error_event(
+            out,
+            "Sequential exploration could not open its stop channel.",
+        );
+    }
     let epoch = op_editor_core::agent_indicators::begin();
     let mut landed = 0usize;
     let summary = {
@@ -101,7 +122,10 @@ pub(super) fn stream_variants_route<W: Write>(
         let abort_ref = &abort;
         let landed_ref = &mut landed;
         let mut on_progress = move |event: Progress| {
-            let mut written = write_thinking(out_ref, &event);
+            let mut written = match &event {
+                Progress::Team(receipt) => write_team_event(out_ref, receipt),
+                _ => write_variant_thinking(out_ref, &event),
+            };
             if let Some(wire) = variant_wire_for(&event) {
                 *landed_ref += usize::from(wire.to_workspace_variant().is_some());
                 written = written.and_then(|()| write_variant_event(out_ref, &wire));
@@ -120,6 +144,8 @@ pub(super) fn stream_variants_route<W: Write>(
                 abort: &abort,
                 indicator_epoch: Some(epoch),
                 vision_provider: Some(provider_arc),
+                models: &models,
+                schedule,
             },
             &llm,
             &mut sink,
@@ -145,10 +171,6 @@ pub(super) fn stream_variants_route<W: Write>(
         }
         Err(error) => write_error_event(out, &error.to_string()),
     }
-}
-
-fn write_thinking<W: Write>(out: &mut W, event: &Progress) -> std::io::Result<()> {
-    super::events::write_thinking_event(out, &format!("\n{}", progress_label(event)))
 }
 
 #[cfg(test)]

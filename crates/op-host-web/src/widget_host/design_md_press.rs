@@ -69,7 +69,7 @@ impl WidgetHost {
                 self.editor_state.editor_ui.design_md_panel.request =
                     Some(op_editor_core::DesignMdRequest::Export);
             }
-            DesignMdHit::Remove => {
+            DesignMdHit::Remove if !self.editor_state.is_bundled_library() => {
                 // Clearing the brief mutates the document — snapshot
                 // first so a stray remove is undoable.
                 let snap = self.editor_state.snapshot_for_history();
@@ -77,7 +77,7 @@ impl WidgetHost {
                 self.editor_state.editor_ui.design_md_panel.scroll.offset = 0.0;
                 self.editor_state.history_push_past(snap);
             }
-            DesignMdHit::Inside => {
+            DesignMdHit::Inside | DesignMdHit::Remove => {
                 // Blank press on panel chrome — blur chrome inputs.
                 self.blur_text_inputs_on_blank_press();
             }

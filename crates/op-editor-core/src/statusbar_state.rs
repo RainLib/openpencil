@@ -6,13 +6,11 @@
 //! (not the widget crate) so the state struct can hold it while the
 //! crate stays wasm32-clean — same discipline as `topbar_state`.
 
-/// Which status-bar control the cursor is over / clicked. The pill
-/// hosts a search-to-fit button, a `[- N% +]` zoom cluster and, in the
-/// desktop editor, the motion timeline toggle.
+/// Which control the cursor is over / clicked in the zoom cluster.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StatusBarButton {
-    /// Magnifier — frames the page content within the viewport.
-    Search,
+    /// Zoom percentage opens the navigation menu.
+    ZoomMenu,
     /// Minus — zooms the canvas out one step.
     ZoomOut,
     /// Plus — zooms the canvas in one step.

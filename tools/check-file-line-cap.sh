@@ -12,12 +12,16 @@ cap=800
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
-violations="$(find crates -name '*.rs' -not -path '*/target/*' -exec wc -l {} + \
-  | awk -v cap="$cap" '$2 != "total" && $1 > cap { print $1 " " $2 }' | sort -rn)"
+violations="$(
+  {
+    find crates -name '*.rs' -not -path '*/target/*' -exec wc -l {} +
+    find crates/op-host-web/src -maxdepth 1 -name 'op_ck_bridge*.js' -exec wc -l {} +
+  } | awk -v cap="$cap" '$2 != "total" && $1 > cap { print $1 " " $2 }' | sort -rn
+)"
 
 if [[ -n "$violations" ]]; then
   echo "::error::files exceed the ${cap}-line cap (CLAUDE.md Code Style):"
   echo "$violations" | sed 's/^/  /'
   exit 1
 fi
-echo "file line cap OK (no crates/**/*.rs over ${cap} lines)"
+echo "file line cap OK (Rust sources and CanvasKit bridge modules at most ${cap} lines)"

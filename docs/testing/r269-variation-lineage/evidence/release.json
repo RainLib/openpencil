@@ -1,0 +1,80 @@
+{
+  "editorSha256": "afb8658cd2f3309f504d1fd4ee310b4f0600fe54533d379f0149aa8e4293c407",
+  "gate": {
+    "gzipBytes": 6288199,
+    "limit": 6291456,
+    "remaining": 3257,
+    "envImports": {
+      "editor": 0,
+      "figma": 0
+    },
+    "cargoTarget": "target",
+    "packageDir": "target/web-package-build"
+  },
+  "browser": {
+    "lineage": "lineage.json",
+    "save": {
+      "status": 200,
+      "baseVersion": 33,
+      "version": 34
+    },
+    "reopenedVariants": 25,
+    "peakProviderCalls": {
+      "layout": 1,
+      "style": 1,
+      "creative": 1,
+      "skip": 1,
+      "failed": 1,
+      "five": 5,
+      "six": 6
+    }
+  },
+  "localManagedWebRouteTests": 8,
+  "typedRouteTests": 1,
+  "orchestratorTests": 12,
+  "sharedSettingsTests": 6,
+  "variantCountTests": 1,
+  "desktopHostTests": 4,
+  "nativeSkiaRunSettingsTests": 1,
+  "i18n": {
+    "locales": 15,
+    "keys": 2385
+  },
+  "cliSmokeTypeCheck": true,
+  "regression": {
+    "r14": {
+      "staleSaveStatus": 409,
+      "acceptedSaveStatus": 200,
+      "reopenedVariants": 7
+    },
+    "memberConversations": {
+      "serialNarrationLines": [
+        9,
+        4
+      ],
+      "parallelLiveNarrationLines": 4,
+      "parallelSettledNarrationLines": 9,
+      "noWriteOrNewTurn": true,
+      "memberStopStatus": 202
+    },
+    "componentLibrary": {
+      "commentsAfterReload": true,
+      "editableReopen": true,
+      "libraryDaemonRequests": 0,
+      "boundSave": true,
+      "malformedRejected": true
+    },
+    "canvasFade": {
+      "midCount": 6,
+      "midWithCuts": 4,
+      "midWithBackdrop": 6,
+      "midWithClip": 6,
+      "midWithClear": 6,
+      "exitedPlay": true
+    }
+  },
+  "preservedPreviewSha256": {
+    "4329": "dcebf4f0014d0cd867198021b71202874a391bbb86f10782aa9c93f3d46d80a5",
+    "4336": "254c383f47343ac9083e62d0c2a84a88ba4921a98f195931ddaaefdcb273c1e0"
+  }
+}

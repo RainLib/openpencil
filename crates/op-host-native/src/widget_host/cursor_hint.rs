@@ -10,10 +10,12 @@
 
 use super::{cursor_for_handle, CursorHint, WidgetHostNative};
 use op_editor_ui::widgets::{
-    motion_timeline_flow, rotation_corner_at_point, selection_handle_at_point, AIChatHit,
-    AIChatPlaceholder, ChatResizeEdge, PromptCenterPanel,
+    motion_timeline_flow, rotation_corner_at_point, selection_handle_at_point,
+    selection_resize_cursor_handle, AIChatHit, AIChatPlaceholder, ChatResizeEdge,
+    PromptCenterPanel,
 };
 use op_editor_ui::{Point2D, Rect};
+use op_preview_core::presentation_host::PresentationHost;
 
 impl WidgetHostNative {
     /// The resize cursor for a chat-panel edge / corner handle.
@@ -27,7 +29,51 @@ impl WidgetHostNative {
     }
 
     pub fn cursor_hint(&self, x: f32, y: f32, viewport_w: f32, viewport_h: f32) -> CursorHint {
+        if self.prototype_link_captured() {
+            return self
+                .prototype_link_cursor(Point2D::new(x, y), (viewport_w, viewport_h))
+                .unwrap_or(CursorHint::Default);
+        }
+        if self.linked_library_locate_owns_input() {
+            return if op_editor_ui::widgets::left_assets_panel::locate_dialog::pointer_on_button(
+                &self.editor_state,
+                self.document_epoch(),
+                self.now_ms,
+                viewport_w,
+                viewport_h,
+                Point2D::new(x, y),
+            ) {
+                CursorHint::Pointer
+            } else {
+                CursorHint::Default
+            };
+        }
+        if self.preview_active() {
+            return if self
+                .presentation_shell(viewport_w, viewport_h)
+                .hit_test(Point2D::new(x, y))
+                .is_some()
+            {
+                CursorHint::Pointer
+            } else {
+                CursorHint::Default
+            };
+        }
         use op_editor_core::Tool;
+        if let Some(gesture) = &self.scale_gesture {
+            return cursor_for_handle(selection_resize_cursor_handle(
+                &self.layout_scene,
+                &self.editor_state,
+                gesture.handle,
+            ));
+        }
+        if let Some(handle) = self
+            .move_selection
+            .as_ref()
+            .and_then(|g| g.handle(&self.editor_state))
+        {
+            return cursor_for_handle(handle);
+        }
         // Modal overlays — keep the pointer the OS default.
         if self.editor_state.editor_ui.agent_settings_open
             || self.editor_state.ui.color_picker.is_some()
@@ -119,7 +165,20 @@ impl WidgetHostNative {
             )
         });
         if let Some((rect, panel)) = chat_panel.as_ref() {
-            if let Some(edge) = panel.resize_edge_at(*rect, Point2D::new(x, y)) {
+            if op_editor_ui::widgets::editor_workspace::active(&self.editor_state)
+                && rect.contains(point)
+                && matches!(
+                    self.panel_resize_hover(x, y, viewport_w),
+                    Some(super::PanelResizeKind::LayerRight)
+                )
+                && !self.over_dropdown_overlay(x, y, viewport_w, viewport_h)
+                && !self
+                    .git_panel_outer_rect(viewport_w, viewport_h)
+                    .is_some_and(|r| r.contains(point))
+            {
+                return CursorHint::ResizeEw;
+            }
+            if let Some(edge) = panel.resize_edge_at(*rect, point) {
                 return Self::chat_resize_cursor(edge);
             }
         }
@@ -193,11 +252,23 @@ impl WidgetHostNative {
         if self.rotate_drag.is_some() {
             return CursorHint::Rotate;
         }
-        if let Some(handle) = self.handle_drag.map(|d| d.handle) {
-            return cursor_for_handle(handle);
+        if let Some(handle) = self.handle_drag.map(|drag| drag.handle) {
+            return cursor_for_handle(selection_resize_cursor_handle(
+                &self.layout_scene,
+                &self.editor_state,
+                handle,
+            ));
         }
         if !self.over_canvas(x, y, viewport_w, viewport_h) {
             return CursorHint::Default;
+        }
+        if let Some(cursor) = self.gradient_endpoint_cursor(x, y, (viewport_w, viewport_h)) {
+            return cursor;
+        }
+        if let Some(cursor) =
+            self.prototype_link_cursor(Point2D::new(x, y), (viewport_w, viewport_h))
+        {
+            return cursor;
         }
         let (cx0, cy0, cw, ch) = self.canvas_region(viewport_w, viewport_h);
         let canvas_local = Point2D::new(x - cx0, y - cy0);
@@ -209,6 +280,7 @@ impl WidgetHostNative {
             .is_some();
         match self.editor_state.tool {
             Tool::Hand => CursorHint::Grab,
+            Tool::Note | Tool::Browser => CursorHint::Crosshair,
             // Shapes / Frame / Form-widget tools all place a node on
             // click — a placement crosshair reads the same for each.
             Tool::Rect
@@ -234,7 +306,7 @@ impl WidgetHostNative {
                 }
             }
             Tool::Text => CursorHint::Text,
-            Tool::Select => {
+            Tool::Select | Tool::Scale => {
                 if let Some(editing) = self.editor_state.editor_ui.image_crop_editing.as_ref() {
                     let over_editing_node = self
                         .layout_scene
@@ -249,13 +321,34 @@ impl WidgetHostNative {
                     size: Point2D::new(cw, ch),
                 };
                 let point = Point2D::new(x, y);
+                if let Some(handle) =
+                    self.move_selection_handle_hint(x, y, (viewport_w, viewport_h))
+                {
+                    return cursor_for_handle(handle);
+                }
+                if !self.move_layout_is_stable() {
+                    return CursorHint::Default;
+                }
+                if let Some(cursor) = op_editor_ui::widgets::browser_canvas::canvas_cursor(
+                    &self.editor_state,
+                    &self.layout_scene,
+                    viewport_w,
+                    viewport_h,
+                    point,
+                ) {
+                    return cursor;
+                }
                 if let Some(handle) = selection_handle_at_point(
                     canvas_rect,
                     &self.layout_scene,
                     &self.editor_state,
                     point,
                 ) {
-                    return cursor_for_handle(handle);
+                    return cursor_for_handle(selection_resize_cursor_handle(
+                        &self.layout_scene,
+                        &self.editor_state,
+                        handle,
+                    ));
                 }
                 if rotation_corner_at_point(
                     canvas_rect,

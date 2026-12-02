@@ -6,6 +6,18 @@
 
 use super::*;
 
+impl AIChatPlaceholder<'_> {
+    pub(in crate::widgets) fn header_height(&self) -> f32 {
+        if self.editor_column && self.pinned_header.expanded {
+            0.0
+        } else if self.editor_column {
+            crate::widgets::ai_chat_workspace_header::HEIGHT
+        } else {
+            HEADER_HEIGHT
+        }
+    }
+}
+
 impl<'a> Widget for AIChatPlaceholder<'a> {
     fn id(&self) -> WidgetId {
         self.id
@@ -21,11 +33,15 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
     }
 
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
+        if self.workbench && !self.editor_column {
+            self.paint_professional_composer(cx, rect);
+            return;
+        }
         // Minimized: the compact input bar replaces the whole panel.
         // Composer-only outranks it: that card IS the chat's resting
         // state on desktop now, so a stale `minimized` flag from an
         // earlier session must not swap it for the old bar.
-        if self.state.is_minimized() && !self.composer_only {
+        if self.is_minimized_panel() && !self.composer_only {
             crate::widgets::ai_chat_panel_minimized::paint_minimized_bar(
                 cx,
                 &self.theme,
@@ -39,7 +55,20 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
         // card under itself: the rounded border ran off the rail's right
         // edge and read as a broken box around the session row. The rail
         // is the ground; fill it flat and leave the edges to the rail.
-        if self.column_pinned {
+        if self.editor_column {
+            let (fill, _) = self.theme.editor_panel_colors();
+            let body_end = self.composer_start_y(rect);
+            let radius = crate::widgets::editor_workspace::PANEL_RADIUS;
+            let body = Rect::xywh(
+                rect.origin.x,
+                rect.origin.y,
+                rect.size.x,
+                (body_end - rect.origin.y).max(0.0),
+            );
+            if !self.pinned_header.expanded {
+                cx.backend.fill_round_rect(body, radius, fill);
+            }
+        } else if self.column_pinned {
             cx.backend.fill_rect(rect, self.theme.card);
         } else {
             paint_panel_surface(cx, &self.theme, rect);
@@ -51,13 +80,11 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
         // the divider above the composer. A composer-only card has none
         // of those above it — painting them drew a rule across an empty
         // card.
-        // Pinned, the rail already bounds the panel, so the header's own
-        // hairline is a second rule inside one surface — Pencil separates
-        // its session row from the body with space alone. The composer
-        // card has no body above it at all.
+        // The professional dock paints its own header divider and a
+        // detached composer. The composer-only card has no transcript.
         if !self.composer_only && !self.column_pinned {
             paint_panel_body_chrome(cx, &self.theme, rect, sep_y);
-        } else if self.column_pinned {
+        } else if self.column_pinned && !self.editor_column {
             // The divider ABOVE the composer stays: it is the one edge
             // that keeps a long transcript from running into the input.
             crate::widgets::ai_chat_panel_paint::paint_composer_divider(
@@ -85,6 +112,8 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
                     self.header_pressed,
                 );
             }
+        } else if self.editor_column {
+            super::super::ai_chat_workspace_header::paint(self, cx, rect);
         } else {
             // Expanded header (MT.2 tab-row restyle):
             //   [session selector] … [maximize (floating only)] [new-chat ⊕]
@@ -193,7 +222,10 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
                 self.now_ms,
                 self.column_pinned,
             );
-
+        }
+        if !self.composer_only
+            && !super::super::ai_chat_workspace_header::paint_history(self, cx, rect)
+        {
             if self.state.messages.is_empty() {
                 // The empty-state stack is laid out from the top while the
                 // composer block is bottom-anchored; on a keyboard-shrunk
@@ -203,30 +235,36 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
                 let region = self.empty_state_region(rect);
                 cx.backend.save();
                 cx.backend.clip_rect(region);
-                paint_examples(
-                    cx,
-                    &self.theme,
-                    rect,
-                    &self.label_start_with_ai,
-                    &self.label_tip_select_elements,
-                    &self.examples,
-                    // Examples stay enabled without a connected model (#43) — clicking
-                    // one fills the input; only streaming disables them.
-                    self.is_streaming(),
-                    self.example_hover,
-                    self.example_pressed,
-                    region.origin.y + region.size.y,
-                );
+                let welcome =
+                    super::super::ai_chat_workspace_welcome::Welcome::for_panel(self, rect);
+                if let Some(welcome) = &welcome {
+                    super::super::ai_chat_workspace_welcome::paint(self, cx, welcome);
+                } else {
+                    paint_examples(
+                        cx,
+                        &self.theme,
+                        rect,
+                        &self.label_start_with_ai,
+                        &self.label_tip_select_elements,
+                        &self.examples,
+                        // Examples stay enabled without a connected model (#43) — clicking
+                        // one fills the input; only streaming disables them.
+                        self.is_streaming(),
+                        self.example_hover,
+                        self.example_pressed,
+                        region.origin.y + region.size.y,
+                    );
+                }
                 cx.backend.restore();
             } else {
-                let body = self.body_rect(rect);
+                let (body, team_shortcut) = self.transcript_rects(rect);
                 // Fingerprint + resolve the transcript ONCE for the whole paint
                 // pass, then thread the build into both the scroll clamp and the
                 // painter so neither re-hashes.
                 let canonical =
                     crate::widgets::ai_chat_transcript_cache::cached_canonical_transcript_owned(
                         self.owner,
-                        &self.state.messages,
+                        self.state.transcript_messages(),
                         body,
                         self.locale,
                     );
@@ -240,14 +278,28 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
                     cx,
                     &self.theme,
                     body,
-                    &self.state.messages,
+                    self.state.transcript_messages(),
                     &canonical,
                     self.now_ms,
                     self.design_hover,
                     self.state.transcript_selection,
                     scroll_offset,
                 );
+                if let Some(shortcut) = team_shortcut {
+                    super::super::ai_chat_team_navigation::paint(
+                        self,
+                        cx,
+                        body,
+                        shortcut,
+                        &canonical,
+                        scroll_offset,
+                    );
+                }
             }
+        }
+        if self.editor_column {
+            self.paint_professional_composer(cx, rect);
+            return;
         }
         let input_block_rect = self.input_rect(rect);
         // Above even the chips: a turn that cannot start at all outranks
@@ -269,35 +321,44 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
         // Above everything else in the input block: the chips describe the
         // next turn and what it is aimed at, not the turn's content.
         crate::widgets::ai_chat_chip_row::paint_chip_row(cx, &self.theme, self, rows_rect);
-        let chip_row_h = self.chip_row_h();
-        let input_rect = Rect {
-            origin: Point2D::new(rect.origin.x + PAD, sep_y + 1.0 + notice_h + chip_row_h),
-            size: Point2D::new(
-                rect.size.x - PAD * 2.0,
-                self.input_area_height_for_rect(rect),
-            ),
-        };
+        let input_rect = self.input_text_rect(rect);
         let input_area_h = input_rect.size.y;
 
-        crate::widgets::ai_chat_input_text::paint_input_text_area(
-            cx,
-            &self.theme,
-            self.state,
-            input_rect,
-            input_area_h,
-            self.now_ms,
-            &self.label_input_placeholder,
-        );
+        if self.state.has_inline_layer_context() {
+            use crate::widgets::composer_inline_draft as inline;
+            inline::paint(
+                self,
+                cx,
+                inline::sidebar_input(input_rect),
+                self.state.focused,
+            );
+        } else {
+            crate::widgets::ai_chat_input_text::paint_input_text_area(
+                cx,
+                &self.theme,
+                self.state,
+                input_rect,
+                input_area_h,
+                self.state.focused.then_some(self.now_ms),
+                &self.label_input_placeholder,
+            );
+        }
 
-        // Staged-attachment strip — between the textarea and the
-        // controls row, present only when attachments are staged.
-        let attach_h = self.attachment_row_h();
-        if attach_h > 0.0 {
+        // Legacy docks keep their staged attachments below the draft.
+        let attach_h = self.post_draft_context_h();
+        let file_row_h = attach_h - self.mention_row_h();
+        if file_row_h > 0.0 {
             let attach_rect = Rect {
-                origin: Point2D::new(input_rect.origin.x, input_rect.origin.y + input_area_h),
-                size: Point2D::new(input_rect.size.x, attach_h),
+                origin: Point2D::new(
+                    input_block_rect.origin.x,
+                    input_rect.origin.y + input_area_h,
+                ),
+                size: Point2D::new(input_block_rect.size.x, file_row_h),
             };
-            paint_attachment_row(cx, &self.theme, attach_rect, self.state);
+            paint_attachment_row(cx, &self.theme, attach_rect, self.state, false);
+        }
+        if let Some(row) = self.mention_row_bounds(rect) {
+            self.paint_mention_chips(cx, row);
         }
 
         // Bottom toolbar (#27) — single row:
@@ -312,28 +373,28 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
         paint_bottom_toolbar(cx, self, &footer, toolbar_center_y, streaming, send_active);
 
         // Model-picker dropdown paints above other panel content.
-        if let Some(picker) = self.model_picker_bounds(rect) {
-            crate::widgets::ai_chat_model_picker::paint_model_picker(
-                cx,
-                &self.theme,
-                picker,
-                &self.state.available_models,
-                self.state.selected_model,
-                self.model_picker,
-                self.model_picker_input,
-                self.now_ms,
-                self.locale,
-            );
-        }
+        self.paint_model_picker_overlay(cx, rect);
 
-        // Parallel-agents picker paints last (top-most overlay).
-        if self.parallel_agents_picker_open {
-            crate::widgets::ai_chat_panel_footer::paint_parallel_agents_picker(
+        let team_tooltip = match self.footer_hover {
+            Some(op_editor_core::ChatFooterButton::SpeedChip)
+                if !self.parallel_agents_picker_open =>
+            {
+                Some((footer.speed, "ai.team.runSettings"))
+            }
+            Some(op_editor_core::ChatFooterButton::Stop) if streaming => {
+                Some((footer.stop, "ai.team.stopAll"))
+            }
+            _ => None,
+        };
+        if let Some((anchor, label)) = team_tooltip {
+            crate::widgets::tooltip::paint_tooltip(
                 cx,
                 &self.theme,
-                &footer,
-                self.state.agent_team_size,
-                self.parallel_agents_picker_hover,
+                anchor,
+                op_i18n::translate(self.locale, label),
+                None,
+                crate::widgets::tooltip::TooltipPlacement::Above,
+                Some((rect.origin.x + 4.0, rect.origin.x + rect.size.x - 4.0)),
             );
         }
 
@@ -341,6 +402,7 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
         // cannot be covered by message bubbles below the header. The
         // composer-only card has no such button to describe.
         if !self.composer_only
+            && !self.editor_column
             && self.header_hover == Some(op_editor_core::ChatHeaderButton::NewChat)
         {
             paint_new_chat_tooltip(cx, &self.theme, rect);
@@ -351,7 +413,8 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
         // set to right now" is actually answered. Painted last, above the
         // input block it hangs over, and clamped to the panel so a narrow
         // panel doesn't push the label off its own edge.
-        if self.footer_hover == Some(op_editor_core::ChatFooterButton::ThinkingMode)
+        if !self.editor_column
+            && self.footer_hover == Some(op_editor_core::ChatFooterButton::ThinkingMode)
             && footer.thinking.size.x > 0.0
         {
             let label = op_i18n::translate(
@@ -374,7 +437,8 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
         // Image-gen toggle tooltip — same contract as the thinking toggle's:
         // a bare glyph whose meaning the tooltip spells out. Unconfigured
         // points at setup; configured names the control.
-        if self.footer_hover == Some(op_editor_core::ChatFooterButton::ImageGen)
+        if !self.editor_column
+            && self.footer_hover == Some(op_editor_core::ChatFooterButton::ImageGen)
             && footer.image_gen.size.x > 0.0
         {
             let key = if self.image_gen_available {
@@ -415,6 +479,75 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
     fn access_node(&self) -> accesskit::Node {
         let mut node = accesskit::Node::new(accesskit::Role::Group);
         node.set_label(op_i18n::translate(self.locale, "a11y.aiChat"));
+        if self.state.input.effective_text().is_empty() {
+            if let Some([hint, ..]) = pinned::empty_draft_hint(self) {
+                node.set_description(hint);
+            }
+        }
         node
+    }
+}
+
+impl AIChatPlaceholder<'_> {
+    fn paint_professional_composer(&self, cx: &mut PaintCx<'_>, dock: Rect) {
+        use crate::widgets::{
+            ai_chat_style_card, ai_chat_workspace_header, composer_context_menu,
+            editor_composer_card,
+            tooltip::{paint_tooltip, TooltipPlacement},
+        };
+        use op_editor_core::ChatFooterButton as Button;
+
+        editor_composer_card::paint(self, cx, dock);
+        if self.editor_column {
+            ai_chat_workspace_header::paint_overlay(self, cx, dock);
+        }
+        composer_context_menu::paint(self, cx, dock);
+        self.paint_model_picker_overlay(cx, dock);
+        if self.model_picker.open
+            || self.composer_context_focus.open()
+            || self.parallel_agents_picker_open
+        {
+            return;
+        }
+        if let Some(row) = pinned::footer(self, dock) {
+            let hint = match self.footer_hover {
+                Some(Button::ModelPicker) => {
+                    let model = self.state.selected_model_entry();
+                    let label = model.map_or(self.label_no_models.as_str(), |entry| {
+                        entry.display_name.as_str()
+                    });
+                    Some((row.model, label))
+                }
+                Some(Button::SpeedChip) => Some((
+                    row.run,
+                    op_i18n::translate(self.locale, "ai.team.runSettings"),
+                )),
+                Some(Button::Stop) => Some((
+                    row.action,
+                    op_i18n::translate(self.locale, "ai.team.stopAll"),
+                )),
+                _ => None,
+            };
+            if let Some((anchor, label)) = hint {
+                paint_tooltip(
+                    cx,
+                    &self.theme,
+                    anchor,
+                    label,
+                    None,
+                    TooltipPlacement::Above,
+                    Some((dock.origin.x + 4.0, dock.origin.x + dock.size.x - 4.0)),
+                );
+            }
+        }
+        if let (Some(card), Some(chip)) = (self.style_card.as_ref(), self.style_chip_rect(dock)) {
+            ai_chat_style_card::paint_style_card(cx, &self.theme, card, chip, dock, self.locale);
+        }
+    }
+
+    fn paint_model_picker_overlay(&self, cx: &mut PaintCx<'_>, rect: Rect) {
+        if let Some(picker) = self.model_picker_bounds(rect) {
+            crate::widgets::ai_chat_model_picker::composer::paint(self, cx, picker);
+        }
     }
 }

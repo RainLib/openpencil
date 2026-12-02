@@ -1,0 +1,27 @@
+{
+  "browser": "Chrome/158.0.8127.37",
+  "baseline": {
+    "commit": "b8353658daa5dd886862901ea6f334006f1d0cdc",
+    "postBindgenBytes": 19597368,
+    "optimizedBytes": 17859556,
+    "gateGzipBytes": 6285338,
+    "normalizedGzipBytes": 6285314
+  },
+  "firstCandidate": {
+    "integratedCommit": "52e2fae0a70c24d7344ca878e37eec1548334d22",
+    "paintCommit": "3054bf313c4e2ddc44944bab156ed4580f61e1bb",
+    "canonicalWasmSha256": "d9b724d3ce91187df15ec196bd3fd79a19505c6cbcb73f114d7e1be1c2057302",
+    "loopbackDaemonSha256": "d06018c55a355992e70211d702ba6b07d05d907c246d3670a6fc826fab2e9efe",
+    "optimizedBytes": 17860326,
+    "gateGzipBytes": 6285640,
+    "normalizedGzipBytes": 6285616,
+    "gzipDeltaBytes": 302,
+    "envImports": 0
+  },
+  "gate": {
+    "binaryen": "123",
+    "flags": "-Oz --converge",
+    "gzipCeilingBytes": 6291456,
+    "firstCandidateHeadroomBytes": 5816
+  }
+}

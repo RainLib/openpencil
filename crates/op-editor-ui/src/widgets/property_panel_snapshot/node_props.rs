@@ -69,7 +69,7 @@ fn container_layout(node: &PenNode) -> Option<&LayoutMode> {
     }
 }
 
-pub(super) fn flex_layout_of(node: &PenNode) -> op_editor_core::FlexLayout {
+pub(crate) fn flex_layout_of(node: &PenNode) -> op_editor_core::FlexLayout {
     match container_layout(node) {
         Some(LayoutMode::Vertical) => op_editor_core::FlexLayout::Vertical,
         Some(LayoutMode::Horizontal) => op_editor_core::FlexLayout::Horizontal,

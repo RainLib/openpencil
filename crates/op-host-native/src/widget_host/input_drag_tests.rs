@@ -73,6 +73,46 @@ fn bottom_right_handle_resizes_only_selected_container() {
 }
 
 #[test]
+fn scale_handle_owns_pointer_and_commits_one_native_history_step() {
+    let mut host = WidgetHostNative::new();
+    seed(
+        &mut host,
+        &three_rects(
+            [
+                (100.0, 100.0, 120.0, 80.0),
+                (10.0, 20.0, 10.0, 10.0),
+                (10.0, 40.0, 10.0, 10.0),
+            ],
+            ["r82-box", "other-a", "other-b"],
+        ),
+    );
+    host.editor_state_mut().editor_ui.home.hide();
+    host.editor_state_mut().viewport.pan_x = 400.0;
+    host.editor_state_mut()
+        .set_single_selection(NodeId::new("r82-box"));
+    host.apply_set_tool(op_editor_core::Tool::Scale);
+    let (w, h) = (1200.0, 800.0);
+    let (left, top, _, _) = host.canvas_region(w, h);
+    let (x, y) = (left + 620.0, top + 180.0);
+    assert!(host.apply_press(x, y, w, h));
+    assert!(host.apply_cursor_move(x + 60.0, y + 10.0));
+    assert_eq!(authored_geometry(&host, "r82-box").2, Some(120.0));
+    assert!(!host.editor_state().history.can_undo());
+    assert!(host.apply_release_with_viewport(w, h));
+    assert_eq!(
+        authored_geometry(&host, "r82-box"),
+        (Some(100.0), Some(100.0), Some(180.0), Some(120.0))
+    );
+    assert_eq!(host.editor_state().history.past.len(), 1);
+    assert_eq!(host.editor_state().tool, op_editor_core::Tool::Scale);
+}
+
+#[path = "move_selection_tests.rs"]
+mod move_selection_tests;
+#[path = "numeric_scale_tests.rs"]
+mod numeric_scale_tests;
+
+#[test]
 fn consecutive_resize_frames_keep_layout_scene_in_sync() {
     let mut host = WidgetHostNative::new();
     seed(
@@ -124,13 +164,12 @@ fn consecutive_rotation_frames_keep_layout_scene_in_sync() {
     host.editor_state_mut()
         .set_single_selection(NodeId::new("shape"));
     let _ = host.layout_scene();
-    host.editor_state_mut().commit_history();
-    host.rotate_drag = Some(RotateDragState {
-        center_screen_x: 500.0,
-        center_screen_y: 500.0,
-        start_cursor_angle: 0.0,
-        start_rotation: 0.0,
-    });
+    host.rotate_drag = Some(RotateDragState::new(
+        host.editor_state(),
+        Point2D::new(500.0, 500.0),
+        Point2D::new(510.0, 500.0),
+        0.0,
+    ));
 
     for (cursor, expected) in [
         ((500.0, 510.0), std::f32::consts::FRAC_PI_2),
@@ -430,6 +469,8 @@ fn anchor_drag_back_to_start_lands_at_start() {
     let viewport_w = 1440.0;
     let viewport_h = 900.0;
     let (cx0, cy0, _cw, _ch) = host.canvas_region(viewport_w, viewport_h);
+    let cy0 = cy0 + op_editor_ui::widgets::TOP_BAR_HEIGHT;
+    host.editor_state_mut().viewport.pan_y = op_editor_ui::widgets::TOP_BAR_HEIGHT;
     // Drag away to doc (80, 25).
     host.apply_cursor_move(cx0 + 80.0, cy0 + 25.0);
     let after_first = anchor_at(&host, "n60", 1);
@@ -483,7 +524,6 @@ fn node_drag_not_intercepted_by_align_toolbar_hover() {
     // Codex CONCERN: with 2+ selected, an active node-drag must
     // keep moving the nodes when the cursor sweeps the align
     // toolbar's hit region.
-    use op_editor_ui::widgets::TOP_BAR_HEIGHT;
     let mut host = WidgetHostNative::new();
     seed(
         &mut host,
@@ -496,20 +536,28 @@ fn node_drag_not_intercepted_by_align_toolbar_hover() {
             ["n90", "n91", "n92"],
         ),
     );
-    // Two-node selection so the align toolbar is shown.
+    // Close the Inspector to keep the legacy align toolbar reachable.
+    host.editor_state_mut().editor_ui.property_panel_collapsed = true;
     host.editor_state_mut().selection.set = vec![NodeId::new("n90"), NodeId::new("n91")];
     host.editor_state_mut().selection.anchor = NodeId::new("n91");
     host.mark_paint_dirty_for_test();
     let viewport_w = 1440.0;
     let viewport_h = 900.0;
-    let (cx0, cy0, _cw, _ch) = host.canvas_region(viewport_w, viewport_h);
+    let aperture = op_editor_ui::widgets::host_canvas_geometry::usable_canvas_rect(
+        host.editor_state(),
+        viewport_w,
+        viewport_h,
+    );
+    let (cx0, cy0) = (aperture.origin.x, aperture.origin.y);
+    host.editor_state_mut().viewport.pan(cx0, cy0);
     let press_x = cx0 + 60.0;
     let press_y = cy0 + 210.0;
     host.apply_press(press_x, press_y, viewport_w, viewport_h);
     assert!(host.node_drag.is_some(), "node_drag must seed on press");
     let zoom = host.editor_state().viewport.zoom.max(0.0001);
-    let target_x = host.editor_state().editor_ui.layer_panel_width + 400.0;
-    let target_y = TOP_BAR_HEIGHT + 24.0;
+    let align = host.align_toolbar_rect(viewport_w, viewport_h).unwrap();
+    let target_x = align.origin.x + align.size.x / 2.0;
+    let target_y = align.origin.y + align.size.y / 2.0;
     let expected_dx = (target_x - press_x) / zoom;
     let expected_dy = (target_y - press_y) / zoom;
     host.apply_cursor_move(target_x, target_y);
@@ -540,6 +588,13 @@ fn node_drag_snap_does_not_trap_incremental_cursor_motion() {
     host.editor_state_mut()
         .set_single_selection(NodeId::new("moving"));
     host.editor_state_mut().viewport.zoom = 1.0;
+    host.editor_state_mut().editor_ui.home.hide();
+    let _ = host.layout_scene();
+    host.canvas_snap = op_editor_ui::widgets::canvas_snapping::CanvasSnap::capture(
+        &host.editor_state,
+        &host.layout_scene,
+    );
+    assert!(host.canvas_snap.is_some());
     host.node_drag = Some(NodeDragState {
         last_screen_x: 500.0,
         last_screen_y: 500.0,
@@ -553,7 +608,11 @@ fn node_drag_snap_does_not_trap_incremental_cursor_motion() {
         overlay_bounds: None,
     });
 
-    for x in (502..=522).step_by(2) {
+    assert!(host.apply_cursor_move(502.0, 500.0));
+    assert_eq!(node_xy(&host, "moving").0, 95.0);
+    assert!(!host.editor_state().editor_ui.active_guides.is_empty());
+
+    for x in (504..=522).step_by(2) {
         host.apply_cursor_move(x as f32, 500.0);
     }
 
@@ -585,6 +644,13 @@ fn node_drag_skips_smart_guides_for_large_documents() {
     host.editor_state_mut()
         .set_single_selection(NodeId::new("moving"));
     host.editor_state_mut().viewport.zoom = 1.0;
+    host.editor_state_mut().editor_ui.home.hide();
+    let _ = host.layout_scene();
+    host.canvas_snap = op_editor_ui::widgets::canvas_snapping::CanvasSnap::capture(
+        &host.editor_state,
+        &host.layout_scene,
+    );
+    assert!(host.canvas_snap.is_some());
     host.node_drag = Some(NodeDragState {
         last_screen_x: 500.0,
         last_screen_y: 500.0,

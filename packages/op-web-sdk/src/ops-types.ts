@@ -402,7 +402,18 @@ maskType?: MaskType | null,
  */
 blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, };
 
-export type LinearGradientBody = { angle: number | null, stops: Array<GradientStop>, explain: string | null, opacity: number | null, blendMode: BlendMode | null, };
+/**
+ * Normalized center and endpoint distance. The fill's angle determines
+ * direction. Endpoints may extend past the node bounds.
+ */
+export type LinearBoxGeometry = { center: [number, number], length: number, };
+
+export type LinearGradientBody = { angle: number | null,
+/**
+ * Explicit box-space projection. Older angle-only fills keep their
+ * original bounding-ellipse projection when this field is absent.
+ */
+boxGeometry?: LinearBoxGeometry | null, stops: Array<GradientStop>, explain: string | null, opacity: number | null, blendMode: BlendMode | null, };
 
 export type LiveRegion = "off" | "polite" | "assertive";
 
@@ -598,7 +609,7 @@ export type PenPathHandle = { x: number, y: number, };
 
 export type PenPathPointType = "corner" | "mirrored" | "independent";
 
-export type PenStroke = { thickness: StrokeThickness, align: StrokeAlign | null, join: StrokeJoin | null, cap: StrokeCap | null, dashPattern: Array<number> | null, dashOffset: number | null, fill: Array<PenFill> | null, };
+export type PenStroke = { thickness: StrokeThickness, align: StrokeAlign | null, join: StrokeJoin | null, cap: StrokeCap | null, dashPattern: Array<number> | null, dashOffset: number | null, dashPlacement?: StrokeDashPlacement | null, fill: Array<PenFill> | null, };
 
 export type PolygonNode = { polygonCount: number, width: SizingBehavior | null, height: SizingBehavior | null, cornerRadius: number | null, fill: Array<PenFill> | null, stroke: PenStroke | null, effects: Array<PenEffect> | null, state: { [key in string]?: StateEntry } | null, bindings: { [key in string]?: Expression } | null, events: EventHandlers | null, lifecycle: NodeLifecycleHooks | null, semantics: SemanticsMeta | null, gestures: GestureOverrides | null, route: NavigationRoute | null, id: string, name: string | null, role: string | null, explain: string | null, x: number | null, y: number | null, rotation: number | null, constraints: Constraints | null, opacity: NumberOrExpression | null, enabled: BoolOrExpression | null, visible: boolean | null, locked: boolean | null,
 /**
@@ -641,7 +652,17 @@ maskType?: MaskType | null,
  */
 blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, minWidth: number | null, maxWidth: number | null, minHeight: number | null, maxHeight: number | null, };
 
-export type RadialGradientBody = { cx: number | null, cy: number | null, radius: number | null, stops: Array<GradientStop>, explain: string | null, opacity: number | null, blendMode: BlendMode | null, };
+/**
+ * A unit circle mapped into the node's normalized box by two radius
+ * vectors and a centre. The axes need not be orthogonal or kept in bounds.
+ */
+export type RadialBoxGeometry = { center: [number, number], axes: [[number, number], [number, number]], };
+
+export type RadialGradientBody = { cx: number | null, cy: number | null, radius: number | null,
+/**
+ * When present, supersedes the legacy centre and circular radius.
+ */
+boxGeometry?: RadialBoxGeometry | null, stops: Array<GradientStop>, explain: string | null, opacity: number | null, blendMode: BlendMode | null, };
 
 /**
  * Single-choice radio group. Renders one radio per `option`; the
@@ -872,6 +893,12 @@ export type StateType = PrimitiveType | { oneOf: Array<StateType>, } | { array: 
 export type StrokeAlign = "inside" | "center" | "outside";
 
 export type StrokeCap = "none" | "round" | "square";
+
+/**
+ * An explicit dash layout policy. An absent policy leaves the authored
+ * pattern continuous around the contour, including its phase.
+ */
+export type StrokeDashPlacement = "continuous" | "boxSideFit";
 
 export type StrokeJoin = "miter" | "bevel" | "round";
 

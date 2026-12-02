@@ -140,35 +140,14 @@ pub(super) fn parse_point_list(s: &str) -> Vec<(f64, f64)> {
 /// Scan every number out of `s`, treating commas + whitespace as
 /// separators. Tolerates the SVG quirks: a leading `.`, a `-` that
 /// starts a new number, and scientific `e` notation.
-fn scan_numbers(s: &str) -> Vec<f64> {
+pub(super) fn scan_numbers(s: &str) -> Vec<f64> {
+    use crate::svg_path_data::{starts_number, take_number};
     let bytes = s.as_bytes();
     let mut out = Vec::new();
     let mut i = 0usize;
     while i < bytes.len() {
-        let c = bytes[i];
-        if c == b'-' || c == b'+' || c == b'.' || c.is_ascii_digit() {
-            let start = i;
-            i += 1;
-            let mut seen_dot = c == b'.';
-            let mut seen_exp = false;
-            while i < bytes.len() {
-                let d = bytes[i];
-                if d.is_ascii_digit() {
-                    i += 1;
-                } else if d == b'.' && !seen_dot && !seen_exp {
-                    seen_dot = true;
-                    i += 1;
-                } else if (d == b'e' || d == b'E') && !seen_exp {
-                    seen_exp = true;
-                    i += 1;
-                    if i < bytes.len() && (bytes[i] == b'-' || bytes[i] == b'+') {
-                        i += 1;
-                    }
-                } else {
-                    break;
-                }
-            }
-            if let Ok(n) = s[start..i].parse::<f64>() {
+        if starts_number(bytes[i]) {
+            if let Some(n) = take_number(s, &mut i) {
                 out.push(n);
             }
         } else {

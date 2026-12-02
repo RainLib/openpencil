@@ -1,0 +1,402 @@
+{
+  "fixture": {
+    "name": "ASCII Echo — Shader only",
+    "artifactIndex": 1,
+    "catalogSize": [512,288]
+  },
+  "chrome": "Chrome/158.0.8127.37",
+  "view": {
+    "wide": [1298,900,2],
+    "compact": [820,760,2]
+  },
+  "layout": {
+    "wide": {
+      "dialog": [16,66,1266,768],
+      "large": {
+        "tile": [59.656,214.938,567.016,318.938],
+        "bodyPoint": {"point":[360.17448,259.58932],"owner":"Use shader example: ASCII Echo — Real usage scene","tag":"IMG"},
+        "bodyProbes": [{"point":[360.17448,259.58932],"owner":"Use shader example: ASCII Echo — Real usage scene","tag":"IMG"},{"point":[360.17448,216.938],"owner":"Use shader example: ASCII Echo — Real usage scene","tag":"IMG"},{"point":[62.656,368.02824],"owner":"Use shader example: ASCII Echo — Real usage scene","tag":"IMG"},{"point":[623.6719999999999,380.78576],"owner":"Use shader example: ASCII Echo — Real usage scene","tag":"IMG"},{"point":[360.17448,531.876],"owner":"Use shader example: ASCII Echo — Real usage scene","tag":"IMG"}],
+        "parent": [59.656,214.938,567.016,318.938],
+        "posterRaster": [1024,576],
+        "idleActions": [["Use Shader Example: ASCII Echo — Real usage scene",false,"1","visible"],["Add Shader Fill: ASCII Echo — Real usage scene",false,"1","visible"],["Apply Shader Effect: ASCII Echo — Real usage scene",false,"1","visible"],["Copy Fill: ASCII Echo — Real usage scene",false,"1","visible"]],
+        "hoverActions": [{"tag":"BUTTON","role":"button","label":"Use Shader Example: ASCII Echo — Real usage scene","box":[67.656,483.875,274.5,20],"hit":true,"disabled":false,"opacity":"1","pointerEvents":"auto"},{"tag":"BUTTON","role":"button","label":"Add Shader Fill: ASCII Echo — Real usage scene","box":[344.156,483.875,274.516,20],"hit":true,"disabled":false,"opacity":"1","pointerEvents":"auto"},{"tag":"BUTTON","role":"button","label":"Apply Shader Effect: ASCII Echo — Real usage scene","box":[67.656,505.875,274.5,20],"hit":true,"disabled":false,"opacity":"1","pointerEvents":"auto"},{"tag":"BUTTON","role":"button","label":"Copy Fill: ASCII Echo — Real usage scene","box":[344.156,505.875,274.516,20],"hit":true,"disabled":false,"opacity":"1","pointerEvents":"auto"}]
+      },
+      "small": {
+        "tile": [59.656,594.75,277.5,156.094],
+        "bodyPoint": {"point":[206.73100000000002,616.60316],"owner":"Use shader example: ASCII Echo — Shader only","tag":"IMG"},
+        "bodyProbes": [{"point":[206.73100000000002,616.60316],"owner":"Use shader example: ASCII Echo — Shader only","tag":"IMG"},{"point":[206.73100000000002,596.75],"owner":"Use shader example: ASCII Echo — Shader only","tag":"IMG"},{"point":[62.656,669.67512],"owner":"Use shader example: ASCII Echo — Shader only","tag":"IMG"},{"point":[334.156,675.91888],"owner":"Use shader example: ASCII Echo — Shader only","tag":"IMG"},{"point":[206.73100000000002,748.844],"owner":"Use shader example: ASCII Echo — Shader only","tag":"IMG"}],
+        "parent": [59.656,594.75,277.5,156.094],
+        "posterRaster": [512,288],
+        "idleActions": [["Use Shader Example: ASCII Echo — Shader only",false,"1","visible"],["Add Shader Fill: ASCII Echo — Shader only",false,"1","visible"],["Apply Shader Effect: ASCII Echo — Shader only",false,"1","visible"],["Copy Fill: ASCII Echo — Shader only",false,"1","visible"]],
+        "hoverActions": [{"tag":"BUTTON","role":"button","label":"Use Shader Example: ASCII Echo — Shader only","box":[67.656,656.844,261.5,20],"hit":true,"disabled":false,"opacity":"1","pointerEvents":"auto"},{"tag":"BUTTON","role":"button","label":"Add Shader Fill: ASCII Echo — Shader only","box":[67.656,678.844,261.5,20],"hit":true,"disabled":false,"opacity":"1","pointerEvents":"auto"},{"tag":"BUTTON","role":"button","label":"Apply Shader Effect: ASCII Echo — Shader only","box":[67.656,700.844,261.5,20],"hit":true,"disabled":false,"opacity":"1","pointerEvents":"auto"},{"tag":"BUTTON","role":"button","label":"Copy Fill: ASCII Echo — Shader only","box":[67.656,722.844,261.5,20],"hit":true,"disabled":false,"opacity":"1","pointerEvents":"auto"}]
+      }
+    },
+    "compact": {
+      "dialog": [16,66,788,628],
+      "large": {
+        "tile": [46.266,204.844,348.688,196.125],
+        "bodyPoint": {"point":[231.07064,232.3015],"owner":"Use shader example: ASCII Echo — Real usage scene","tag":"IMG"},
+        "bodyProbes": [{"point":[231.07064,232.3015],"owner":"Use shader example: ASCII Echo — Real usage scene","tag":"IMG"},{"point":[231.07064,206.844],"owner":"Use shader example: ASCII Echo — Real usage scene","tag":"IMG"},{"point":[49.266,298.984],"owner":"Use shader example: ASCII Echo — Real usage scene","tag":"IMG"},{"point":[391.954,306.829],"owner":"Use shader example: ASCII Echo — Real usage scene","tag":"IMG"},{"point":[231.07064,398.969],"owner":"Use shader example: ASCII Echo — Real usage scene","tag":"IMG"}],
+        "parent": [46.266,204.844,348.688,196.125],
+        "posterRaster": null,
+        "idleActions": [["Use Shader Example: ASCII Echo — Real usage scene",false,"1","visible"],["Add Shader Fill: ASCII Echo — Real usage scene",false,"1","visible"],["Apply Shader Effect: ASCII Echo — Real usage scene",false,"1","visible"],["Copy Fill: ASCII Echo — Real usage scene",false,"1","visible"]],
+        "hoverActions": [{"tag":"BUTTON","role":"button","label":"Use Shader Example: ASCII Echo — Real usage scene","box":[54.266,306.969,332.688,20],"hit":true,"disabled":false,"opacity":"1","pointerEvents":"auto"},{"tag":"BUTTON","role":"button","label":"Add Shader Fill: ASCII Echo — Real usage scene","box":[54.266,328.969,332.688,20],"hit":true,"disabled":false,"opacity":"1","pointerEvents":"auto"},{"tag":"BUTTON","role":"button","label":"Apply Shader Effect: ASCII Echo — Real usage scene","box":[54.266,350.969,332.688,20],"hit":true,"disabled":false,"opacity":"1","pointerEvents":"auto"},{"tag":"BUTTON","role":"button","label":"Copy Fill: ASCII Echo — Real usage scene","box":[54.266,372.969,332.688,20],"hit":true,"disabled":false,"opacity":"1","pointerEvents":"auto"}]
+      },
+      "small": {
+        "tile": [415.031,204.844,168.344,94.688],
+        "bodyPoint": {"point":[504.25332000000003,206.844],"owner":"Use shader example: ASCII Echo — Shader only","tag":"IMG"},
+        "bodyProbes": [{"point":[504.25332000000003,218.10032],"owner":null,"tag":"DIV"},{"point":[504.25332000000003,206.844],"owner":"Use shader example: ASCII Echo — Shader only","tag":"IMG"},{"point":[418.031,250.29424],"owner":"Use shader example: ASCII Echo — Shader only","tag":"IMG"},{"point":[580.375,254.08176],"owner":"Use shader example: ASCII Echo — Shader only","tag":"IMG"},{"point":[504.25332000000003,297.532],"owner":"Use shader example: ASCII Echo — Shader only","tag":"IMG"}],
+        "parent": [415.031,204.844,168.344,94.688],
+        "posterRaster": [512,288],
+        "idleActions": [["Use Shader Example: ASCII Echo — Shader only",false,"1","visible"],["Add Shader Fill: ASCII Echo — Shader only",false,"1","visible"],["Apply Shader Effect: ASCII Echo — Shader only",false,"1","visible"],["Copy Fill: ASCII Echo — Shader only",false,"1","visible"]],
+        "hoverActions": [{"tag":"BUTTON","role":"button","label":"Use Shader Example: ASCII Echo — Shader only","box":[423.031,221.531,152.344,16],"hit":true,"disabled":false,"opacity":"1","pointerEvents":"auto"},{"tag":"BUTTON","role":"button","label":"Add Shader Fill: ASCII Echo — Shader only","box":[423.031,239.531,152.344,16],"hit":true,"disabled":false,"opacity":"1","pointerEvents":"auto"},{"tag":"BUTTON","role":"button","label":"Apply Shader Effect: ASCII Echo — Shader only","box":[423.031,257.531,152.344,16],"hit":true,"disabled":false,"opacity":"1","pointerEvents":"auto"},{"tag":"BUTTON","role":"button","label":"Copy Fill: ASCII Echo — Shader only","box":[423.031,275.531,152.344,16],"hit":true,"disabled":false,"opacity":"1","pointerEvents":"auto"}]
+      }
+    }
+  },
+  "baseline": {
+    "empty": {
+      "galleryOpen": false,
+      "card": null,
+      "layers": [{"name":"Rectangle","selected":"false","expanded":null}],
+      "geometry": {},
+      "fill": null,
+      "effects": null,
+      "notices": [],
+      "focus": "BODY"
+    },
+    "selected": {
+      "nodes": [{"type":"rectangle","width":232,"height":200,"x":-215,"y":-220,"fill":"#CCCCCC","effect":{"keys":["type","shadowType","color","offset","blur"],"type":"shadow","color":"#00000040","blur":4,"shadowType":"outer","offset":{"x":0,"y":4}}}]
+    },
+    "targeted": {
+      "nodes": [{"type":"rectangle","width":232,"height":200,"x":-215,"y":-220,"fill":"#CCCCCC","effect":[{"keys":["type","shadowType","color","offset","blur"],"type":"shadow","color":"#00000040","blur":4,"shadowType":"outer","offset":{"x":0,"y":4}},{"keys":["type","url"],"type":"shader","url":""}]}]
+    }
+  },
+  "contexts": {
+    "empty": {
+      "Add Shader Fill": {
+        "click": {"name":"Add Shader Fill: ASCII Echo — Shader only","trusted":true,"point":[198,688]},
+        "entry": "ordinary Goodies",
+        "cardInGallery": null,
+        "galleryAfter": false,
+        "cardAfter": null,
+        "selected": ["ASCII Echo — Shader only"],
+        "layerRows": 2,
+        "positionAndSize": {"X":-63,"Y":-144,"W":512,"H":288},
+        "fillSection": "Fill\nascii-echo.glsl\n%",
+        "effectsSection": "Effects",
+        "model": [{"type":"frame","name":"ASCII Echo — Shader only","x":-63,"y":-144,"fill":{"keys":["type","enabled","url","uniforms"],"type":"shader","url":"file:///<scratch-doc>/shaders/ascii-echo.glsl","enabled":true,"uniforms":{"u_rows":68.08,"u_paper":"#004a25ff","u_ink":"#57f7ffff"}}}],
+        "matchedUndo": true,
+        "toast": []
+      },
+      "Apply Shader Effect": {
+        "click": {"name":"Apply Shader Effect: ASCII Echo — Shader only","trusted":true,"point":[198,710]},
+        "entry": "ordinary Goodies",
+        "cardInGallery": null,
+        "galleryAfter": false,
+        "cardAfter": null,
+        "selected": ["ASCII Echo — Shader only"],
+        "layerRows": 2,
+        "positionAndSize": {"X":-63,"Y":-144,"W":512,"H":288},
+        "fillSection": "Fill\n%",
+        "effectsSection": "Effects\nascii-echo.glsl",
+        "model": [{"type":"frame","name":"ASCII Echo — Shader only","x":-63,"y":-144,"fill":"#ffffff","effect":{"keys":["type","url","uniforms"],"type":"shader","url":"file:///<scratch-doc>/shaders/ascii-echo.glsl","uniforms":{"u_rows":68.08,"u_paper":"#004a25ff","u_ink":"#57f7ffff"}}}],
+        "matchedUndo": true,
+        "toast": []
+      },
+      "Copy Fill": {
+        "click": {"name":"Copy Fill: ASCII Echo — Shader only","trusted":true,"point":[198,732]},
+        "entry": "ordinary Goodies",
+        "cardInGallery": null,
+        "galleryAfter": true,
+        "cardAfter": null,
+        "selected": [],
+        "layerRows": 1,
+        "positionAndSize": {},
+        "fillSection": null,
+        "effectsSection": null,
+        "toast": ["Fill copied to clipboard"]
+      },
+      "Tile body": {
+        "click": {"name":"Use shader example: ASCII Echo — Shader only","trusted":true,"point":[206,616]},
+        "entry": "ordinary Goodies",
+        "cardInGallery": null,
+        "galleryAfter": false,
+        "cardAfter": null,
+        "selected": ["ASCII Echo — Shader only"],
+        "layerRows": 2,
+        "positionAndSize": {"X":-63,"Y":-144,"W":512,"H":288},
+        "fillSection": "Fill\n%",
+        "effectsSection": "Effects",
+        "model": "same as Use Shader Example",
+        "matchedUndo": true,
+        "toast": ["Fill copied to clipboard"]
+      },
+      "Use Shader Example": {
+        "click": {"name":"Use Shader Example: ASCII Echo — Shader only","trusted":true,"point":[198,666]},
+        "entry": "ordinary Goodies",
+        "cardInGallery": null,
+        "galleryAfter": false,
+        "cardAfter": null,
+        "selected": ["ASCII Echo — Shader only"],
+        "layerRows": 2,
+        "positionAndSize": {"X":-63,"Y":-144,"W":512,"H":288},
+        "fillSection": "Fill\n%",
+        "effectsSection": "Effects",
+        "model": [{"type":"frame","name":"ASCII Echo — Shader only","width":512,"height":288,"x":-63,"y":-144,"clip":true,"fill":"#EDEDEA","children":[{"type":"rectangle","name":"Sample ground","width":512,"height":288,"x":0,"y":0,"fill":"#EDEDEA"},{"type":"rectangle","name":"Warm field","width":178,"height":288,"x":0,"y":0,"fill":"#F36E44"},{"type":"rectangle","name":"Cool field","width":178,"height":288,"x":334,"y":0,"fill":"#5F91C5"},{"type":"ellipse","name":"Light disc","width":170,"height":170,"x":200,"y":42,"fill":"#E3EEAC"},{"type":"text","name":"Backdrop type","x":45,"y":62,"fill":"#101318"},{"type":"rectangle","name":"Dark rule","width":200,"height":8,"x":270,"y":242,"fill":"#202329"},{"type":"rectangle","name":"Live backdrop shader","width":512,"height":288,"x":0,"y":0,"fill":{"keys":["type","enabled","url","uniforms"],"type":"shader","url":"file:///<scratch-doc>/shaders/ascii-echo.glsl","enabled":true,"uniforms":{"u_rows":68.08,"u_paper":"#004a25ff","u_ink":"#57f7ffff"}}}]}],
+        "toast": [],
+        "svg": {"available":true,"width":"512","height":"288","viewBox":"0 0 512 288","imageElement":true,"pathElement":false,"bytes":108386}
+      }
+    },
+    "selected": {
+      "Copy Fill": {
+        "click": {"name":"Copy Fill: ASCII Echo — Shader only","trusted":true,"point":[198,732]},
+        "entry": "ordinary Goodies",
+        "cardInGallery": null,
+        "galleryAfter": true,
+        "cardAfter": null,
+        "selected": ["Rectangle"],
+        "layerRows": 1,
+        "positionAndSize": {"X":-215,"Y":-220,"W":232,"H":200},
+        "fillSection": "Fill\n%",
+        "effectsSection": "Effects\nDrop Shadow",
+        "model": [{"type":"rectangle","width":232,"height":200,"x":-215,"y":-220,"fill":"#CCCCCC","effect":{"keys":["type","shadowType","color","offset","blur"],"type":"shadow","color":"#00000040","blur":4,"shadowType":"outer","offset":{"x":0,"y":4}}}],
+        "toast": ["Fill copied to clipboard"]
+      },
+      "Add Shader Fill": {
+        "click": {"name":"Add Shader Fill: ASCII Echo — Shader only","trusted":true,"point":[198,688]},
+        "entry": "ordinary Goodies",
+        "cardInGallery": null,
+        "galleryAfter": false,
+        "cardAfter": null,
+        "selected": ["Rectangle"],
+        "layerRows": 1,
+        "positionAndSize": {"X":-215,"Y":-220,"W":232,"H":200},
+        "fillSection": "Fill\nascii-echo.glsl\n%\n%",
+        "effectsSection": "Effects\nDrop Shadow",
+        "model": [{"type":"rectangle","width":232,"height":200,"x":-215,"y":-220,"fill":["#CCCCCC",{"keys":["type","enabled","url","uniforms"],"type":"shader","url":"file:///<scratch-doc>/shaders/ascii-echo.glsl","enabled":true,"uniforms":{"u_rows":68.08,"u_paper":"#004a25ff","u_ink":"#57f7ffff"}}],"effect":{"keys":["type","shadowType","color","offset","blur"],"type":"shadow","color":"#00000040","blur":4,"shadowType":"outer","offset":{"x":0,"y":4}}}],
+        "matchedUndo": true,
+        "toast": ["Applied ASCII Echo — Shader only to 1 layer"]
+      },
+      "Apply Shader Effect": {
+        "click": {"name":"Apply Shader Effect: ASCII Echo — Shader only","trusted":true,"point":[198,710]},
+        "entry": "ordinary Goodies",
+        "cardInGallery": null,
+        "galleryAfter": false,
+        "cardAfter": null,
+        "selected": ["Rectangle"],
+        "layerRows": 1,
+        "positionAndSize": {"X":-215,"Y":-220,"W":232,"H":200},
+        "fillSection": "Fill\n%",
+        "effectsSection": "Effects\nascii-echo.glsl\nDrop Shadow",
+        "model": [{"type":"rectangle","width":232,"height":200,"x":-215,"y":-220,"fill":"#CCCCCC","effect":[{"keys":["type","shadowType","color","offset","blur"],"type":"shadow","color":"#00000040","blur":4,"shadowType":"outer","offset":{"x":0,"y":4}},{"keys":["type","url","uniforms"],"type":"shader","url":"file:///<scratch-doc>/shaders/ascii-echo.glsl","uniforms":{"u_rows":68.08,"u_paper":"#004a25ff","u_ink":"#57f7ffff"}}]}],
+        "matchedUndo": true,
+        "toast": ["Applied ASCII Echo — Shader only to 1 layer"]
+      },
+      "Tile body": {
+        "click": {"name":"Use shader example: ASCII Echo — Shader only","trusted":true,"point":[206,616]},
+        "entry": "ordinary Goodies",
+        "cardInGallery": null,
+        "galleryAfter": false,
+        "cardAfter": null,
+        "selected": ["Rectangle"],
+        "layerRows": 1,
+        "positionAndSize": {"X":-215,"Y":-220,"W":232,"H":200},
+        "fillSection": "Fill\nascii-echo.glsl\n%\n%",
+        "effectsSection": "Effects\nDrop Shadow",
+        "model": [{"type":"rectangle","width":232,"height":200,"x":-215,"y":-220,"fill":["#CCCCCC",{"keys":["type","enabled","url","uniforms"],"type":"shader","url":"file:///<scratch-doc>/shaders/ascii-echo.glsl","enabled":true,"uniforms":{"u_rows":68.08,"u_paper":"#004a25ff","u_ink":"#57f7ffff"}}],"effect":{"keys":["type","shadowType","color","offset","blur"],"type":"shadow","color":"#00000040","blur":4,"shadowType":"outer","offset":{"x":0,"y":4}}}],
+        "matchedUndo": true,
+        "toast": ["Applied ASCII Echo — Shader only to 1 layer"]
+      },
+      "Use Shader Example": {
+        "click": {"name":"Use Shader Example: ASCII Echo — Shader only","trusted":true,"point":[198,666]},
+        "entry": "ordinary Goodies",
+        "cardInGallery": null,
+        "galleryAfter": false,
+        "cardAfter": null,
+        "selected": ["Rectangle"],
+        "layerRows": 1,
+        "positionAndSize": {"X":-215,"Y":-220,"W":232,"H":200},
+        "fillSection": "Fill\nascii-echo.glsl\n%\n%",
+        "effectsSection": "Effects\nDrop Shadow",
+        "model": [{"type":"rectangle","width":232,"height":200,"x":-215,"y":-220,"fill":["#CCCCCC",{"keys":["type","enabled","url","uniforms"],"type":"shader","url":"file:///<scratch-doc>/shaders/ascii-echo.glsl","enabled":true,"uniforms":{"u_rows":68.08,"u_paper":"#004a25ff","u_ink":"#57f7ffff"}}],"effect":{"keys":["type","shadowType","color","offset","blur"],"type":"shadow","color":"#00000040","blur":4,"shadowType":"outer","offset":{"x":0,"y":4}}}],
+        "matchedUndo": true,
+        "toast": ["Applied ASCII Echo — Shader only to 1 layer"]
+      }
+    },
+    "targeted": {
+      "Copy Fill": {
+        "click": {"name":"Copy Fill: ASCII Echo — Shader only","trusted":true,"point":[198,732]},
+        "entry": "Shader Gallery...",
+        "cardInGallery": ["Shader"],
+        "galleryAfter": true,
+        "cardAfter": ["Shader"],
+        "selected": ["Rectangle"],
+        "layerRows": 1,
+        "positionAndSize": {"X":-215,"Y":-220,"W":232,"H":200},
+        "fillSection": "Fill\n%",
+        "effectsSection": "Effects\nShader\nDrop Shadow",
+        "model": [{"type":"rectangle","width":232,"height":200,"x":-215,"y":-220,"fill":"#CCCCCC","effect":[{"keys":["type","shadowType","color","offset","blur"],"type":"shadow","color":"#00000040","blur":4,"shadowType":"outer","offset":{"x":0,"y":4}},{"keys":["type","url"],"type":"shader","url":""}]}],
+        "toast": ["Fill copied to clipboard"]
+      },
+      "Add Shader Fill": {
+        "click": {"name":"Add Shader Fill: ASCII Echo — Shader only","trusted":true,"point":[198,688]},
+        "entry": "Shader Gallery...",
+        "cardInGallery": ["Shader"],
+        "galleryAfter": false,
+        "cardAfter": ["Shader"],
+        "selected": ["Rectangle"],
+        "layerRows": 1,
+        "positionAndSize": {"X":-215,"Y":-220,"W":232,"H":200},
+        "fillSection": "Fill\nascii-echo.glsl\n%\n%",
+        "effectsSection": "Effects\nShader\nDrop Shadow",
+        "model": [{"type":"rectangle","width":232,"height":200,"x":-215,"y":-220,"fill":["#CCCCCC",{"keys":["type","enabled","url","uniforms"],"type":"shader","url":"file:///<scratch-doc>/shaders/ascii-echo.glsl","enabled":true,"uniforms":{"u_rows":68.08,"u_paper":"#004a25ff","u_ink":"#57f7ffff"}}],"effect":[{"keys":["type","shadowType","color","offset","blur"],"type":"shadow","color":"#00000040","blur":4,"shadowType":"outer","offset":{"x":0,"y":4}},{"keys":["type","url"],"type":"shader","url":""}]}],
+        "matchedUndo": true,
+        "toast": ["Applied ASCII Echo — Shader only to 1 layer"]
+      },
+      "Apply Shader Effect": {
+        "click": {"name":"Apply Shader Effect: ASCII Echo — Shader only","trusted":true,"point":[198,710]},
+        "entry": "Shader Gallery...",
+        "cardInGallery": ["Shader"],
+        "galleryAfter": false,
+        "cardAfter": ["Shader"],
+        "selected": ["Rectangle"],
+        "layerRows": 1,
+        "positionAndSize": {"X":-215,"Y":-220,"W":232,"H":200},
+        "fillSection": "Fill\n%",
+        "effectsSection": "Effects\nascii-echo.glsl\nDrop Shadow",
+        "model": [{"type":"rectangle","width":232,"height":200,"x":-215,"y":-220,"fill":"#CCCCCC","effect":[{"keys":["type","shadowType","color","offset","blur"],"type":"shadow","color":"#00000040","blur":4,"shadowType":"outer","offset":{"x":0,"y":4}},{"keys":["type","url","uniforms"],"type":"shader","url":"file:///<scratch-doc>/shaders/ascii-echo.glsl","uniforms":{"u_rows":68.08,"u_paper":"#004a25ff","u_ink":"#57f7ffff"}}]}],
+        "matchedUndo": true,
+        "toast": ["Applied ASCII Echo — Shader only to 1 layer"]
+      },
+      "Tile body": {
+        "click": {"name":"Use shader example: ASCII Echo — Shader only","trusted":true,"point":[206,616]},
+        "entry": "Shader Gallery...",
+        "cardInGallery": ["Shader"],
+        "galleryAfter": false,
+        "cardAfter": ["Shader"],
+        "selected": ["Rectangle"],
+        "layerRows": 1,
+        "positionAndSize": {"X":-215,"Y":-220,"W":232,"H":200},
+        "fillSection": "Fill\nascii-echo.glsl\n%\n%",
+        "effectsSection": "Effects\nShader\nDrop Shadow",
+        "model": [{"type":"rectangle","width":232,"height":200,"x":-215,"y":-220,"fill":["#CCCCCC",{"keys":["type","enabled","url","uniforms"],"type":"shader","url":"file:///<scratch-doc>/shaders/ascii-echo.glsl","enabled":true,"uniforms":{"u_rows":68.08,"u_paper":"#004a25ff","u_ink":"#57f7ffff"}}],"effect":[{"keys":["type","shadowType","color","offset","blur"],"type":"shadow","color":"#00000040","blur":4,"shadowType":"outer","offset":{"x":0,"y":4}},{"keys":["type","url"],"type":"shader","url":""}]}],
+        "matchedUndo": true,
+        "toast": ["Applied ASCII Echo — Shader only to 1 layer"]
+      },
+      "Use Shader Example": {
+        "click": {"name":"Use Shader Example: ASCII Echo — Shader only","trusted":true,"point":[198,666]},
+        "entry": "Shader Gallery...",
+        "cardInGallery": ["Shader"],
+        "galleryAfter": false,
+        "cardAfter": ["Shader"],
+        "selected": ["Rectangle"],
+        "layerRows": 1,
+        "positionAndSize": {"X":-215,"Y":-220,"W":232,"H":200},
+        "fillSection": "Fill\nascii-echo.glsl\n%\n%",
+        "effectsSection": "Effects\nShader\nDrop Shadow",
+        "model": [{"type":"rectangle","width":232,"height":200,"x":-215,"y":-220,"fill":["#CCCCCC",{"keys":["type","enabled","url","uniforms"],"type":"shader","url":"file:///<scratch-doc>/shaders/ascii-echo.glsl","enabled":true,"uniforms":{"u_rows":68.08,"u_paper":"#004a25ff","u_ink":"#57f7ffff"}}],"effect":[{"keys":["type","shadowType","color","offset","blur"],"type":"shadow","color":"#00000040","blur":4,"shadowType":"outer","offset":{"x":0,"y":4}},{"keys":["type","url"],"type":"shader","url":""}]}],
+        "matchedUndo": true,
+        "toast": ["Applied ASCII Echo — Shader only to 1 layer"]
+      },
+      "Apply Shader Effect via ordinary Goodies": {
+        "click": {"name":"Apply Shader Effect: ASCII Echo — Shader only","trusted":true,"point":[198,710]},
+        "entry": "ordinary Goodies",
+        "cardInGallery": ["Shader"],
+        "galleryAfter": false,
+        "cardAfter": ["Shader"],
+        "selected": ["Rectangle"],
+        "layerRows": 1,
+        "positionAndSize": {"X":-215,"Y":-220,"W":232,"H":200},
+        "fillSection": "Fill\n%",
+        "effectsSection": "Effects\nascii-echo.glsl\nDrop Shadow",
+        "model": [{"type":"rectangle","width":232,"height":200,"x":-215,"y":-220,"fill":"#CCCCCC","effect":[{"keys":["type","shadowType","color","offset","blur"],"type":"shadow","color":"#00000040","blur":4,"shadowType":"outer","offset":{"x":0,"y":4}},{"keys":["type","url","uniforms"],"type":"shader","url":"file:///<scratch-doc>/shaders/ascii-echo.glsl","uniforms":{"u_rows":68.08,"u_paper":"#004a25ff","u_ink":"#57f7ffff"}}]}],
+        "toast": ["Applied ASCII Echo — Shader only to 1 layer"]
+      }
+    }
+  },
+  "example": {
+    "artifact": {
+      "topLevel": "array",
+      "count": 5,
+      "hero": [1120,630],
+      "index1": {
+        "type": "frame",
+        "name": "Shader only",
+        "width": 512,
+        "height": 288,
+        "x": 0,
+        "y": 0,
+        "clip": true,
+        "fill": "#EDEDEA",
+        "children": [{"type":"rectangle","name":"Sample ground","width":512,"height":288,"x":0,"y":0,"fill":"#EDEDEA"},{"type":"rectangle","name":"Warm field","width":178,"height":288,"x":0,"y":0,"fill":"#F36E44"},{"type":"rectangle","name":"Cool field","width":178,"height":288,"x":334,"y":0,"fill":"#5F91C5"},{"type":"ellipse","name":"Light disc","width":170,"height":170,"x":200,"y":42,"fill":"#E3EEAC"},{"type":"text","name":"Backdrop type","x":45,"y":62,"fill":"#101318"},{"type":"rectangle","name":"Dark rule","width":200,"height":8,"x":270,"y":242,"fill":"#202329"},{"type":"rectangle","name":"Live backdrop shader","width":512,"height":288,"x":0,"y":0,"fill":{"keys":["type","enabled","url","uniforms"],"type":"shader","url":"goodies/shader-library/assets/ascii-echo.glsl","enabled":true,"uniforms":{"u_rows":68.08,"u_paper":"#004a25ff","u_ink":"#57f7ffff"}}}]
+      }
+    },
+    "expandedLayers": [{"name":"ASCII Echo — Shader only","selected":"true","expanded":"true"},{"name":"Live backdrop shader","selected":"false","expanded":null},{"name":"Dark rule","selected":"false","expanded":null},{"name":"Backdrop type","selected":"false","expanded":null},{"name":"Light disc","selected":"false","expanded":null},{"name":"Cool field","selected":"false","expanded":null},{"name":"Warm field","selected":"false","expanded":null},{"name":"Sample ground","selected":"false","expanded":null},{"name":"Rectangle","selected":"false","expanded":null}]
+  },
+  "copy": {
+    "operation": "write",
+    "items": [{"text/html":{"bytes":296,"empty":false}}],
+    "htmlEnvelope": {
+      "tags": ["span"],
+      "attributes": ["data-pen-property-clipboard"],
+      "innerTextEmpty": true,
+      "payloadEncoding": "base64 of UTF-8 JSON"
+    },
+    "base64JSONShape": {
+      "fills": {
+        "type": "string",
+        "enabled": "boolean",
+        "url": "string",
+        "uniforms": {"u_rows":"number","u_paper":"string","u_ink":"string"}
+      }
+    },
+    "decodedPaints": [{"path":["fills"],"fields":{"keys":["type","enabled","url","uniforms"],"type":"shader","url":"file:///<scratch-doc>/shaders/ascii-echo.glsl","enabled":true,"uniforms":{"u_rows":68.08,"u_paper":"#004a25ff","u_ink":"#57f7ffff"}}}],
+    "plainTextMeaning": "absent",
+    "observedContexts": ["empty","selected","targeted"]
+  },
+  "sameDocumentPaste": {
+    "keyboardEvents": [],
+    "keyboardChangedModel": false,
+    "contextMenuEvents": [{"type":"clipboard.read"}],
+    "contextMenuChangedModel": true,
+    "copiedFillMatchesDirectAction": true,
+    "oneUndoMatchesBaseline": true
+  },
+  "staticReceipts": {
+    "wide": {
+      "layout": {
+        "bootRequests": 47,
+        "blockedCounts": {"GET / other origin / Stylesheet":1,"GET / other origin / Script":2,"POST / other app / XHR":4,"GET / other origin / XHR":4,"POST / other origin / XHR":1,"GET / other app / Font":3,"GET / other app / Image":28,"GET / other official blob / Image":41,"GET / other official blob / Media":28},
+        "uniqueAssets": [{"asset":"heroPoster","bytes":51096,"status":200,"mime":"image/webp","sha256":"b7c822417e3835c25310b1b5c8ccc9fe2107b178fa2d54655cb71b8eb544060f"},{"asset":"detailPoster","bytes":61606,"status":200,"mime":"image/webp","sha256":"87e9bb52d3d9d199ddf44af9e31ff6293ba4b94aa8ad6e37f30abef920eb520c"}],
+        "serviceOrProviderResponses": 0
+      },
+      "empty": {
+        "bootRequests": 47,
+        "blockedCounts": {"GET / other origin / Stylesheet":1,"GET / other origin / Script":2,"POST / other app / XHR":4,"GET / other origin / XHR":7,"POST / other origin / XHR":1,"GET / other app / Font":3,"GET / other app / Image":140,"GET / other official blob / Image":205,"GET / other official blob / Media":140},
+        "uniqueAssets": [{"asset":"heroPoster","bytes":51096,"status":200,"mime":"image/webp","sha256":"b7c822417e3835c25310b1b5c8ccc9fe2107b178fa2d54655cb71b8eb544060f"},{"asset":"source","bytes":15049,"status":200,"mime":"application/octet-stream","sha256":"5a2e1f9de8ffc58e5aff11dd2266ddc9810077f0ac85b6fc8e7bef15534177a8"},{"asset":"detailPoster","bytes":61606,"status":200,"mime":"image/webp","sha256":"87e9bb52d3d9d199ddf44af9e31ff6293ba4b94aa8ad6e37f30abef920eb520c"},{"asset":"example","bytes":8698,"status":200,"mime":"application/json","sha256":"e40233c025725046c7dae62b39797843e4ebf6fceea03c1bd754b6a2de8baace"}],
+        "serviceOrProviderResponses": 0
+      },
+      "selected": {
+        "bootRequests": 48,
+        "blockedCounts": {"GET / other origin / Stylesheet":1,"GET / other origin / Script":2,"POST / other app / XHR":4,"GET / other origin / XHR":7,"POST / other origin / XHR":1,"GET / other app / Font":3,"GET / other app / Image":140,"GET / other official blob / Image":205,"GET / other official blob / Media":140},
+        "uniqueAssets": [{"asset":"heroPoster","bytes":51096,"status":200,"mime":"image/webp","sha256":"b7c822417e3835c25310b1b5c8ccc9fe2107b178fa2d54655cb71b8eb544060f"},{"asset":"detailPoster","bytes":61606,"status":200,"mime":"image/webp","sha256":"87e9bb52d3d9d199ddf44af9e31ff6293ba4b94aa8ad6e37f30abef920eb520c"},{"asset":"source","bytes":15049,"status":200,"mime":"application/octet-stream","sha256":"5a2e1f9de8ffc58e5aff11dd2266ddc9810077f0ac85b6fc8e7bef15534177a8"}],
+        "serviceOrProviderResponses": 0
+      },
+      "targeted": {
+        "bootRequests": 48,
+        "blockedCounts": {"GET / other origin / Stylesheet":1,"GET / other origin / Script":2,"POST / other app / XHR":4,"GET / other origin / XHR":7,"POST / other origin / XHR":1,"GET / other official blob / Image":276,"GET / other app / Font":3,"GET / other official blob / Media":128,"GET / other app / Image":28},
+        "uniqueAssets": [{"asset":"heroPoster","bytes":51096,"status":200,"mime":"image/webp","sha256":"b7c822417e3835c25310b1b5c8ccc9fe2107b178fa2d54655cb71b8eb544060f"},{"asset":"source","bytes":15049,"status":200,"mime":"application/octet-stream","sha256":"5a2e1f9de8ffc58e5aff11dd2266ddc9810077f0ac85b6fc8e7bef15534177a8"},{"asset":"detailPoster","bytes":61606,"status":200,"mime":"image/webp","sha256":"87e9bb52d3d9d199ddf44af9e31ff6293ba4b94aa8ad6e37f30abef920eb520c"}],
+        "serviceOrProviderResponses": 0
+      }
+    },
+    "compact": {
+      "layout": {
+        "bootRequests": 48,
+        "blockedCounts": {"GET / other origin / Stylesheet":1,"GET / other origin / Script":2,"POST / other app / XHR":4,"GET / other origin / XHR":4,"POST / other origin / XHR":1,"GET / other app / Font":3,"GET / other app / Image":28,"GET / other official blob / Image":48,"GET / other official blob / Media":26},
+        "uniqueAssets": [{"asset":"detailPoster","bytes":61606,"status":200,"mime":"image/webp","sha256":"87e9bb52d3d9d199ddf44af9e31ff6293ba4b94aa8ad6e37f30abef920eb520c"},{"asset":"heroPoster","bytes":51096,"status":200,"mime":"image/webp","sha256":"b7c822417e3835c25310b1b5c8ccc9fe2107b178fa2d54655cb71b8eb544060f"}],
+        "serviceOrProviderResponses": 0
+      }
+    }
+  },
+  "screenshots": [{"file":"wide-large-hover.png","sha256":"d731735f1e3009074fe6b220b93b3ec2003625fb788916957c74ac149bc52e1d","raster":[2596,1800]},{"file":"wide-example-selected.png","sha256":"ba3122dc24ae856f18a067543c432b71ed3a63a80aaef423607e2275a72353c2","raster":[2596,1800]},{"file":"wide-targeted-effect.png","sha256":"9977eb7b63f321a139d906028fa76edc136289c4b139f386887f34eb359162e1","raster":[2596,1800]},{"file":"compact-small-hover.png","sha256":"3b8c870b9c290c67eac0ef5d075c1ae3c28ceee1fafd9e1ea57b04ef419c244d","raster":[1640,1520]}]
+}

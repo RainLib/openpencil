@@ -88,6 +88,12 @@ pub fn mark_decode_failed(id: u64) {
     }
 }
 
+pub(crate) fn decode_failed(id: u64) -> bool {
+    decodes()
+        .lock()
+        .is_ok_and(|registry| registry.failed.contains(&id))
+}
+
 /// Whether another consumer is currently decoding taken entries. While an id
 /// sits in flight, paint will NOT re-record a miss for it, so a headless
 /// export that sees an empty queue cannot conclude its scene is fully

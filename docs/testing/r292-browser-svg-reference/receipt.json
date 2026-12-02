@@ -1,0 +1,105 @@
+{
+  "scopes": [
+    "full",
+    "picked",
+    "picked-strokeArt",
+    "picked-maskArt"
+  ],
+  "native_nodes": 94,
+  "samples": [
+    {
+      "sample": "flat",
+      "types_after_reopen": [
+        "ellipse",
+        "rectangle"
+      ],
+      "mean_max_rgb_error_0_to_255": 0.246
+    },
+    {
+      "sample": "stroke",
+      "types_after_reopen": [
+        "path"
+      ],
+      "mean_max_rgb_error_0_to_255": 0.448
+    },
+    {
+      "sample": "gradient",
+      "types_after_reopen": [
+        "rectangle"
+      ],
+      "mean_max_rgb_error_0_to_255": 0.319
+    },
+    {
+      "sample": "symbol",
+      "types_after_reopen": [
+        "group"
+      ],
+      "mean_max_rgb_error_0_to_255": 0.068
+    },
+    {
+      "sample": "mask",
+      "types_after_reopen": [
+        "group"
+      ],
+      "mean_max_rgb_error_0_to_255": 0.121
+    },
+    {
+      "sample": "external",
+      "types_after_reopen": [
+        "ellipse",
+        "rectangle"
+      ],
+      "mean_max_rgb_error_0_to_255": 0.177
+    },
+    {
+      "sample": "animated",
+      "types_after_reopen": [
+        "image"
+      ],
+      "pixel_crop": true,
+      "animation_preserved_as": "one static WebKit frame"
+    },
+    {
+      "sample": "cssfill",
+      "types_after_reopen": [
+        "path"
+      ],
+      "mean_max_rgb_error_0_to_255": 0.0
+    },
+    {
+      "sample": "localref",
+      "types_after_reopen": [
+        "group",
+        "group",
+        "path"
+      ],
+      "mean_max_rgb_error_0_to_255": 0.48
+    },
+    {
+      "sample": "clip",
+      "types_after_reopen": [
+        "group"
+      ],
+      "mean_max_rgb_error_0_to_255": 0.009
+    },
+    {
+      "sample": "alpha",
+      "types_after_reopen": [
+        "group"
+      ],
+      "mean_max_rgb_error_0_to_255": 0.378
+    },
+    {
+      "sample": "styledref",
+      "types_after_reopen": [
+        "image"
+      ],
+      "mean_max_rgb_error_0_to_255": 0.0,
+      "pixel_crop": true
+    }
+  ],
+  "edits_after_reopen": {
+    "recolored_one_instance": true,
+    "moved_only_mask_hole": true
+  }
+}

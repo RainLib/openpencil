@@ -21,11 +21,11 @@ fn web_host_does_not_bundle_fallback_font_files() {
 
 #[test]
 fn browser_text_fallback_is_the_default_canvas_text_path() {
-    let source = std::fs::read_to_string(format!(
-        "{}/src/op_ck_bridge.js",
-        env!("CARGO_MANIFEST_DIR")
-    ))
-    .expect("CanvasKit bridge source is readable");
+    let source = concat!(
+        include_str!("../src/op_ck_bridge.js"),
+        include_str!("../src/op_ck_bridge_text.js"),
+        include_str!("../src/op_ck_bridge_raster_text.js")
+    );
 
     assert!(
         source.contains("export async function opCkInit(canvasId)"),

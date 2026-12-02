@@ -46,6 +46,51 @@ pub enum AgentSettingsTab {
     Account,
 }
 
+/// Non-text keyboard targets on the System settings tab.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SystemSwitchFocus {
+    PixelGrid,
+    SnapPixelGrid,
+    SnapObjects,
+    WheelZoom,
+    BrowserCamera,
+}
+
+/// Local canvas preferences shared by the System tab and context menus.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CanvasPreference {
+    PixelGrid,
+    SnapPixelGrid,
+    SnapObjects,
+}
+
+impl CanvasPreference {
+    pub const fn label_key(self) -> &'static str {
+        match self {
+            Self::PixelGrid => "settings.system.showPixelGrid",
+            Self::SnapPixelGrid => "settings.system.snapToPixelGrid",
+            Self::SnapObjects => "settings.system.snapToObjects",
+        }
+    }
+
+    pub fn enabled(self, settings: &AgentSettings) -> bool {
+        match self {
+            Self::PixelGrid => settings.show_pixel_grid,
+            Self::SnapPixelGrid => settings.snap_to_pixel_grid,
+            Self::SnapObjects => settings.snap_to_objects,
+        }
+    }
+
+    pub fn toggle(self, settings: &mut AgentSettings) {
+        let value = match self {
+            Self::PixelGrid => &mut settings.show_pixel_grid,
+            Self::SnapPixelGrid => &mut settings.snap_to_pixel_grid,
+            Self::SnapObjects => &mut settings.snap_to_objects,
+        };
+        *value = !*value;
+    }
+}
+
 impl AgentSettingsTab {
     pub const ALL: [AgentSettingsTab; 6] = [
         AgentSettingsTab::Agents,
@@ -68,96 +113,7 @@ impl AgentSettingsTab {
     }
 }
 
-/// Terminal-side MCP integrations the user can flip on/off. Order
-/// matches the TS app's MCP settings grid.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum McpCli {
-    ClaudeCode,
-    Codex,
-    OpenCode,
-    Kiro,
-    GithubCopilot,
-    Antigravity,
-    GrokBuild,
-    GeminiCli,
-    QwenCode,
-    Cursor,
-    Kimi,
-    ZCode,
-    Dsh,
-}
-
-impl McpCli {
-    /// Append-only: `mcp_cli_enabled` is indexed positionally by this
-    /// array, and `migrate_mcp_cli_flags` reads persisted settings by the
-    /// same index. Inserting in the middle silently reassigns a user's
-    /// saved toggles to the wrong CLIs. New CLIs must be appended at the
-    /// end (12 → 13) and appended to `DISPLAY` wherever the product wants
-    /// the row to show.
-    pub const ALL: [McpCli; 13] = [
-        McpCli::ClaudeCode,
-        McpCli::Codex,
-        McpCli::OpenCode,
-        McpCli::Kiro,
-        McpCli::GithubCopilot,
-        McpCli::Antigravity,
-        McpCli::GrokBuild,
-        McpCli::GeminiCli,
-        McpCli::QwenCode,
-        McpCli::Cursor,
-        McpCli::Kimi,
-        McpCli::ZCode,
-        McpCli::Dsh,
-    ];
-
-    /// Row order on the MCP tab's terminal-integrations list. Deliberately
-    /// NOT the persistence order — paint and hit-test both walk this array
-    /// (row `i` shows `DISPLAY[i]`) while the toggle state is read through
-    /// [`McpCli::index`] into the append-only `mcp_cli_enabled` layout.
-    /// Kept a permutation of `ALL`; `tests_agent_settings.rs` asserts that.
-    pub const DISPLAY: [McpCli; 13] = [
-        McpCli::ClaudeCode,
-        McpCli::Codex,
-        McpCli::Dsh,
-        McpCli::OpenCode,
-        McpCli::Kiro,
-        McpCli::GithubCopilot,
-        McpCli::Antigravity,
-        McpCli::GrokBuild,
-        McpCli::GeminiCli,
-        McpCli::QwenCode,
-        McpCli::Cursor,
-        McpCli::Kimi,
-        McpCli::ZCode,
-    ];
-
-    /// Position in [`McpCli::ALL`] — the index of this CLI's toggle in
-    /// `mcp_cli_enabled` (and in the persisted positional flag arrays).
-    pub fn index(self) -> usize {
-        McpCli::ALL
-            .iter()
-            .position(|candidate| *candidate == self)
-            .expect("every McpCli variant is registered in McpCli::ALL")
-    }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            McpCli::ClaudeCode => "Claude Code CLI",
-            McpCli::Codex => "Codex CLI",
-            McpCli::OpenCode => "OpenCode CLI",
-            McpCli::Kiro => "Kiro CLI",
-            McpCli::GithubCopilot => "GitHub Copilot CLI",
-            McpCli::Antigravity => "Antigravity CLI",
-            McpCli::GrokBuild => "Grok Build CLI",
-            McpCli::GeminiCli => "Gemini CLI",
-            McpCli::QwenCode => "Qwen Code CLI",
-            McpCli::Cursor => "Cursor",
-            McpCli::Kimi => "Kimi CLI",
-            McpCli::ZCode => "ZCode",
-            McpCli::Dsh => "DeepSeek Harness",
-        }
-    }
-}
+pub use op_ai::agent_settings_state::McpCli;
 
 // `McpServer` + the provider connect-lifecycle types live in
 // `agent_settings_connection.rs` (800-line cap); re-exported here so
@@ -308,7 +264,7 @@ pub struct AgentSettings {
     pub acp_preset_installed: BTreeMap<String, bool>,
     pub scroll_y: jian_core::scroll::ScrollState,
     pub mcp_server: McpServer,
-    pub mcp_cli_enabled: [bool; 13],
+    pub mcp_cli_enabled: [bool; 14],
     /// Install the lean six-tool MCP profile (`/mcp/lean`) into terminal
     /// integrations instead of the full catalog. Persisted.
     pub mcp_lean_profile: bool,
@@ -346,11 +302,21 @@ pub struct AgentSettings {
     pub next_image_gen_profile_id: u64,
     /// Auto-check GitHub releases on startup.
     pub auto_update_enabled: bool,
+    /// Show the document-pixel grid when zoomed in on the professional canvas.
+    pub show_pixel_grid: bool,
+    pub snap_to_pixel_grid: bool,
+    pub snap_to_objects: bool,
+    /// Opt into zoom instead of pan for unmodified pixel wheels on the Web canvas.
+    pub scroll_wheel_zoom: bool,
+    /// Fit an active Live Browser in the unobscured canvas, at no more than 100%.
+    pub fit_browser_on_activate: bool,
     /// Opt-in gate for experimental surfaces (canvas Preview mode +
     /// the property-panel Widget section). Off by default.
     pub experimental_features_enabled: bool,
     /// Currently-focused editable input on the modal.
     pub focus: Option<SettingsFocus>,
+    /// The System tab's keyboard focus, separate from editable inputs.
+    pub system_switch_focus: Option<SystemSwitchFocus>,
     /// Index into `AgentProvider::ALL` of the hovered card;
     /// `usize::MAX` means no card is hovered.
     pub hover_provider: usize,
@@ -404,7 +370,7 @@ impl Default for AgentSettings {
             acp_preset_installed: BTreeMap::new(),
             scroll_y: Default::default(),
             mcp_server: McpServer::default(),
-            mcp_cli_enabled: [false; 13],
+            mcp_cli_enabled: [false; 14],
             mcp_lean_profile: false,
             mcp_client_config_copied_at_ms: None,
             hover_agent_settings_close: false,
@@ -431,8 +397,14 @@ impl Default for AgentSettings {
             hover_image_gen_profile_test: None,
             next_image_gen_profile_id: 1,
             auto_update_enabled: true,
+            show_pixel_grid: true,
+            snap_to_pixel_grid: true,
+            snap_to_objects: true,
+            scroll_wheel_zoom: false,
+            fit_browser_on_activate: true,
             experimental_features_enabled: false,
             focus: None,
+            system_switch_focus: None,
             hover_provider: usize::MAX,
             hover_builtin_agent: usize::MAX,
             hover_acp_agent: usize::MAX,

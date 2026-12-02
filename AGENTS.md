@@ -13,6 +13,7 @@ Tooling is **Cargo** (Rust — the product). The root has **no `package.json`**;
 - **Web dev server (Rust):** `bash scripts/start-web-rust.sh`
 - **Build (Rust):** `cargo build --workspace --release`
 - **Tests (Rust):** `cargo test --workspace`; single crate: `cargo test -p <crate>`
+- **Repeated local verification:** `bash scripts/cargo-local-verify.sh test --locked -p <crate>`. Reuse one existing `CARGO_TARGET_DIR` for this batch (default `target`), with one integration worktree running heavyweight native builds. Do not create per-task or per-commit Cargo targets or copy hashed `deps` files as deliverables.
 - **Type check:** `cargo check --workspace`; wasm: `cargo check --target wasm32-unknown-unknown -p op-host-web --no-default-features --features web`
 - **Lint / format (Rust):** `cargo clippy --workspace --all-targets -- -D warnings` / `cargo fmt --all`
 - **Lint / format (TS SDK):** from `packages/`: `bun run lint` (oxlint) / `bun run format` (oxfmt)

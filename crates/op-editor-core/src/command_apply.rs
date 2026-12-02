@@ -25,13 +25,13 @@
 //! merging live in sibling modules to keep this file under the 800-line cap.
 //!
 use crate::align::AlignAction;
+use crate::command::EditorCommand::MoveNodeEffect;
 use crate::command::{EditorCommand, VariableScalarPayload};
 use crate::id_allocator::{IdAllocError, IdAllocator};
 use crate::node_id::NodeId;
 use crate::pen_node_ext::PenNodeExt;
 use crate::state::EditorState;
 use crate::tool::Tool;
-use crate::viewport::Viewport;
 use crate::walkers::find_node;
 use jian_ops_schema::conversion::{ConversionEntry, ConversionKind};
 use jian_ops_schema::variable::{VariableKind, VariableScalar};
@@ -41,9 +41,8 @@ mod helpers;
 
 pub(crate) use helpers::command_marks_document_dirty;
 use helpers::{
-    apply_authored_subtree_on_page, apply_import_svg_on_active_page,
-    apply_insert_node_on_active_page, apply_kit_component_on_page, command_page_index,
-    parse_align_action, parse_tool, parse_variable_kind,
+    apply_import_svg_on_active_page, apply_insert_node_on_active_page, apply_kit_component_on_page,
+    apply_subtree_command, command_page_index, parse_align_action, parse_tool, parse_variable_kind,
 };
 
 impl EditorState {
@@ -57,6 +56,9 @@ impl EditorState {
         cmd: EditorCommand,
         allocator: &mut dyn IdAllocator,
     ) -> Result<bool, IdAllocError> {
+        if !self.allows_bundled_command(&cmd) {
+            return Ok(false);
+        }
         let marks_document_dirty = command_marks_document_dirty(&cmd);
         let revision_before = self.revision;
         let changed = match cmd {
@@ -268,40 +270,12 @@ impl EditorState {
                 }
                 changed?
             }
-            EditorCommand::InsertSubtree {
-                nodes,
-                parent_id,
-                page_id,
-            } => {
-                let Some(target_page_index) = command_page_index(self, page_id.as_deref()) else {
-                    return Ok(false);
-                };
-                let original_page_index = self.ui.active_page_index;
-                if page_id.is_some() {
-                    self.ui.active_page_index = target_page_index;
-                }
-                let snap = self.snapshot_for_history();
-                let inserted = self.cmd_insert_subtree_with_allocator(nodes, &parent_id, allocator);
-                if page_id.is_some() && target_page_index != original_page_index {
-                    self.ui.active_page_index = original_page_index;
-                }
-                if inserted? {
-                    self.history_push_past(snap);
-                    true
-                } else {
-                    false
-                }
+            insert @ (EditorCommand::InsertSubtree { .. }
+            | EditorCommand::InsertCanvasLayers { .. }
+            | EditorCommand::InsertAuthoredSubtree { .. }
+            | EditorCommand::InsertAuthoredSubtreePreservingRoots { .. }) => {
+                apply_subtree_command(self, insert, allocator)?
             }
-            EditorCommand::InsertAuthoredSubtree {
-                nodes,
-                parent_id,
-                page_id,
-            } => apply_authored_subtree_on_page(self, nodes, &parent_id, page_id.as_deref(), false),
-            EditorCommand::InsertAuthoredSubtreePreservingRoots {
-                nodes,
-                parent_id,
-                page_id,
-            } => apply_authored_subtree_on_page(self, nodes, &parent_id, page_id.as_deref(), true),
             EditorCommand::AdoptSceneTemplate { template_id } => {
                 // A missing document is a corrupt or renamed asset rather
                 // than a user error, and on wasm it can simply not be
@@ -380,6 +354,11 @@ impl EditorState {
             EditorCommand::SetNodeFillHex { node_id, hex } => {
                 self.cmd_set_node_fill_hex(&node_id, &hex)
             }
+            EditorCommand::ReplaceNodeFill {
+                node_id,
+                index,
+                fill,
+            } => self.cmd_replace_node_fill(&node_id, index, *fill),
             EditorCommand::SetNodeName { node_id, name } => self.cmd_set_node_name(&node_id, &name),
             EditorCommand::SetNodeFlag {
                 node_id,
@@ -403,6 +382,17 @@ impl EditorState {
             EditorCommand::RemoveNodeEffect { node_id, index } => {
                 self.cmd_remove_node_effect(&node_id, index)
             }
+            MoveNodeEffect { node_id, from, to } => self.cmd_move_node_effect(&node_id, from, to),
+            EditorCommand::SetEffectKind {
+                node_id,
+                index,
+                kind,
+            } => self.cmd_set_effect_kind(&node_id, index, kind),
+            EditorCommand::SetEffectBlendMode {
+                node_id,
+                index,
+                mode,
+            } => self.cmd_set_effect_blend_mode(&node_id, index, mode),
             EditorCommand::SetEffectParam {
                 node_id,
                 index,
@@ -414,8 +404,6 @@ impl EditorState {
                 index,
                 hex,
             } => self.cmd_set_effect_color(&node_id, index, &hex),
-
-            // --- Variables + themes --------------------------------
             EditorCommand::SetVariableColor { name, hex } => self.set_variable_color(&name, &hex),
             EditorCommand::SetVariableScalar { name, scalar } => match scalar {
                 VariableScalarPayload::Number(n) => self.set_variable_number(&name, n),
@@ -519,7 +507,6 @@ impl EditorState {
             }
             EditorCommand::CycleActiveAxisValue { axis } => self.cycle_active_axis_value(&axis),
 
-            // --- Pages ---------------------------------------------
             EditorCommand::SetActivePage { index } => self.set_active_page(index as usize),
             EditorCommand::AddPage { name, children } => self
                 .add_page_with_allocator(name, children, allocator)?
@@ -539,9 +526,7 @@ impl EditorState {
                 true
             }
             EditorCommand::SetSelection { node_id } => {
-                // Scoped to the active page — parity with shell-core,
-                // which rejected off-page ids so later reads stay
-                // consistent.
+                // Reject off-page ids so later reads stay consistent.
                 if !node_id.is_real() || find_node(self.active_children(), &node_id).is_none() {
                     return Ok(false);
                 }
@@ -549,23 +534,7 @@ impl EditorState {
                 true
             }
             EditorCommand::SetSelectionSet { node_ids } => {
-                // Resolve every id against the active page; unknown /
-                // off-page ids are dropped silently.
-                let resolved: Vec<NodeId> = node_ids
-                    .into_iter()
-                    .filter(|id| id.is_real() && find_node(self.active_children(), id).is_some())
-                    .collect();
-                if resolved.is_empty() {
-                    self.clear_selection();
-                } else {
-                    let anchor = resolved.last().cloned().unwrap();
-                    if self.selection.anchor != anchor || self.selection.set != resolved {
-                        self.editor_ui.image_panel.close_popovers();
-                    }
-                    self.selection.anchor = anchor;
-                    self.selection.set = resolved;
-                }
-                true
+                helpers::apply_selection_set(self, node_ids)
             }
             EditorCommand::ToggleNodeSelection { node_id } => {
                 if !node_id.is_real() || find_node(self.active_children(), &node_id).is_none() {
@@ -698,6 +667,9 @@ impl EditorState {
                 let Some(new_tool) = parse_tool(&tool) else {
                     return Ok(false);
                 };
+                if self.is_bundled_library() && !self.allows_canvas_tool(new_tool) {
+                    return Ok(false);
+                }
                 self.tool = new_tool;
                 true
             }
@@ -716,7 +688,7 @@ impl EditorState {
                     changed = true;
                 }
                 if let Some(z) = zoom_percent {
-                    let zoom = (z as f32 / 100.0).clamp(Viewport::MIN_ZOOM, Viewport::MAX_ZOOM);
+                    let zoom = self.canvas_zoom_range().clamp(z as f32 / 100.0);
                     self.viewport.zoom = zoom;
                     changed = true;
                 }
@@ -737,7 +709,6 @@ impl EditorState {
                 self.rename_component(&component_id, &name)
             }
 
-            // --- UIKit element insert -------------------------------
             EditorCommand::InstantiateKitComponent {
                 kit_id,
                 component_id,
@@ -758,7 +729,6 @@ impl EditorState {
                 allocator,
             )?,
 
-            // --- Layout / text property writer ----------------------
             EditorCommand::SetNodeLayoutProp {
                 node_id,
                 property,

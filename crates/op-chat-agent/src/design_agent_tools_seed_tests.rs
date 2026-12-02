@@ -103,7 +103,25 @@ fn continuation_seed_inherits_every_mobile_screen_and_repairs_wrong_numeric_size
 
     assert!(!result.is_error, "batch failed: {}", result.content);
     assert!(mutated);
-    let generated = &state.active_children()[1..];
+    let value: serde_json::Value = serde_json::from_str(&result.content).unwrap();
+    let bindings = value["data"]["results"]
+        .as_array()
+        .expect("results per inserted screen");
+    assert_eq!(
+        bindings
+            .iter()
+            .map(|row| row["binding"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        ["a", "b", "c"]
+    );
+    let generated = bindings
+        .iter()
+        .map(|row| {
+            let id = op_editor_core::NodeId::new(row["nodeId"].as_str().unwrap());
+            op_editor_core::walkers::find_node(state.active_children(), &id)
+                .expect("reported screen")
+        })
+        .collect::<Vec<_>>();
     assert_eq!(
         generated.len(),
         3,
@@ -139,7 +157,6 @@ fn continuation_seed_inherits_every_mobile_screen_and_repairs_wrong_numeric_size
             root.base().name
         );
     }
-    let value: serde_json::Value = serde_json::from_str(&result.content).unwrap();
     assert!(value["layoutHint"]
         .as_str()
         .unwrap_or("")

@@ -68,6 +68,7 @@ mod auto_wire;
 mod auto_wire_stub;
 mod binding_overlay;
 mod binding_sites;
+mod canvas_stage;
 mod debug_trace;
 pub mod device_frame;
 #[cfg(all(test, not(target_os = "windows")))]
@@ -84,6 +85,8 @@ mod mode_transition;
 mod motion;
 mod motion_viewport;
 mod present;
+pub mod presentation_handoff;
+pub mod presentation_host;
 mod scene_helpers;
 mod session;
 mod session_paint;
@@ -99,6 +102,7 @@ mod tests_routed_binding_reflow;
 mod transition;
 mod ui_actions;
 
+pub use canvas_stage::PlayCanvasSceneTarget;
 /// R3 effect queue — the bounded FIFO between the engine's effect sink
 /// and the host.
 pub use effect_delivery::{PreviewPlatformRequest, EDITOR_PREVIEW_CAPABILITIES, PREVIEW_TOAST_KEY};
@@ -135,7 +139,7 @@ pub use error::{PreviewEnterError, PreviewLayoutError};
 pub use mode_transition::{lerp_color, ModeTransition, ModeTransitionKind};
 /// Pinned paint tracking for caret animation — used by the host integration layer.
 #[allow(unused_imports)]
-pub use present::PinnedPaint;
+pub use present::{PinnedPaint, StaticFramedScene};
 /// The live preview runtime session — constructed by
 /// [`PreviewSession::enter`] from a snapshot of the editor document.
 pub use session::PreviewSession;
@@ -211,6 +215,8 @@ mod tests_pointer_bindings;
 mod tests_retained_console_scroll;
 #[cfg(all(test, not(target_os = "windows")))]
 mod tests_retained_mobile_scroll;
+#[cfg(all(test, not(target_os = "windows")))]
+mod tests_routed_shader_clock;
 #[cfg(all(test, not(target_os = "windows")))]
 mod tests_swipe;
 #[cfg(all(test, not(target_os = "windows")))]

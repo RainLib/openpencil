@@ -1,0 +1,102 @@
+{
+  "structure_fixture": {
+    "semantic_root_survives": true,
+    "remaining_wrapper_guards": 4,
+    "selected_scope_y": 142,
+    "whole_page_header_y": 0
+  },
+  "search_blur_fixture": {
+    "editable_search_sigma_px": 8,
+    "editable_layer_sigma_px": 3,
+    "svg_shadow_uses_alpha": true,
+    "native_search_edge_r": [
+      14,
+      18,
+      29,
+      52,
+      90,
+      135,
+      179,
+      213,
+      234,
+      242,
+      245
+    ],
+    "chromium_search_edge_r": [
+      15,
+      18,
+      30,
+      53,
+      90,
+      135,
+      178,
+      213,
+      233,
+      242,
+      245
+    ],
+    "max_sample_delta": 1
+  },
+  "short_viewport": {
+    "layers": 363,
+    "max_depth": 13,
+    "navigation_depth": 5,
+    "full_page_height": 4549,
+    "tiles": 2,
+    "hero_rgb_samples": [
+      [
+        166,
+        178,
+        202
+      ],
+      [
+        216,
+        223,
+        237
+      ],
+      [
+        248,
+        248,
+        251
+      ]
+    ],
+    "font_assets": 3,
+    "fonts_incomplete": true
+  },
+  "scrolled_viewport": {
+    "layers": 363,
+    "max_depth": 13,
+    "navigation_depth": 5,
+    "full_page_height": 4549,
+    "tiles": 1,
+    "hero_rgb_samples": [
+      [
+        165,
+        177,
+        202
+      ],
+      [
+        216,
+        223,
+        237
+      ],
+      [
+        248,
+        248,
+        251
+      ]
+    ],
+    "font_assets": 4,
+    "fonts_incomplete": true
+  },
+  "baseline": {
+    "layers": 376,
+    "max_depth": 15,
+    "navigation_depth": 6
+  },
+  "headline_ink_pixels": {
+    "old_native_without_document_face": 3610,
+    "new_native_with_document_face": 4196,
+    "live_browser": 4357
+  }
+}

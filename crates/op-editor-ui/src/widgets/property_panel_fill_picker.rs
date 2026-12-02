@@ -6,17 +6,43 @@ use jian_widgets::Tokens;
 use op_editor_core::FillType;
 
 pub const FILL_TYPE_ROW_HEIGHT: f32 = 30.0;
-pub const FILL_TYPE_COUNT: usize = 4;
+pub const FILL_TYPE_COUNT: usize = 5;
 const FILL_TYPE_PICKER_GAP: f32 = 4.0;
 pub const FILL_TYPES: [FillType; FILL_TYPE_COUNT] = [
     FillType::Solid,
     FillType::LinearGradient,
     FillType::RadialGradient,
     FillType::Image,
+    FillType::Shader,
 ];
 
 pub fn fill_type_at(idx: usize) -> Option<FillType> {
     FILL_TYPES.get(idx).copied()
+}
+
+pub(crate) fn action_for_row(
+    fill: usize,
+    row: usize,
+    shader_gallery: bool,
+) -> Option<super::PropertyPanelAction> {
+    use super::PropertyPanelAction as A;
+    if shader_gallery {
+        let source = super::property_panel_shader_model::ShaderSourceChoice::ALL
+            .get(row)
+            .copied()?;
+        Some(A::SetShaderSource {
+            index: fill,
+            source,
+        })
+    } else {
+        match fill_type_at(row)? {
+            FillType::Shader => Some(A::OpenShaderSourcePicker(fill)),
+            fill_type => Some(A::SetFillType {
+                index: fill,
+                fill_type,
+            }),
+        }
+    }
 }
 
 /// Type-dropdown rect for a fill row. The caller must pass the

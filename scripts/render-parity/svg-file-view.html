@@ -1,0 +1,59 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>R30 · Reopen original SVG exports</title>
+<style>
+  body { background: #20232a; color: #e7edf6; font: 15px system-ui, sans-serif; margin: 28px; }
+  main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+  figure { margin: 0; background: #303641; border-radius: 8px; padding: 15px; }
+  figcaption { margin-bottom: 12px; }
+  a { color: #a4caff; }
+  img { max-width: 100%; display: block; background: conic-gradient(#ddd 25%, #fff 0 50%, #ddd 0 75%, #fff 0) 0 0 / 16px 16px; }
+</style>
+<h1>R30 · Original SVG files reopened</h1>
+<p>Each image loads the unchanged download or native file. Transparency is visible against the checkerboard.</p>
+<main></main>
+<script type="module">
+  const scopes = ['web-page', 'desktop-page', 'web-selection', 'desktop-selection'];
+  const geometry = {
+    page: { size: [476, 211], origin: [48, 46] },
+    selection: { size: [296, 159], origin: [64, 82] },
+  };
+  const probes = {
+    warm: [264, 122], cool: [328, 122], overlap: [315, 121], vector: [130, 164], cornerAA: [244, 92],
+  };
+  const records = {};
+  const main = document.querySelector('main');
+  try {
+    await Promise.all(scopes.map(async name => {
+      const file = `${name}.svg`;
+      const { size, origin } = geometry[name.split('-')[1]];
+      const figure = main.appendChild(document.createElement('figure'));
+      const link = figure.appendChild(document.createElement('figcaption')).appendChild(document.createElement('a'));
+      link.textContent = file;
+      link.href = file;
+      const img = figure.appendChild(new Image());
+      img.alt = file;
+      img.src = file;
+      await img.decode();
+      if (img.naturalWidth !== size[0] || img.naturalHeight !== size[1]) throw Error(`wrong size ${file}`);
+      const canvas = document.createElement('canvas');
+      [canvas.width, canvas.height] = size;
+      const ctx = canvas.getContext('2d', {willReadFrequently: true});
+      ctx.drawImage(img, 0, 0);
+      const samples = Object.fromEntries(Object.entries(probes).map(([key, [x, y]]) => [
+        key, [...ctx.getImageData(x - origin[0], y - origin[1], 1, 1).data],
+      ]));
+      if (samples.warm[0] < 210 || samples.warm[3] < 118 || samples.cool[2] < 210
+          || samples.cool[3] < 190 || samples.vector.join(',') !== '53,173,115,255'
+          || samples.overlap[3] !== 255 || !(samples.overlap[2] > 175 && samples.overlap[2] < 205)
+          || samples.cornerAA[3] >= 25) throw Error(`unexpected pixels ${file}: ${JSON.stringify(samples)}`);
+      records[name] = { size, origin, samples };
+    }));
+    window.r30Evidence = records;
+    document.documentElement.dataset.r30 = 'ok';
+  } catch (error) {
+    window.r30Evidence = { error: String(error), records };
+    document.documentElement.dataset.r30 = 'failed';
+    console.error(error);
+  }
+</script>

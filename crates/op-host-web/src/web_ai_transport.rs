@@ -17,6 +17,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
+use op_editor_core::agent_team::{TeamMemberId, AGENT_TEAM_WIRE_VERSION};
 use wasm_bindgen::closure::Closure;
 use wasm_bindgen::JsCast;
 
@@ -26,12 +27,20 @@ pub enum AiEvent {
     /// User-facing identity chosen for an orchestrated design run. The chat
     /// transcript applies this before the daemon exposes the same persona
     /// through the canvas-indicator relay.
-    AgentIdentity { name: String, color: String },
+    AgentIdentity {
+        name: String,
+        color: String,
+    },
+    CanvasModify(op_editor_core::canvas_write_activity::CanvasModifyEvent),
     /// A token / text fragment to append to the in-flight assistant turn.
     Delta(String),
     /// A reasoning fragment (`{"thinking":"…"}`) — the chat transcript
     /// renders these in the message's collapsible thinking block.
     Thinking(String),
+    TeamNarration {
+        member: TeamMemberId,
+        text: String,
+    },
     /// The finished design run's audited quality report
     /// (`{"qualityReport":…}`), sent once ahead of `done` when the run
     /// reported quality checks. The Studio workspace shows it as its chip.
@@ -40,6 +49,9 @@ pub enum AiEvent {
     /// (`{"variant":…}`, [`op_editor_core::variant_wire`]). The Studio
     /// workspace records a landed direction for its "use this" bar.
     Variant(Box<op_editor_core::variant_wire::VariantEventWire>),
+    Team(Box<op_editor_core::agent_team::TeamEvent>),
+    /// Ephemeral authority of the initiating stream, not transcript data.
+    TeamControl(String),
     /// The stream finished successfully.
     Done,
     /// The proxy reported an error for this turn.
@@ -266,6 +278,11 @@ pub(crate) fn parse_event(payload: &str) -> Option<AiEvent> {
             return Some(AiEvent::AgentIdentity { name, color });
         }
     }
+    if let Some(receipt) = obj.get("canvasModify") {
+        return serde_json::from_value(receipt.clone())
+            .ok()
+            .map(AiEvent::CanvasModify);
+    }
     if let Some(report) = obj.get("qualityReport") {
         return serde_json::from_value(report.clone())
             .ok()
@@ -277,13 +294,38 @@ pub(crate) fn parse_event(payload: &str) -> Option<AiEvent> {
         return op_editor_core::variant_wire::VariantEventWire::decode(variant)
             .map(|event| AiEvent::Variant(Box::new(event)));
     }
+    if let Some(team) = obj.get("team") {
+        return op_editor_core::agent_team::TeamEvent::decode(team)
+            .map(|event| AiEvent::Team(Box::new(event)));
+    }
+    if let Some(token) = nonempty_str(obj, "teamControl") {
+        return Some(AiEvent::TeamControl(token));
+    }
     if let Some(delta) = nonempty_str(obj, "delta") {
         return Some(AiEvent::Delta(delta));
     }
     if let Some(thinking) = nonempty_str(obj, "thinking") {
+        if let Some(member) = obj.get("teamNarration").and_then(narration_member) {
+            return Some(AiEvent::TeamNarration {
+                member,
+                text: thinking,
+            });
+        }
         return Some(AiEvent::Thinking(thinking));
     }
     None
+}
+
+fn narration_member(value: &serde_json::Value) -> Option<TeamMemberId> {
+    let scope = value.as_object()?;
+    if scope.len() != 2 || scope.get("v")?.as_u64()? != u64::from(AGENT_TEAM_WIRE_VERSION) {
+        return None;
+    }
+    let member = scope.get("member")?.as_object()?;
+    Some(TeamMemberId {
+        session_id: nonempty_str(member, "sessionId")?,
+        index: member.get("index")?.as_u64()?.try_into().ok()?,
+    })
 }
 
 /// Read `obj[key]` as a non-empty `String`. The empty string is treated as
@@ -386,6 +428,58 @@ mod tests {
             None
         );
         assert_eq!(parse_event(r#"{"variant":42}"#), None);
+    }
+
+    #[test]
+    fn parse_event_reads_versioned_team_frames_without_confusing_them_with_prose() {
+        use op_editor_core::agent_team::{TeamKind, TeamMemberId, TeamUpdate};
+        let payload = r#"{"team":{"v":1,"member":{"sessionId":"run-1","index":2},"kind":"screen_split","phase":"committed","task":"Cart","nodeCount":2,"nodeIds":["n7"]}}"#;
+        let Some(AiEvent::Team(event)) = parse_event(payload) else {
+            panic!("the browser must recognize team receipts");
+        };
+        assert_eq!(event.kind, TeamKind::ScreenSplit);
+        assert_eq!(
+            event.member,
+            TeamMemberId {
+                session_id: "run-1".into(),
+                index: 2
+            }
+        );
+        assert_eq!(
+            event.update,
+            TeamUpdate::Committed {
+                task: "Cart".into(),
+                node_count: 2,
+                node_ids: vec!["n7".into()]
+            }
+        );
+        assert!(parse_event(&payload.replace(r#""v":1"#, r#""v":8"#)).is_none());
+    }
+
+    #[test]
+    fn parse_event_attributes_only_versioned_member_narration() {
+        use op_editor_core::agent_team::TeamMemberId;
+        let payload = r#"{"thinking":"A is planning","teamNarration":{"v":1,"member":{"sessionId":"run-1","index":2}}}"#;
+        assert_eq!(
+            parse_event(payload),
+            Some(AiEvent::TeamNarration {
+                member: TeamMemberId {
+                    session_id: "run-1".into(),
+                    index: 2
+                },
+                text: "A is planning".into(),
+            })
+        );
+        for unscoped in [
+            r#"{"thinking":"A is planning"}"#.into(),
+            payload.replace(r#""v":1"#, r#""v":2"#),
+            payload.replace(r#""sessionId":"run-1","#, ""),
+        ] {
+            assert_eq!(
+                parse_event(&unscoped),
+                Some(AiEvent::Thinking("A is planning".into()))
+            );
+        }
     }
 
     #[test]

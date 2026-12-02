@@ -1,0 +1,65 @@
+{
+  "view": [
+    760,
+    760,
+    2
+  ],
+  "artifacts": {
+    "wasm": "4dcb3bed58322c1b5182dc91338f9367a8eb40ba01f1ef2b6caef576101997b0",
+    "daemon": "c35ad7ea5d095dd5a96588fb2365df863ccc90979a359dedbf6bea9c32d065ad"
+  },
+  "lanes": {
+    "r139": {
+      "source": {
+        "name": "linear-geometry.svg",
+        "bytes": 1155,
+        "sha256": "e2b55d3163b05198ddde1829adf4ced381f2b98e80ab8eb171f6976763bf6c2c"
+      },
+      "chooser": {
+        "mode": "selectSingle",
+        "events": [
+          {
+            "kind": "input",
+            "trusted": true,
+            "files": [
+              [
+                "linear-geometry.svg",
+                "image/svg+xml",
+                1155
+              ]
+            ]
+          },
+          {
+            "kind": "change",
+            "trusted": true,
+            "files": [
+              [
+                "linear-geometry.svg",
+                "image/svg+xml",
+                1155
+              ]
+            ]
+          }
+        ]
+      },
+      "selected": [
+        "n6"
+      ],
+      "mountedOrigin": [
+        265,
+        305
+      ],
+      "save": {
+        "status": 200,
+        "sha256": "db0c19a6fa7bee240c32a96a0c09adf9e6e007b648c2af512bf8096a7df4ea3e",
+        "frameId": "n6"
+      },
+      "undo": true,
+      "coldOrigin": [
+        265,
+        305
+      ]
+    }
+  },
+  "failure": "transformed Pen endpoint mismatch: 16.577700170975533"
+}

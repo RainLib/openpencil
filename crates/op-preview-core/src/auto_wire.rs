@@ -13,8 +13,8 @@
 //! several screen-shaped top-level frames.
 //!
 //! [`auto_wire_for_preview`] closes that gap AT PREVIEW-ENTRY TIME: if the
-//! document carries NO authored `screen` marker at all (on the page
-//! `enter` is about to preview), it runs the SAME deterministic pass over
+//! document carries no authored top-level `screen` marker on any page,
+//! it runs the SAME deterministic pass over
 //! an `EditorState` built from a clone of the document and hands the
 //! result back. `enter` then builds the runtime from that wired clone
 //! instead of the original — the caller-visible (saved) document is never
@@ -52,6 +52,7 @@
 
 use jian_ops_schema::node::PenNode;
 use jian_ops_schema::PenDocument;
+use op_editor_core::prototype_screens::has_authored_screens;
 use op_editor_core::{EditorCommand, EditorState, NodeId};
 use op_orchestrator::wire_screen_navigation::wire_screen_navigation;
 use op_orchestrator::DocSink;
@@ -83,18 +84,8 @@ impl DocSink for PreviewDocSink<'_> {
     fn end_undo_batch(&mut self) {}
 }
 
-/// True if any top-level frame on the active page already carries an
-/// authored `screen` marker — the escape hatch that makes this whole
-/// module a no-op once an author has started marking screens by hand.
-fn has_authored_screen_marker(state: &EditorState) -> bool {
-    state
-        .active_children()
-        .iter()
-        .any(|node| matches!(node, PenNode::Frame(f) if f.screen.is_some()))
-}
-
-/// If `doc` carries no authored `screen` marker on `active_page_index`,
-/// run Track A's deterministic screen/nav wiring pass over an `EditorState`
+/// If `doc` carries no authored top-level `screen` anywhere, run Track A's
+/// deterministic active-page screen/nav pass over an `EditorState`
 /// CLONE and return the wired document; otherwise `None` — the caller
 /// keeps using the original `doc` unmodified (zero cost, zero risk of
 /// layering preview-only bindings atop an author's in-progress App Mode
@@ -103,11 +94,11 @@ pub(super) fn auto_wire_for_preview(
     doc: &PenDocument,
     active_page_index: usize,
 ) -> Option<PenDocument> {
-    let mut state = EditorState::from_document(doc.clone());
-    state.ui.active_page_index = active_page_index;
-    if has_authored_screen_marker(&state) {
+    if has_authored_screens(doc) {
         return None;
     }
+    let mut state = EditorState::from_document(doc.clone());
+    state.ui.active_page_index = active_page_index;
     let mut sink = PreviewDocSink { state: &mut state };
     wire_screen_navigation(&mut sink);
     Some(state.doc)

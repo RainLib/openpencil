@@ -1,0 +1,33 @@
+{
+  "editorHash": "b5e65a3715c380bfbd947280a639301141d6689b7aed51a8ba092c96f397d831",
+  "raster": [
+    2560,
+    2260
+  ],
+  "devicePixelsPerDocumentUnit": [
+    2,
+    2
+  ],
+  "samples": {
+    "padded": [
+      255,
+      51,
+      191
+    ],
+    "inside": [
+      255,
+      51,
+      191
+    ],
+    "emptyLeft": [
+      16,
+      21,
+      35
+    ],
+    "emptyAbove": [
+      16,
+      21,
+      35
+    ]
+  }
+}

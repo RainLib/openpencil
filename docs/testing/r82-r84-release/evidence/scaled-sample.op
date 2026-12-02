@@ -1,0 +1,94 @@
+{
+  "version": "1.0.0",
+  "pages": [
+    {
+      "id": "r82-page",
+      "name": "Scale witness",
+      "children": [
+        {
+          "type": "rectangle",
+          "id": "r82-box",
+          "name": "R82 Rectangle",
+          "x": 40,
+          "y": -20,
+          "width": 180,
+          "height": 120,
+          "cornerRadius": 15,
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#E2719A"
+            }
+          ],
+          "stroke": {
+            "thickness": 12,
+            "align": "inside",
+            "fill": [
+              {
+                "type": "solid",
+                "color": "#24A869"
+              }
+            ]
+          },
+          "children": []
+        },
+        {
+          "type": "frame",
+          "id": "r82-board",
+          "name": "R82 Frame",
+          "x": 0,
+          "y": 195,
+          "width": 300,
+          "height": 225,
+          "layout": "none",
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#7055CA"
+            }
+          ],
+          "children": [
+            {
+              "type": "rectangle",
+              "id": "r82-child",
+              "name": "R82 Occupant",
+              "x": 33,
+              "y": 36,
+              "width": 60,
+              "height": 48,
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#F2B33F"
+                }
+              ],
+              "children": []
+            },
+            {
+              "type": "text",
+              "id": "r82-text",
+              "name": "R82 Text",
+              "x": 54,
+              "y": 111,
+              "content": "R82 text",
+              "fontSize": 24,
+              "letterSpacing": 0,
+              "textGrowth": "auto",
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#FFFFFF"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "children": [],
+  "editorMeta": {
+    "activePageIndex": 0,
+    "preserveAuthoredGeometry": false
+  }
+}

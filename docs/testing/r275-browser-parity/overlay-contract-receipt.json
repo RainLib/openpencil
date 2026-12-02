@@ -1,0 +1,64 @@
+{
+  "scope": "DOM overlay contract only, not the application host",
+  "module": "005abf6a8a12518f68c626098e12bd6ff05bf36994cd39f7ea6ad7afe9880c3d",
+  "lanes": {
+    "wide": {
+      "size": [
+        1298,
+        900,
+        2
+      ],
+      "retained": {
+        "mount": "mount-000002",
+        "path": "/detail.html",
+        "draft": "R275-no-reload",
+        "count": 2,
+        "scroll": 798,
+        "viewport": [
+          390,
+          844
+        ]
+      },
+      "toolbarPath": "/index.html",
+      "loadsThroughPresentation": 2,
+      "receipt": {
+        "source": "mount-000002",
+        "count": 2
+      },
+      "screenshots": {
+        "canvas": "fd733837ae8674cf6e096c4bbc6178c59041af4aa19e9ce2a381179d79641feb",
+        "sidebar": "b29157aacd018eafd64939c1453b031f34025de941f4e5006e1307f513958513",
+        "present": "5ff1ce2ba7b1ea02f2abdbd78cbb704a2d273b812ff30d843f48f98fd6124ad2"
+      }
+    },
+    "narrow": {
+      "size": [
+        760,
+        760,
+        2
+      ],
+      "retained": {
+        "mount": "mount-000002",
+        "path": "/detail.html",
+        "draft": "R275-no-reload",
+        "count": 2,
+        "scroll": 798,
+        "viewport": [
+          390,
+          844
+        ]
+      },
+      "toolbarPath": "/index.html",
+      "loadsThroughPresentation": 2,
+      "receipt": {
+        "source": "mount-000002",
+        "count": 2
+      },
+      "screenshots": {
+        "canvas": "b9b50d1a4f0abc0148d7bce0b18a50dee3de8449f92f291707e22fa8c9a2d320",
+        "sidebar": "bf8acae411f373688146bbe86546a91bd49795c1657e8230276edaf0b7e4d066",
+        "present": "f057b8cd47050c4fc624bd4d4d44df6626d7893854a3187b694d843d1d9fa428"
+      }
+    }
+  }
+}

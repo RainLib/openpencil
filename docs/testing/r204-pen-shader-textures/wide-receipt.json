@@ -1,0 +1,615 @@
+{
+  "browser": "Chrome/158.0.8127.37",
+  "view": [1298,900,2],
+  "theme": "dark",
+  "origin": "https://app.pen.dev",
+  "document": "fresh signed-out untitled.pen",
+  "rect": [[460,230],[692,430]],
+  "route": "Effects + → Shader",
+  "scope": "Loaded ASCII Echo — Shader only (effect)",
+  "asset": {
+    "origin": "https://app.pen.dev",
+    "path": "/goodies/shader-library/assets/ascii-echo.glsl",
+    "status": 200,
+    "mime": "application/octet-stream",
+    "bytes": 15049,
+    "sha256": "5a2e1f9de8ffc58e5aff11dd2266ddc9810077f0ac85b6fc8e7bef15534177a8",
+    "type": "Fetch"
+  },
+  "source": {
+    "card": {
+      "box": [801,148,264,742],
+      "tag": "DIV",
+      "role": "dialog",
+      "label": "Shader\nUsed in this file\nascii-echo.glsl\nu_backdrop\nImage\nBackground\nObject\nThe texture contains eve",
+      "hit": true,
+      "state": "open"
+    },
+    "path": {
+      "box": [814,210,182,24],
+      "tag": "INPUT",
+      "hit": true,
+      "placeholder": "Shader path or URL",
+      "value": "shaders/ascii-echo.glsl",
+      "readOnly": false,
+      "ax": {"role":"textbox","name":"Shader path or URL","ignored":false}
+    },
+    "used": null,
+    "filename": {"box":[814,264,238,24],"tag":"BUTTON","label":"ascii-echo.glsl","hit":true},
+    "upload": {"box":[1028,210,24,24],"tag":"BUTTON","hit":true,"ax":{"role":"button","name":"","ignored":false}},
+    "locate": {
+      "tooltip": {"label":"Show in folder","box":[960.5,176,103.391,28],"role":null},
+      "click": {
+        "control": {"box":[1000,210,24,24],"tag":"BUTTON","hit":true,"ax":{"role":"button","name":"","ignored":false}},
+        "point": [1012,222],
+        "trusted": true
+      },
+      "sidebarBefore": {"buttons":[],"layers":0},
+      "sidebarAfter": {"buttons":[],"layers":0},
+      "cardStayedOpen": true,
+      "otherDialogs": 0,
+      "events": {
+        "chooser": [],
+        "newWindow": false,
+        "navigation": false,
+        "localResourceErrors": ["Not allowed to load local resource: file:///<scratch-doc>/shaders/ascii-echo.glsl"]
+      }
+    }
+  },
+  "sampler": {
+    "default": {
+      "label": {"box":[814,309,238,16],"tag":"DIV","label":"u_backdrop","hit":true},
+      "modes": {
+        "Image": {
+          "box": [819,334,64.719,22],
+          "tag": "BUTTON",
+          "label": "Image",
+          "hit": true,
+          "pressed": false,
+          "ax": {"role":"button","name":"Image","ignored":false}
+        },
+        "Background": {
+          "box": [884.719,334,94.813,22],
+          "tag": "BUTTON",
+          "label": "Background",
+          "hit": true,
+          "pressed": true,
+          "ax": {"role":"button","name":"Background","ignored":false}
+        },
+        "Object": {
+          "box": [980.531,334,66.469,22],
+          "tag": "BUTTON",
+          "label": "Object",
+          "hit": true,
+          "pressed": false,
+          "ax": {"role":"button","name":"Object","ignored":false}
+        }
+      }
+    },
+    "openImage": {
+      "control": {
+        "box": [819,334,64.719,22],
+        "tag": "BUTTON",
+        "label": "Image",
+        "hit": true,
+        "pressed": false,
+        "ax": {"role":"button","name":"Image","ignored":false}
+      },
+      "point": [851.36,345],
+      "trusted": true
+    },
+    "empty": {
+      "path": {
+        "box": [818,457,202,24],
+        "tag": "INPUT",
+        "hit": true,
+        "placeholder": "Image path or URL",
+        "value": "",
+        "readOnly": false,
+        "ax": {"role":"textbox","name":"Image path or URL","ignored":false}
+      },
+      "preview": {"box":[818,361,230,92],"tag":"DIV","label":"No image","hit":true},
+      "locate": null,
+      "buttons": [{"box":[1024,457,24,24],"tag":"BUTTON","hit":true}],
+      "display": "No image",
+      "previewClick": {
+        "control": {"box":[818,361,230,92],"tag":"DIV","label":"No image","hit":true,"ax":{"role":"generic","name":"","ignored":false}},
+        "point": [933,407],
+        "trusted": true,
+        "events": {"chooser":[],"newWindow":false,"navigation":false,"localResourceErrors":[]},
+        "after": {"mode":"Image","path":"","display":"No image","locate":false,"card":true}
+      }
+    },
+    "pathEntry": {
+      "click": {
+        "control": {
+          "box": [818,457,202,24],
+          "tag": "INPUT",
+          "hit": true,
+          "placeholder": "Image path or URL",
+          "value": "",
+          "readOnly": false,
+          "ax": {"role":"textbox","name":"Image path or URL","ignored":false}
+        },
+        "point": [919,469],
+        "trusted": true
+      },
+      "draft": {"mode":"Image","path":"images/r204-missing.png","display":"No image","locate":false,"card":true},
+      "committed": {
+        "mode": "Image",
+        "path": "images/r204-missing.png",
+        "display": "Couldn't load image",
+        "locate": true,
+        "card": true,
+        "field": {
+          "box": [818,457,174,24],
+          "tag": "INPUT",
+          "hit": true,
+          "placeholder": "Image path or URL",
+          "value": "images/r204-missing.png",
+          "readOnly": false
+        },
+        "preview": {"box":[818,361,230,92],"tag":"DIV","label":"Couldn't load image","hit":true}
+      },
+      "locate": {
+        "tooltip": {"label":"Show in folder","box":[956.5,423,103.391,28],"role":null},
+        "click": {
+          "control": {"box":[996,457,24,24],"tag":"BUTTON","hit":true,"ax":{"role":"button","name":"","ignored":false}},
+          "point": [1008,469],
+          "trusted": true
+        },
+        "sidebarBefore": {"buttons":[],"layers":0},
+        "sidebarAfter": {"buttons":[],"layers":0},
+        "cardStayedOpen": true,
+        "otherDialogs": 0,
+        "events": {
+          "chooser": [],
+          "newWindow": false,
+          "navigation": false,
+          "localResourceErrors": ["Not allowed to load local resource: file:///<scratch-doc>/images/r204-missing.png"]
+        }
+      },
+      "undo": {"mode":"Image","path":"","display":"No image","locate":false,"card":true}
+    },
+    "choose": {
+      "click": {
+        "control": {"box":[1024,457,24,24],"tag":"BUTTON","hit":true,"ax":{"role":"button","name":"","ignored":false}},
+        "point": [1036,469],
+        "trusted": true
+      },
+      "input": {"mode":"selectSingle","accept":"image/*","type":"file"},
+      "selection": {"trusted":true,"files":[{"name":"r204-synthetic-2x2.png","size":77,"type":"image/png"}]},
+      "fixture": {
+        "name": "r204-synthetic-2x2.png",
+        "bytes": 77,
+        "sha256": "886eca293713dd0dc77ee8c492c64e81359f6e0286b79d5f6df20c506466d1e2",
+        "decodedRgba": [255,0,0,255,0,255,0,255,0,0,255,255,255,255,0,255]
+      }
+    },
+    "populated": {
+      "mode": "Image",
+      "path": "images/r204-synthetic-2x2.png",
+      "display": "blob",
+      "locate": {
+        "tooltip": {"label":"Show in folder","box":[956.5,423,103.391,28],"role":null},
+        "click": {
+          "control": {"box":[996,457,24,24],"tag":"BUTTON","hit":true,"ax":{"role":"button","name":"","ignored":false}},
+          "point": [1008,469],
+          "trusted": true
+        },
+        "sidebarBefore": {"buttons":[],"layers":0},
+        "sidebarAfter": {"buttons":[],"layers":0},
+        "cardStayedOpen": true,
+        "otherDialogs": 0,
+        "events": {
+          "chooser": [],
+          "newWindow": false,
+          "navigation": false,
+          "localResourceErrors": ["Not allowed to load local resource: file:///<scratch-doc>/images/r204-synthetic-2x2.png"]
+        }
+      },
+      "card": true,
+      "preview": {"box":[818,361,230,92],"tag":"IMG","hit":true,"ax":{"role":"none","name":"","ignored":true}},
+      "media": {"size":[2,2],"complete":true,"scheme":"blob","objectFit":"cover"},
+      "field": {
+        "box": [818,457,174,24],
+        "tag": "INPUT",
+        "hit": true,
+        "placeholder": "Image path or URL",
+        "value": "images/r204-synthetic-2x2.png",
+        "readOnly": false,
+        "ax": {"role":"textbox","name":"Image path or URL","ignored":false}
+      },
+      "chooser": {"box":[1024,457,24,24],"tag":"BUTTON","hit":true,"ax":{"role":"button","name":"","ignored":false}},
+      "previewClick": {
+        "control": {"box":[818,361,230,92],"tag":"IMG","hit":true,"ax":{"role":"none","name":"","ignored":true}},
+        "point": [933,407],
+        "trusted": true,
+        "events": {"chooser":[],"newWindow":false,"navigation":false,"localResourceErrors":[]},
+        "after": {"mode":"Image","path":"images/r204-synthetic-2x2.png","display":"blob","locate":true,"card":true}
+      }
+    },
+    "canvas": {
+      "area": [488,260,667,406],
+      "stepCss": 2,
+      "channelDeltaThreshold": 12,
+      "emptyMotion": {"changed":2,"samples":6570},
+      "afterSelection": {"changed":3333,"samples":6570}
+    },
+    "fileUndo": {"mode":"Image","path":"","display":"No image","locate":false,"card":true},
+    "fileRedo": {"mode":"Image","path":"images/r204-synthetic-2x2.png","display":"blob","locate":true,"card":true},
+    "toBackground": {
+      "click": {
+        "control": {
+          "box": [884.719,334,94.813,22],
+          "tag": "BUTTON",
+          "label": "Background",
+          "hit": true,
+          "pressed": false,
+          "ax": {"role":"button","name":"Background","ignored":false}
+        },
+        "point": [932.126,345],
+        "trusted": true
+      },
+      "after": {"mode":"Background","path":null,"display":null,"locate":false,"card":true}
+    }
+  },
+  "colors": {
+    "default": {
+      "extraDialogs": 0,
+      "Ink": {
+        "swatch": {
+          "box": [818,741,16,16],
+          "tag": "BUTTON",
+          "hit": true,
+          "expanded": false,
+          "state": "closed",
+          "ax": {"role":"button","name":"","ignored":false}
+        },
+        "hex": {
+          "box": [814,737,238,24],
+          "tag": "INPUT",
+          "hit": true,
+          "value": "57F7FF",
+          "readOnly": false,
+          "ax": {"role":"textbox","name":"","ignored":false}
+        }
+      },
+      "Paper": {
+        "swatch": {
+          "box": [818,793,16,16],
+          "tag": "BUTTON",
+          "hit": true,
+          "expanded": false,
+          "state": "closed",
+          "ax": {"role":"button","name":"","ignored":false}
+        },
+        "hex": {
+          "box": [814,789,238,24],
+          "tag": "INPUT",
+          "hit": true,
+          "value": "004A25",
+          "readOnly": false,
+          "ax": {"role":"textbox","name":"","ignored":false}
+        }
+      }
+    },
+    "ink": {
+      "click": {
+        "control": {
+          "box": [818,741,16,16],
+          "tag": "BUTTON",
+          "hit": true,
+          "expanded": false,
+          "state": "closed",
+          "ax": {"role":"button","name":"","ignored":false}
+        },
+        "point": [826,749],
+        "trusted": true
+      },
+      "popup": {
+        "card": [801,148,264,742],
+        "portalled": true,
+        "side": "top",
+        "align": "center",
+        "centerOffsetFromSwatch": 0,
+        "gapAboveSwatch": 4,
+        "overlap": [801,439,138,298],
+        "overlapHit": true,
+        "shaderInOverlapStack": true,
+        "options": [],
+        "dialog": {"box":[713,439,226,298],"tag":"DIV","role":"dialog","label":"RGBA","hit":true,"state":"open"},
+        "picker": {"box":[726,452,200,178],"tag":"DIV","hit":true},
+        "hue": {"box":[726,636,200,16],"tag":"DIV","hit":true},
+        "pipette": {"box":[726,664,24,24],"tag":"BUTTON","hit":true,"ax":{"role":"button","name":"","ignored":false}},
+        "format": {
+          "box": [756,664,60,24],
+          "tag": "BUTTON",
+          "role": "combobox",
+          "label": "RGBA",
+          "hit": true,
+          "expanded": false,
+          "ax": {"role":"combobox","name":"","ignored":false}
+        },
+        "channels": [
+          {
+            "box": [726,700,62.656,24],
+            "tag": "INPUT",
+            "hit": true,
+            "value": "87",
+            "readOnly": false,
+            "ax": {"role":"textbox","name":"","ignored":false}
+          },
+          {
+            "box": [794.656,700,62.672,24],
+            "tag": "INPUT",
+            "hit": true,
+            "value": "247",
+            "readOnly": false,
+            "ax": {"role":"textbox","name":"","ignored":false}
+          },
+          {
+            "box": [863.328,700,62.672,24],
+            "tag": "INPUT",
+            "hit": true,
+            "value": "255",
+            "readOnly": false,
+            "ax": {"role":"textbox","name":"","ignored":false}
+          }
+        ],
+        "initialFocus": {"box":[726,664,24,24],"tag":"BUTTON","hit":true}
+      },
+      "formatClick": {
+        "control": {
+          "box": [756,664,60,24],
+          "tag": "BUTTON",
+          "role": "combobox",
+          "label": "RGBA",
+          "hit": true,
+          "expanded": false,
+          "ax": {"role":"combobox","name":"","ignored":false}
+        },
+        "point": [786,676],
+        "trusted": true
+      },
+      "formats": ["RGBA","HEX","CSS","HSL"],
+      "formatEscape": {"shaderOpen":true,"popup":false},
+      "redClick": {
+        "control": {
+          "box": [726,700,62.656,24],
+          "tag": "INPUT",
+          "hit": true,
+          "value": "87",
+          "readOnly": false,
+          "ax": {"role":"textbox","name":"","ignored":false}
+        },
+        "point": [757.328,712],
+        "trusted": true
+      },
+      "draft": {"channel":"30","swatchHex":"57F7FF"},
+      "commit": {"hex":"1FF8FF","channels":["31","248","255"],"popup":true},
+      "escape": {"shaderOpen":true,"popup":false,"focusBackOnSwatch":false,"hex":"1FF8FF"},
+      "undo": {"hex":"57F7FF"}
+    },
+    "paper": {
+      "click": {
+        "control": {
+          "box": [818,793,16,16],
+          "tag": "BUTTON",
+          "hit": true,
+          "expanded": false,
+          "state": "closed",
+          "ax": {"role":"button","name":"","ignored":false}
+        },
+        "point": [826,801],
+        "trusted": true
+      },
+      "popup": {
+        "card": [801,148,264,742],
+        "portalled": true,
+        "side": "top",
+        "align": "center",
+        "centerOffsetFromSwatch": 0,
+        "gapAboveSwatch": 4,
+        "overlap": [801,491,138,298],
+        "overlapHit": true,
+        "shaderInOverlapStack": true,
+        "options": [],
+        "dialog": {"box":[713,491,226,298],"tag":"DIV","role":"dialog","label":"RGBA","hit":true,"state":"open"},
+        "picker": {"box":[726,504,200,178],"tag":"DIV","hit":true},
+        "hue": {"box":[726,688,200,16],"tag":"DIV","hit":true},
+        "pipette": {"box":[726,716,24,24],"tag":"BUTTON","hit":true,"ax":{"role":"button","name":"","ignored":false}},
+        "format": {
+          "box": [756,716,60,24],
+          "tag": "BUTTON",
+          "role": "combobox",
+          "label": "RGBA",
+          "hit": true,
+          "expanded": false,
+          "ax": {"role":"combobox","name":"","ignored":false}
+        },
+        "channels": [
+          {
+            "box": [726,752,62.656,24],
+            "tag": "INPUT",
+            "hit": true,
+            "value": "0",
+            "readOnly": false,
+            "ax": {"role":"textbox","name":"","ignored":false}
+          },
+          {
+            "box": [794.656,752,62.672,24],
+            "tag": "INPUT",
+            "hit": true,
+            "value": "74",
+            "readOnly": false,
+            "ax": {"role":"textbox","name":"","ignored":false}
+          },
+          {
+            "box": [863.328,752,62.672,24],
+            "tag": "INPUT",
+            "hit": true,
+            "value": "37",
+            "readOnly": false,
+            "ax": {"role":"textbox","name":"","ignored":false}
+          }
+        ],
+        "initialFocus": {"box":[726,716,24,24],"tag":"BUTTON","hit":true}
+      },
+      "toggle": {
+        "control": {
+          "box": [818,793,16,16],
+          "tag": "BUTTON",
+          "hit": true,
+          "expanded": true,
+          "state": "open",
+          "ax": {"role":"button","name":"","ignored":false}
+        },
+        "point": [826,801],
+        "trusted": true
+      },
+      "afterToggle": {"shaderOpen":true,"popup":false,"hex":"004A25"}
+    }
+  },
+  "screenshots": {
+    "source-locate": {
+      "filename": "wide-source-locate.png",
+      "pixels": [2596,1800],
+      "sha256": "e5f1c53edea4e6201d649d0900e002a3b4ff15ccb6e597a5326fde505b6b70cb"
+    },
+    "image-empty": {
+      "filename": "wide-image-empty.png",
+      "pixels": [2596,1800],
+      "sha256": "289eb933ff22da9cf37007091e9e1eba41a39170c0671a56c2ae539bf19a1024"
+    },
+    "image-file": {
+      "filename": "wide-image-file.png",
+      "pixels": [2596,1800],
+      "sha256": "013858f06c0e6b185805ae94bf614bd7ada926e763190d47da113b6b6aa45734"
+    }
+  },
+  "model": {
+    "loaded": {
+      "observed": true,
+      "effect": {
+        "type": "shader",
+        "url": "file:///<scratch-doc>/shaders/ascii-echo.glsl",
+        "uniforms": {"u_rows":68.08,"u_paper":"#004a25ff","u_ink":"#57f7ffff"}
+      }
+    },
+    "source-locate": {
+      "observed": true,
+      "effect": {
+        "type": "shader",
+        "url": "file:///<scratch-doc>/shaders/ascii-echo.glsl",
+        "uniforms": {"u_rows":68.08,"u_paper":"#004a25ff","u_ink":"#57f7ffff"}
+      }
+    },
+    "image-empty": {
+      "observed": true,
+      "effect": {
+        "type": "shader",
+        "url": "file:///<scratch-doc>/shaders/ascii-echo.glsl",
+        "uniforms": {"u_rows":68.08,"u_paper":"#004a25ff","u_ink":"#57f7ffff","u_backdrop":""}
+      }
+    },
+    "image-missing": {
+      "observed": true,
+      "effect": {
+        "type": "shader",
+        "url": "file:///<scratch-doc>/shaders/ascii-echo.glsl",
+        "uniforms": {"u_rows":68.08,"u_paper":"#004a25ff","u_ink":"#57f7ffff","u_backdrop":"file:///<scratch-doc>/images/r204-missing.png"}
+      }
+    },
+    "image-missing-undo": {
+      "observed": true,
+      "effect": {
+        "type": "shader",
+        "url": "file:///<scratch-doc>/shaders/ascii-echo.glsl",
+        "uniforms": {"u_rows":68.08,"u_paper":"#004a25ff","u_ink":"#57f7ffff","u_backdrop":""}
+      }
+    },
+    "image-file": {
+      "observed": true,
+      "effect": {
+        "type": "shader",
+        "url": "file:///<scratch-doc>/shaders/ascii-echo.glsl",
+        "uniforms": {
+          "u_rows": 68.08,
+          "u_paper": "#004a25ff",
+          "u_ink": "#57f7ffff",
+          "u_backdrop": "file:///<scratch-doc>/images/r204-synthetic-2x2.png"
+        }
+      }
+    },
+    "image-file-undo": {
+      "observed": true,
+      "effect": {
+        "type": "shader",
+        "url": "file:///<scratch-doc>/shaders/ascii-echo.glsl",
+        "uniforms": {"u_rows":68.08,"u_paper":"#004a25ff","u_ink":"#57f7ffff","u_backdrop":""}
+      }
+    },
+    "image-file-redo": {
+      "observed": true,
+      "effect": {
+        "type": "shader",
+        "url": "file:///<scratch-doc>/shaders/ascii-echo.glsl",
+        "uniforms": {
+          "u_rows": 68.08,
+          "u_paper": "#004a25ff",
+          "u_ink": "#57f7ffff",
+          "u_backdrop": "file:///<scratch-doc>/images/r204-synthetic-2x2.png"
+        }
+      }
+    },
+    "back-to-background": {
+      "observed": true,
+      "effect": {
+        "type": "shader",
+        "url": "file:///<scratch-doc>/shaders/ascii-echo.glsl",
+        "uniforms": {"u_rows":68.08,"u_paper":"#004a25ff","u_ink":"#57f7ffff"}
+      }
+    },
+    "ink-edit": {
+      "observed": true,
+      "effect": {
+        "type": "shader",
+        "url": "file:///<scratch-doc>/shaders/ascii-echo.glsl",
+        "uniforms": {"u_rows":68.08,"u_paper":"#004a25ff","u_ink":"#1ff8ff"}
+      }
+    },
+    "ink-undo": {
+      "observed": true,
+      "effect": {
+        "type": "shader",
+        "url": "file:///<scratch-doc>/shaders/ascii-echo.glsl",
+        "uniforms": {"u_rows":68.08,"u_paper":"#004a25ff","u_ink":"#57f7ffff"}
+      }
+    },
+    "paper-toggle": {
+      "observed": true,
+      "effect": {
+        "type": "shader",
+        "url": "file:///<scratch-doc>/shaders/ascii-echo.glsl",
+        "uniforms": {"u_rows":68.08,"u_paper":"#004a25ff","u_ink":"#57f7ffff"}
+      }
+    }
+  },
+  "network": {
+    "publicBootGets": 47,
+    "afterBoot": [
+      {
+        "phase": "reviewed",
+        "method": "GET",
+        "origin": "https://app.pen.dev",
+        "path": "/goodies/shader-library/assets/ascii-echo.glsl",
+        "type": "XHR"
+      }
+    ],
+    "responsesDuringOfflineControls": 0,
+    "blockedOfflineRequests": 73,
+    "serviceOrProviderResponses": 0
+  },
+  "complete": true
+}

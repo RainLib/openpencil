@@ -22,6 +22,9 @@ impl EditorState {
     /// Start an inline rename on a layer row. Seeds the draft with the
     /// node's current name. `false` when the node doesn't exist.
     pub fn start_rename_layer(&mut self, id: NodeId) -> bool {
+        if self.is_bundled_library() {
+            return false;
+        }
         let Some(node) = crate::walkers::find_node(self.active_children(), &id) else {
             return false;
         };
@@ -37,6 +40,9 @@ impl EditorState {
     /// page's current name. `false` for an out-of-range index or a
     /// single-page document (the implicit page has no name field).
     pub fn start_rename_page(&mut self, idx: usize) -> bool {
+        if self.is_bundled_library() {
+            return false;
+        }
         let Some(pages) = self.doc.pages.as_ref() else {
             return false;
         };
@@ -108,6 +114,9 @@ impl EditorState {
         let Some(state) = self.ui.layer_rename.take() else {
             return false;
         };
+        if self.is_bundled_library() {
+            return true;
+        }
         let draft = state.input.text().to_owned();
         if draft.trim().is_empty() {
             return true;
@@ -115,6 +124,7 @@ impl EditorState {
         let snap = self.snapshot_for_history();
         let mut changed = false;
         match state.target {
+            LayerContextTarget::Canvas => {}
             LayerContextTarget::Page(idx) => {
                 if let Some(pages) = self.doc.pages.as_mut() {
                     if let Some(page) = pages.get_mut(idx) {

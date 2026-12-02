@@ -20,15 +20,46 @@ pub struct ChatToolRequest {
     pub ack: SyncSender<ChatToolResult>,
 }
 
+pub const INSPECT_MODIFY_FRAME: &str = "__openpencil_inspect_modify_frame";
+
 /// Worker-side [`ChatToolExecutor`] that forwards calls over a channel and
 /// blocks until the host acks with the real tool result.
 pub struct UiChatToolExecutor {
     tx: Mutex<Sender<ChatToolRequest>>,
+    report_inspection: bool,
 }
 
 impl UiChatToolExecutor {
     pub fn new(tx: Sender<ChatToolRequest>) -> Self {
-        Self { tx: Mutex::new(tx) }
+        Self {
+            tx: Mutex::new(tx),
+            report_inspection: false,
+        }
+    }
+
+    pub fn with_canvas_inspection(mut self) -> Self {
+        self.report_inspection = true;
+        self
+    }
+
+    /// The host receives the real modification scope as soon as it is read.
+    /// This notification never blocks the provider or enters its tool history.
+    pub fn report_canvas_inspection(&self, targets: &[String]) {
+        if !self.report_inspection {
+            return;
+        }
+        if let Some(target) = targets.first() {
+            let (ack, _) = mpsc::sync_channel(1);
+            let _ = self
+                .tx
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .send(ChatToolRequest {
+                    name: INSPECT_MODIFY_FRAME.into(),
+                    args_json: target.clone(),
+                    ack,
+                });
+        }
     }
 }
 
@@ -242,6 +273,18 @@ pub struct ChatSession {
     loop_finalized: bool,
     viewport_fitted: bool,
     hosted_session_epoch: Option<u64>,
+    draft_layer_targets: Option<Vec<op_editor_core::NodeId>>,
+    pub modify_document_epoch: Option<u64>,
+}
+
+/// Provider-thread evidence for a desktop design subagent. Document commits
+/// are observed separately by the UI thread that actually applies its tools.
+pub enum ChatWorkerEvent {
+    Started,
+    Finished {
+        reason: Option<op_ai::chat_provider::StopReason>,
+        error: Option<String>,
+    },
 }
 
 /// Result of a single non-blocking [`ChatSession::poll`].
@@ -494,20 +537,69 @@ impl ChatSession {
         req: ChatRequest,
         tool_rx: Option<Receiver<ChatToolRequest>>,
     ) -> Self {
+        Self::start_with_tools_observed(provider, req, tool_rx, None)
+    }
+
+    pub fn start_with_tools_observed(
+        provider: Box<dyn ChatProvider>,
+        req: ChatRequest,
+        tool_rx: Option<Receiver<ChatToolRequest>>,
+        mut observer: Option<Sender<ChatWorkerEvent>>,
+    ) -> Self {
         let hosted_session_epoch = provider.hosted_session_epoch();
         let (tx, rx) = mpsc::channel();
         let cancel = Arc::new(AtomicBool::new(false));
         let worker_cancel = Arc::clone(&cancel);
-        thread::Builder::new()
+        let spawn_failure = observer.clone();
+        let spawn = thread::Builder::new()
             .name("op-chat-turn".into())
             .spawn(move || {
+                if worker_cancel.load(Ordering::Acquire) {
+                    return;
+                }
+                if let Some(observer) = observer.as_ref() {
+                    let _ = observer.send(ChatWorkerEvent::Started);
+                }
+                let mut error = None;
                 for delta in provider.send_cancellable(req, worker_cancel) {
+                    if observer.is_some() {
+                        match &delta {
+                            ChatDelta::Error(message) => {
+                                error.get_or_insert_with(|| message.clone());
+                            }
+                            ChatDelta::Done { stop_reason } => {
+                                let observer = observer.take().expect("observer is present");
+                                let _ = observer.send(ChatWorkerEvent::Finished {
+                                    reason: Some(*stop_reason),
+                                    error: error.take(),
+                                });
+                            }
+                            _ => {}
+                        }
+                    }
                     if tx.send(delta).is_err() {
                         return;
                     }
                 }
-            })
-            .expect("spawn op-chat-turn thread");
+                if let Some(observer) = observer {
+                    let _ = observer.send(ChatWorkerEvent::Finished {
+                        reason: None,
+                        error: Some(error.unwrap_or_else(|| {
+                            "provider closed without a terminal response".into()
+                        })),
+                    });
+                }
+            });
+        if let Err(error) = spawn {
+            if let Some(observer) = spawn_failure {
+                let _ = observer.send(ChatWorkerEvent::Finished {
+                    reason: None,
+                    error: Some(format!("could not start provider worker: {error}")),
+                });
+            } else {
+                panic!("spawn op-chat-turn thread: {error}");
+            }
+        }
         Self {
             rx,
             cancel: Some(cancel),
@@ -518,6 +610,8 @@ impl ChatSession {
             loop_finalized: false,
             viewport_fitted: false,
             hosted_session_epoch,
+            draft_layer_targets: None,
+            modify_document_epoch: None,
         }
     }
 
@@ -541,6 +635,20 @@ impl ChatSession {
 
     pub fn hosted_session_epoch(&self) -> Option<u64> {
         self.hosted_session_epoch
+    }
+
+    pub fn with_modify_document(mut self, epoch: u64) -> Self {
+        self.modify_document_epoch = Some(epoch);
+        self
+    }
+
+    pub fn with_draft_layer_targets(mut self, ids: Option<Vec<op_editor_core::NodeId>>) -> Self {
+        self.draft_layer_targets = ids;
+        self
+    }
+
+    pub fn draft_layer_targets(&self) -> Option<&[op_editor_core::NodeId]> {
+        self.draft_layer_targets.as_deref()
     }
 
     /// Record that the loop's structural finalize pass ran for this turn.
@@ -603,6 +711,8 @@ impl ChatSession {
             loop_finalized: false,
             viewport_fitted: false,
             hosted_session_epoch: None,
+            draft_layer_targets: None,
+            modify_document_epoch: None,
         }
     }
 

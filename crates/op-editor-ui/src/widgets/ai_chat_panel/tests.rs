@@ -21,6 +21,10 @@ mod footer_layout;
 mod hit_test;
 #[path = "tests/layout.rs"]
 mod layout;
+#[path = "tests/pinned_composer.rs"]
+mod pinned_composer;
+#[path = "tests/professional_composer.rs"]
+mod professional_composer;
 #[path = "tests/support.rs"]
 mod support;
 

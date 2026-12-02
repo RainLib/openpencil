@@ -1,0 +1,130 @@
+{
+  "desktop": "a101cb24e2adc134bf954c1462e9050a1bf983dd9cd950be248dce013541a36d",
+  "nativeOsInput": false,
+  "lanes": {
+    "wide": {
+      "saved": "70580aba3d7663e4c70b6d29a17db542fffa071567da57eadb61efe2b76c93c7",
+      "baselinePng": "ab9f17e8d2c676f47c121d9dbd966df596bf7fa6ca3696f8b752b6c6dad6ae03",
+      "effectPng": "92ee5a23276883bc0511a01eb61b3424c7f07c9fcbb2c207307c63a38030dc2f",
+      "origin": [
+        128,
+        128
+      ],
+      "effectOrigin": [
+        140,
+        132
+      ],
+      "outsideAlpha": 0,
+      "pixels": {
+        "glyph": {
+          "sampled": 6410,
+          "changed": 4626,
+          "max": 235
+        },
+        "vector": {
+          "sampled": 24192,
+          "changed": 7632,
+          "max": 10
+        },
+        "paper": {
+          "sampled": 10080,
+          "changed": 2868,
+          "max": 8
+        },
+        "outside": {
+          "sampled": 10400,
+          "changed": 0,
+          "max": 0
+        }
+      },
+      "composited": {
+        "glyph": {
+          "sampled": 40704,
+          "exact": 36096,
+          "max": 193,
+          "meanMaxDelta": 1.663
+        },
+        "vector": {
+          "sampled": 24192,
+          "exact": 24192,
+          "max": 0,
+          "meanMaxDelta": 0
+        },
+        "paper": {
+          "sampled": 10080,
+          "exact": 10080,
+          "max": 0,
+          "meanMaxDelta": 0
+        },
+        "outside": {
+          "sampled": 10400,
+          "exact": 10400,
+          "max": 0,
+          "meanMaxDelta": 0
+        }
+      }
+    },
+    "narrow": {
+      "saved": "70580aba3d7663e4c70b6d29a17db542fffa071567da57eadb61efe2b76c93c7",
+      "baselinePng": "ab9f17e8d2c676f47c121d9dbd966df596bf7fa6ca3696f8b752b6c6dad6ae03",
+      "effectPng": "92ee5a23276883bc0511a01eb61b3424c7f07c9fcbb2c207307c63a38030dc2f",
+      "origin": [
+        128,
+        128
+      ],
+      "effectOrigin": [
+        140,
+        132
+      ],
+      "outsideAlpha": 0,
+      "pixels": {
+        "glyph": {
+          "sampled": 6410,
+          "changed": 4626,
+          "max": 235
+        },
+        "vector": {
+          "sampled": 24192,
+          "changed": 7632,
+          "max": 10
+        },
+        "paper": {
+          "sampled": 10080,
+          "changed": 2868,
+          "max": 8
+        },
+        "outside": {
+          "sampled": 10400,
+          "changed": 0,
+          "max": 0
+        }
+      },
+      "composited": {
+        "glyph": {
+          "sampled": 40704,
+          "exact": 36096,
+          "max": 193,
+          "meanMaxDelta": 1.663
+        },
+        "vector": {
+          "sampled": 24192,
+          "exact": 24192,
+          "max": 0,
+          "meanMaxDelta": 0
+        },
+        "paper": {
+          "sampled": 10080,
+          "exact": 10080,
+          "max": 0,
+          "meanMaxDelta": 0
+        },
+        "outside": {
+          "sampled": 10400,
+          "exact": 10400,
+          "max": 0,
+          "meanMaxDelta": 0
+        }
+      }
+    }
+  }
+}

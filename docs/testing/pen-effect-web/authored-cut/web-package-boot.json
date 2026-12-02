@@ -1,0 +1,23 @@
+{
+  "editorSha256": "b5e65a3715c380bfbd947280a639301141d6689b7aed51a8ba092c96f397d831",
+  "companionSha256": "fc3576cf184cdc6ee66a11f7fda5fc8c8e19ff186b870d54c28ba048470b345f",
+  "canvas": [
+    2200,
+    1520
+  ],
+  "mount": "ok while codec deferred",
+  "before": {
+    "state": "pending",
+    "preparedWasmBytes": 0,
+    "mainInstances": 0,
+    "workerInstances": 0,
+    "build": "df1ce4676ec3b54bb2eb025919881fb0c5cfa1e82948efc80334e5584419e1ec"
+  },
+  "after": {
+    "state": "ready",
+    "preparedWasmBytes": 1119390,
+    "mainInstances": 0,
+    "workerInstances": 0,
+    "build": "df1ce4676ec3b54bb2eb025919881fb0c5cfa1e82948efc80334e5584419e1ec"
+  }
+}

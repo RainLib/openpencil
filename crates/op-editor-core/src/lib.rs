@@ -19,13 +19,19 @@ pub mod agent_settings_builtin_models;
 pub mod agent_settings_builtin_presets;
 pub mod agent_settings_button_state;
 pub mod agent_settings_connection;
+pub mod agent_team;
 pub mod align;
 pub mod align_guides;
 pub mod auth_routes;
 pub mod blank_starter;
 pub mod brand_kit;
 pub mod bridge_protocol;
+#[cfg(target_os = "macos")]
+pub mod browser_fonts;
+pub mod browser_import;
+pub mod browser_layer;
 pub mod button_press_state;
+pub mod canvas_write_activity;
 mod catalog_toml;
 pub mod chat;
 pub mod chat_activity;
@@ -35,10 +41,14 @@ mod chat_design_apply;
 mod chat_model_mutators;
 pub mod chat_sessions;
 mod chat_title;
+pub mod pen_glsl;
 pub mod table_filter_contract;
 pub mod table_pagination;
 pub mod text_effect_overlay;
 pub use chat_title::{is_default_chat_title, suggest_chat_title};
+mod bundled_comments;
+pub mod canvas_line_box;
+pub mod canvas_note;
 pub mod clipboard;
 pub mod codegen;
 pub mod collab_admission_ui;
@@ -70,23 +80,34 @@ mod command_root_replace;
 pub mod command_style_replace;
 pub mod comment_ui;
 pub mod comments;
+pub mod compact_pen_json;
 mod component_backing;
 pub mod component_browser_state;
 pub mod component_recognition;
+pub mod component_variants;
 pub mod components;
 pub mod compositing;
 pub mod conversion;
 pub mod design_md;
 pub mod design_md_button_state;
+pub use bundled_comments::{
+    BundledCommentDataError, BundledCommentStatus, MAX_BUNDLED_COMMENT_FILE_BYTES,
+};
+mod document_authority;
+pub use document_authority::BundledLibraryId;
 pub mod document_install;
 pub mod drag_mutators;
 pub mod edit_transaction;
 pub mod editor_toast;
+mod layer_add_flex;
+mod layer_frame_selection;
 pub mod quality_report;
 pub mod size_class;
 // Runtime-fetched product assets for the browser bundle (native embeds them).
+pub mod ascii_motion;
 pub mod audio_request;
 pub mod audio_tracks;
+pub mod deck_camera_handoff;
 pub mod editor_ui_state;
 pub mod export_batch;
 pub mod export_dialog_state;
@@ -131,6 +152,7 @@ mod image_fill_upload;
 pub mod image_node_props;
 pub mod image_panel_state;
 pub mod ime_state;
+pub mod inner_shadow;
 mod instance_child_override;
 pub mod instance_override;
 pub mod interaction_edit;
@@ -155,13 +177,20 @@ pub mod node_id;
 pub mod page_mutators;
 pub mod path_bounds;
 pub mod path_edit;
+pub mod path_stroke;
 pub mod pen;
 pub mod pen_node_ext;
+pub mod pen_shader_catalog;
+pub mod pen_shader_catalog_actions;
 pub mod preview_slideshow;
+pub mod primary_gradient;
+pub mod project_images;
 pub mod prompt_center_catalog;
 pub mod prompt_center_keyboard;
 pub mod property_edit_mutators;
 pub mod property_panel_state;
+pub mod prototype_link;
+pub mod prototype_screens;
 pub mod ref_resolve;
 pub mod rename;
 pub mod render_backend;
@@ -175,13 +204,19 @@ pub mod scene_template_prompt;
 pub mod scene_vars;
 pub mod scroll_viewport;
 pub mod selection;
+pub mod selection_move;
 pub mod selection_resolve;
+pub mod selection_scale;
 pub mod share_routes;
+pub mod slideshow_zoom;
 pub mod state;
 pub mod statusbar_state;
+pub mod svg_generation_session;
 pub mod svg_import;
 pub mod svg_path_bounds;
 mod svg_path_data;
+pub mod svg_path_point_edit;
+pub use svg_path_data::{svg_path_outline, SvgOutline};
 pub mod sync_gate;
 pub mod user_scene_templates;
 pub mod variant_wire;
@@ -197,6 +232,22 @@ pub fn svg_path_data_bounds(d: &str) -> Option<(f32, f32, f32, f32)> {
         bounds.w as f32,
         bounds.h as f32,
     ))
+}
+
+/// All drawable SVG contours explicitly close, rather than merely sharing endpoints.
+pub fn svg_path_has_closed_contours(d: &str) -> bool {
+    svg_path_data::has_closed_contours(d)
+}
+
+/// Fit the SVG outline to document units, local to its top-left, retaining curve verbs.
+pub fn svg_fit_path_data(d: &str, size: [f32; 2]) -> Option<String> {
+    svg_path_data::fit_path_data(d, size)
+}
+
+/// The source endpoints of one explicit M/m followed by one L/l. Other
+/// path commands keep their existing geometry and paint handling.
+pub fn svg_path_single_segment(d: &str) -> Option<[render_backend::Point2D; 2]> {
+    svg_path_data::single_segment(d)
 }
 pub mod screen_sets;
 pub mod text_edit;
@@ -338,7 +389,9 @@ pub use chat::{
     LaunchRoute, ModelEntry,
 };
 pub use chat_activity::{ChatActivity, ChatActivityStatus, ChatCompletion, PendingSubtaskRetry};
-pub use chat_button_state::{ChatFooterButton, ChatHeaderButton};
+pub use chat_button_state::{
+    ChatFooterButton, ChatHeaderButton, PinnedChatControl, PinnedChatHeader,
+};
 pub use chat_sessions::{adjust_running_tab_after_close, ChatSessions};
 pub use collab_admission_ui::{
     CollabAdmissionRequestKey, PendingCollabAdmissionUi, MAX_COLLAB_ADMISSION_REQUEST_KEY_BYTES,

@@ -14,7 +14,8 @@ use super::{
 };
 use op_editor_core::host_press_transitions as core_press;
 use op_editor_ui::widgets::chat_click_flow;
-use op_editor_ui::widgets::{AIChatHit, AIChatPlaceholder, LayerPanelHit, Toolbar, TOP_BAR_HEIGHT};
+use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
+use op_editor_ui::widgets::{AIChatHit, AIChatPlaceholder, LayerPanelHit, Toolbar};
 use op_editor_ui::Point2D;
 
 impl WidgetHost {
@@ -77,7 +78,6 @@ impl WidgetHost {
     /// `None` — the toolbar did not claim the press.
     pub(in crate::widget_host) fn press_toolbar_tier(&mut self, ctx: &PressCtx) -> Option<bool> {
         let (x, y) = (ctx.x, ctx.y);
-        let viewport_width = ctx.viewport_width;
         let property_focus_committed = ctx.property_focus_committed;
         let rename_committed = ctx.rename_committed;
         let text_edit_committed = ctx.text_edit_committed;
@@ -85,9 +85,13 @@ impl WidgetHost {
         //    consumes all clicks (gaps + padding too) so it
         //    never falls through to the canvas for tool gaps
         //    that lie outside the chat panel.
-        let toolbar_rect = self.toolbar_rect(viewport_width);
+        let toolbar_rect = op_editor_ui::widgets::host_canvas_geometry::toolbar_rect_for(
+            &self.editor_state,
+            ctx.viewport_width,
+            ctx.viewport_height,
+        );
         let toolbar = Toolbar::for_editor(&self.editor_state);
-        if (toolbar_rect).contains(Point2D::new(x, y)) {
+        if toolbar.consumes_press(toolbar_rect, Point2D::new(x, y)) {
             if let Some(hit) = toolbar.hit_test(toolbar_rect, Point2D::new(x, y)) {
                 match hit {
                     op_editor_ui::widgets::ToolbarHit::Tool(tool) => {
@@ -100,8 +104,12 @@ impl WidgetHost {
                         let acted = self.dispatch_toolbar_action(action);
                         return Some(acted || rename_committed || property_focus_committed);
                     }
-                    op_editor_ui::widgets::ToolbarHit::ToggleShapePicker => {
-                        core_press::toggle_shape_picker(&mut self.editor_state.editor_ui);
+                    disclosure => {
+                        op_editor_ui::widgets::editor_menus::toggle_disclosure(
+                            &mut self.editor_state,
+                            disclosure,
+                            self.now_ms,
+                        );
                         self.mark_dirty();
                         return Some(true);
                     }
@@ -135,8 +143,8 @@ impl WidgetHost {
         //    Pre-seed a `layer_drag` candidate when the press lands
         //    on a Layer row so a subsequent move past the threshold
         //    promotes the gesture to a drag-to-reorder.
-        if self.editor_state.editor_ui.sidebar_open {
-            let layer_rect = self.layer_panel_rect(viewport_height);
+        if self.layer_tree_active() {
+            let layer_rect = self.layer_panel_rect(viewport_width, viewport_height);
             let panel = self.layer_panel();
             if let Some(LayerPanelHit::Layer(node_id)) =
                 panel.hit_test(layer_rect, Point2D::new(x, y))
@@ -150,24 +158,23 @@ impl WidgetHost {
                 });
             }
         }
-        // 2.5. Floating align/distribute toolbar — visible when
-        //      2+ nodes are selected. Hit-tested before apply_click
+        // 2.5. Floating align/distribute toolbar, when visible.
+        //      Hit-tested before apply_click
         //      so the visible button always wins over a layer row
         //      that happens to share screen y (matches native order).
         {
             use op_editor_ui::widgets::{AlignToolbar, AlignToolbarHit};
-            let (acx, _, acw, ach) = self.canvas_region(viewport_width, viewport_height);
-            let canvas_region = op_editor_ui::Rect {
-                origin: Point2D::new(acx, TOP_BAR_HEIGHT),
-                size: Point2D::new(acw, ach),
-            };
+            let canvas_region = op_editor_ui::widgets::host_canvas_geometry::usable_canvas_rect(
+                &self.editor_state,
+                viewport_width,
+                viewport_height,
+            );
             if let Some(hit) = AlignToolbar::for_canvas_region(canvas_region, &self.editor_state)
                 .and_then(|tb| tb.hit_test_action(Point2D::new(x, y)))
             {
                 match hit {
                     AlignToolbarHit::Align(action) => {
-                        self.editor_state.align_selected(action);
-                        self.mark_dirty();
+                        self.apply_editor_selection_alignment(action);
                     }
                     AlignToolbarHit::Boolean(op) => {
                         let _ = self.apply_boolean_op(op);
@@ -177,6 +184,11 @@ impl WidgetHost {
             }
         }
 
+        if self.over_canvas(x, y, viewport_width, viewport_height)
+            && chat_click_flow::blur_floating_draft_for_canvas(&mut self.editor_state, self.now_ms)
+        {
+            self.mark_dirty();
+        }
         if self.apply_click(x, y, viewport_width, viewport_height) {
             return Some(true);
         }

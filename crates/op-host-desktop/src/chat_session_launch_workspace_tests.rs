@@ -28,6 +28,7 @@ fn an_ambiguous_ordinary_edit_finishes_without_launching_a_design() {
     assert!(launch_workspace_edit(
         &mut host,
         "把首页标题改成咖啡",
+        &Default::default(),
         &mut chat,
         &mut design
     ));

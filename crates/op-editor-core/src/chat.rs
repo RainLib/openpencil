@@ -22,17 +22,27 @@
 //! - `messages` — `impl ChatState` per-message card state, per-turn
 //!   selectors and attachments
 
+mod browser_element;
+pub mod composer_mentions;
+mod draft_layers;
 mod instance;
 pub mod message;
 mod messages;
 pub mod models;
 mod session;
+mod team_conversation;
 #[cfg(test)]
 mod tests;
+mod variant_models;
 
+pub use browser_element::BrowserElementReference;
+pub use draft_layers::{DraftLayerAtom, DraftReference, PendingChatTurn};
 pub use instance::ChatInstanceId;
 pub use message::{ChatImage, ChatMessage, ChatRole, ChatToolCall};
 pub use models::{AgentProvider, ModelEntry};
+pub use variant_models::{
+    BuiltinVariantModel, IterationMode, VariantModelChoice, VersionModelSettings,
+};
 
 /// Re-export of the chat-request knobs from `op-ai` so callers of
 /// `op-editor-core` get one import path. `ThinkingMode` / `EffortLevel`
@@ -142,22 +152,30 @@ pub enum LaunchRoute {
     /// Like [`Self::Orchestrator`] it is a whole-design request by
     /// construction.
     Variants(u8),
+    /// The first design followed by edits of the last committed version.
+    SequentialVariants(u8),
 }
 
 impl LaunchRoute {
     /// True when this route must skip the design-agent loop even when
     /// the loop gate would otherwise say yes.
     pub fn bypasses_design_agent_loop(self) -> bool {
-        matches!(self, Self::Orchestrator | Self::Variants(_))
+        self == Self::Orchestrator || self.variant_count().is_some()
     }
 
     /// The direction count a variants route asks for (clamped), `None`
     /// for every other route.
     pub fn variant_count(self) -> Option<u8> {
         match self {
-            Self::Variants(count) => Some(crate::clamp_variant_count(count)),
+            Self::Variants(count) | Self::SequentialVariants(count) => {
+                Some(crate::clamp_variant_count(count))
+            }
             _ => None,
         }
+    }
+
+    pub fn is_sequential_variants(self) -> bool {
+        matches!(self, Self::SequentialVariants(_))
     }
 
     /// True when the route itself establishes that the turn is a design
@@ -173,7 +191,7 @@ impl LaunchRoute {
     /// 2026-09-13: a 5-page PPT brief produced one empty starter frame and
     /// a collapsed thinking block).
     pub fn implies_design_intent(self) -> bool {
-        matches!(self, Self::Orchestrator | Self::Variants(_))
+        self.bypasses_design_agent_loop()
     }
 
     /// True when the turn must edit the selected boards in place and
@@ -191,11 +209,23 @@ pub struct ChatState {
     /// this value instead of a tab index that can be reused after closing a tab.
     /// It is never persisted; snapshots retain the identity through `Clone`.
     pub runtime_instance: ChatInstanceId,
+    /// Orders this window's conversations by the most recent successful send.
+    pub last_user_turn_order: u64,
     pub messages: Vec<ChatMessage>,
     /// Short label shown in the floating chat panel header.
     pub title: String,
-    /// Text input state for the chat textarea draft.
+    /// Plain UTF-8 input. Inline layer atoms never enter this string.
     pub input: TextInputState,
+    pub(crate) draft_layers: draft_layers::DraftLayers,
+    pub draft_context: composer_mentions::ChatTurnContext,
+    mention_menu: Option<composer_mentions::MentionMenu>,
+    pub(crate) pending_context: composer_mentions::ChatTurnContext,
+    /// `@` opens the same file chooser as the paperclip, without its image filter.
+    pub pending_any_attachment_pick: bool,
+    pub pending_chat_document_file: Option<u32>,
+    /// Desktop consumes this opaque snapshot entry; there is no path in the draft.
+    pub pending_chat_project_file: Option<u32>,
+    pub pending_chat_project_folder_pick: bool,
     pub focused: bool,
     /// Text selection inside a visible transcript user message.
     pub transcript_selection: Option<ChatTranscriptSelection>,
@@ -240,6 +270,9 @@ pub struct ChatState {
     /// Set by `begin_send` to the just-sent user text; the desktop
     /// event loop drains this each frame. `None` = idle.
     pub pending_send: Option<String>,
+    pub(crate) pending_layer_targets: Option<Vec<crate::NodeId>>,
+    /// A note is the source of an instruction. Only explicitly named frames are edit targets.
+    pub(crate) note_instruction: Option<crate::canvas_note::NoteInstruction>,
     /// Raised when the user clicks the panel's New Chat affordance.
     /// The desktop event loop drains this to drop any in-flight chat
     /// or design worker that could otherwise keep appending into the
@@ -249,6 +282,12 @@ pub struct ChatState {
     /// affordance. Unlike New Chat, the transcript stays visible; the
     /// desktop event loop only drops the in-flight worker.
     pub pending_stop_chat: bool,
+    pub pending_team_stops: Vec<crate::agent_team::TeamMemberId>,
+    pub team_stop_available: bool,
+    /// Opaque UI control identity in this tab's team roster. Never sent to the host.
+    pub team_keyboard_focus: Option<u64>,
+    pub team_conversation_menu_open: bool,
+    pub(crate) team_conversation: team_conversation::TeamConversation,
     /// Raised when the user clicks a transcript copy affordance; hosts
     /// drain this into the platform clipboard.
     pub pending_copy_text: Option<String>,
@@ -280,6 +319,13 @@ pub struct ChatState {
     pub effort_level: EffortLevel,
     /// Number of parallel sub-agents used for the next design turn.
     pub agent_team_size: u32,
+    /// Whether the composer will run a complete design in each slot.
+    pub team_build_separate: bool,
+    /// Composer-only, session-local override. Zero preserves the parallel settings.
+    pub(crate) sequential_exploration: u8,
+    pub iteration_mode: IterationMode,
+    /// Run Settings belongs to the chat tab, not the document or provider settings.
+    pub variant_models: VersionModelSettings,
     /// Agents currently running / total agents in the active design-loop
     /// turn. `(0, 0)` when idle; `(1, 1)` for a single design-loop turn;
     /// extended to `(N, M)` when parallel sub-agents land in Phase 3.1.
@@ -336,9 +382,11 @@ impl Default for ChatState {
     fn default() -> Self {
         Self {
             runtime_instance: ChatInstanceId::default(),
+            last_user_turn_order: 0,
             messages: Vec::new(),
             title: DEFAULT_CHAT_TITLE.to_string(),
             input: TextInputState::default(),
+            draft_layers: Default::default(),
             focused: false,
             transcript_selection: None,
             anchor: ChatAnchor::BottomLeft,
@@ -351,8 +399,15 @@ impl Default for ChatState {
             transcript_scroll: Default::default(),
             transcript_pinned: true,
             pending_send: None,
+            pending_layer_targets: None,
+            note_instruction: None,
             pending_new_chat: false,
             pending_stop_chat: false,
+            pending_team_stops: Vec::new(),
+            team_stop_available: true,
+            team_keyboard_focus: None,
+            team_conversation_menu_open: false,
+            team_conversation: Default::default(),
             pending_copy_text: None,
             launch_route: LaunchRoute::Auto,
             discovered_models: Vec::new(),
@@ -361,8 +416,19 @@ impl Default for ChatState {
             thinking_mode: ThinkingMode::Adaptive,
             effort_level: EffortLevel::Low,
             agent_team_size: 1,
+            team_build_separate: false,
+            sequential_exploration: 0,
+            iteration_mode: IterationMode::default(),
+            variant_models: Default::default(),
             agents_running: (0, 0),
             pending_attachments: Vec::new(),
+            draft_context: Default::default(),
+            mention_menu: None,
+            pending_context: Default::default(),
+            pending_any_attachment_pick: false,
+            pending_chat_document_file: None,
+            pending_chat_project_file: None,
+            pending_chat_project_folder_pick: false,
             pending_attachment_pick: false,
             pending_subtask_retry: None,
             input_scroll: 0.0,

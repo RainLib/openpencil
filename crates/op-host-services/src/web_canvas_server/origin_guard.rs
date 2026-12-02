@@ -5,6 +5,49 @@
 
 pub(crate) const WEB_ALLOWED_ORIGINS_ENV: &str = "OPENPENCIL_WEB_ALLOWED_ORIGINS";
 
+/// The legacy document route is CORS-open in local mode. Only the daemon's
+/// own trusted authority (or a managed supervisor's allowed browser) gets
+/// the project file bytes. Validate Host even for GETs without Origin.
+pub(super) fn project_snapshot_allowed(
+    request: &crate::mcp_serve::HttpRequest,
+    managed: bool,
+    supervisor: &[String],
+) -> bool {
+    let Some(host) = request.host.as_deref() else {
+        return false;
+    };
+    let Some(authority) = parse_http_origin(&format!("http://{host}")) else {
+        return false;
+    };
+    let origin = request.origin.as_deref();
+    let loopback = authority.host_str().is_some_and(is_loopback_web_host);
+    if managed {
+        return loopback && super::managed_request_origin_allowed(supervisor, origin, Some(host));
+    }
+    if loopback {
+        return origin.is_none_or(|origin| {
+            parse_http_origin(origin).is_some_and(|origin| same_url_origin(&origin, &authority))
+        });
+    }
+    // A same-origin editor on a trusted LAN or reverse proxy can opt in
+    // explicitly. Never infer trust from a browser-provided Host value.
+    std::env::var(WEB_ALLOWED_ORIGINS_ENV)
+        .ok()
+        .is_some_and(|allowed| {
+            allowed
+                .split(',')
+                .filter_map(|s| parse_http_origin(s.trim()))
+                .any(|configured| {
+                    parse_http_origin(&format!("{}://{host}", configured.scheme()))
+                        .is_some_and(|target| same_url_origin(&configured, &target))
+                        && origin.is_none_or(|origin| {
+                            parse_http_origin(origin)
+                                .is_some_and(|origin| same_url_origin(&configured, &origin))
+                        })
+                })
+        })
+}
+
 pub(super) fn is_sensitive_browser_post(request: &crate::mcp_serve::HttpRequest) -> bool {
     request.method == "POST"
         && (request.path == "/api/settings/credentials"

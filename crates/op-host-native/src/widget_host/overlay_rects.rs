@@ -10,6 +10,7 @@
 
 use super::helpers::GIT_PANEL_CARET_GAP;
 use super::WidgetHostNative;
+use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 use op_editor_ui::widgets::host_overlay_geometry as overlay_geometry;
 use op_editor_ui::widgets::{
     AIChatPlaceholder, AlignToolbar, GitPanel, GitPanelHit, TopBar, GIT_PANEL_INSET, TOP_BAR_HEIGHT,
@@ -267,59 +268,11 @@ impl WidgetHostNative {
         )
     }
 
-    /// Whether `point` is inside ANY top-most floating panel
-    /// (Design-MD or Component-Browser). Used by the input gates so
-    /// wheel / pan / right-press / hover side-effects do not leak to
-    /// the canvas / lower layers beneath the panel.
-    ///
-    /// The HTML-import diagnostics card joins them: it is non-modal
-    /// (an outside press still reaches the canvas) but it is opaque, so
-    /// input landing ON it belongs to it. `over_floating_overlay` ORs
-    /// this in, which is also what keeps `text_edit_press_offset` from
-    /// placing a caret through the card.
-    pub(in crate::widget_host) fn over_topmost_panel(
-        &self,
-        x: f32,
-        y: f32,
-        viewport_w: f32,
-        viewport_h: f32,
-    ) -> bool {
-        let p = Point2D::new(x, y);
-        self.html_import_diagnostics_rect(viewport_w, viewport_h)
-            .is_some_and(|r| (r).contains(p))
-            || self
-                .design_md_panel_rect(viewport_w, viewport_h)
-                .is_some_and(|r| (r).contains(p))
-            || self
-                .variables_panel_rect(viewport_w, viewport_h)
-                .is_some_and(|r| (r).contains(p))
-            || self
-                .icon_picker_panel_rect(viewport_w, viewport_h)
-                .is_some_and(|r| (r).contains(p))
-            || self
-                .prompt_center_panel_rect(viewport_w, viewport_h)
-                .is_some_and(|r| (r).contains(p))
-            || self
-                .component_browser_panel_rect(viewport_w, viewport_h)
-                .is_some_and(|r| (r).contains(p))
-    }
-
-    /// The open File-menu dropdown rect, or `None` when closed. The
-    /// rect depends only on the menu's row count (recent-file list),
-    /// not on time, so a `0` clock is fine here.
-    pub(in crate::widget_host) fn file_menu_rect(&self, viewport_w: f32) -> Option<Rect> {
-        use op_editor_ui::widgets::file_menu::FileMenu;
-        if !self.editor_state.editor_ui.file_menu_open {
-            return None;
-        }
-        let top_bar_rect = Rect {
-            origin: Point2D::new(0.0, 0.0),
-            size: Point2D::new(viewport_w, TOP_BAR_HEIGHT),
-        };
-        let anchor =
-            TopBar::file_menu_rect(top_bar_rect, self.editor_state.editor_ui.window_fullscreen);
-        let menu = FileMenu::from_editor_ui(&self.editor_state.editor_ui, 0);
-        Some(menu.rect_at(anchor))
+    pub(in crate::widget_host) fn editor_file_anchor(&self, w: f32) -> Rect {
+        TopBar::file_menu_rect(
+            op_editor_ui::widgets::editor_workspace::top_bar_rect(w),
+            self.editor_state.editor_ui.window_fullscreen,
+        )
     }
 
     /// The export quick-menu dropdown rect — anchored under the TopBar
@@ -417,6 +370,7 @@ impl WidgetHostNative {
             || self
                 .chat_model_picker_rect(viewport_w, viewport_h)
                 .is_some_and(|r| (r).contains(p))
+            || self.composer_picker_child_contains(p, viewport_w, viewport_h)
             || (!self.editor_state.editor_ui.touch_chrome()
                 && (self.toolbar_rect(viewport_w, viewport_h)).contains(p))
             || (!self.editor_state.editor_ui.touch_chrome()
@@ -445,14 +399,6 @@ impl WidgetHostNative {
         overlay_geometry::design_md_panel_rect(&self.editor_state, viewport_w, viewport_h)
     }
 
-    pub(in crate::widget_host) fn shape_picker_rect(
-        &self,
-        viewport_w: f32,
-        viewport_h: f32,
-    ) -> Rect {
-        overlay_geometry::shape_picker_rect(&self.editor_state, viewport_w, viewport_h)
-    }
-
     /// `(anchor, viewport)` for the top-bar import dropdown. The
     /// anchor is the import button itself, so the shared `Select`
     /// clamps the popup into the window like every other dropdown.
@@ -473,19 +419,18 @@ impl WidgetHostNative {
         overlay_geometry::locale_picker_rect(&self.editor_state, viewport_w)
     }
 
-    /// The floating AlignToolbar's rect, or `None` when fewer than two
-    /// nodes are selected. The toolbar floats over the canvas, so the
-    /// cursor must stay neutral over it.
+    /// The floating AlignToolbar's rect, or `None` when hidden. The toolbar
+    /// floats over the canvas, so the cursor must stay neutral over it.
     pub(in crate::widget_host) fn align_toolbar_rect(
         &self,
         viewport_w: f32,
         viewport_h: f32,
     ) -> Option<Rect> {
-        let (canvas_left, _t, canvas_w, canvas_h) = self.canvas_region(viewport_w, viewport_h);
-        let canvas_region = Rect {
-            origin: Point2D::new(canvas_left, TOP_BAR_HEIGHT),
-            size: Point2D::new(canvas_w, canvas_h),
-        };
+        let canvas_region = op_editor_ui::widgets::host_canvas_geometry::usable_canvas_rect(
+            &self.editor_state,
+            viewport_w,
+            viewport_h,
+        );
         AlignToolbar::for_canvas_region(canvas_region, &self.editor_state).map(|t| t.rect())
     }
 
@@ -495,6 +440,9 @@ impl WidgetHostNative {
     pub(in crate::widget_host) fn layer_context_menu_rect(&self) -> Option<Rect> {
         use op_editor_ui::widgets::layer_context_menu::LayerContextMenu;
         let state = self.editor_state.editor_ui.layer_context_menu.clone()?;
-        Some(LayerContextMenu::for_state(&self.editor_state, state).rect())
+        Some(
+            LayerContextMenu::for_state_at(&self.editor_state, state, Some(self.now_ms))
+                .painted_rect(),
+        )
     }
 }

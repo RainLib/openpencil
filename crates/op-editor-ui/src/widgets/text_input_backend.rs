@@ -426,6 +426,17 @@ impl RenderBackend for BaselineAdjustingBackend<'_> {
             .fill_round_rect_mesh_gradient(rect, radius, rows, cols, colors, opacity);
     }
 
+    fn try_fill_adaptive_contrast_mask(
+        &mut self,
+        rect: Rect,
+        mask_sksl: &'static str,
+        uniforms: &[(&str, &[f32])],
+        opacity: f32,
+    ) -> bool {
+        self.inner
+            .try_fill_adaptive_contrast_mask(rect, mask_sksl, uniforms, opacity)
+    }
+
     fn fill_round_rect_shader(
         &mut self,
         rect: Rect,

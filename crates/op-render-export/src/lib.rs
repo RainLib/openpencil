@@ -1,10 +1,10 @@
 //! Mobile-safe raster, SVG, and PDF export.
 //!
 //! Raster (PNG/JPEG/WEBP) renders through the SAME scene painter the
-//! live editor canvas uses — `canvas_viewport_paint::paint_node`
+//! live editor canvas uses — `canvas_viewport_paint`
 //! driven over an offscreen `skia_safe::Surface` via
 //! `op_host_native::NativeFrameBackend` (see `scene_painter.rs`). The
-//! exported pixels therefore match the canvas exactly:
+//! export uses the same drawing semantics at the requested raster scale:
 //! image fills (fit/crop/tile + corner-radius + dashed placeholder),
 //! `clip_content` scopes, styled text runs (weight / italic /
 //! underline / strike / justify), gradients and effects.
@@ -26,21 +26,28 @@
 
 use op_editor_ui::layout_scene::{LayoutScene, SceneNode, ScenePage};
 use op_editor_ui::Rect;
-use skia_safe::{Canvas, EncodedImageFormat};
+use skia_safe::{AlphaType, Canvas, ColorType, EncodedImageFormat, ImageInfo, Surface};
 use std::path::Path as StdPath;
 
 mod editor;
 mod error;
 pub mod motion;
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+pub mod native_mp4_worker;
 pub mod pdf;
 mod scene_painter;
 mod svg;
+mod svg_file;
 
 pub use editor::{
     default_export_file_name, export_editor_state, export_editor_state_to_path, EditorExportScope,
     ExportArtifact,
 };
 pub use error::ExportError;
+#[cfg(target_os = "macos")]
+pub use scene_painter::with_browser_font_assets;
+pub use scene_painter::with_editor_fonts;
+use scene_painter::ScenePaint;
 pub use scene_painter::{paint_node, paint_nodes};
 pub use svg::{export_node_svg, export_svg, render_node_svg_bytes, render_svg_bytes};
 
@@ -132,9 +139,14 @@ pub fn export_raster(
     let scale = clamp_scale(scale);
     let page = scene.active_page().ok_or(ExportError::NoActivePage)?;
     let bounds = page_bounds(page).ok_or(ExportError::NothingToExport)?;
-    render_raster(bounds, target, format, scale, MARGIN, |canvas| {
-        paint_nodes(canvas, &page.children);
-    })
+    render_raster(
+        bounds,
+        target,
+        format,
+        scale,
+        MARGIN,
+        ScenePaint::Siblings(&page.children),
+    )
 }
 
 /// Raster-export a single node + its subtree by id — the "export this
@@ -180,9 +192,14 @@ pub fn export_node_raster_with_margin(
         .ok_or_else(|| ExportError::NodePaintsNothing {
             node_id: node_id.to_string(),
         })?;
-    render_raster(bounds, target, format, scale, margin.max(0.0), |canvas| {
-        paint_node(canvas, node);
-    })
+    render_raster(
+        bounds,
+        target,
+        format,
+        scale,
+        margin.max(0.0),
+        ScenePaint::Node(node),
+    )
 }
 
 /// In-memory variant of [`export_node_raster`] — renders a single node
@@ -209,12 +226,78 @@ pub fn render_page_raster_bytes(
     scale: f32,
 ) -> Result<Vec<u8>, ExportError> {
     format.ensure_supported()?;
-    let bounds = page_bounds(page).ok_or_else(|| ExportError::PageEmpty {
-        page_id: page.id.clone(),
-    })?;
-    render_raster_bytes(bounds, format, clamp_scale(scale), MARGIN, |canvas| {
-        paint_nodes(canvas, &page.children);
+    render_scene_raster_bytes(
+        page_raster_bounds(page)?,
+        format,
+        clamp_scale(scale),
+        MARGIN,
+        ScenePaint::Siblings(&page.children),
+    )
+}
+
+/// An exported page in row-major, tightly packed, straight RGBA8. The
+/// dimensions, crop, scale and transparency match page PNG export.
+#[derive(Debug, PartialEq, Eq)]
+pub struct RasterRgba {
+    pub width: u32,
+    pub height: u32,
+    pub pixels: Vec<u8>,
+}
+
+/// Render one resolved page like PNG export, without encoding it.
+pub fn render_page_rgba(page: &ScenePage, scale: f32) -> Result<RasterRgba, ExportError> {
+    let mut surface = scene_raster_surface(
+        page_raster_bounds(page)?,
+        clamp_scale(scale),
+        MARGIN,
+        true,
+        ScenePaint::Siblings(&page.children),
+    )?;
+    let size = (surface.width(), surface.height());
+    let info = ImageInfo::new(size, ColorType::RGBA8888, AlphaType::Unpremul, None);
+    let row_bytes = size.0 as usize * 4;
+    let mut pixels = vec![0; row_bytes * size.1 as usize];
+    // Expose the completed CPU raster in the requested channel order and
+    // alpha convention. Shader inputs are Skia images, never these bytes.
+    let view = surface
+        .peek_pixels()
+        .ok_or(ExportError::RasterPixelsUnavailable)?;
+    if !view.read_pixels(&info, &mut pixels, row_bytes, (0, 0)) {
+        return Err(ExportError::RasterPixelsUnavailable);
+    }
+    Ok(RasterRgba {
+        width: size.0 as u32,
+        height: size.1 as u32,
+        pixels,
     })
+}
+
+fn page_raster_bounds(page: &ScenePage) -> Result<Rect, ExportError> {
+    page_bounds(page).ok_or_else(|| ExportError::PageEmpty {
+        page_id: page.id.clone(),
+    })
+}
+
+/// Whole active page for the static File PNG action. The authored join
+/// projection is optional painter data, not a mutation of the export scene.
+pub fn render_file_page_png(
+    state: &op_editor_core::EditorState,
+    page: &ScenePage,
+    scale: f32,
+) -> Result<Vec<u8>, ExportError> {
+    let bounds = page_raster_bounds(page)?;
+    let stroke_geometry = op_pen_loader::CanvasStrokeGeometry::for_whole_page_output(
+        &state.doc,
+        state.ui.active_page_index,
+        page,
+    );
+    render_scene_raster_bytes(
+        bounds,
+        RasterFormat::Png,
+        clamp_scale(scale),
+        MARGIN,
+        ScenePaint::AuthoredPage(&page.children, &stroke_geometry),
+    )
 }
 
 /// Render one node from its resolved containing page to encoded raster bytes.
@@ -243,14 +326,18 @@ pub fn render_node_on_page_raster_bytes(
         .ok_or_else(|| ExportError::NodePaintsNothing {
             node_id: node_id.to_string(),
         })?;
-    render_raster_bytes(bounds, format, clamp_scale(scale), MARGIN, |canvas| {
-        paint_node(canvas, node);
-    })
+    render_scene_raster_bytes(
+        bounds,
+        format,
+        clamp_scale(scale),
+        MARGIN,
+        ScenePaint::Node(node),
+    )
 }
 
 /// Shared surface-alloc + background-clear + encode + write path for
 /// the whole-page and single-node raster exporters. `bounds` is the
-/// painted-content rect (doc-space); `paint` draws into the canvas
+/// painted-content rect (doc-space); `paint` draws into the surface
 /// after it has been scaled + translated so `bounds` sits at `MARGIN`.
 fn render_raster(
     bounds: Rect,
@@ -258,17 +345,16 @@ fn render_raster(
     format: RasterFormat,
     scale: f32,
     margin: f32,
-    paint: impl FnOnce(&Canvas),
+    paint: ScenePaint<'_>,
 ) -> Result<(), ExportError> {
-    let data = render_raster_bytes(bounds, format, scale, margin, paint)?;
+    let data = render_scene_raster_bytes(bounds, format, scale, margin, paint)?;
     std::fs::write(target, data).map_err(|e| ExportError::Write(e.to_string()))?;
     Ok(())
 }
 
-/// In-memory variant of [`render_raster`] — encodes and returns the
-/// raster bytes instead of writing a file. `margin` is the doc-px
-/// border around `bounds` (file exports use the fixed [`MARGIN`]; the
-/// MCP `debug_screenshot` path passes the caller's `padding`).
+/// Encode custom Skia drawing without changing a caller's bare-Canvas
+/// contract. Native scene exports instead bind their owned target. `margin`
+/// is a doc-pixel border around `bounds`.
 pub fn render_raster_bytes(
     bounds: Rect,
     format: RasterFormat,
@@ -282,6 +368,31 @@ pub fn render_raster_bytes(
     encode_surface(&mut surface, format)
 }
 
+fn render_scene_raster_bytes(
+    bounds: Rect,
+    format: RasterFormat,
+    scale: f32,
+    margin: f32,
+    paint: ScenePaint<'_>,
+) -> Result<Vec<u8>, ExportError> {
+    format.ensure_supported()?;
+    let mut surface = scene_raster_surface(bounds, scale, margin, format.supports_alpha(), paint)?;
+    encode_surface(&mut surface, format)
+}
+
+fn scene_raster_surface(
+    bounds: Rect,
+    scale: f32,
+    margin: f32,
+    transparent: bool,
+    paint: ScenePaint<'_>,
+) -> Result<Surface, ExportError> {
+    let size = raster_size(bounds, scale, margin)?;
+    let mut surface = allocate_raster_surface(size, bounds, scale, margin, transparent)?;
+    scene_painter::paint_raster(&mut surface, scale, paint);
+    Ok(surface)
+}
+
 fn raster_size(bounds: Rect, scale: f32, margin: f32) -> Result<(i32, i32), ExportError> {
     Ok(op_motion_export::raster_size(bounds, scale, margin)?)
 }
@@ -293,13 +404,20 @@ fn raster_surface(
     margin: f32,
     transparent: bool,
     paint: impl FnOnce(&Canvas),
-) -> Result<skia_safe::Surface, ExportError> {
-    let info = skia_safe::ImageInfo::new(
-        size,
-        skia_safe::ColorType::N32,
-        skia_safe::AlphaType::Premul,
-        None,
-    );
+) -> Result<Surface, ExportError> {
+    let mut surface = allocate_raster_surface(size, bounds, scale, margin, transparent)?;
+    paint(surface.canvas());
+    Ok(surface)
+}
+
+fn allocate_raster_surface(
+    size: (i32, i32),
+    bounds: Rect,
+    scale: f32,
+    margin: f32,
+    transparent: bool,
+) -> Result<Surface, ExportError> {
+    let info = ImageInfo::new(size, ColorType::N32, AlphaType::Premul, None);
     let mut surface =
         skia_safe::surfaces::raster(&info, None, None).ok_or(ExportError::SurfaceAlloc)?;
     let canvas = surface.canvas();
@@ -310,14 +428,10 @@ fn raster_surface(
     }
     canvas.scale((scale, scale));
     canvas.translate((margin - bounds.origin.x, margin - bounds.origin.y));
-    paint(canvas);
     Ok(surface)
 }
 
-fn encode_surface(
-    surface: &mut skia_safe::Surface,
-    format: RasterFormat,
-) -> Result<Vec<u8>, ExportError> {
+fn encode_surface(surface: &mut Surface, format: RasterFormat) -> Result<Vec<u8>, ExportError> {
     let image = surface.image_snapshot();
     let data = image
         .encode(None, format.skia(), format.quality())

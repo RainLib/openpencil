@@ -14,17 +14,24 @@ fn raw_figma_file_goes_to_an_isolated_module_worker() {
     let js = source("figma_temp_worker.js");
     assert!(js.contains("new Worker(objectUrl, { type: 'module'"));
     assert!(js.contains("file.arrayBuffer()"));
-    assert!(js.contains("new wasm.FigmaTempWriter(bytes, fileName)"));
+    assert!(js.contains("new FigmaTempWriter(bytes, fileName)"));
+    assert!(js.contains("module.opFigmaCodecWorkerSource, workerSource()"));
+    assert!(js.contains("opInitFigmaCodec({ module_or_path: codecBytes })"));
+    assert!(!js.contains("await import(wasmModuleUrl)"));
     assert!(js.contains("worker.terminate()"));
     assert!(
-        !js.contains("FileReader"),
+        !source("dom_io/figma_import.rs").contains("ReadMode::Bytes"),
         "the Worker path must not copy the raw file through main WASM"
     );
 }
 
 #[test]
 fn indexeddb_commit_marker_is_written_after_pages_and_complete_document() {
-    let js = source("figma_temp_worker.js");
+    let module = source("figma_temp_worker.js");
+    let (_, worker) = module
+        .split_once("function workerSource() {")
+        .expect("isolated Worker source");
+    let (js, _) = worker.split_once("\n`;\n}").expect("end of Worker source");
     let pending_write = js
         .find("await put(db, MANIFESTS_STORE, sessionId, pendingManifest)")
         .expect("pending lease");
@@ -96,15 +103,37 @@ fn worker_returns_a_small_receipt_and_main_reads_the_committed_blob_after_teardo
 }
 
 #[test]
-fn main_host_installs_complete_canonical_json_and_keeps_the_old_fallback() {
+fn main_host_installs_complete_canonical_json_and_keeps_local_fallback() {
     let dom = source("dom_io/figma_import.rs");
     let actions = source("file_actions.rs");
     assert!(dom.contains("figma_temp_bridge::start"));
     assert!(dom.contains("ingest_figma_temp_source"));
     assert!(dom.contains("ingest_figma_file_fallback"));
-    assert!(dom.contains("ingest_figma_bytes"));
+    assert!(dom.contains("figma_temp_bridge::local_file"));
+    assert!(dom.contains("ingest_figma_fallback_source"));
     assert!(actions.contains("op_pen_loader::load_canonical(source)"));
     assert!(actions.contains("preserve_authored_geometry = true"));
+}
+
+#[test]
+fn the_editor_prepares_after_registering_file_io_and_does_not_link_figma() {
+    let dom = source("dom_io.rs");
+    let manifest = include_str!("../Cargo.toml");
+    let js = source("figma_temp_worker.js");
+    assert!(dom.contains("figma_temp_bridge::prepare();\n    Ok(())"));
+    assert!(!manifest.contains("op-figma ="));
+    assert!(!source("lib.rs").contains("pub use figma_temp_writer"));
+    assert!(js.contains("const codecBytes = bytes.slice(0);"));
+    assert!(js.contains("activeImports.set(sessionId, { cancel });"));
+    assert!(js.contains("void prepareCodec().then"));
+    let claim = dom.find("if figma_clipboard::recognizes").unwrap();
+    assert!(
+        dom.find("if inner.borrow().host().non_chat_input_owns_keyboard()")
+            .unwrap()
+            < claim
+    );
+    assert!(dom.find("if crate::web_shader_catalog::paste").unwrap() < claim);
+    assert!(dom.find("op_html::import_html(&html,").unwrap() > claim);
 }
 
 #[test]

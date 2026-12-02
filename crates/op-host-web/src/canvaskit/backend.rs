@@ -1,10 +1,6 @@
 //! `CanvasKitBackend` — the `RenderBackend` implementation over the CanvasKit
 //! JS bridge, plus the async `init_backend` constructor. Inherent state and
-//! resource methods live in `backend_state` to keep this trait impl under cap.
-//!
-//! Split out of `canvaskit.rs`. A trait impl must be one block, so the flat
-//! `OpCk` call bodies for the shape / gradient / SVG-path ops live in `ops`
-//! and the trait methods here forward to them.
+//! resource methods live in `backend_state`, and the draw calls live in `ops`.
 
 use op_editor_ui::{
     Color, ImageAdjustments, ImageBlendMode, ImageDrawMode, Point2D, Rect, RenderBackend,
@@ -12,12 +8,16 @@ use op_editor_ui::{
 };
 use wasm_bindgen::prelude::*;
 
-use super::bindings::{op_ck_init, set_image_cache_factory, web_image_cache_factory, OpCk};
+use super::bindings::{
+    adaptive_contrast_mask_factory, op_ck_init, set_adaptive_contrast_mask_factory,
+    set_image_cache_factory, web_image_cache_factory, OpCk,
+};
 use super::convert::{
     image_blend_mode_code, image_draw_mode_code, normalized_tile_scale, svg_path_even_odd,
     valid_original_size,
 };
 use super::ops;
+use op_editor_ui::render_backend::{TextureFilter, TextureLayer, TextureShader};
 
 /// `RenderBackend` over CanvasKit. Paints in logical (CSS) pixels; `begin_frame`
 /// applies the device-pixel-ratio so output matches the native backend.
@@ -42,6 +42,22 @@ impl RenderBackend for CanvasKitBackend {
         self.ck.end_frame();
     }
 
+    fn with_texture_layer(
+        &mut self,
+        layer: TextureLayer,
+        paint: &mut dyn FnMut(&mut dyn RenderBackend),
+    ) -> bool {
+        self.paint_texture_layer(layer, paint)
+    }
+
+    fn draw_texture_shader(&mut self, shader: &TextureShader<'_>) -> bool {
+        super::texture::draw_shader(&self.ck, shader)
+    }
+
+    fn apply_texture_filter(&mut self, bounds: Rect, filter: TextureFilter) {
+        super::texture::apply_filter(&self.ck, bounds, filter);
+    }
+
     fn fill_rect(&mut self, rect: Rect, color: Color) {
         ops::fill_rect(&self.ck, rect, self.rect_color(color));
     }
@@ -51,9 +67,32 @@ impl RenderBackend for CanvasKitBackend {
     fn fill_round_rect(&mut self, rect: Rect, radius: f32, color: Color) {
         ops::fill_round_rect(&self.ck, rect, radius, color);
     }
+    fn fill_drop_shadow(&mut self, rect: Rect, radius: f32, blur: f32, color: Color) {
+        ops::fill_drop_shadow(&self.ck, rect, radius, blur, color);
+    }
     fn fill_round_rect_per_corner(&mut self, rect: Rect, radii: [f32; 4], color: Color) {
         ops::fill_round_rect_per_corner(&self.ck, rect, radii, color);
     }
+    fn fill_linear_gradient_rect(
+        &mut self,
+        rect: Rect,
+        [a, b]: [Point2D; 2],
+        stops: &[(f32, Color)],
+        opacity: f32,
+    ) {
+        let line = [a.x, a.y, b.x, b.y];
+        ops::fill_placed_gradient_rect(&self.ck, rect, &line, false, stops, opacity);
+    }
+    fn fill_affine_radial_gradient_rect(
+        &mut self,
+        rect: Rect,
+        matrix: [f32; 6],
+        stops: &[(f32, Color)],
+        opacity: f32,
+    ) {
+        ops::fill_placed_gradient_rect(&self.ck, rect, &matrix, true, stops, opacity);
+    }
+
     fn fill_round_rect_linear_gradient(
         &mut self,
         rect: Rect,
@@ -142,6 +181,16 @@ impl RenderBackend for CanvasKitBackend {
             &self.ck, rect, radii, rows, cols, colors, opacity,
         );
     }
+    fn try_fill_adaptive_contrast_mask(
+        &mut self,
+        rect: Rect,
+        mask_sksl: &'static str,
+        uniforms: &[(&str, &[f32])],
+        opacity: f32,
+    ) -> bool {
+        ops::try_fill_adaptive_contrast_mask(&self.ck, rect, mask_sksl, uniforms, opacity)
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn fill_round_rect_shader(
         &mut self,
@@ -226,7 +275,10 @@ impl RenderBackend for CanvasKitBackend {
         ops::fill_svg_path_in_rect_with_fill_rule(&self.ck, d, rect, color, even_odd);
     }
     fn stroke_svg_path_in_rect(&mut self, d: &str, rect: Rect, color: Color, width: f32) {
-        ops::stroke_svg_path_in_rect(&self.ck, d, rect, color, width);
+        ops::stroke_svg_path_in_rect(&self.ck, d, rect, color, width, &[]);
+    }
+    fn stroke_patterned_path(&mut self, path: op_editor_ui::render_backend::PatternedPath<'_>) {
+        ops::stroke_patterned_path(&self.ck, path);
     }
     fn fill_svg_path_in_rect_linear_gradient(
         &mut self,
@@ -655,18 +707,21 @@ impl RenderBackend for CanvasKitBackend {
         }
         self.ck.clip_polygon(&flat);
     }
-    fn clip_svg_path_in_rect(&mut self, d: &str, rect: Rect, even_odd: bool) {
-        self.ck.clip_svg_path_in_rect(
-            d,
-            rect.origin.x,
-            rect.origin.y,
-            rect.size.x,
-            rect.size.y,
-            even_odd,
-        );
+    fn try_clip_svg_path_in_rect(
+        &mut self,
+        d: &str,
+        rect: Rect,
+        even_odd: bool,
+        difference: bool,
+    ) -> bool {
+        ops::clip_fitted_svg(&self.ck, d, rect, even_odd, difference);
+        true
     }
     fn save(&mut self) {
         self.ck.save();
+    }
+    fn push_blur_layer(&mut self, sigma: f32) {
+        self.ck.push_blur_layer(sigma);
     }
     fn push_composite_layer(&mut self, bounds: Rect, opacity: f32, mode: ImageBlendMode) {
         self.ck.push_composite_layer(
@@ -726,6 +781,14 @@ pub async fn init_backend(
 ) -> Result<CanvasKitBackend, JsValue> {
     let image_cache_factory = web_image_cache_factory();
     set_image_cache_factory(&image_cache_factory);
+    super::bindings::set_linear_burn_shader(&super::shader_sources::source("linear_burn"));
+    super::texture::install_factory();
+    #[cfg(all(feature = "canvaskit", target_arch = "wasm32"))]
+    super::pen_sdf::install_factory();
+    set_adaptive_contrast_mask_factory(
+        &adaptive_contrast_mask_factory(),
+        &super::shader_sources::source("adaptive_contrast"),
+    );
     let promise = op_ck_init(canvas_id)?;
     let ck_val = wasm_bindgen_futures::JsFuture::from(promise).await?;
     let ck: OpCk = ck_val.unchecked_into();

@@ -61,7 +61,7 @@ fn any_document_with_boards_gets_the_slides_tab() {
         .expect("a deck shows the slides tab");
     assert_eq!(slides.chips.len(), 3);
     assert_eq!(slides.chips[1].name, "议程");
-    assert!(deck.slides_tab_row(VH).is_some());
+    assert!(deck.slides_tab_row(VW, VH).is_some());
 
     // The same three boards with no scenario recorded: an ordinary
     // design page still gets the navigator, which is the whole point of
@@ -71,7 +71,7 @@ fn any_document_with_boards_gets_the_slides_tab() {
         .slides_panel_frame(VW, VH)
         .expect("an untagged page with boards still lists them");
     assert_eq!(listed.chips.len(), 3);
-    assert!(ordinary.slides_tab_row(VH).is_some());
+    assert!(ordinary.slides_tab_row(VW, VH).is_some());
 }
 
 #[test]
@@ -89,12 +89,12 @@ fn empty_page_keeps_chat_and_layers_tabs_without_a_slides_tab() {
     // every document. What a board-less page must not offer is the
     // SLIDES tab, so the row comes back with a zero-width slides rect
     // and a stale Slides selection cannot strand the rail.
-    let row = empty.slides_tab_row(VH).expect("the rail always tabs");
+    let row = empty.slides_tab_row(VW, VH).expect("the rail always tabs");
     assert_eq!(row.slides.size.x, 0.0, "no slides tab without boards");
     assert!(row.chat.size.x > 0.0 && row.layers.size.x > 0.0);
     assert!(empty.slides_panel_frame(VW, VH).is_none());
     assert_eq!(
-        empty.layers_content_rect(VH).origin.y,
+        empty.layers_content_rect(VW, VH).origin.y,
         row.row.origin.y + row.row.size.y,
         "and the layer tree starts under the tab row"
     );
@@ -115,7 +115,7 @@ fn host_owned_chat_hides_agent_and_recovers_a_stale_chat_selection() {
     let mut host = host_with(None);
     host.editor_state.editor_ui.host_owns_chat = true;
     host.editor_state.editor_ui.slides_panel.tab = LeftPanelTab::Chat;
-    let tabs = host.slides_tab_row(VH).unwrap();
+    let tabs = host.slides_tab_row(VW, VH).unwrap();
     assert_eq!(tabs.chat.size.x, 0.0);
     assert!(tabs.layers.size.x > 0.0 && tabs.slides.size.x > 0.0);
     assert_eq!(tabs.active, LeftPanelTab::Layers);
@@ -125,17 +125,44 @@ fn host_owned_chat_hides_agent_and_recovers_a_stale_chat_selection() {
     assert!(!host.editor_state.editor_ui.enter_chat_tab());
 
     host.editor_state.editor_ui.host_owns_chat = false;
-    assert!(host.slides_tab_row(VH).unwrap().chat.size.x > 0.0);
+    assert!(host.slides_tab_row(VW, VH).unwrap().chat.size.x > 0.0);
 }
 
 #[test]
 fn clicking_a_row_frames_that_board() {
+    use op_editor_ui::widgets::host_frame_bookkeeping::sample_editor_canvas;
+
     let mut host = host_with(Some(TemplateScene::Slides));
     let point = row_centre(&mut host, 2);
     let before = host.editor_state.viewport;
+    host.editor_state.editor_ui.reduced_motion = false;
+    host.set_now_ms(1_000);
     host.apply_press(point.x, point.y, VW, VH);
     host.apply_release_with_viewport(VW, VH);
-    assert_ne!(host.editor_state.viewport, before, "the camera moved");
+    assert_eq!(
+        host.editor_state.selection.set.as_slice(),
+        &[op_editor_core::NodeId::new("slide-3")]
+    );
+    let target = host
+        .editor_state
+        .editor_ui
+        .slide_camera
+        .as_ref()
+        .expect("the click schedules the framed pose")
+        .target();
+    assert_ne!(target, before);
+    assert_eq!(host.editor_state.viewport, before);
+    sample_editor_canvas(&mut host.editor_state, (VW, VH), 1_016);
+    assert_eq!(host.editor_state.viewport, before, "first frame holds pose");
+    sample_editor_canvas(&mut host.editor_state, (VW, VH), 1_096);
+    assert_ne!(host.editor_state.viewport, before);
+    assert_ne!(host.editor_state.viewport, target);
+    sample_editor_canvas(&mut host.editor_state, (VW, VH), 1_300);
+    assert_eq!(
+        host.editor_state.viewport, target,
+        "the camera fits the row"
+    );
+    assert!(host.editor_state.editor_ui.slide_camera.is_none());
     assert!(
         host.editor_state.history.past.is_empty(),
         "navigating a deck never lands on the undo stack"
@@ -161,9 +188,43 @@ fn dragging_a_row_reorders_the_deck() {
 }
 
 #[test]
+fn release_coordinates_and_escape_can_cancel_a_projected_drop() {
+    let mut host = host_with(Some(TemplateScene::Slides));
+    let before = host.editor_state.doc.clone();
+    let selected = op_editor_core::NodeId::new("slide-2");
+    host.editor_state.set_single_selection(selected.clone());
+    let from = row_centre(&mut host, 0);
+    let to = row_centre(&mut host, 2);
+    for escape in [false, true] {
+        assert!(host.apply_press(from.x, from.y, VW, VH));
+        host.apply_cursor_move(to.x, to.y);
+        assert!(
+            host.editor_state
+                .editor_ui
+                .slides_panel
+                .drag
+                .unwrap()
+                .started
+        );
+        if escape {
+            assert!(host.apply_escape());
+        } else {
+            // The final mouseup is outside even though the most recent
+            // cursor move was within the rail.
+            host.update_slides_release_point(VW - 50.0, to.y, VW, VH);
+        }
+        host.apply_release_with_viewport(VW, VH);
+        assert_eq!(host.editor_state.doc, before);
+        assert_eq!(host.editor_state.selection.set, [selected.clone()]);
+        assert!(host.editor_state.history.past.is_empty());
+        assert!(host.editor_state.editor_ui.slides_panel.landing.is_none());
+    }
+}
+
+#[test]
 fn the_tab_row_switches_the_rail_both_ways() {
     let mut host = host_with(Some(TemplateScene::Slides));
-    let tabs = host.slides_tab_row(VH).expect("tab row");
+    let tabs = host.slides_tab_row(VW, VH).expect("tab row");
     let centre = |rect: op_editor_ui::Rect| {
         Point2D::new(
             rect.origin.x + rect.size.x / 2.0,
@@ -194,9 +255,9 @@ fn the_tab_row_switches_the_rail_both_ways() {
 fn the_layer_tree_starts_below_the_tab_row() {
     let mut deck = host_with(Some(TemplateScene::Slides));
     deck.editor_state.editor_ui.slides_panel.tab = LeftPanelTab::Layers;
-    let tabs = deck.slides_tab_row(VH).expect("tab row");
+    let tabs = deck.slides_tab_row(VW, VH).expect("tab row");
     assert_eq!(
-        deck.layers_content_rect(VH).origin.y,
+        deck.layers_content_rect(VW, VH).origin.y,
         tabs.row.origin.y + tabs.row.size.y
     );
 }
@@ -204,14 +265,22 @@ fn the_layer_tree_starts_below_the_tab_row() {
 #[test]
 fn hovering_a_row_washes_it_and_leaving_the_rail_clears_it() {
     let mut host = host_with(Some(TemplateScene::Slides));
+    host.editor_state.tool = op_editor_core::Tool::Hand;
     let point = row_centre(&mut host, 1);
-    host.apply_cursor_move(point.x, point.y);
+    let outside = Point2D::new(VW / 2.0, VH / 2.0);
+    host.apply_cursor_move(outside.x, outside.y);
+    assert!(!host.apply_cursor_move(outside.x, outside.y));
+    assert!(host.apply_cursor_move(point.x, point.y));
     assert_eq!(
         host.editor_state.editor_ui.slides_panel.hover,
         Some(SlidesPanelTarget::Slide(1))
     );
-    host.apply_cursor_move(VW / 2.0, VH / 2.0);
+    assert!(
+        host.apply_cursor_move(outside.x, outside.y),
+        "a hover exit alone must wake a browser repaint"
+    );
     assert_eq!(host.editor_state.editor_ui.slides_panel.hover, None);
+    assert!(!host.apply_cursor_move(outside.x, outside.y));
 }
 
 #[test]
@@ -268,20 +337,20 @@ fn the_footer_button_enters_preview() {
 #[test]
 fn the_tab_row_yields_the_cursor_to_an_open_model_picker() {
     let mut host = host_with(Some(TemplateScene::Slides));
-    let tabs = host.slides_tab_row(VH).expect("tab row");
+    let tabs = host.slides_tab_row(VW, VH).expect("tab row");
     let on_the_row = Point2D::new(
         tabs.row.origin.x + 20.0,
         tabs.row.origin.y + tabs.row.size.y / 2.0,
     );
     // Closed picker: the row owns its own pixels.
     assert!(
-        host.slides_panel_cursor_tier(on_the_row, false).is_some(),
+        host.slides_panel_cursor_tier(on_the_row, false).0,
         "the tab row owns a point on itself"
     );
 
     host.editor_state.editor_ui.chat_model_picker.open = true;
     assert!(
-        host.slides_panel_cursor_tier(on_the_row, true).is_none(),
+        !host.slides_panel_cursor_tier(on_the_row, true).0,
         "an overlay above the rail takes the move instead"
     );
 }

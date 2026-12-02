@@ -1,0 +1,49 @@
+{
+  "editorSha256": "bdc9c2b1afc7130d99aa7f6e95c466b80cd64692a3667f099e3f5a89f6b95228",
+  "committed": [
+    "Azure Library serial A",
+    "Ember Library serial B"
+  ],
+  "providerPeak": 1,
+  "requests": [
+    {
+      "case": "serial",
+      "slot": "A",
+      "model": "r14-azure",
+      "phase": "planner",
+      "usesPreviousTitle": false,
+      "independentDirectionScope": true
+    },
+    {
+      "case": "serial",
+      "slot": "A",
+      "model": "r14-azure",
+      "phase": "generator",
+      "usesPreviousTitle": false,
+      "independentDirectionScope": true
+    },
+    {
+      "case": "serial",
+      "slot": "B",
+      "model": "r14-ember",
+      "phase": "planner",
+      "usesPreviousTitle": false,
+      "independentDirectionScope": true
+    },
+    {
+      "case": "serial",
+      "slot": "B",
+      "model": "r14-ember",
+      "phase": "generator",
+      "usesPreviousTitle": false,
+      "independentDirectionScope": true
+    }
+  ],
+  "wholeDesignSlotEnabled": {
+    "2": true,
+    "3": true,
+    "4": true,
+    "5": false,
+    "6": false
+  }
+}

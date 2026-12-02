@@ -13,6 +13,10 @@ use base64::Engine as _;
 #[cfg(test)]
 use op_ai::chat_provider::StopReason;
 use op_ai::chat_provider::{ChatAttachment, ChatHistoryRole};
+use op_editor_core::chat::composer_mentions::{
+    ChatSkillRef, ChatTurnContext, MAX_CHAT_FONT_REFERENCES,
+};
+use op_editor_core::chat::BuiltinVariantModel;
 use op_editor_core::chat::MAX_ATTACHMENT_BYTES;
 #[cfg(test)]
 use op_editor_core::EditorCommand;
@@ -23,6 +27,7 @@ use op_orchestrator::DocSink;
 use serde_json::Value;
 
 use crate::ai_proxy::AiStreamRequest;
+use crate::chat_turn_context::ResolvedChatContext;
 use crate::web_canvas_server::{SseHub, WebCanvasState};
 
 #[path = "web_chat_standard_error.rs"]
@@ -31,6 +36,7 @@ use error::WebChatStandardError;
 
 #[path = "web_chat_standard_events.rs"]
 mod events;
+pub use events::variant_member_narration;
 use events::write_error_event;
 
 #[path = "web_chat_standard_reference.rs"]
@@ -58,6 +64,8 @@ use sink::WebDesignDocSink;
 mod stream_routes;
 use stream_routes::{stream_chat_route, stream_modify_route, stream_new_design_route};
 
+#[path = "web_chat_variant_models.rs"]
+mod variant_models;
 #[path = "web_chat_standard_variants.rs"]
 mod variants;
 
@@ -72,12 +80,30 @@ pub struct WebStandardTurnRequest {
     agent_team_size: Option<u32>,
     history: Vec<(ChatHistoryRole, String)>,
     attachments: Vec<ChatAttachment>,
+    font_families: Vec<String>,
+    canvas_note_id: Option<String>,
     transient_builtin: Option<BuiltinAgentConfig>,
     /// Browser-pinned route (Studio Home / draft refine); `Auto` classifies as before.
     launch_route: op_editor_core::LaunchRoute,
+    iteration_mode: op_editor_core::chat::IterationMode,
+    variant_models: Vec<Option<BuiltinVariantModel>>,
     /// The browser's UI locale (`"locale"`, BCP-47): a variants run stamps
     /// localized direction names (`方案 A`) on the boards it lands.
     locale: Option<op_editor_core::Locale>,
+}
+
+impl WebStandardTurnRequest {
+    fn resolve_mention_context(
+        &mut self,
+    ) -> Result<ResolvedChatContext, crate::chat_turn_context::UnavailableSkill> {
+        let context = ChatTurnContext {
+            skill: self.ai.skills.first().cloned().map(ChatSkillRef::Bundled),
+            font_families: std::mem::take(&mut self.font_families),
+            canvas_note_id: self.canvas_note_id.take(),
+            ..Default::default()
+        };
+        ResolvedChatContext::resolve(&context, |_, _| None)
+    }
 }
 
 pub fn parse_standard_turn_body(body: &str) -> Option<WebStandardTurnRequest> {
@@ -114,11 +140,31 @@ pub fn parse_standard_turn_body(body: &str) -> Option<WebStandardTurnRequest> {
         .map(|n| (n as u32).clamp(1, 6));
     let history = parse_chat_history(obj.get("history"));
     let attachments = parse_chat_attachments(obj.get("attachments"));
+    let font_families = obj
+        .get("fontFamilies")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(str::trim)
+        .filter(|name| !name.is_empty() && name.len() <= 256 && !name.chars().any(char::is_control))
+        .take(MAX_CHAT_FONT_REFERENCES)
+        .map(str::to_owned)
+        .collect();
     let transient_builtin = match obj.get("credential") {
         None | Some(Value::Null) => None,
         Some(value) => Some(crate::web_credentials::parse_transient_builtin(value)?),
     };
     let launch_route = parse_launch_route(obj);
+    let iteration_mode = if launch_route.is_sequential_variants() {
+        match obj.get("iterationMode") {
+            None => Default::default(),
+            Some(value) => serde_json::from_value(value.clone()).ok()?,
+        }
+    } else {
+        Default::default()
+    };
+    let variant_models = variant_models::parse(obj.get("variantModels"), launch_route)?;
     let locale = obj
         .get("locale")
         .and_then(Value::as_str)
@@ -126,6 +172,8 @@ pub fn parse_standard_turn_body(body: &str) -> Option<WebStandardTurnRequest> {
     Some(WebStandardTurnRequest {
         ai,
         launch_route,
+        iteration_mode,
+        variant_models,
         locale,
         document_json,
         editor_meta,
@@ -142,6 +190,12 @@ pub fn parse_standard_turn_body(body: &str) -> Option<WebStandardTurnRequest> {
         agent_team_size,
         history,
         attachments,
+        font_families,
+        canvas_note_id: obj
+            .get("canvasNoteId")
+            .and_then(Value::as_str)
+            .filter(|id| !id.is_empty())
+            .map(str::to_owned),
         transient_builtin,
     })
 }
@@ -247,8 +301,23 @@ pub fn stream_standard_turn<W: Write>(
     let mut req = req;
     // A deployment that does not offer directions runs the brief as one.
     let mode = state.lock().unwrap_or_else(|p| p.into_inner()).mode;
-    req.launch_route = route_for_mode(req.launch_route, mode);
+    let route = route_for_mode(req.launch_route, mode);
     crate::ai_proxy::write_sse_headers(out, cors_origin)?;
+    let context = match req.resolve_mention_context() {
+        Ok(context) => context,
+        Err(error) => return write_error_event(out, &error.to_string()),
+    };
+    // Validate explicit model choices against the daemon's current scope
+    // before importing a supplied document or starting any model call.
+    let resolved_versions = match variant_models::resolve(state, &req) {
+        Ok(resolved) => resolved,
+        Err(error) => return write_error_event(out, &error.to_string()),
+    };
+    if route != req.launch_route {
+        let locale = req.locale.unwrap_or(op_editor_core::Locale::EnUs);
+        events::write_thinking_event(out, op_i18n::translate(locale, "ai.team.onlineFallback"))?;
+    }
+    req.launch_route = route;
     let mut snapshot = match apply_request_snapshot(&req, state, hub, write_barrier) {
         Ok(snapshot) => snapshot,
         Err(error) => {
@@ -314,20 +383,53 @@ pub fn stream_standard_turn<W: Write>(
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
         .credential_persistence;
-    let providers = (|| -> Result<_, WebChatStandardError> {
-        let resolve = |chat_session| {
-            crate::ai_proxy::proxy_provider_for_request_with_chat_session(
-                &snapshot,
-                &req.ai,
-                chat_session,
-                credential_persistence,
-            )
-            // `ProxyProviderError` is transparent, so the sentence the SSE
-            // `error` event carries is unchanged; this variant is flat
-            // because the resolve step reports one sentence to the browser.
-            .map_err(|error| WebChatStandardError::ProviderResolve(error.to_string()))?
-            .ok_or(WebChatStandardError::NoModelConfigured)
+    let resolve = |chat_session| {
+        crate::ai_proxy::proxy_provider_for_request_with_chat_session(
+            &snapshot,
+            &req.ai,
+            chat_session,
+            credential_persistence,
+        )
+        // `ProxyProviderError` is transparent, so the sentence the SSE
+        // `error` event carries is unchanged; this variant is flat
+        // because the resolve step reports one sentence to the browser.
+        .map_err(|error| WebChatStandardError::ProviderResolve(error.to_string()))?
+        .ok_or(WebChatStandardError::NoModelConfigured)
+    };
+    let target = CanvasWriteTarget {
+        state,
+        hub,
+        write_barrier,
+    };
+    if let Some(count) = req.launch_route.variant_count() {
+        let (provider, model, mut models) = match resolved_versions {
+            Some(resolved) => (
+                resolved.main_provider,
+                Some(resolved.main_model),
+                resolved.slots,
+            ),
+            None => match resolve(false) {
+                Ok(provider) => (provider, model, Vec::new()),
+                Err(error) => return write_error_event(out, &error.to_string()),
+            },
         };
+        let context = context.with_files(std::mem::take(&mut req.attachments));
+        for slot in models.iter_mut().flatten() {
+            slot.provider = context.wrap_shared(std::sync::Arc::clone(&slot.provider));
+        }
+        let run = variants::WebVariantsRun {
+            request: design_request_for(&req, &snapshot, model),
+            count,
+            locale: req.locale.unwrap_or(snapshot.editor_ui.locale),
+            models,
+            iteration_mode: req
+                .launch_route
+                .is_sequential_variants()
+                .then_some(req.iteration_mode),
+        };
+        return variants::stream_variants_route(out, run, snapshot, context.wrap(provider), target);
+    }
+    let providers = (|| -> Result<_, WebChatStandardError> {
         Ok((resolve(false)?, resolve(true)?, resolve(false)?))
     })();
     let (classify_provider, chat_provider, design_provider) = match providers {
@@ -349,39 +451,22 @@ pub fn stream_standard_turn<W: Write>(
     });
     let intent = resolve_standard_route(classified, page_children_empty, modify_plan.is_some());
     match intent {
-        crate::chat_intent::DesignIntent::Chat => {
-            stream_chat_route(out, &req, &snapshot, chat_provider.as_ref(), model)
-        }
+        crate::chat_intent::DesignIntent::Chat => stream_chat_route(
+            out,
+            &req,
+            &snapshot,
+            context.wrap(chat_provider).as_ref(),
+            model,
+        ),
         crate::chat_intent::DesignIntent::Modify => {
             let plan = modify_plan.expect("route checked has_modify_plan");
-            stream_modify_route(
-                out,
-                plan,
-                design_provider.as_ref(),
-                state,
-                hub,
-                write_barrier,
-            )
+            let provider = context
+                .with_files(std::mem::take(&mut req.attachments))
+                .wrap(design_provider);
+            stream_modify_route(out, plan, provider.as_ref(), state, hub, write_barrier)
         }
         crate::chat_intent::DesignIntent::New => {
-            let target = CanvasWriteTarget {
-                state,
-                hub,
-                write_barrier,
-            };
-            match req.launch_route.variant_count() {
-                Some(count) => {
-                    let request = design_request_for(&req, &snapshot, model);
-                    let locale = req.locale.unwrap_or(snapshot.editor_ui.locale);
-                    let run = variants::WebVariantsRun {
-                        request,
-                        count,
-                        locale,
-                    };
-                    variants::stream_variants_route(out, run, snapshot, design_provider, target)
-                }
-                None => stream_new_design_route(out, req, snapshot, design_provider, model, target),
-            }
+            stream_new_design_route(out, req, snapshot, design_provider, model, target, &context)
         }
     }
 }
@@ -470,14 +555,6 @@ fn apply_request_snapshot(
         if let Some(size) = req.agent_team_size {
             guard.editor.chat.agent_team_size = size.clamp(1, 6);
         }
-        guard.editor.selection.set = req.selected_ids.iter().map(NodeId::new).collect::<Vec<_>>();
-        guard.editor.selection.anchor = guard
-            .editor
-            .selection
-            .set
-            .last()
-            .cloned()
-            .unwrap_or(NodeId::NONE);
         if metadata_pass.is_some() {
             if let Some(page_id) = req.active_page_id.as_deref() {
                 if let Some(index) = guard
@@ -487,7 +564,7 @@ fn apply_request_snapshot(
                     .as_ref()
                     .and_then(|pages| pages.iter().position(|p| p.id == page_id))
                 {
-                    let _ = guard.editor.set_active_page(index);
+                    guard.editor.ui.active_page_index = index;
                 }
             }
         }
@@ -500,6 +577,9 @@ fn apply_request_snapshot(
     // editor state. Professional callers omit it and keep selection-only edits.
     snapshot.editor_ui.workspace.visible = req.workspace_visible;
     snapshot.editor_ui.workspace.selected = req.workspace_selected;
+    snapshot.selection = op_editor_core::SelectionState::from_ids(
+        req.selected_ids.iter().map(NodeId::new).collect(),
+    );
     inject_transient_builtin(&mut snapshot, req.transient_builtin.as_ref());
     Ok(snapshot)
 }

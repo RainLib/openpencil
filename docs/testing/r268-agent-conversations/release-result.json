@@ -1,0 +1,129 @@
+{
+  "source": "8ceb52de3d5e0191a57ed7d7bc01a69966c2364a",
+  "gate": {
+    "initialRejectedBytes": 6295895,
+    "finalEditorGzipBytes": 6288007,
+    "limit": 6291456,
+    "headroom": 3449,
+    "editorEnvImports": 0,
+    "figmaEnvImports": 0,
+    "figmaSha256": "9211fca455ecd37747353b00610df24c75814ffbd829b75f0be70cae9cc2895e"
+  },
+  "conversation": {
+    "editorSha256": "c55d8b07f55cd37dc8cf4dc6a0ab54792c7202b6dd3beb4d6a155cd4bd81ae18",
+    "viewports": [
+      {
+        "w": 820,
+        "h": 640,
+        "dpr": 2,
+        "scale": 1,
+        "dark": true
+      },
+      {
+        "w": 1280,
+        "h": 1130,
+        "dpr": 2,
+        "scale": 1,
+        "dark": true
+      }
+    ],
+    "serial": {
+      "views": [
+        {
+          "selector": "Agent conversations · Kiki",
+          "narrationLines": 9,
+          "first": "• Kiki · Direction A · Clean Blue Mobile Light — Planning…",
+          "last": "• Kiki · Direction A · Clean Blue Mobile Light — Validation done — 0 fix(es) total"
+        },
+        {
+          "selector": "Agent conversations · Mochi",
+          "narrationLines": 9,
+          "first": "• Mochi · Direction B · Dark Bold Mobile — Planning…",
+          "last": "• Mochi · Direction B · Dark Bold Mobile — Validation done — 0 fix(es) total"
+        }
+      ],
+      "noWriteOrNewTurn": true
+    },
+    "parallel": {
+      "peak": 2,
+      "live": {
+        "selector": "Agent conversations · Mochi",
+        "narrationLines": 4,
+        "first": "• Mochi · Direction B · Dark Bold Mobile — Planning…",
+        "last": "• Mochi · Direction B · Dark Bold Mobile — Subtask `B-hero` — Library Overview"
+      },
+      "settled": {
+        "selector": "Agent conversations · Mochi",
+        "narrationLines": 9,
+        "first": "• Mochi · Direction B · Dark Bold Mobile — Planning…",
+        "last": "• Mochi · Direction B · Dark Bold Mobile — Validation done — 0 fix(es) total"
+      }
+    },
+    "olderRun": {
+      "selector": "Agent conversations · Kiki",
+      "narrationLines": 9,
+      "first": "• Kiki · Direction A · Clean Blue Mobile Light — Planning…",
+      "last": "• Kiki · Direction A · Clean Blue Mobile Light — Validation done — 0 fix(es) total"
+    },
+    "noWriteOrNewTurn": true,
+    "memberStopStatus": 202,
+    "terminalStoppedSlots": [
+      1
+    ],
+    "queuedStopHasNoInventedNarration": true,
+    "authoredDesigns": [
+      "Azure Library parallel A",
+      "Azure Library queued A",
+      "Azure Library queued C",
+      "Azure Library serial A",
+      "Ember Library parallel B",
+      "Ember Library serial B"
+    ]
+  },
+  "providerArtwork": {
+    "editorSha256": "c55d8b07f55cd37dc8cf4dc6a0ab54792c7202b6dd3beb4d6a155cd4bd81ae18",
+    "rawPackBytes": 11667,
+    "packSha256": "7591bac5278f53f1f34b733a06ae876f3fc683a129a4aaba4fc1510dfe814654",
+    "requests": 1,
+    "startupRequests": 0,
+    "loadStatus": 200,
+    "sourcePathOrdinals": [
+      1,
+      0
+    ],
+    "noDesignWrite": true
+  },
+  "samePackage": {
+    "dualEntryMount": true,
+    "routedFade": {
+      "zoom": 0.45625,
+      "midCount": 6,
+      "midWithCuts": 4,
+      "midWithBackdrop": 6,
+      "midWithClip": 6,
+      "midWithClear": 6,
+      "exitedPlay": true
+    },
+    "componentLibrary": {
+      "libraryDaemonRequests": 0,
+      "commentsAfterReload": true,
+      "editableReopen": true
+    },
+    "wholeDesignCountBaseline": {
+      "2": true,
+      "3": true,
+      "4": true,
+      "5": false,
+      "6": false
+    },
+    "serialBCarriesPreviousTitle": false
+  },
+  "preservedPreviewPorts": {
+    "4329": "dcebf4f0014d0cd867198021b71202874a391bbb86f10782aa9c93f3d46d80a5",
+    "4336": "254c383f47343ac9083e62d0c2a84a88ba4921a98f195931ddaaefdcb273c1e0"
+  },
+  "nativeHost": {
+    "realDesktopRuntimeTests": 3,
+    "operatingSystemWindowVerified": false
+  }
+}

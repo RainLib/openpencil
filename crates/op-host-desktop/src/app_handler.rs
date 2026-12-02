@@ -12,8 +12,8 @@ mod scheduling;
 mod window_events;
 
 use crate::{
-    a11y, chat_session, cursor_icon, frame, menu, persistence, window_state, DesktopApp,
-    DesktopEvent, INITIAL_VIEWPORT_H, INITIAL_VIEWPORT_W,
+    chat_session, cursor_icon, frame, menu, window_state, DesktopApp, DesktopEvent,
+    INITIAL_VIEWPORT_H, INITIAL_VIEWPORT_W,
 };
 use std::time::{Duration, Instant};
 use winit::application::ApplicationHandler;
@@ -87,6 +87,7 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
         if self.drain_opened_files() {
             self.request_redraw(true);
         }
+        self.maintain_browser_presentation();
         // Keep the native File ▸ Open Recent submenu in sync with the recent
         // list every iteration — cheap (rebuilds only on change) and catches
         // in-canvas File-menu opens/saves that never reach `handle_menu_action`.
@@ -117,25 +118,12 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
         #[cfg(target_os = "macos")]
         {
             use winit::platform::macos::WindowAttributesExtMacOS;
-            // Push the traffic lights down so their centre lines up with
-            // the `TopBar`'s app icon GLYPHS. The icon buttons paint their
-            // glyph centred at `TOP_BAR_HEIGHT / 2` = 20 px below the
-            // window top (the 28 px hit box top+8 is wider than the glyph
-            // and is NOT the visual centre). AppKit's default button centre
-            // for a fullsize-content / transparent titlebar window is
-            // `casement`'s `reposition_traffic_lights` lowers the button
-            // by `inset` points from AppKit's default baseline. The
-            // geometric centre is ~6, but by eye the user wants more top
-            // margin so the dots drop onto the icon row. The casement
-            // fork now applies this on `windowDidBecomeKey` (it was a
-            // no-op at window creation — the buttons didn't exist yet,
-            // so the inset only took effect after a resize). 4 px lands
-            // the dots on the icon-glyph row (tuned by eye with the user).
+            // The old relative inset could not follow the floating pill
+            // or move the close button away from its curved border.
             attrs = attrs
                 .with_titlebar_transparent(true)
                 .with_fullsize_content_view(true)
-                .with_title_hidden(true)
-                .with_traffic_light_inset(4.0);
+                .with_title_hidden(true);
         }
         #[cfg(not(target_os = "macos"))]
         {
@@ -175,6 +163,7 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
         if !crate::macos_app::configure_srgb_window(&window) {
             tracing::warn!("could not configure the AppKit window colour space as sRGB");
         }
+        crate::macos_app::sync_traffic_lights(&window);
         // IME starts disabled. Once a logical text input takes focus,
         // `sync_native_ime` publishes its caret area before enabling IME so
         // the first macOS candidate window never observes the zero anchor.
@@ -198,6 +187,8 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
         // time) so the user isn't greeted by five "Connect" buttons on
         // every launch.
         self.restore_remembered_connections();
+        self.refresh_host_clock();
+        crate::ui_prefs::welcome::restore(&mut self.host, self.initial_file.is_none());
         let (pencil_cursor, agent_swarm) = crate::ui_prefs::load();
         let ui = &mut self.host.editor_state_mut().editor_ui;
         if let Some(style) = pencil_cursor {
@@ -209,9 +200,10 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
 
         if let Some(window) = self.window.as_ref() {
             let size = window.inner_size();
-            self.viewport_width = size.width as f32 / self.dpi;
+            self.window_content_width = size.width as f32 / self.dpi;
             self.viewport_height = size.height as f32 / self.dpi;
         }
+        self.update_browser_viewport();
         self.fit_initial_blank_frame_to_actual_viewport();
 
         // Build + attach the native menu bar now that the NSApp /
@@ -227,25 +219,7 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
         // handle and publish the initial tree so a screen reader sees the
         // editor's regions immediately (subsequent frames push fresh
         // trees from `RedrawRequested`).
-        if let Some(window) = self.window.as_ref() {
-            // Same cross-thread wake-up mechanism live MCP requests use
-            // (`mcp_runtime.rs::mcp_wake_callback`): the activation
-            // handler may run off the render thread and can't repaint
-            // directly, so it sends a `DesktopEvent` that
-            // `user_event` turns into `request_redraw(true)`.
-            let wake_proxy = self.mcp_wake_proxy.clone();
-            let wake = move || {
-                if let Some(proxy) = wake_proxy.as_ref() {
-                    let _ = proxy.send_event(DesktopEvent::A11yActivated);
-                }
-            };
-            let mut a11y = a11y::DesktopA11y::new(window, wake);
-            let viewport_width = self.viewport_width;
-            let viewport_height = self.viewport_height;
-            let host = &mut self.host;
-            a11y.push(move || host.accessibility_tree_update(viewport_width, viewport_height));
-            self.a11y = Some(a11y);
-        }
+        self.install_editor_a11y();
 
         // Windows: now that the a11y adapter is attached to the hidden HWND,
         // reveal the window (see the `with_visible(false)` note above).
@@ -325,25 +299,9 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
             }
         }
 
-        // File-association launch path: open the document handed in
-        // via argv now that the host + window are ready. Routes `.op`
-        // / `.pen` through `open_path`; `.fig` goes through the
-        // background Figma import worker so the launch doesn't freeze
-        // on a multi-second parse.
-        if let Some(path) = self.initial_file.take() {
-            if op_host_services::doc_io::is_supported_figma_import(&path) {
-                let _ = self.begin_figma_import(path);
-            } else if op_host_services::doc_io::is_supported_html_import(&path) {
-                let _ = self.begin_html_import(path);
-            } else if persistence::open_path(
-                &mut self.host,
-                path,
-                &mut self.current_path,
-                self.window.as_ref(),
-            ) {
-                self.mark_document_saved();
-            }
-        }
+        // File associations and command-line launches use the same tab
+        // binding as File → Open, including native Pen library sources.
+        self.apply_initial_file();
         // macOS Finder-launch path: a double-clicked document arrives
         // through the open-documents Apple event (captured by the
         // `casement` winit fork), not argv — drain it before the
@@ -362,6 +320,7 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
         // Publish (or clean up) the live MCP discovery file now that the
         // launch-time server state is settled, so `op` can find this canvas.
         self.publish_live_mcp_port();
+        self.initialize_browser_presentation();
 
         if self.try_init_render_context(event_loop) {
             if let (Some(ctx), Some(backend)) = (self.ctx.as_mut(), self.backend.as_mut()) {
@@ -409,7 +368,9 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
                     self.request_redraw(true);
                 }
             }
-            DesktopEvent::ImageDecodeReady | DesktopEvent::AudioReady => {
+            DesktopEvent::ImageDecodeReady
+            | DesktopEvent::AudioReady
+            | DesktopEvent::ChatProjectReady => {
                 self.request_redraw(true);
             }
             DesktopEvent::ForwardedFileReady => {
@@ -420,13 +381,9 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
                 // launch surfaces the running editor.
                 self.raise_window();
             }
-            DesktopEvent::A11yActivated => {
-                // Assistive tech just attached (see `a11y.rs`'s
-                // `CachedTreeActivation::request_initial_tree`, which sent
-                // this event). The app may have been fully idle
-                // (`ControlFlow::Wait`, no dirty frame), so force a real
-                // repaint here — the `RedrawRequested` handler's a11y push
-                // then republishes a current, full tree.
+            DesktopEvent::A11yWake => {
+                // The loop can be parked in Wait. A redraw routes queued
+                // accessibility actions and publishes the current tree.
                 self.request_redraw(true);
             }
             DesktopEvent::SaveReady => {
@@ -434,7 +391,12 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
                     self.request_redraw(true);
                 }
             }
+            #[cfg(target_os = "macos")]
+            DesktopEvent::BrowserUi(id, mode, action) => self.browser_ui_event(id, mode, action),
+            #[cfg(target_os = "macos")]
+            DesktopEvent::BrowserCaptureReady => self.finish_browser_capture(),
         }
+        self.maintain_browser_presentation();
     }
 
     fn window_event(
@@ -443,6 +405,9 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
         _window_id: WindowId,
         event: WindowEvent,
     ) {
+        if self.browser_presentation_filters(&event) {
+            return;
+        }
         // Refresh the host's monotonic clock at the top of every
         // WindowEvent so `apply_press` / `apply_text` /
         // `apply_backspace` etc. stamp `caret_anchor_ms` with the
@@ -468,8 +433,10 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
                 ))
             }
         };
+        let repainted = matches!(&event, WindowEvent::RedrawRequested);
         match event {
             WindowEvent::CloseRequested => self.on_close_requested(event_loop),
+            WindowEvent::Destroyed => self.browser_presentation.shutdown(),
             WindowEvent::Resized(size) => self.on_resized(event_loop, size),
             WindowEvent::Moved(pos) => self.on_moved(pos),
             WindowEvent::HoveredFile(path) => self.on_hovered_file(&path),
@@ -488,6 +455,7 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
                     return;
                 }
             }
+            WindowEvent::CursorLeft { .. } => self.on_cursor_left(),
             WindowEvent::MouseInput {
                 state: ElementState::Pressed,
                 button: MouseButton::Left,
@@ -516,9 +484,17 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
                 state: ElementState::Released,
                 button: MouseButton::Left,
                 ..
-            } => self.on_left_release(),
-            WindowEvent::Focused(false) => self.on_focus_lost(),
+            } => self.on_left_release(event_loop),
+            WindowEvent::Focused(false) => {
+                if let Some(window) = self.window.as_ref() {
+                    crate::macos_app::sync_traffic_lights(window);
+                }
+                self.on_focus_lost();
+            }
             WindowEvent::Focused(true) | WindowEvent::Occluded(false) => {
+                if let Some(window) = self.window.as_ref() {
+                    crate::macos_app::sync_traffic_lights(window);
+                }
                 self.refresh_reduced_motion();
                 self.on_window_shown();
             }
@@ -550,10 +526,11 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
                         state: ElementState::Pressed,
                         logical_key,
                         text,
+                        repeat,
                         ..
                     },
                 ..
-            } => self.on_key_pressed(&logical_key, text.as_deref()),
+            } => self.on_key_pressed(&logical_key, text.as_deref(), repeat),
             _ => {}
         }
         if self.reconcile_mcp_server_from_settings() {
@@ -584,10 +561,17 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
         }
         // Component-Browser kit Import / Export + uikits.json flush.
         self.drain_kit_io();
+        if self.drain_linked_library_pick(repainted) {
+            self.request_redraw(true);
+        }
         crate::prompt_center_store::flush_user_prompts_if_dirty(&mut self.host);
+        self.maintain_browser_presentation();
     }
 
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
+        self.flush_pending_bundled_comments_on_exit();
+        self.flush_chat_history_on_exit();
+        self.browser_presentation.shutdown();
         // Queue an authenticated Bye before transport workers are stopped.
         self.collab_runtime.leave(&mut self.host);
         // macOS Cmd+Q / Alt+F4 / WM-close can deliver `exiting` without
@@ -604,12 +588,7 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
         // having existed — a failed startup reaches `exiting` with
         // unseeded geometry and would clobber the previous good save.
         if self.window.is_some() {
-            window_state::save(&window_state::WindowState::from_window_physical(
-                self.win_pos,
-                self.win_size,
-                self.dpi,
-                self.win_maximized,
-            ));
+            window_state::save(&self.persistent_window_state());
         }
         if let Some(mut ctx) = self.ctx.take() {
             if let Err(err) = ctx.teardown() {

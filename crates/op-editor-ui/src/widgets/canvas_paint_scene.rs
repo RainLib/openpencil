@@ -8,7 +8,7 @@
 //! so closing the panel restores the plain paint and exports stay static.
 //! Both hosts call [`canvas_paint_scene`] instead of building it inline.
 
-use crate::layout_scene::{LayoutScene, SceneFillLayer, SceneNode, SceneShader};
+use crate::layout_scene::{LayoutScene, SceneEffectStage, SceneFillLayer, SceneNode, SceneShader};
 use crate::widgets::canvas_layout_transition::CanvasLayoutTransition;
 use crate::widgets::host_canvas_geometry::motion_timeline_shown;
 use jian_core::motion::{Clip, MotionOverrides};
@@ -43,7 +43,7 @@ pub fn canvas_paint_scene(
                 .is_some_and(has_animated_shader);
             if has_shader {
                 let sampled = scene.get_or_insert_with(|| base.clone());
-                let time = state.editor_ui.motion_timeline.playhead_ms.max(0.0) as f32 / 1000.0;
+                let time = crate::shader_clock::sample_seconds(playhead_sample_ms(state));
                 let index = sampled.active_page_index;
                 if let Some(page) = sampled.pages.get_mut(index) {
                     stamp_scope(&mut page.children, id, time);
@@ -62,6 +62,11 @@ fn has_animated_shader(node: &SceneNode) -> bool {
             matches!(layer, SceneFillLayer::Shader { shader, .. }
             if crate::shader_clock::declares_time_uniform(&shader.sksl))
         })
+        || node
+            .effect_stack
+            .iter()
+            .filter_map(SceneEffectStage::shader)
+            .any(|shader| crate::shader_clock::declares_time_uniform(&shader.sksl))
         || node.children.iter().any(has_animated_shader)
 }
 
@@ -84,6 +89,11 @@ fn stamp_subtree(node: &mut SceneNode, time: f32) {
     }
     for layer in &mut node.fill_layers {
         if let SceneFillLayer::Shader { shader, .. } = layer {
+            stamp_shader(shader, time);
+        }
+    }
+    for stage in &mut node.effect_stack {
+        if let Some(shader) = stage.shader_mut() {
             stamp_shader(shader, time);
         }
     }
@@ -111,8 +121,11 @@ pub fn motion_playhead_overrides(state: &EditorState, view: &LayoutScene) -> Mot
     ) else {
         return MotionOverrides::new();
     };
-    let playhead = state.editor_ui.motion_timeline.playhead_ms.max(0.0).round() as u64;
-    Clip::build(root, &trigger).sample(playhead, view)
+    Clip::build(root, &trigger).sample(playhead_sample_ms(state), view)
+}
+
+fn playhead_sample_ms(state: &EditorState) -> u64 {
+    state.editor_ui.motion_timeline.playhead_ms.max(0.0).round() as u64
 }
 
 /// Whether the canvas changes every frame on its own: the timeline is

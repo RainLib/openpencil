@@ -73,13 +73,6 @@ pub(crate) const SEGMENT_TRACK_PAD: f32 = 3.0;
 /// Height of a segmented control's track, segments included.
 pub(crate) const SEGMENT_TRACK_H: f32 = CHIP_H + SEGMENT_TRACK_PAD * 2.0;
 
-/// Narrowest a segment gets, whatever its label measures.
-///
-/// Segments are equal-width and sized to the longest label in the group, so
-/// the selection travels a constant distance and a locale with a short word
-/// ("模板") does not produce a segment too small to aim at.
-pub(crate) const SEGMENT_MIN_W: f32 = 88.0;
-
 /// How far a filled surface moves toward white on hover, and toward black
 /// on press, as a fraction of the distance to that end.
 ///

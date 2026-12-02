@@ -6,6 +6,8 @@
 use op_editor_core::{agent_settings::ImageGenField, AgentSettingsButton, ButtonPressTarget};
 use op_editor_ui::widgets::{FontWeightChoice, PropertyPanelAction};
 use op_editor_ui::Point2D;
+#[cfg(feature = "canvaskit")]
+use op_preview_core::presentation_host::PresentationHost;
 
 use super::{LayerDragState, MarqueeDragState, WidgetHost};
 
@@ -21,7 +23,7 @@ impl WidgetHost {
         _viewport_h: f32,
     ) {
         use op_editor_ui::widgets::marquee_flow;
-        if !marquee_flow::marquee_dragged(&m) {
+        if !m.direct && !marquee_flow::marquee_dragged(&m) {
             return;
         }
         self.refresh_layout_scene();
@@ -36,12 +38,21 @@ impl WidgetHost {
     pub fn apply_release_with_viewport(&mut self, viewport_w: f32, viewport_h: f32) -> bool {
         self.last_viewport_w = viewport_w;
         self.last_viewport_h = viewport_h;
+        if self.release_locate_library() {
+            return true;
+        }
+        if self.release_prototype_link((viewport_w, viewport_h))
+            || self.release_selection_edit_gesture()
+        {
+            return true;
+        }
         // Dispatch preview pointer up if preview is active
         #[cfg(feature = "canvaskit")]
-        if self.editor_state.editor_ui.preview.mode && self.preview.is_some() {
-            if self.preview_switcher_release(viewport_w, viewport_h)
-                || self.screen_switcher_release(viewport_w, viewport_h)
-            {
+        if self.is_preview_active() {
+            if self.slideshow_toolbar_release() || self.slideshow_board_release() {
+                return true;
+            }
+            if self.preview_switcher_release(viewport_w, viewport_h) {
                 self.preview_surface_capture = None;
                 return true;
             }
@@ -80,7 +91,20 @@ impl WidgetHost {
         if self.finish_image_crop_drag() {
             return true;
         }
+        if self.node_drag.as_ref().is_some_and(|drag| drag.moved)
+            || op_editor_ui::widgets::browser_canvas::covered(&self.editor_state)
+        {
+            op_editor_core::browser_layer::cancel_canvas_body_press(&mut self.editor_state);
+        } else if op_editor_core::browser_layer::release_canvas_body_press(
+            &mut self.editor_state,
+            self.now_ms,
+        ) {
+            self.mark_dirty();
+        }
         if self.release_node_drag() {
+            return true;
+        }
+        if self.finish_svg_path_control_drag() {
             return true;
         }
         if let Some(drag) = self.path_anchor_drag.take() {
@@ -107,7 +131,7 @@ impl WidgetHost {
             return true;
         }
         if let Some(d) = self.layer_drag.take() {
-            return self.commit_layer_drag(d, viewport_h);
+            return self.commit_layer_drag(d, viewport_w, viewport_h);
         }
         if let Some(d) = self.chat_drag.take() {
             // Use the live panel size (expanded vs collapsed) so a
@@ -137,6 +161,11 @@ impl WidgetHost {
     /// the viewport-aware `apply_release_with_viewport` instead.
     #[allow(dead_code)]
     pub fn apply_release(&mut self) -> bool {
+        if self.release_prototype_link((self.last_viewport_w, self.last_viewport_h))
+            || self.release_selection_edit_gesture()
+        {
+            return true;
+        }
         let pressed_released = self.release_pressed_feedback();
         // The workspace dock-width drag ends here.
         if self.release_workspace_drag() {
@@ -173,6 +202,9 @@ impl WidgetHost {
             // Can't compute the doc-space marquee rect without a
             // viewport; drop without committing. The viewport-
             // aware variant is the one runners should call.
+            return true;
+        }
+        if self.finish_svg_path_control_drag() {
             return true;
         }
         if let Some(drag) = self.path_anchor_drag.take() {
@@ -266,6 +298,7 @@ impl WidgetHost {
     pub(in crate::widget_host) fn commit_layer_drag(
         &mut self,
         d: LayerDragState,
+        viewport_w: f32,
         viewport_h: f32,
     ) -> bool {
         if !d.active {
@@ -283,18 +316,16 @@ impl WidgetHost {
             return false;
         }
         use op_editor_ui::widgets::{DropPosition, LayerPanel};
-        let layer_rect = self.layer_panel_rect(viewport_h);
-        // Source-excluded panel so the indicator y the user saw and
-        // the row landed on match the post-commit layout — see the
-        // native `commit_layer_drag` for the rationale.
-        let panel = LayerPanel::from_editor_with_drag_source(&self.editor_state, &d.source);
+        let layer_rect = self.layer_panel_rect(viewport_w, viewport_h);
+        let panel = if self.editor_state.editor_ui.touch_chrome() {
+            LayerPanel::from_editor_with_drag_source(&self.editor_state, &d.source)
+        } else {
+            self.layer_panel()
+        };
         let cursor = Point2D::new(d.current_x, d.current_y);
-        let Some(drop) = panel.drop_target_at(layer_rect, cursor) else {
+        let Some(drop) = panel.reorder_drop_target(layer_rect, cursor, &d.source) else {
             return true;
         };
-        if drop.anchor == d.source {
-            return true;
-        }
         let source = d.source.clone();
         let anchor = drop.anchor.clone();
         // #13 web-undo parity: wrap the reorder/reparent in history like the

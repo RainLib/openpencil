@@ -7,9 +7,8 @@
 use crate::{
     collab_avatar_host, figma_import_session, git_session, html_import_session, image_decode_host,
     image_panel_host, image_search_session, ime_window, init_auth_runtime, kit_persistence,
-    persistence, prompt_center_store, remote_image_host, save_session, single_instance,
-    theme_preset_host, update_check, DesktopApp, PaintedPageIdentity, INITIAL_VIEWPORT_H,
-    INITIAL_VIEWPORT_W,
+    prompt_center_store, remote_image_host, save_session, single_instance, theme_preset_host,
+    update_check, DesktopApp, PaintedPageIdentity, INITIAL_VIEWPORT_H, INITIAL_VIEWPORT_W,
 };
 use op_host_native::WidgetHostNative;
 use std::path::PathBuf;
@@ -24,6 +23,13 @@ pub(crate) fn should_show_home(
 
 impl DesktopApp {
     pub(crate) fn new(initial_file: Option<PathBuf>) -> Self {
+        Self::new_with_history_root(initial_file, None)
+    }
+
+    pub(crate) fn new_with_history_root(
+        initial_file: Option<PathBuf>,
+        history_root: Option<&std::path::Path>,
+    ) -> Self {
         // (The brand-logo catalog is registered once in `main` before any render
         // path — GUI / `--render-shots` / MCP — so it is already loaded here.)
         let mut host = WidgetHostNative::new();
@@ -50,6 +56,10 @@ impl DesktopApp {
         host.editor_state_mut().editor_ui.home.brand.available = true;
         // …and the one-click website import (fetch + post-import pipeline).
         host.editor_state_mut().editor_ui.home.site_import.available = true;
+        if !cfg!(test) {
+            host.editor_state_mut().svg_generation.quiver_available =
+                op_host_services::svg_generation::operator_quiver_api_key().is_some();
+        }
         // Zode is a desktop-local integration. Keep it out of the shared
         // settings loader so `--serve-web` never exposes machine-local Zode
         // providers that the browser settings UI cannot manage.
@@ -71,11 +81,18 @@ impl DesktopApp {
         // — the picker paints the Import row + imported group here, and
         // web leaves the default `false` so those controls stay hidden.
         host.editor_state_mut().editor_ui.font_import_supported = true;
+        host.editor_state_mut()
+            .editor_ui
+            .link_project_assets_supported = true;
         // Same rationale for the File-menu batch-export row: desktop
         // owns the directory picker + offscreen exporter it needs.
         host.editor_state_mut()
             .editor_ui
             .batch_frame_export_supported = true;
+        host.editor_state_mut()
+            .editor_ui
+            .editor_menus
+            .layer_png_copy_available = cfg!(target_os = "macos");
         // Desktop owns the user-template registry + durable store, so its
         // in-canvas File menu can expose the same action as the native menu.
         host.editor_state_mut()
@@ -103,6 +120,9 @@ impl DesktopApp {
         host.editor_state_mut()
             .editor_ui
             .style_import_file_picker_supported = true;
+        host.editor_state_mut()
+            .editor_ui
+            .shader_image_file_picker_supported = true;
         // Imported style guides live in ~/.openpencil/styles; the runtime
         // catalogue they merge into is memory-only, so it has to be refilled
         // from disk at every launch.
@@ -144,12 +164,16 @@ impl DesktopApp {
             let connected = host.editor_state().editor_ui.agent_settings.connected;
             op_host_services::model_discovery::ModelProbe::spawn_for_connected(connected)
         };
+        let document_tabs =
+            crate::document_tabs::DesktopDocumentTabs::new(!host.home_visible(), history_root);
         Self {
+            browser_presentation: Default::default(),
             window: None,
             a11y: None,
             ctx: None,
             backend: None,
             host,
+            window_content_width: INITIAL_VIEWPORT_W,
             viewport_width: INITIAL_VIEWPORT_W,
             viewport_height: INITIAL_VIEWPORT_H,
             pending_initial_blank_frame_fit: fit_blank_frame,
@@ -168,6 +192,12 @@ impl DesktopApp {
             clock_start: Instant::now(),
             rotate_cursor: None,
             current_path: None,
+            shader_catalog_job: None,
+            shader_catalog_clipboard: None,
+            shader_source_job: None,
+            shader_image_job: None,
+            document_tabs,
+            chat_project: Default::default(),
             save_session: save_session::SaveSession::new(),
             collab_fork_saves: Vec::new(),
             error: None,
@@ -232,7 +262,8 @@ impl DesktopApp {
             last_git_refresh: Instant::now(),
             mcp_server: None,
             force_live_mcp_port: None,
-            mcp_integrations_home: None,
+            mcp_integrations_home: op_config_store::configured_user_root()
+                .map(|root| root.join("mcp-integration-home")),
         }
     }
 
@@ -383,7 +414,7 @@ impl DesktopApp {
     /// Whether the document carries edits since the last save / open
     /// / new.
     pub(crate) fn document_is_dirty(&self) -> bool {
-        self.host.editor_state().is_dirty()
+        self.host.editor_state().is_dirty() || self.has_pending_active_library_links()
     }
 
     /// Confirm the adjacent `.op` destination before disturbing any active
@@ -435,9 +466,9 @@ impl DesktopApp {
     /// Apple event — a Finder double-click, `open file.op`, or a file
     /// dropped on the Dock icon. macOS routes these out-of-band of
     /// argv; the `casement` winit fork captures them and this drains
-    /// the buffer. The single-window editor opens the first supported
-    /// document and logs any extras. Returns `true` when a document
-    /// was opened. A no-op on non-macOS (the buffer is always empty).
+    /// the buffer. Ordinary documents open as independent tabs. An
+    /// accepted whole-document importer still owns the active window
+    /// until its result arrives. A no-op on non-macOS.
     pub(crate) fn drain_opened_files(&mut self) -> bool {
         #[cfg(target_os = "macos")]
         {
@@ -449,30 +480,20 @@ impl DesktopApp {
                 if !is_op && !is_fig && !is_html {
                     continue;
                 }
-                if opened {
-                    eprintln!(
-                        "openpencil-desktop: ignoring extra opened file \
-                         (single-window editor): {}",
-                        path.display()
-                    );
-                    continue;
-                }
                 if is_fig {
                     // `.fig` → background import. An accepted destination
                     // marks this batch handled; cancelling the dialog leaves
                     // the current import untouched and allows the next path.
                     // `pump` applies accepted imports when the worker finishes.
-                    opened = self.begin_figma_import(path);
+                    if self.begin_figma_import(path) {
+                        return true;
+                    }
                 } else if is_html {
-                    opened = self.begin_html_import(path);
-                } else if persistence::open_path(
-                    &mut self.host,
-                    path,
-                    &mut self.current_path,
-                    self.window.as_ref(),
-                ) {
-                    self.mark_document_saved();
-                    opened = true;
+                    if self.begin_html_import(path) {
+                        return true;
+                    }
+                } else {
+                    opened |= self.open_document_tab(path);
                 }
             }
             opened
@@ -500,23 +521,16 @@ impl DesktopApp {
             if (!is_op && !is_fig && !is_html) || !path.is_file() {
                 continue;
             }
-            // Single-window editor: the first forwarded document wins, the
-            // rest are ignored (mirrors `drain_opened_files`).
-            if opened {
-                continue;
-            }
             if is_fig {
-                opened = self.begin_figma_import(path);
+                if self.begin_figma_import(path) {
+                    return true;
+                }
             } else if is_html {
-                opened = self.begin_html_import(path);
-            } else if persistence::open_path(
-                &mut self.host,
-                path,
-                &mut self.current_path,
-                self.window.as_ref(),
-            ) {
-                self.mark_document_saved();
-                opened = true;
+                if self.begin_html_import(path) {
+                    return true;
+                }
+            } else {
+                opened |= self.open_document_tab(path);
             }
         }
         opened
@@ -573,6 +587,14 @@ impl DesktopApp {
     }
 
     pub(crate) fn confirm_close(&mut self) -> bool {
+        self.confirm_active_document_close() && self.confirm_parked_document_closes()
+    }
+
+    pub(crate) fn confirm_active_document_close(&mut self) -> bool {
+        if !self.confirm_active_bundled_comments_close() {
+            return false;
+        }
+        self.finish_document_tab_input();
         // A Save-As may be writing an otherwise-clean document to a new path.
         // Finish it before the process can exit and abandon the worker.
         if self.save_session.is_active() && !self.finish_background_saves() {

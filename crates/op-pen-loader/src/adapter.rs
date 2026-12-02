@@ -41,6 +41,7 @@ pub use entry::*;
 pub use geometry::*;
 pub(crate) use node_payload::*;
 pub(crate) use pages::*;
+pub(crate) use shapes::resolve_font_weight;
 use shapes::*;
 
 use std::{collections::BTreeMap, rc::Rc};

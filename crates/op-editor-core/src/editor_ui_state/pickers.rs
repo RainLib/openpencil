@@ -8,6 +8,44 @@
 
 use crate::ui_draft::LayerContextTarget;
 
+/// Focus in the floating editor's shared model picker, not the Agent sidebar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ComposerModelFocus {
+    Trigger,
+    Search,
+    Image,
+    /// A pointer-only popup. The text search still owns the IME.
+    ImagePreview,
+    ImageMenu {
+        hot: usize,
+        scroll: usize,
+    },
+    Svg,
+    SvgPreview,
+    SvgMenu,
+    Reasoning {
+        model: usize,
+        stamp: u64,
+        hot: usize,
+    },
+    Connect,
+}
+
+/// Keyboard ownership of the compact composer's Add to context menu.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum ComposerContextFocus {
+    #[default]
+    Closed,
+    Trigger,
+    Menu(Option<usize>),
+}
+
+impl ComposerContextFocus {
+    pub fn open(self) -> bool {
+        matches!(self, Self::Menu(_))
+    }
+}
+
 /// Surface that opened the shared searchable font picker.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MissingFontSurface {
@@ -82,6 +120,8 @@ pub struct CanvasDropIndicator {
 #[derive(Debug, Clone, PartialEq)]
 pub struct LayerContextMenuState {
     pub target: LayerContextTarget,
+    /// Original blank secondary press in document space, before placing the popup.
+    pub canvas_paste_point: Option<crate::Point2D>,
     pub anchor_x: f32,
     pub anchor_y: f32,
     /// Hovered row index for the menu paint; `None` = no row hovered.

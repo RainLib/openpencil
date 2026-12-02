@@ -1,0 +1,6961 @@
+{
+  "chrome": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+  "runs": [
+    {
+      "viewport": {
+        "width": 1298,
+        "height": 1029,
+        "dpr": 2,
+        "dark": true,
+        "backing": [
+          2596,
+          2058
+        ]
+      },
+      "trigger": {
+        "id": "71000",
+        "box": [
+          398,
+          432.5,
+          28,
+          12
+        ],
+        "label": "Primitives",
+        "role": "button",
+        "selected": null,
+        "disabled": null,
+        "pressed": null
+      },
+      "main": {
+        "id": "71002",
+        "box": [
+          398,
+          404.5,
+          28,
+          28
+        ],
+        "label": "Rectangle",
+        "role": "button",
+        "selected": null,
+        "disabled": null,
+        "pressed": "false"
+      },
+      "primitive": {
+        "id": "71001",
+        "box": [
+          436,
+          432.5,
+          185.875,
+          206
+        ],
+        "label": "Primitives",
+        "role": "menu",
+        "selected": null,
+        "disabled": null,
+        "pressed": null
+      },
+      "layer": {
+        "id": "71003",
+        "box": [
+          199,
+          274,
+          176.4375,
+          233
+        ],
+        "label": "Layer context menu",
+        "role": "menu",
+        "selected": null,
+        "disabled": null,
+        "pressed": null
+      },
+      "open": {
+        "frames": [
+          {
+            "t": 0,
+            "afterInput": false,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              912,
+              977
+            ],
+            "focus": ""
+          },
+          {
+            "t": 12.8,
+            "afterInput": false,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              912,
+              977
+            ],
+            "focus": ""
+          },
+          {
+            "t": 10.6,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              912,
+              977
+            ],
+            "focus": ""
+          },
+          {
+            "t": 30.4,
+            "afterInput": true,
+            "primitives": [
+              435.50653076171875,
+              432.5,
+              176.70269775390625,
+              195.8345947265625
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              912,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 47.3,
+            "afterInput": true,
+            "primitives": [
+              435.5727844238281,
+              432.5,
+              177.93417358398438,
+              197.199462890625
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              912,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 63.9,
+            "afterInput": true,
+            "primitives": [
+              435.71087646484375,
+              432.5,
+              180.50115966796875,
+              200.0443115234375
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              912,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 80.5,
+            "afterInput": true,
+            "primitives": [
+              435.8323059082031,
+              432.5,
+              182.75808715820312,
+              202.545654296875
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              912,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 97.2,
+            "afterInput": true,
+            "primitives": [
+              435.9107360839844,
+              432.5,
+              184.21578979492188,
+              204.1611328125
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              912,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 113.8,
+            "afterInput": true,
+            "primitives": [
+              435.9564514160156,
+              432.5,
+              185.06576538085938,
+              205.1031494140625
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              912,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 130.5,
+            "afterInput": true,
+            "primitives": [
+              435.9814758300781,
+              432.5,
+              185.53060913085938,
+              205.6182861328125
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              912,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 147.3,
+            "afterInput": true,
+            "primitives": [
+              435.995361328125,
+              432.5,
+              185.788818359375,
+              205.904541015625
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              912,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 163.9,
+            "afterInput": true,
+            "primitives": [
+              435.99993896484375,
+              432.5,
+              185.8741455078125,
+              205.9990234375
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              912,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 180.4,
+            "afterInput": true,
+            "primitives": [
+              436,
+              432.5,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              912,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 197,
+            "afterInput": true,
+            "primitives": [
+              436,
+              432.5,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              912,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 213.8,
+            "afterInput": true,
+            "primitives": [
+              436,
+              432.5,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              912,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 230.5,
+            "afterInput": true,
+            "primitives": [
+              436,
+              432.5,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              912,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 247.1,
+            "afterInput": true,
+            "primitives": [
+              436,
+              432.5,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              912,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 263.7,
+            "afterInput": true,
+            "primitives": [
+              436,
+              432.5,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              912,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 280.5,
+            "afterInput": true,
+            "primitives": [
+              436,
+              432.5,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              912,
+              977
+            ],
+            "focus": "71001"
+          }
+        ],
+        "middle": {
+          "t": 92.81,
+          "width": 1298,
+          "height": 1029
+        }
+      },
+      "escape": {
+        "frames": [
+          {
+            "t": 0,
+            "afterInput": false,
+            "primitives": [
+              436,
+              432.5,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              912,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 7.2,
+            "afterInput": true,
+            "primitives": [
+              436,
+              432.5,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              912,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 20.3,
+            "afterInput": true,
+            "primitives": [
+              435.99749755859375,
+              432.5,
+              185.82861328125,
+              205.9486083984375
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              912,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 40.6,
+            "afterInput": true,
+            "primitives": [
+              435.97503662109375,
+              432.5,
+              185.4111328125,
+              205.48590087890625
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              912,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 57.2,
+            "afterInput": true,
+            "primitives": [
+              435.8609924316406,
+              432.5,
+              183.29116821289062,
+              203.13641357421875
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              912,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 75.1,
+            "afterInput": true,
+            "primitives": [
+              435.7145080566406,
+              432.5,
+              180.56857299804688,
+              200.1190185546875
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              912,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 107.2,
+            "afterInput": true,
+            "primitives": [
+              435.61224365234375,
+              432.5,
+              178.66729736328125,
+              198.01190185546875
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              912,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 119.8,
+            "afterInput": true,
+            "primitives": [
+              435.52777099609375,
+              432.5,
+              177.09771728515625,
+              196.2723388671875
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              912,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 144.6,
+            "afterInput": true,
+            "primitives": [
+              435.5132751464844,
+              432.5,
+              176.82815551757812,
+              195.97369384765625
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              912,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 157.1,
+            "afterInput": true,
+            "primitives": [
+              435.50042724609375,
+              432.5,
+              176.5892333984375,
+              195.7088623046875
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              912,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 174,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              912,
+              977
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 190.6,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              912,
+              977
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 207.2,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              912,
+              977
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 223.8,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              912,
+              977
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 240.5,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              912,
+              977
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 257.2,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              912,
+              977
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 273.8,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              912,
+              977
+            ],
+            "focus": "71000"
+          }
+        ],
+        "middle": {
+          "t": 86.107,
+          "width": 1298,
+          "height": 1029
+        }
+      },
+      "layerOpen": {
+        "frames": [
+          {
+            "t": 0,
+            "afterInput": false,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": ""
+          },
+          {
+            "t": 9.2,
+            "afterInput": false,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": ""
+          },
+          {
+            "t": 11.6,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": ""
+          },
+          {
+            "t": 30.3,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274.2460632324219,
+              167.75494384765625,
+              221.53402709960938
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 46.9,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274.2135925292969,
+              168.89987182617188,
+              223.04595947265625
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 63.7,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274.1490783691406,
+              171.17718505859375,
+              226.0533447265625
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 80.3,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274.0838317871094,
+              173.47885131835938,
+              229.09286499023438
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 97,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274.04461669921875,
+              174.862548828125,
+              230.920166015625
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 115.8,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274.0227966308594,
+              175.6329345703125,
+              231.93753051757812
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 130.2,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274.0081481933594,
+              176.1497802734375,
+              232.62002563476562
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 148.7,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274.0023193359375,
+              176.355712890625,
+              232.89199829101562
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 163.6,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.43728637695312,
+              232.99972534179688
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 182.2,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 196.9,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 215.2,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 230.1,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 246.9,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 263.6,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 280.3,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          }
+        ],
+        "middle": {
+          "t": 92.381,
+          "width": 1298,
+          "height": 1029
+        }
+      },
+      "layerEscape": {
+        "frames": [
+          {
+            "t": 0,
+            "afterInput": false,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 15.7,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 35.9,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274.0074768066406,
+              176.17364501953125,
+              232.65151977539062
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 52.6,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274.0533142089844,
+              174.55615234375,
+              230.51553344726562
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 71.1,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274.1270751953125,
+              171.95346069335938,
+              227.0784912109375
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 85.8,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274.1849060058594,
+              169.9122314453125,
+              224.38284301757812
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 104.3,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274.2134094238281,
+              168.906982421875,
+              223.05532836914062
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 119.2,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274.2337341308594,
+              168.18914794921875,
+              222.10739135742188
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 137.6,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274.24334716796875,
+              167.85003662109375,
+              221.6595458984375
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 152.5,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274.2491149902344,
+              167.64697265625,
+              221.39138793945312
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 170.8,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 185.8,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 202.5,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 219.2,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 235.9,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 252.4,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 269.2,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 285.8,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "2474555089116227"
+          }
+        ],
+        "middle": {
+          "t": 81.247,
+          "width": 1298,
+          "height": 1029
+        }
+      },
+      "reducedOpen": {
+        "frames": [
+          {
+            "t": 0,
+            "afterInput": false,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": ""
+          },
+          {
+            "t": 13.1,
+            "afterInput": false,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": ""
+          },
+          {
+            "t": 12.6,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": ""
+          },
+          {
+            "t": 29.3,
+            "afterInput": true,
+            "primitives": [
+              436,
+              432.5,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 46.1,
+            "afterInput": true,
+            "primitives": [
+              436,
+              432.5,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 62.7,
+            "afterInput": true,
+            "primitives": [
+              436,
+              432.5,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 79.3,
+            "afterInput": true,
+            "primitives": [
+              436,
+              432.5,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 95.9,
+            "afterInput": true,
+            "primitives": [
+              436,
+              432.5,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 112.6,
+            "afterInput": true,
+            "primitives": [
+              436,
+              432.5,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 129.3,
+            "afterInput": true,
+            "primitives": [
+              436,
+              432.5,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 146,
+            "afterInput": true,
+            "primitives": [
+              436,
+              432.5,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 162.6,
+            "afterInput": true,
+            "primitives": [
+              436,
+              432.5,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 179.3,
+            "afterInput": true,
+            "primitives": [
+              436,
+              432.5,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 196,
+            "afterInput": true,
+            "primitives": [
+              436,
+              432.5,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 212.8,
+            "afterInput": true,
+            "primitives": [
+              436,
+              432.5,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 229.4,
+            "afterInput": true,
+            "primitives": [
+              436,
+              432.5,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 246.2,
+            "afterInput": true,
+            "primitives": [
+              436,
+              432.5,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 263,
+            "afterInput": true,
+            "primitives": [
+              436,
+              432.5,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 279.5,
+            "afterInput": true,
+            "primitives": [
+              436,
+              432.5,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71001"
+          }
+        ]
+      },
+      "reducedEscape": {
+        "frames": [
+          {
+            "t": 0,
+            "afterInput": false,
+            "primitives": [
+              436,
+              432.5,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 14.1,
+            "afterInput": true,
+            "primitives": [
+              436,
+              432.5,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 30.7,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 47.3,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 64,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 80.8,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 97.4,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 114.1,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 130.8,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 147.3,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 164.1,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 180.8,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 197.4,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 214.1,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 230.8,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 247.4,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 264.1,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 280.7,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71000"
+          }
+        ]
+      },
+      "reducedLayer": {
+        "frames": [
+          {
+            "t": 0,
+            "afterInput": false,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 16.1,
+            "afterInput": false,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 9.1,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 25.8,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 42.4,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 59,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 75.9,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 92.5,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 109.2,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 125.9,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 142.4,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 159.3,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 175.9,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 192.5,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 209.1,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 225.8,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 242.4,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 259,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 275.6,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          }
+        ]
+      },
+      "reducedLayerEscape": {
+        "frames": [
+          {
+            "t": 0,
+            "afterInput": false,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 15.5,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 32.1,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 48.8,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 65.4,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 82.1,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 98.7,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 115.4,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 132.2,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 148.8,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 165.6,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 182.1,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 198.7,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 215.5,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 232.2,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 248.8,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 265.5,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 282.1,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              432.5,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              683,
+              977
+            ],
+            "focus": "2474555089116227"
+          }
+        ]
+      },
+      "rectangle": {
+        "id": "2474555089116226",
+        "box": [
+          14,
+          262,
+          366,
+          24
+        ],
+        "label": "Rectangle",
+        "role": "treeitem",
+        "selected": "false",
+        "disabled": null,
+        "pressed": null
+      },
+      "eye": {
+        "id": "2474555089116227",
+        "box": [
+          331,
+          264,
+          22,
+          22
+        ],
+        "label": "Rectangle · Toggle Visibility",
+        "role": "button",
+        "selected": null,
+        "disabled": null,
+        "pressed": "true"
+      },
+      "clickPoint": [
+        199,
+        274
+      ],
+      "disabled": {
+        "id": "71202",
+        "box": [
+          199,
+          344,
+          176.4375,
+          28
+        ],
+        "label": "Group Selection",
+        "role": "menuitem",
+        "selected": null,
+        "disabled": "true",
+        "pressed": null
+      },
+      "moved": {
+        "id": "71001",
+        "box": [
+          50,
+          432.5,
+          185.875,
+          206
+        ],
+        "label": "Primitives",
+        "role": "menu",
+        "selected": null,
+        "disabled": null,
+        "pressed": null
+      },
+      "starter": {
+        "id": "71107",
+        "box": [
+          439.6077575683594,
+          600.653076171875,
+          172.89151000976562,
+          27.21551513671875
+        ],
+        "label": "Card grid generator",
+        "role": "menuitem",
+        "selected": null,
+        "disabled": null,
+        "pressed": null
+      },
+      "modalPriority": [
+        "Goodies",
+        "Dashboard",
+        "Run Settings"
+      ],
+      "receipt": {
+        "renamed": "Rectangle R8",
+        "undoRename": "Rectangle",
+        "drawn": {
+          "type": "ellipse",
+          "id": "n100",
+          "name": "Ellipse",
+          "x": 105,
+          "y": 480,
+          "width": 58,
+          "height": 44,
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#BDC7D9"
+            }
+          ]
+        },
+        "undoDrawing": true,
+        "visibleAfterEscape": true,
+        "canvasCameraStable": true
+      }
+    },
+    {
+      "viewport": {
+        "width": 820,
+        "height": 760,
+        "dpr": 2,
+        "dark": true,
+        "backing": [
+          1640,
+          1520
+        ]
+      },
+      "trigger": {
+        "id": "71000",
+        "box": [
+          398,
+          298,
+          28,
+          12
+        ],
+        "label": "Primitives",
+        "role": "button",
+        "selected": null,
+        "disabled": null,
+        "pressed": null
+      },
+      "main": {
+        "id": "71002",
+        "box": [
+          398,
+          270,
+          28,
+          28
+        ],
+        "label": "Rectangle",
+        "role": "button",
+        "selected": null,
+        "disabled": null,
+        "pressed": "false"
+      },
+      "primitive": {
+        "id": "71001",
+        "box": [
+          436,
+          298,
+          185.875,
+          206
+        ],
+        "label": "Primitives",
+        "role": "menu",
+        "selected": null,
+        "disabled": null,
+        "pressed": null
+      },
+      "layer": {
+        "id": "71003",
+        "box": [
+          199,
+          274,
+          176.4375,
+          233
+        ],
+        "label": "Layer context menu",
+        "role": "menu",
+        "selected": null,
+        "disabled": null,
+        "pressed": null
+      },
+      "open": {
+        "frames": [
+          {
+            "t": 0,
+            "afterInput": false,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              434,
+              708
+            ],
+            "focus": ""
+          },
+          {
+            "t": 6.6,
+            "afterInput": false,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              434,
+              708
+            ],
+            "focus": ""
+          },
+          {
+            "t": 14.5,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              434,
+              708
+            ],
+            "focus": ""
+          },
+          {
+            "t": 31.2,
+            "afterInput": true,
+            "primitives": [
+              435.5110778808594,
+              298,
+              176.78744506835938,
+              195.92849731445312
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              434,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 47.8,
+            "afterInput": true,
+            "primitives": [
+              435.5727844238281,
+              298,
+              177.93417358398438,
+              197.19943237304688
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              434,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 64.5,
+            "afterInput": true,
+            "primitives": [
+              435.71087646484375,
+              298,
+              180.50115966796875,
+              200.04434204101562
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              434,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 81.3,
+            "afterInput": true,
+            "primitives": [
+              435.8323059082031,
+              298,
+              182.75808715820312,
+              202.54562377929688
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              434,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 97.9,
+            "afterInput": true,
+            "primitives": [
+              435.9107360839844,
+              298,
+              184.21578979492188,
+              204.16116333007812
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              434,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 114.5,
+            "afterInput": true,
+            "primitives": [
+              435.9564514160156,
+              298,
+              185.06576538085938,
+              205.10311889648438
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              434,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 131.2,
+            "afterInput": true,
+            "primitives": [
+              435.9814758300781,
+              298,
+              185.53060913085938,
+              205.6182861328125
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              434,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 147.9,
+            "afterInput": true,
+            "primitives": [
+              435.995361328125,
+              298,
+              185.788818359375,
+              205.90451049804688
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              434,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 164.6,
+            "afterInput": true,
+            "primitives": [
+              435.99993896484375,
+              298,
+              185.8741455078125,
+              205.9990234375
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              434,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 181.1,
+            "afterInput": true,
+            "primitives": [
+              436,
+              298,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              434,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 197.8,
+            "afterInput": true,
+            "primitives": [
+              436,
+              298,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              434,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 214.4,
+            "afterInput": true,
+            "primitives": [
+              436,
+              298,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              434,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 231.2,
+            "afterInput": true,
+            "primitives": [
+              436,
+              298,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              434,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 247.7,
+            "afterInput": true,
+            "primitives": [
+              436,
+              298,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              434,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 264.5,
+            "afterInput": true,
+            "primitives": [
+              436,
+              298,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              434,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 281,
+            "afterInput": true,
+            "primitives": [
+              436,
+              298,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              434,
+              708
+            ],
+            "focus": "71001"
+          }
+        ],
+        "middle": {
+          "t": 93.168,
+          "width": 820,
+          "height": 760
+        }
+      },
+      "escape": {
+        "frames": [
+          {
+            "t": 0,
+            "afterInput": false,
+            "primitives": [
+              436,
+              298,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              434,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 14.9,
+            "afterInput": true,
+            "primitives": [
+              436,
+              298,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              434,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 35.3,
+            "afterInput": true,
+            "primitives": [
+              435.987060546875,
+              298,
+              185.63458251953125,
+              205.73358154296875
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              434,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 51.9,
+            "afterInput": true,
+            "primitives": [
+              435.9007873535156,
+              298,
+              184.03085327148438,
+              203.9561767578125
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              434,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 68.6,
+            "afterInput": true,
+            "primitives": [
+              435.7541809082031,
+              298,
+              181.30599975585938,
+              200.936279296875
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              434,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 85.2,
+            "afterInput": true,
+            "primitives": [
+              435.6452331542969,
+              298,
+              179.28067016601562,
+              198.69171142578125
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              434,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 101.9,
+            "afterInput": true,
+            "primitives": [
+              435.5762023925781,
+              298,
+              177.99752807617188,
+              197.26959228515625
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              434,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 118.6,
+            "afterInput": true,
+            "primitives": [
+              435.53594970703125,
+              298,
+              177.2493896484375,
+              196.44049072265625
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              434,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 135.4,
+            "afterInput": true,
+            "primitives": [
+              435.5142517089844,
+              298,
+              176.84609985351562,
+              195.9935302734375
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              434,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 153,
+            "afterInput": true,
+            "primitives": [
+              435.5028076171875,
+              298,
+              176.63372802734375,
+              195.7581787109375
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              434,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 168.7,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              434,
+              708
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 185.1,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              434,
+              708
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 203.4,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              434,
+              708
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 218.7,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              434,
+              708
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 235.2,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              434,
+              708
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 251.9,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              434,
+              708
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 268.5,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              434,
+              708
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 285.2,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              434,
+              708
+            ],
+            "focus": "71000"
+          }
+        ],
+        "middle": {
+          "t": 80.566,
+          "width": 820,
+          "height": 760
+        }
+      },
+      "layerOpen": {
+        "frames": [
+          {
+            "t": 0,
+            "afterInput": false,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": ""
+          },
+          {
+            "t": 13.5,
+            "afterInput": false,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": ""
+          },
+          {
+            "t": 9.4,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": ""
+          },
+          {
+            "t": 30,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274.24786376953125,
+              167.69049072265625,
+              221.4488525390625
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 47.8,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274.2165222167969,
+              168.79708862304688,
+              222.91021728515625
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 63.3,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274.1445617675781,
+              171.33651733398438,
+              226.26373291015625
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 80,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274.0868835449219,
+              173.37176513671875,
+              228.95144653320312
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 98,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274.04638671875,
+              174.80047607421875,
+              230.838134765625
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 113.3,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274.0217590332031,
+              175.6693115234375,
+              231.98556518554688
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 130.1,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274.0098571777344,
+              176.08978271484375,
+              232.54083251953125
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 146.7,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274.0025939941406,
+              176.3463134765625,
+              232.87957763671875
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 163.3,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274.0000915527344,
+              176.43417358398438,
+              232.99557495117188
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 180.1,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 197.3,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 213.4,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 230,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 246.7,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 263.3,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 280.1,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          }
+        ],
+        "middle": {
+          "t": 91.912,
+          "width": 820,
+          "height": 760
+        }
+      },
+      "layerEscape": {
+        "frames": [
+          {
+            "t": 0,
+            "afterInput": false,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 0,
+            "afterInput": false,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 8.6,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 21.2,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274.00213623046875,
+              176.36264038085938,
+              232.90115356445312
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 41.8,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274.0140075683594,
+              175.94369506835938,
+              232.347900390625
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 58.6,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274.0782470703125,
+              173.67608642578125,
+              229.35330200195312
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 75.2,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274.1499328613281,
+              171.146240234375,
+              226.01248168945312
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 91.9,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274.1938781738281,
+              169.59576416015625,
+              223.96493530273438
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 108.6,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274.2215270996094,
+              168.620361328125,
+              222.67684936523438
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 125.1,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274.237548828125,
+              168.0548095703125,
+              221.92996215820312
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 141.9,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274.245849609375,
+              167.76239013671875,
+              221.5438232421875
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 158.5,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274.2496032714844,
+              167.62924194335938,
+              221.36798095703125
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 175.2,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 191.8,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 208.4,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 225.1,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 241.8,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 258.5,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 275.1,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "2474555089116227"
+          }
+        ],
+        "middle": {
+          "t": 87.041,
+          "width": 820,
+          "height": 760
+        }
+      },
+      "reducedOpen": {
+        "frames": [
+          {
+            "t": 0,
+            "afterInput": false,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": ""
+          },
+          {
+            "t": 18.6,
+            "afterInput": false,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": ""
+          },
+          {
+            "t": 12.9,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": ""
+          },
+          {
+            "t": 29.7,
+            "afterInput": true,
+            "primitives": [
+              436,
+              298,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 46.3,
+            "afterInput": true,
+            "primitives": [
+              436,
+              298,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 62.9,
+            "afterInput": true,
+            "primitives": [
+              436,
+              298,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 79.6,
+            "afterInput": true,
+            "primitives": [
+              436,
+              298,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 96.2,
+            "afterInput": true,
+            "primitives": [
+              436,
+              298,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 112.9,
+            "afterInput": true,
+            "primitives": [
+              436,
+              298,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 129.7,
+            "afterInput": true,
+            "primitives": [
+              436,
+              298,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 146.4,
+            "afterInput": true,
+            "primitives": [
+              436,
+              298,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 163.1,
+            "afterInput": true,
+            "primitives": [
+              436,
+              298,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 179.9,
+            "afterInput": true,
+            "primitives": [
+              436,
+              298,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 196.2,
+            "afterInput": true,
+            "primitives": [
+              436,
+              298,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 213,
+            "afterInput": true,
+            "primitives": [
+              436,
+              298,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 229.7,
+            "afterInput": true,
+            "primitives": [
+              436,
+              298,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 246.4,
+            "afterInput": true,
+            "primitives": [
+              436,
+              298,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 263,
+            "afterInput": true,
+            "primitives": [
+              436,
+              298,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 279.7,
+            "afterInput": true,
+            "primitives": [
+              436,
+              298,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71001"
+          }
+        ]
+      },
+      "reducedEscape": {
+        "frames": [
+          {
+            "t": 0,
+            "afterInput": false,
+            "primitives": [
+              436,
+              298,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 14.4,
+            "afterInput": true,
+            "primitives": [
+              436,
+              298,
+              185.875,
+              206
+            ],
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71001"
+          },
+          {
+            "t": 31.1,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 47.8,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 64.5,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 81.2,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 97.8,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 114.5,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 131.1,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 147.8,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 164.6,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 181.2,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 197.8,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 214.4,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 231.1,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 247.8,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 264.6,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 281.2,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71000"
+          }
+        ]
+      },
+      "reducedLayer": {
+        "frames": [
+          {
+            "t": 0,
+            "afterInput": false,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 16.2,
+            "afterInput": false,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 8.6,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71000"
+          },
+          {
+            "t": 25.4,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 42,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 58.6,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 75.3,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 92,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 108.7,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 125.4,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 142,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 158.6,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 175.3,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 192,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 208.7,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 225.4,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 242,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 258.7,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 275.5,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          }
+        ]
+      },
+      "reducedLayerEscape": {
+        "frames": [
+          {
+            "t": 0,
+            "afterInput": false,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 13.7,
+            "afterInput": true,
+            "primitives": null,
+            "layer": [
+              199,
+              274,
+              176.4375,
+              233
+            ],
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "71003"
+          },
+          {
+            "t": 30.3,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 47.1,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 63.7,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 80.4,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 97.1,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 113.6,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 130.2,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 147.1,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 163.8,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 180.3,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 197,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 213.6,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 230.2,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 246.9,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 263.7,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "2474555089116227"
+          },
+          {
+            "t": 280.3,
+            "afterInput": true,
+            "primitives": null,
+            "layer": null,
+            "trigger": [
+              398,
+              298,
+              28,
+              12
+            ],
+            "canvas": [
+              386,
+              52,
+              205,
+              708
+            ],
+            "focus": "2474555089116227"
+          }
+        ]
+      },
+      "rectangle": {
+        "id": "2474555089116226",
+        "box": [
+          14,
+          262,
+          366,
+          24
+        ],
+        "label": "Rectangle",
+        "role": "treeitem",
+        "selected": "false",
+        "disabled": null,
+        "pressed": null
+      },
+      "eye": {
+        "id": "2474555089116227",
+        "box": [
+          331,
+          264,
+          22,
+          22
+        ],
+        "label": "Rectangle · Toggle Visibility",
+        "role": "button",
+        "selected": null,
+        "disabled": null,
+        "pressed": "true"
+      },
+      "clickPoint": [
+        199,
+        274
+      ],
+      "disabled": {
+        "id": "71202",
+        "box": [
+          199,
+          344,
+          176.4375,
+          28
+        ],
+        "label": "Group Selection",
+        "role": "menuitem",
+        "selected": null,
+        "disabled": "true",
+        "pressed": null
+      },
+      "moved": {
+        "id": "71001",
+        "box": [
+          50,
+          298,
+          185.875,
+          206
+        ],
+        "label": "Primitives",
+        "role": "menu",
+        "selected": null,
+        "disabled": null,
+        "pressed": null
+      },
+      "starter": {
+        "id": "71107",
+        "box": [
+          439.6557922363281,
+          466.7466735839844,
+          173.50180053710938,
+          27.311614990234375
+        ],
+        "label": "Card grid generator",
+        "role": "menuitem",
+        "selected": null,
+        "disabled": null,
+        "pressed": null
+      },
+      "modalPriority": [
+        "Goodies",
+        "Dashboard",
+        "Run Settings"
+      ],
+      "receipt": {
+        "renamed": "Rectangle R8",
+        "undoRename": "Rectangle",
+        "drawn": {
+          "type": "ellipse",
+          "id": "n100",
+          "name": "Ellipse",
+          "x": 51,
+          "y": 425,
+          "width": 58,
+          "height": 44,
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#BDC7D9"
+            }
+          ]
+        },
+        "undoDrawing": true,
+        "visibleAfterEscape": true,
+        "canvasCameraStable": true
+      }
+    }
+  ]
+}

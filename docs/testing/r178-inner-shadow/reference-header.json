@@ -1,0 +1,492 @@
+{
+  "view": [
+    1298,
+    900,
+    2
+  ],
+  "route": "add-menu",
+  "tool": "Rectangle",
+  "choice": "Inner Shadow",
+  "rect": [
+    [
+      390,
+      260
+    ],
+    [
+      622,
+      460
+    ]
+  ],
+  "node": null,
+  "panels": {
+    "before": "Effects",
+    "after": "Effects\nInner Shadow",
+    "popup": {
+      "box": [
+        802,
+        620.5,
+        262,
+        157
+      ],
+      "labels": "Inner Shadow\nnormal\nColor\n%\nOffset\nX\nY\nBlur",
+      "inputs": [
+        {
+          "label": "",
+          "box": [
+            874,
+            681.5,
+            121,
+            24
+          ],
+          "tag": "INPUT",
+          "role": null,
+          "value": "000000"
+        },
+        {
+          "label": "",
+          "box": [
+            996,
+            681.5,
+            56,
+            24
+          ],
+          "tag": "INPUT",
+          "role": null,
+          "value": "25"
+        },
+        {
+          "label": "",
+          "box": [
+            874,
+            711.5,
+            86,
+            24
+          ],
+          "tag": "INPUT",
+          "role": null,
+          "value": "0"
+        },
+        {
+          "label": "",
+          "box": [
+            966,
+            711.5,
+            86,
+            24
+          ],
+          "tag": "INPUT",
+          "role": null,
+          "value": "4"
+        },
+        {
+          "label": "",
+          "box": [
+            874,
+            741.5,
+            178,
+            24
+          ],
+          "tag": "INPUT",
+          "role": null,
+          "value": "4"
+        }
+      ],
+      "controls": [
+        {
+          "label": "Inner Shadow",
+          "box": [
+            814,
+            632.5,
+            210,
+            24
+          ],
+          "tag": "BUTTON",
+          "role": "combobox",
+          "icon": "pen-icon shrink-0"
+        },
+        {
+          "label": "normal",
+          "box": [
+            1028,
+            632.5,
+            24,
+            24
+          ],
+          "tag": "BUTTON",
+          "role": "combobox",
+          "icon": "lucide lucide-droplet size-4 opacity-70"
+        },
+        {
+          "label": "",
+          "box": [
+            878,
+            685.5,
+            16,
+            16
+          ],
+          "tag": "BUTTON",
+          "role": null
+        },
+        {
+          "label": "%",
+          "box": [
+            1028,
+            681.5,
+            24,
+            24
+          ],
+          "tag": "BUTTON",
+          "role": null
+        },
+        {
+          "label": "X",
+          "box": [
+            874,
+            711.5,
+            24,
+            24
+          ],
+          "tag": "BUTTON",
+          "role": null
+        },
+        {
+          "label": "Y",
+          "box": [
+            966,
+            711.5,
+            24,
+            24
+          ],
+          "tag": "BUTTON",
+          "role": null
+        },
+        {
+          "label": "",
+          "box": [
+            874,
+            741.5,
+            24,
+            24
+          ],
+          "tag": "BUTTON",
+          "role": null,
+          "icon": "pen-icon"
+        }
+      ]
+    },
+    "headerProbe": [
+      {
+        "button": {
+          "label": "Inner Shadow",
+          "box": [
+            814,
+            632.5,
+            210,
+            24
+          ],
+          "tag": "BUTTON",
+          "role": "combobox",
+          "icon": "pen-icon shrink-0"
+        },
+        "screenshot": "99432f71d03b1aa61a70aff7eb47f72729e74bc71ecee961a95a007e7003a48e",
+        "overlayControls": [
+          {
+            "label": "Drop Shadow",
+            "box": [
+              841,
+              603.6,
+              190,
+              26.6
+            ],
+            "tag": "DIV",
+            "role": "option",
+            "icon": "pen-icon shrink-0"
+          },
+          {
+            "label": "Inner Shadow",
+            "box": [
+              841,
+              630.2,
+              190,
+              26.6
+            ],
+            "tag": "DIV",
+            "role": "option",
+            "icon": "lucide lucide-check size-4"
+          },
+          {
+            "label": "Layer Blur",
+            "box": [
+              841,
+              656.8,
+              190,
+              26.6
+            ],
+            "tag": "DIV",
+            "role": "option",
+            "icon": "pen-icon shrink-0"
+          },
+          {
+            "label": "Background Blur",
+            "box": [
+              841,
+              683.4,
+              190,
+              26.6
+            ],
+            "tag": "DIV",
+            "role": "option",
+            "icon": "pen-icon shrink-0"
+          },
+          {
+            "label": "Shader",
+            "box": [
+              841,
+              710,
+              190,
+              26.6
+            ],
+            "tag": "DIV",
+            "role": "option",
+            "icon": "pen-icon shrink-0"
+          }
+        ],
+        "popupLabels": "Inner Shadow\nnormal\nColor\n%\nOffset\nX\nY\nBlur",
+        "escapeClosedOuterCard": true
+      },
+      {
+        "button": {
+          "label": "normal",
+          "box": [
+            1028,
+            632.5,
+            24,
+            24
+          ],
+          "tag": "BUTTON",
+          "role": "combobox",
+          "icon": "lucide lucide-droplet size-4 opacity-70"
+        },
+        "screenshot": "9376117a6a3d153ef913571d9bfa9d569a4f91050288f2d22d803ccafd52a8c4",
+        "overlayControls": [
+          {
+            "label": "Normal",
+            "box": [
+              1022.95,
+              629.701,
+              112.1,
+              26.6
+            ],
+            "tag": "DIV",
+            "role": "option",
+            "icon": "lucide lucide-check size-4"
+          },
+          {
+            "label": "Darken",
+            "box": [
+              1022.95,
+              664.851,
+              112.1,
+              26.6
+            ],
+            "tag": "DIV",
+            "role": "option"
+          },
+          {
+            "label": "Multiply",
+            "box": [
+              1022.95,
+              691.451,
+              112.1,
+              26.6
+            ],
+            "tag": "DIV",
+            "role": "option"
+          },
+          {
+            "label": "Color Burn",
+            "box": [
+              1022.95,
+              718.051,
+              112.1,
+              26.6
+            ],
+            "tag": "DIV",
+            "role": "option"
+          },
+          {
+            "label": "Linear Burn",
+            "box": [
+              1022.95,
+              744.651,
+              112.1,
+              26.6
+            ],
+            "tag": "DIV",
+            "role": "option"
+          },
+          {
+            "label": "Lighten",
+            "box": [
+              1022.95,
+              779.801,
+              112.1,
+              26.6
+            ],
+            "tag": "DIV",
+            "role": "option"
+          },
+          {
+            "label": "Screen",
+            "box": [
+              1022.95,
+              806.401,
+              112.1,
+              26.6
+            ],
+            "tag": "DIV",
+            "role": "option"
+          },
+          {
+            "label": "Color Dodge",
+            "box": [
+              1022.95,
+              833.001,
+              112.1,
+              26.6
+            ],
+            "tag": "DIV",
+            "role": "option"
+          },
+          {
+            "label": "Linear Dodge",
+            "box": [
+              1022.95,
+              859.601,
+              112.1,
+              26.6
+            ],
+            "tag": "DIV",
+            "role": "option"
+          },
+          {
+            "label": "Overlay",
+            "box": [
+              1022.95,
+              894.751,
+              112.1,
+              26.6
+            ],
+            "tag": "DIV",
+            "role": "option"
+          }
+        ],
+        "popupLabels": "Inner Shadow\nnormal\nColor\n%\nOffset\nX\nY\nBlur",
+        "escapeClosedOuterCard": true
+      }
+    ]
+  },
+  "samples": {
+    "topInner": [
+      171,
+      171,
+      171
+    ],
+    "center": [
+      204,
+      204,
+      204
+    ],
+    "leftOuter": [
+      24,
+      24,
+      27
+    ],
+    "profile": [
+      {
+        "y": 0,
+        "color": [
+          61,
+          153,
+          255
+        ]
+      },
+      {
+        "y": 1,
+        "color": [
+          157,
+          157,
+          157
+        ]
+      },
+      {
+        "y": 2,
+        "color": [
+          162,
+          162,
+          162
+        ]
+      },
+      {
+        "y": 3,
+        "color": [
+          171,
+          171,
+          171
+        ]
+      },
+      {
+        "y": 4,
+        "color": [
+          181,
+          181,
+          181
+        ]
+      },
+      {
+        "y": 5,
+        "color": [
+          190,
+          190,
+          190
+        ]
+      },
+      {
+        "y": 6,
+        "color": [
+          197,
+          197,
+          197
+        ]
+      },
+      {
+        "y": 8,
+        "color": [
+          203,
+          203,
+          203
+        ]
+      },
+      {
+        "y": 10,
+        "color": [
+          204,
+          204,
+          204
+        ]
+      },
+      {
+        "y": 14,
+        "color": [
+          204,
+          204,
+          204
+        ]
+      }
+    ]
+  },
+  "screenshot": "9a265ee889b71e1bc3503d14da91bebb54c672406d8fb1c94c0816d5c0e41d34",
+  "publicAssetGets": 47,
+  "browser": "Chrome/158.0.8127.37",
+  "offlineBeforeDrawing": true
+}

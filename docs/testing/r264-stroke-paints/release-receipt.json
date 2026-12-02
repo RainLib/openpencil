@@ -1,0 +1,176 @@
+{
+  "bundle": {
+    "sha256": "62163df26e56f56ce08d1a983609414f778f1d7b76a2c2d594f130fd97ae9757",
+    "wasmBytes": 17188720,
+    "gzipBytes": 6284949,
+    "gzipLimit": 6291456,
+    "headroomBytes": 6507,
+    "envImports": 0,
+    "binaryenVersion": 132,
+    "compactedPrivateImports": 422,
+    "wasmImportBytesSaved": 13627,
+    "sameRustProfileBeforeCompactionGzipBytes": 6293461,
+    "discardedCodegenProfileGzipBytes": 6310057,
+    "packagingCommit": "c8ac4baf3"
+  },
+  "views": [
+    {
+      "editorHash": "62163df26e56f56ce08d1a983609414f778f1d7b76a2c2d594f130fd97ae9757",
+      "viewport": [
+        1100,
+        760
+      ],
+      "dpr": 2,
+      "masks": {
+        "before-plus": {
+          "pixels": 2368,
+          "extra": 0,
+          "missing": 0
+        },
+        "after-plus": {
+          "pixels": 2368,
+          "extra": 0,
+          "missing": 0
+        },
+        "added-color": {
+          "pixels": 2368,
+          "extra": 0,
+          "missing": 0
+        },
+        "undo-color": {
+          "pixels": 2368,
+          "extra": 0,
+          "missing": 0
+        },
+        "undo-plus": {
+          "pixels": 2368,
+          "extra": 0,
+          "missing": 0
+        },
+        "hidden-top": {
+          "pixels": 2368,
+          "extra": 0,
+          "missing": 0
+        },
+        "cold-reopen": {
+          "pixels": 2368,
+          "extra": 0,
+          "missing": 0
+        }
+      },
+      "controls": {
+        "plus": {
+          "Stroke color 1": [
+            887,
+            534,
+            90,
+            24
+          ],
+          "Stroke opacity 1": [
+            977,
+            534,
+            48,
+            24
+          ],
+          "Stroke color 2": [
+            887,
+            562,
+            90,
+            24
+          ],
+          "Stroke opacity 2": [
+            977,
+            562,
+            48,
+            24
+          ]
+        }
+      },
+      "saved": true,
+      "network": {
+        "admitted": 152,
+        "blocked": 0
+      },
+      "cold": true
+    },
+    {
+      "editorHash": "62163df26e56f56ce08d1a983609414f778f1d7b76a2c2d594f130fd97ae9757",
+      "viewport": [
+        1440,
+        960
+      ],
+      "dpr": 2,
+      "masks": {
+        "before-plus": {
+          "pixels": 2368,
+          "extra": 0,
+          "missing": 0
+        },
+        "after-plus": {
+          "pixels": 2368,
+          "extra": 0,
+          "missing": 0
+        },
+        "added-color": {
+          "pixels": 2368,
+          "extra": 0,
+          "missing": 0
+        },
+        "undo-color": {
+          "pixels": 2368,
+          "extra": 0,
+          "missing": 0
+        },
+        "undo-plus": {
+          "pixels": 2368,
+          "extra": 0,
+          "missing": 0
+        },
+        "hidden-top": {
+          "pixels": 2368,
+          "extra": 0,
+          "missing": 0
+        },
+        "cold-reopen": {
+          "pixels": 2368,
+          "extra": 0,
+          "missing": 0
+        }
+      },
+      "controls": {
+        "plus": {
+          "Stroke color 1": [
+            1227,
+            534,
+            90,
+            24
+          ],
+          "Stroke opacity 1": [
+            1317,
+            534,
+            48,
+            24
+          ],
+          "Stroke color 2": [
+            1227,
+            562,
+            90,
+            24
+          ],
+          "Stroke opacity 2": [
+            1317,
+            562,
+            48,
+            24
+          ]
+        }
+      },
+      "saved": true,
+      "network": {
+        "admitted": 158,
+        "blocked": 0
+      },
+      "cold": true
+    }
+  ]
+}

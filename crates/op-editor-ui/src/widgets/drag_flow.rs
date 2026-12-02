@@ -16,8 +16,13 @@ use op_editor_core::editor_ui_state::{CanvasDropIndicator, CanvasOverlayLine, Ca
 use op_editor_core::PenNodeExt;
 use op_editor_core::{EditorState, NodeId};
 
-use crate::layout_scene::{LayoutScene, ScenePage};
+use crate::layout_scene::{LayoutScene, SceneNode, ScenePage};
+use crate::scene_bounds::{node_transform, BoundsAcc};
 use crate::{Point2D, Rect};
+
+#[path = "drag_flow_fixed_frame_lift.rs"]
+mod fixed_frame_lift;
+pub use fixed_frame_lift::{try_lift_fixed_frame_to_root, FixedFrameLift};
 
 pub use super::drag_flow_index::{
     build_canvas_drop_index, plan_drag_commit_indexed, CanvasDropIndex,
@@ -25,6 +30,7 @@ pub use super::drag_flow_index::{
 
 /// Read-phase summary of one dragged node — collected before any
 /// mutation so no document / scene borrow survives into the mutators.
+#[derive(Clone)]
 pub struct DragCommitPlan {
     /// Where the node should land, or `None` when the drop is a no-op.
     pub target: Option<DragDropTarget>,
@@ -44,6 +50,77 @@ pub struct LiveDragPreview {
     /// Scene snapshot captured only when the preview is about to mutate
     /// the document. Hosts use it to animate sibling reflow.
     pub before_scene: Option<LayoutScene>,
+}
+
+/// A flex reorder changes the in-flow slot while the artwork remains held
+/// under the pointer. Advance its last painted position by the new pointer
+/// step, then express that position relative to the current slot. Release
+/// uses a zero step to commit exactly what the last held frame displayed.
+pub fn drop_delta(
+    scene: &LayoutScene,
+    id: &NodeId,
+    floating: Option<Rect>,
+    step: (f64, f64),
+    total: (f64, f64),
+) -> (f64, f64) {
+    let Some(previous) = floating else {
+        return total;
+    };
+    let Some(node) = scene.active_page().and_then(|page| page.find(id.as_str())) else {
+        return total;
+    };
+    let slot = node.aggregate_bounds().origin;
+    (
+        f64::from(previous.origin.x - slot.x) + step.0,
+        f64::from(previous.origin.y - slot.y) + step.1,
+    )
+}
+
+/// A nested frame must fit the world-space extent of the whole selection.
+/// The native pointer-rate path captures this once with its drop index.
+pub(super) fn dragged_size(state: &EditorState, page: &ScenePage, id: &NodeId) -> Point2D {
+    fn collect(
+        nodes: &[SceneNode],
+        ids: &[NodeId],
+        remaining: &mut usize,
+        parent: glam::Affine2,
+        bounds: &mut BoundsAcc,
+    ) {
+        for node in nodes {
+            let world = parent * node_transform(node);
+            if ids.iter().any(|id| id.as_str() == node.id) {
+                let rect = node.aggregate_bounds();
+                let half = rect.size * 0.5;
+                let centre = world.transform_point2(rect.origin + half);
+                let extent =
+                    world.matrix2.x_axis.abs() * half.x + world.matrix2.y_axis.abs() * half.y;
+                let (lo, hi) = (centre - extent, centre + extent);
+                bounds.add(lo.x, lo.y, hi.x, hi.y);
+                *remaining -= 1;
+            }
+            if *remaining > 0 {
+                collect(&node.children, ids, remaining, world, bounds);
+            }
+            if *remaining == 0 {
+                break;
+            }
+        }
+    }
+    let ids = if state.selection.set.contains(id) {
+        state.selection.set.as_slice()
+    } else {
+        std::slice::from_ref(id)
+    };
+    let mut remaining = ids.len();
+    let mut bounds = BoundsAcc::new();
+    collect(
+        &page.children,
+        ids,
+        &mut remaining,
+        glam::Affine2::IDENTITY,
+        &mut bounds,
+    );
+    bounds.into_rect().map_or(Point2D::ZERO, |rect| rect.size)
 }
 
 struct ContainerDropCandidate {
@@ -90,7 +167,7 @@ pub fn plan_drag_commit(
         if same_parent && candidate.flex.is_none() {
             None
         } else {
-            indicator = Some(CanvasDropIndicator {
+            indicator = candidate.flex.map(|_| CanvasDropIndicator {
                 ghost: overlay_rect(nb),
                 target: Some(overlay_rect(candidate.bounds)),
                 insertion: candidate.insertion,
@@ -185,8 +262,8 @@ pub fn refresh_drop_indicator(
 }
 
 /// Single-selection live preview: reorder inside the current
-/// auto-layout parent as the cursor travels, lift a node out of its
-/// parent as soon as it leaves, and otherwise only paint the indicator.
+/// auto-layout parent, attach immediately to a free-positioned frame,
+/// or follow the pointer at the page root while awaiting a flex drop.
 ///
 /// `None` means the node has no plan at all — the indicator was
 /// cleared and the caller must leave its overlay bounds untouched.
@@ -227,14 +304,25 @@ pub fn apply_live_drag_preview_indexed(
         state.editor_ui.canvas_drop_indicator = None;
         return None;
     };
-    Some(apply_live_drag_preview_plan(
+    Some(apply_indexed_drag_plan(state, scene, index, id, plan))
+}
+
+/// Apply a plan already resolved by a host against this gesture index.
+pub fn apply_indexed_drag_plan(
+    state: &mut EditorState,
+    scene: &LayoutScene,
+    index: &CanvasDropIndex,
+    id: &NodeId,
+    plan: DragCommitPlan,
+) -> LiveDragPreview {
+    apply_live_drag_preview_plan(
         state,
         scene,
         id,
         index.current_parent().cloned(),
         index.current_index(),
         plan,
-    ))
+    )
 }
 
 fn apply_live_drag_preview_plan(
@@ -264,7 +352,13 @@ fn apply_live_drag_preview_plan(
                     mutated |= apply_drag_commit(state, id, plan);
                 }
             }
-            DragDropTarget::PageRoot { .. } if current_parent.is_some() => {
+            // Both the page root and free-positioned frames can accept
+            // the current coordinates immediately, without an insertion slot.
+            _ if planned_indicator
+                .as_ref()
+                .and_then(|hint| hint.target)
+                .is_none() =>
+            {
                 before_scene = Some(scene.clone());
                 mutated |= apply_drag_commit(state, id, plan);
             }
@@ -314,6 +408,25 @@ pub fn drag_scene_translate_ids(state: &EditorState) -> Vec<String> {
         .collect()
 }
 
+/// A successful single-selection document translation already established
+/// the source is editable and not in flex flow. Patch just that scene path,
+/// with no second search of unrelated sibling subtrees.
+pub fn translate_drag_anchor(scene: &mut LayoutScene, id: &NodeId, dx: f32, dy: f32) -> bool {
+    fn patch(nodes: &mut [SceneNode], id: &str, dx: f32, dy: f32) -> bool {
+        if let Some(node) = nodes.iter_mut().find(|node| node.id == id) {
+            jian_scene::layout_scene_binding::translate_subtree(node, dx, dy);
+            return true;
+        }
+        nodes
+            .iter_mut()
+            .any(|node| patch(&mut node.children, id, dx, dy))
+    }
+    scene
+        .pages
+        .get_mut(scene.active_page_index)
+        .is_some_and(|page| patch(&mut page.children, id.as_str(), dx, dy))
+}
+
 fn container_drop_candidate(
     state: &EditorState,
     page: &ScenePage,
@@ -324,7 +437,12 @@ fn container_drop_candidate(
 ) -> Option<ContainerDropCandidate> {
     let children = state.active_children();
     let source = op_editor_core::walkers::find_node(children, dragged_id)?;
-    deepest_container_at(children, source, point, page, excluded_ids).map(
+    let fit = if state.editor_ui.canvas_direct_select_held {
+        None
+    } else {
+        Some(dragged_size(state, page, dragged_id))
+    };
+    deepest_container_at(children, source, point, page, excluded_ids, fit).map(
         |(parent_id, bounds, flex)| {
             let (index, insertion) = if let Some(dir) = flex {
                 flex_insert_preview(children, page, &parent_id, dragged_id, dragged_bounds, dir)
@@ -348,35 +466,49 @@ fn deepest_container_at(
     point: Point2D,
     page: &ScenePage,
     excluded_ids: &[NodeId],
+    fit: Option<Point2D>,
 ) -> Option<(NodeId, Rect, Option<FlexDirection>)> {
-    let mut hit = None;
-    for node in nodes {
-        if node.children().is_none() {
-            continue;
-        }
+    let mut level = nodes;
+    let mut path = Vec::new();
+    while let Some((node, children, bounds)) = level.iter().rev().find_map(|node| {
+        let children = node.children()?;
         let node_id = NodeId::new(node.id_str());
-        if excluded_ids.contains(&node_id) {
-            continue;
+        if excluded_ids.contains(&node_id)
+            || op_editor_core::walkers::descendant_contains(source, &node_id)
+        {
+            return None;
         }
-        if op_editor_core::walkers::descendant_contains(source, &node_id) {
-            continue;
-        }
-        let Some(scene) = page.find(node.id_str()) else {
-            continue;
-        };
-        let bounds = scene.bounds;
-        if !rect_contains(bounds, point) {
-            continue;
-        }
-        hit = Some((node_id, bounds, auto_layout_direction(node)));
-        if let Some(children) = node.children() {
-            if let Some(deeper) = deepest_container_at(children, source, point, page, excluded_ids)
-            {
-                hit = Some(deeper);
-            }
-        }
+        let bounds = page.find(node.id_str())?.bounds;
+        rect_contains(bounds, point).then_some((node, children, bounds))
+    }) {
+        path.push((node, bounds));
+        level = children;
     }
-    hit
+    let (node, bounds) = accepted_frame(&path, fit, |(node, rect)| {
+        (matches!(node, PenNode::Frame(_)), rect.size)
+    })?;
+    Some((
+        NodeId::new(node.id_str()),
+        *bounds,
+        auto_layout_direction(node),
+    ))
+}
+
+/// A direct hit on a page root, or a modifier-assisted drop, may use a
+/// smaller receiver. When a nested receiver is too small, even ancestors
+/// must fit the dragged world's width and height.
+pub(super) fn accepted_frame<T>(
+    path: &[T],
+    fit: Option<Point2D>,
+    geometry: impl Fn(&T) -> (bool, Point2D),
+) -> Option<&T> {
+    let Some(size) = fit.filter(|_| path.len() > 1) else {
+        return path.last();
+    };
+    path.iter().rev().find(|target| {
+        let (is_frame, available) = geometry(target);
+        is_frame && available.cmpge(size).all()
+    })
 }
 
 fn flex_insert_preview(
@@ -451,44 +583,51 @@ fn flex_insertion_line(
                 .map(|scene| scene.aggregate_bounds())
         })
         .collect();
-    let inset = 8.0_f32.min(parent_bounds.size.x.max(parent_bounds.size.y) / 4.0);
-    if vertical {
-        let y = if siblings.is_empty() {
-            parent_bounds.origin.y + parent_bounds.size.y / 2.0
-        } else if index == 0 {
-            siblings[0].origin.y
-        } else if index >= siblings.len() {
-            let last = siblings[siblings.len() - 1];
-            last.origin.y + last.size.y
+    insertion_line(parent_bounds, &siblings, index, vertical)
+}
+
+/// The marker spans the parent on its cross axis. Its position falls
+/// mid-gap, including the padding between the first or last child and
+/// the frame. An empty frame has only its drop outline.
+pub(super) fn insertion_line(
+    frame: Rect,
+    siblings: &[Rect],
+    index: usize,
+    vertical: bool,
+) -> Option<CanvasOverlayLine> {
+    if siblings.is_empty() {
+        return None;
+    }
+    let axis = |r: Rect| {
+        if vertical {
+            (r.origin.y, r.origin.y + r.size.y)
         } else {
-            let prev = siblings[index - 1];
-            let next = siblings[index];
-            (prev.origin.y + prev.size.y + next.origin.y) / 2.0
-        };
+            (r.origin.x, r.origin.x + r.size.x)
+        }
+    };
+    let index = index.min(siblings.len());
+    let before = if index == 0 {
+        axis(frame).0
+    } else {
+        axis(siblings[index - 1]).1
+    };
+    let after = siblings
+        .get(index)
+        .map_or(axis(frame).1, |next| axis(*next).0);
+    let mid = f64::from((before + after) * 0.5);
+    if vertical {
         Some(CanvasOverlayLine::new(
-            (parent_bounds.origin.x + inset) as f64,
-            y as f64,
-            (parent_bounds.origin.x + parent_bounds.size.x - inset) as f64,
-            y as f64,
+            frame.origin.x.into(),
+            mid,
+            (frame.origin.x + frame.size.x).into(),
+            mid,
         ))
     } else {
-        let x = if siblings.is_empty() {
-            parent_bounds.origin.x + parent_bounds.size.x / 2.0
-        } else if index == 0 {
-            siblings[0].origin.x
-        } else if index >= siblings.len() {
-            let last = siblings[siblings.len() - 1];
-            last.origin.x + last.size.x
-        } else {
-            let prev = siblings[index - 1];
-            let next = siblings[index];
-            (prev.origin.x + prev.size.x + next.origin.x) / 2.0
-        };
         Some(CanvasOverlayLine::new(
-            x as f64,
-            (parent_bounds.origin.y + inset) as f64,
-            x as f64,
-            (parent_bounds.origin.y + parent_bounds.size.y - inset) as f64,
+            mid,
+            frame.origin.y.into(),
+            mid,
+            (frame.origin.y + frame.size.y).into(),
         ))
     }
 }
@@ -507,4 +646,68 @@ fn overlay_rect(rect: Rect) -> CanvasOverlayRect {
         rect.size.x as f64,
         rect.size.y as f64,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nested_drop_frames_must_fit_the_rotated_selection_on_both_axes() {
+        let doc = jian_ops_schema::load_str(r#"{"version":"1.0.0","children":[
+          {"type":"rectangle","id":"moving","x":100,"y":100,"width":120,"height":40,"rotation":90},
+          {"type":"frame","id":"outer","x":90,"y":50,"width":220,"height":220,"layout":"none","children":[
+            {"type":"frame","id":"inner","x":15,"y":0,"width":150,"height":90,"layout":"none","children":[]}]},
+          {"type":"rectangle","id":"other","x":400,"y":20,"width":30,"height":30}]}"#).unwrap().value;
+        let mut state = EditorState::from_document(doc);
+        let id = NodeId::new("moving");
+        state.set_single_selection(id.clone());
+        let scene = op_pen_loader::editor_state_to_layout_scene(&state);
+        let page = scene.active_page().unwrap();
+        let size = dragged_size(&state, page, &id);
+        assert!((size.x - 40.0).abs() < 0.001 && (size.y - 120.0).abs() < 0.001);
+        for (force, expected) in [(false, "outer"), (true, "inner")] {
+            state.editor_ui.canvas_direct_select_held = force;
+            let index = build_canvas_drop_index(&state, &scene, &id, &[]).unwrap();
+            let indexed = plan_drag_commit_indexed(&scene, &index, 0.0, 0.0).unwrap();
+            let regular = plan_drag_commit(&state, &scene, &id, 0.0, 0.0, &[]).unwrap();
+            for plan in [indexed, regular] {
+                assert!(
+                    matches!(plan.target, Some(DragDropTarget::Container { parent_id, .. }) if parent_id.as_str() == expected)
+                );
+            }
+        }
+        state.toggle_selection(NodeId::new("other"));
+        assert!(dragged_size(&state, page, &id).x > 285.0);
+
+        let exact = Point2D::new(40., 120.);
+        let small = Point2D::new(50., 100.);
+        let test =
+            |path: &[Point2D]| accepted_frame(path, Some(exact), |extent| (true, *extent)).copied();
+        assert_eq!(test(&[small]), Some(small));
+        assert_eq!(test(&[small, small]), None);
+        assert_eq!(test(&[small, exact]), Some(exact));
+    }
+
+    #[test]
+    fn flex_insertion_spans_the_frame_midway_between_adjacent_edges() {
+        let frame = Rect::xywh(10.0, 20.0, 200.0, 160.0);
+        let siblings = [
+            Rect::xywh(30.0, 40.0, 40.0, 20.0),
+            Rect::xywh(90.0, 80.0, 40.0, 20.0),
+        ];
+        for (index, y) in [(0, 30.0), (1, 70.0), (2, 140.0)] {
+            assert_eq!(
+                insertion_line(frame, &siblings, index, true),
+                Some(CanvasOverlayLine::new(10.0, y, 210.0, y))
+            );
+        }
+        for (index, x) in [(0, 20.0), (1, 80.0), (2, 170.0)] {
+            assert_eq!(
+                insertion_line(frame, &siblings, index, false),
+                Some(CanvasOverlayLine::new(x, 20.0, x, 180.0))
+            );
+        }
+        assert_eq!(insertion_line(frame, &[], 0, true), None);
+    }
 }

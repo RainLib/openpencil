@@ -14,9 +14,25 @@ use super::press_ctx::{CanvasPressCtx, PressCtx};
 use super::{CreateDragState, DragState, HandleDragState, RotateDragState, WidgetHostNative};
 use op_editor_core::host_press_transitions as core_press;
 use op_editor_core::pen_node_ext::PenNodeExt;
+use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 use op_editor_ui::widgets::host_canvas_geometry as canvas_geometry;
+use op_editor_ui::widgets::slides_panel_framing::claim_canvas_press;
 use op_editor_ui::widgets::{rotation_corner_at_point, selection_handle_at_point, CanvasViewport};
 use op_editor_ui::{Point2D, Rect};
+
+op_editor_ui::impl_prototype_link_host!(WidgetHostNative);
+
+#[cfg(test)]
+#[path = "browser_canvas_input_tests.rs"]
+mod browser_canvas_input_tests;
+
+#[cfg(test)]
+#[path = "prototype_link_input_tests.rs"]
+mod prototype_link_input_tests;
+
+#[cfg(test)]
+#[path = "canvas_variant_input_tests.rs"]
+mod canvas_variant_input_tests;
 
 impl WidgetHostNative {
     /// `None` — the press was not over the canvas at all.
@@ -27,8 +43,16 @@ impl WidgetHostNative {
         let rename_committed = ctx.rename_committed;
         let text_edit_committed = ctx.text_edit_committed;
         let text_edit_was_active = ctx.text_edit_was_active;
-        if !self.over_canvas(x, y, viewport_width, viewport_height) {
+        if !claim_canvas_press(self, x, y, viewport_width, viewport_height) {
             return None;
+        }
+        op_editor_core::browser_layer::clear_canvas_body_press(&mut self.editor_state);
+        if op_preview_core::presentation_handoff::settle_for_canvas_press(
+            &mut self.editor_state,
+            self.now_ms,
+        ) {
+            self.mark_dirty();
+            return Some(true);
         }
         use op_editor_core::Tool;
         // Any canvas press blurs the chrome text inputs first —
@@ -47,7 +71,11 @@ impl WidgetHostNative {
             return Some(true);
         }
         self.refresh_layout_scene();
-        if matches!(self.editor_state.tool, Tool::Hand) || self.space_pan {
+        let bundled_comment_mode =
+            self.editor_state.is_bundled_library() && self.editor_state.editor_ui.comments.mode;
+        if core_press::canvas_pans_on_press(&self.editor_state, self.space_pan)
+            && (self.space_pan || !bundled_comment_mode)
+        {
             self.drag = Some(DragState {
                 last_x: x,
                 last_y: y,
@@ -59,14 +87,33 @@ impl WidgetHostNative {
         if self.press_comment_canvas(x, y, viewport_width, viewport_height) {
             return Some(true);
         }
+        let point = Point2D::new(x, y);
+        let view = (viewport_width, viewport_height);
+        if self.move_layout_is_stable()
+            && (op_editor_ui::widgets::canvas_note_controls::press(self, point, view)
+                || op_editor_ui::widgets::canvas_variant_controls::press(self, point, view)
+                || self.press_ascii_effect_badge(point, view))
+        {
+            return Some(true);
+        }
         let (cx0, cy0, cw, ch) = self.canvas_region(viewport_width, viewport_height);
         let canvas_rect = Rect {
             origin: Point2D::new(cx0, cy0),
             size: Point2D::new(cw, ch),
         };
         let doc_point = canvas_geometry::canvas_doc_point_unclamped(&self.editor_state, x, y);
-        if matches!(self.editor_state.tool, Tool::Select) {
+        if self
+            .editor_state
+            .begin_browser_creation(doc_point, self.now_ms)
+        {
+            self.refresh_layout_scene();
+            self.mark_dirty();
+            return Some(true);
+        }
+        if self.editor_state.tool.is_selection() {
             return Some(self.press_canvas_select_tier(&CanvasPressCtx {
+                canvas_gradient: ctx.canvas_gradient,
+                canvas_prototype: ctx.canvas_prototype,
                 x,
                 y,
                 viewport_width,
@@ -87,6 +134,14 @@ impl WidgetHostNative {
         let pre_create = self.editor_state.snapshot_for_history();
         if let Some(node_id) = self.create_node_for_active_tool(doc_point) {
             self.editor_state.history_push_past(pre_create);
+            if self.editor_state.tool == Tool::Note {
+                self.editor_state.tool = Tool::Select;
+                self.editor_state.start_canvas_note_edit(&node_id);
+                self.editor_state.ui.text_edit_input.touch(self.now_ms);
+                self.editor_state.ui.text_edit_last_ms = self.now_ms.max(1);
+                self.mark_dirty();
+                return Some(true);
+            }
             self.editor_state.set_single_selection(node_id);
             self.create_drag = Some(CreateDragState {
                 start_doc_x: doc_point.x,
@@ -114,6 +169,13 @@ impl WidgetHostNative {
         let doc_point = ctx.doc_point;
         let text_edit_was_active = ctx.text_edit_was_active;
         let blurred = ctx.blurred;
+        if op_editor_ui::widgets::svg_path_point_controls::press(
+            self,
+            Point2D::new(x, y),
+            (viewport_width, viewport_height),
+        ) {
+            return true;
+        }
         if let Some(editing) = self.editor_state.editor_ui.image_crop_editing.clone() {
             if let Some(hit_path) = self
                 .layout_scene
@@ -141,6 +203,17 @@ impl WidgetHostNative {
         if self.try_path_anchor_press(x, y, viewport_width, viewport_height) {
             return true;
         }
+        let point = Point2D::new(x, y);
+        let view = (viewport_width, viewport_height);
+        if ctx.canvas_gradient && self.press_canvas_gradient((point, point), view, true) {
+            return true;
+        }
+        if ctx.canvas_prototype
+            && !(text_edit_was_active || blurred)
+            && self.press_prototype_link(point, view)
+        {
+            return true;
+        }
         // The selected anchor's resolved scene node — shared
         // by the handle-drag + rotation-drag branches below.
         let selected_anchor = self.editor_state.selection.anchor.as_str().to_string();
@@ -165,12 +238,25 @@ impl WidgetHostNative {
             });
             return true;
         }
-        if let Some(handle) = selection_handle_at_point(
-            canvas_rect,
-            &self.layout_scene,
-            &self.editor_state,
-            Point2D::new(x, y),
-        ) {
+        if !text_edit_was_active && self.start_move_selection(canvas_rect, x, y, false) {
+            return true;
+        }
+        if self.editor_state.tool == op_editor_core::Tool::Scale {
+            if self.start_scale_gesture(canvas_rect, x, y) {
+                return true;
+            }
+        } else if let Some(handle) = self
+            .move_layout_is_stable()
+            .then(|| {
+                selection_handle_at_point(
+                    canvas_rect,
+                    &self.layout_scene,
+                    &self.editor_state,
+                    point,
+                )
+            })
+            .flatten()
+        {
             if !self.collab_allows_document_mutation(
                 op_editor_core::CollabDocumentMutation::NodePropertyBatch,
             ) {
@@ -189,6 +275,10 @@ impl WidgetHostNative {
                 // Only handle-drag on nodes with real bounds.
                 let raw = node.bounds;
                 if raw.size.x > 0.0 || raw.size.y > 0.0 {
+                    self.canvas_snap = op_editor_ui::widgets::canvas_snapping::CanvasSnap::capture(
+                        &self.editor_state,
+                        &self.layout_scene,
+                    );
                     self.editor_state.commit_history();
                     self.handle_drag = Some(HandleDragState {
                         handle,
@@ -202,13 +292,9 @@ impl WidgetHostNative {
                 }
             }
         }
-        if rotation_corner_at_point(
-            canvas_rect,
-            &self.layout_scene,
-            &self.editor_state,
-            Point2D::new(x, y),
-        )
-        .is_some()
+        if self.move_layout_is_stable()
+            && rotation_corner_at_point(canvas_rect, &self.layout_scene, &self.editor_state, point)
+                .is_some()
         {
             if !self.collab_allows_document_mutation(
                 op_editor_core::CollabDocumentMutation::NodeProperty(
@@ -217,29 +303,14 @@ impl WidgetHostNative {
             ) {
                 return true;
             }
-            if let Some(node) = self
-                .layout_scene
-                .active_page()
-                .and_then(|p| p.find(&selected_anchor))
-            {
-                let bounds = node.aggregate_bounds();
-                let cx_doc = bounds.origin.x + bounds.size.x / 2.0;
-                let cy_doc = bounds.origin.y + bounds.size.y / 2.0;
-                let center_screen_x = canvas_rect.origin.x
-                    + self.editor_state.viewport.pan_x
-                    + cx_doc * self.editor_state.viewport.zoom;
-                let center_screen_y = canvas_rect.origin.y
-                    + self.editor_state.viewport.pan_y
-                    + cy_doc * self.editor_state.viewport.zoom;
-                let start_cursor_angle = (y - center_screen_y).atan2(x - center_screen_x);
-                let start_rotation = node.rotation;
-                self.editor_state.commit_history();
-                self.rotate_drag = Some(RotateDragState {
-                    center_screen_x,
-                    center_screen_y,
-                    start_cursor_angle,
-                    start_rotation,
-                });
+            self.rotate_drag = RotateDragState::capture(
+                &self.editor_state,
+                &self.layout_scene,
+                canvas_rect,
+                point,
+            );
+            if self.rotate_drag.is_some() {
+                self.editor_state.editor_ui.last_canvas_click = None;
                 return true;
             }
         }
@@ -255,17 +326,63 @@ impl WidgetHostNative {
                 viewport_height,
             );
         }
+        if ctx.canvas_gradient && self.press_canvas_gradient((point, point), view, false) {
+            return true;
+        }
+        let plain = !self.shift_held
+            && !self.alt_held
+            && !self.editor_state.editor_ui.canvas_direct_select_held
+            && !text_edit_was_active;
+        use op_editor_ui::widgets::browser_canvas;
+        if plain
+            && browser_canvas::press_entry(
+                &mut self.editor_state,
+                &self.layout_scene,
+                viewport_width,
+                viewport_height,
+                point,
+                self.now_ms,
+            )
+        {
+            self.mark_dirty();
+            return true;
+        }
+        if let Some(marquee) = op_editor_ui::widgets::marquee_flow::arm_direct_marquee(
+            &mut self.editor_state,
+            x,
+            y,
+            self.shift_held,
+        ) {
+            self.marquee_drag = Some(marquee);
+            self.mark_dirty();
+            return true;
+        }
         if let Some(hit_path) = self
             .layout_scene
             .node_path_at_doc_point(doc_point, self.editor_state.viewport.zoom)
         {
             // Relative-level selection / one-step drill / drag start —
             // see `canvas_select_drag.rs`.
-            let hit_path = hit_path
-                .into_iter()
-                .map(op_editor_core::NodeId::new)
-                .collect();
-            return self.apply_canvas_node_press(
+            let browser_hit = if plain {
+                browser_canvas::prepare_body_press(
+                    &mut self.editor_state,
+                    &self.layout_scene,
+                    viewport_width,
+                    viewport_height,
+                    point,
+                    &hit_path,
+                )
+            } else {
+                None
+            };
+            let hit_path = match &browser_hit {
+                Some(id) => vec![id.clone()],
+                None => hit_path
+                    .into_iter()
+                    .map(op_editor_core::NodeId::new)
+                    .collect(),
+            };
+            let changed = self.apply_canvas_node_press(
                 hit_path,
                 x,
                 y,
@@ -273,6 +390,22 @@ impl WidgetHostNative {
                 viewport_width,
                 viewport_height,
             );
+            if let Some(id) = browser_hit {
+                op_editor_core::browser_layer::arm_canvas_body_press(
+                    &mut self.editor_state,
+                    &id,
+                    point,
+                    self.now_ms,
+                );
+            }
+            return changed;
+        }
+        if !text_edit_was_active && self.start_move_selection(canvas_rect, x, y, true) {
+            return true;
+        }
+        if op_editor_ui::widgets::primary_gradient::keep_empty_canvas(&mut self.editor_state) {
+            self.mark_dirty();
+            return true;
         }
         // A touch down on empty canvas stays pending until it either crosses
         // gesture slop (viewport pan) or releases as a tap (clear selection).
@@ -301,6 +434,7 @@ impl WidgetHostNative {
             current_screen_x: x,
             current_screen_y: y,
             additive: self.shift_held,
+            direct: false,
         });
         cleared_now || blurred
     }

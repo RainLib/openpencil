@@ -1,0 +1,182 @@
+{
+  "wasm": "610dfdd6bf58f46892d4c14f295ca433535f92de9326b49789fba7e750246745",
+  "gzipBytes": 6230175,
+  "envImports": 0,
+  "coverage": {
+    "before": {
+      "compiled": 48,
+      "cards": {
+        "fill": 167,
+        "effect": 167,
+        "editable": 139
+      }
+    },
+    "vector": {
+      "compiled": 53,
+      "cards": {
+        "fill": 167,
+        "effect": 167,
+        "editable": 139
+      }
+    },
+    "candidate": {
+      "compiled": 57,
+      "cards": {
+        "fill": 178,
+        "effect": 178,
+        "editable": 150
+      }
+    },
+    "addedPrograms": [
+      "dither.glsl",
+      "film-leak-image.glsl",
+      "fluted-glass.glsl",
+      "glass-marbles-32-spheres.glsl",
+      "glass-marbles-separated.glsl",
+      "glass-marbles.glsl",
+      "halftone.glsl",
+      "marble-sphere-multicolor.glsl",
+      "marble-sphere.glsl"
+    ],
+    "addedCards": [
+      {
+        "index": 108,
+        "family": "Film Leak",
+        "variant": "Image fill"
+      },
+      {
+        "index": 140,
+        "family": "Glass Marbles",
+        "variant": "Real usage scene"
+      },
+      {
+        "index": 141,
+        "family": "Glass Marbles",
+        "variant": "Shader only"
+      },
+      {
+        "index": 142,
+        "family": "Glass Marbles",
+        "variant": "Detail"
+      },
+      {
+        "index": 143,
+        "family": "Glass Marbles",
+        "variant": "Separated"
+      },
+      {
+        "index": 144,
+        "family": "Glass Marbles",
+        "variant": "32 spheres"
+      },
+      {
+        "index": 230,
+        "family": "Marble Sphere",
+        "variant": "Real usage scene"
+      },
+      {
+        "index": 231,
+        "family": "Marble Sphere",
+        "variant": "Blue palette"
+      },
+      {
+        "index": 232,
+        "family": "Marble Sphere",
+        "variant": "Blue detail"
+      },
+      {
+        "index": 233,
+        "family": "Marble Sphere",
+        "variant": "Multicolor palette"
+      },
+      {
+        "index": 234,
+        "family": "Marble Sphere",
+        "variant": "Multicolor distortion"
+      }
+    ]
+  },
+  "web": [
+    {
+      "lane": "wide",
+      "view": [
+        1298,
+        900,
+        2
+      ],
+      "extent": {
+        "rasterSamples": 646,
+        "rgb": [
+          144,
+          202,
+          63
+        ]
+      },
+      "effect": {
+        "scenePixels": 2010,
+        "changed": 1983,
+        "tones": 1737,
+        "program": "93e6e7844defbed9e15b746c8ac3d966400a3ed36fbb6f7ed971cc617ef13cc0",
+        "saved": "6e26ec341d10090e47b0efad617d63ebe116aa291a4e2811b368853507fe092e"
+      },
+      "example": {
+        "size": [
+          512,
+          288
+        ],
+        "children": 1
+      },
+      "cold": {
+        "sourceRequests": 0,
+        "program": "93e6e7844defbed9e15b746c8ac3d966400a3ed36fbb6f7ed971cc617ef13cc0",
+        "extentSamples": 646
+      }
+    },
+    {
+      "lane": "compact",
+      "view": [
+        820,
+        760,
+        2
+      ],
+      "extent": {
+        "rasterSamples": 646,
+        "rgb": [
+          144,
+          202,
+          63
+        ]
+      },
+      "effect": {
+        "scenePixels": 1942,
+        "changed": 1915,
+        "tones": 1728,
+        "program": "93e6e7844defbed9e15b746c8ac3d966400a3ed36fbb6f7ed971cc617ef13cc0",
+        "saved": "6e26ec341d10090e47b0efad617d63ebe116aa291a4e2811b368853507fe092e"
+      },
+      "example": {
+        "size": [
+          512,
+          288
+        ],
+        "children": 1
+      },
+      "cold": {
+        "sourceRequests": 0,
+        "program": "93e6e7844defbed9e15b746c8ac3d966400a3ed36fbb6f7ed971cc617ef13cc0",
+        "extentSamples": 646
+      }
+    }
+  ],
+  "native": {
+    "document": "6e26ec341d10090e47b0efad617d63ebe116aa291a4e2811b368853507fe092e",
+    "desktop": "a792b8c196bb23f89c268aaf867e449a5ff1e0e4837d67c6450455d19b845882",
+    "extent": [
+      144,
+      202,
+      63
+    ],
+    "marbleTones": 3391,
+    "deniedNetwork": true
+  }
+}

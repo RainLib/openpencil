@@ -13,6 +13,41 @@ use jian_widgets::components::select::SelectHit;
 use op_editor_core::PropertyFocus;
 
 impl PropertyPanel {
+    pub(super) fn variant_dropdown_layout(
+        &self,
+        panel: Rect,
+    ) -> Option<crate::widgets::property_panel_variants::dropdown::Layout<'_>> {
+        if !matches!(
+            self.component_variants,
+            crate::widgets::property_panel_variants::VariantView::Choice { menu: Some(_), .. }
+        ) || self.tab != op_editor_core::PropertyTab::Design
+        {
+            return None;
+        }
+        let visible = self.visible_sections();
+        let scrolled = self.scrolled_rect(panel);
+        let alignment = super::move_alignment::aggregate_section(scrolled, visible);
+        let mut y = super::move_alignment::aggregate_body_y(scrolled, alignment);
+        if visible.create_component {
+            y += crate::widgets::property_panel_inputs::create_component_block_height(
+                visible.component_button,
+            );
+        }
+        let pinned = self.pinned_height();
+        let viewport = Rect::xywh(
+            panel.origin.x,
+            panel.origin.y + pinned,
+            panel.size.x,
+            panel.size.y - pinned,
+        );
+        crate::widgets::property_panel_variants::dropdown::layout(
+            &self.component_variants,
+            Point2D::new(scrolled.origin.x, y),
+            panel.size.x,
+            viewport,
+        )
+    }
+
     /// Whether a physical point is in the Code tab's horizontal framework
     /// strip. Native touch arbitration uses this one bounded query instead of
     /// duplicating the panel's density coordinate mapping.
@@ -80,21 +115,52 @@ impl PropertyPanel {
         panel_rect: Rect,
         point: Point2D,
     ) -> Option<PropertyPanelAction> {
+        if let Some(menu) = self.variant_dropdown_layout(panel_rect) {
+            if panel_rect.contains(point) {
+                if let Some(action) = menu.action_at(point) {
+                    return Some(PropertyPanelAction::ComponentVariant(action));
+                }
+                return (!menu.contains(point)).then_some(PropertyPanelAction::ComponentVariant(
+                    crate::widgets::property_panel_variants::VariantAction::CloseChoice,
+                ));
+            }
+        }
+        if let Some(layout) = self.ascii_motion_layout(panel_rect) {
+            return layout.action_at(self, point);
+        }
         // Design / Code tab strip — clickable on either tab, incl. multi-select.
-        if let Some(tab) = sections::tab_strip_hit(
-            &self.labels,
-            panel_rect.origin.x,
-            panel_rect.origin.y,
-            point,
-            self.snapshot.widget.is_some(),
-            self.code_tab_available,
-            self.density_scale > 1.0,
-        ) {
+        if let Some(tab) = self.tab_at_logical(panel_rect, point) {
             return Some(PropertyPanelAction::SetPropertyTab(tab));
         }
-        if self.is_multi {
-            // Multi-select inputs / toggles are inert in v1.
-            return None;
+        if self.scale.is_some() {
+            return self
+                .point_in_section_viewport(panel_rect, point)
+                .then(|| self.scale_action_at(self.scrolled_rect(panel_rect), point))
+                .flatten();
+        }
+        if self.is_multi && self.mixed.is_none() {
+            // Only the supported alignment row and component-origin grouping
+            // take actions in the otherwise inert aggregate body.
+            if self.tab != op_editor_core::PropertyTab::Design
+                || !self.point_in_section_viewport(panel_rect, point)
+            {
+                return None;
+            }
+            let rect = self.scrolled_rect(panel_rect);
+            let alignment = super::move_alignment::aggregate_section(rect, self.visible_sections());
+            if let Some(action) = alignment.and_then(|row| {
+                row.actions()
+                    .find_map(|(action, hit)| hit.contains(point).then_some(action))
+            }) {
+                return Some(action);
+            }
+            let y = super::move_alignment::aggregate_body_y(rect, alignment);
+            return self.component_variants.rows().create_action_at(
+                rect.origin.x,
+                y,
+                rect.size.x,
+                point,
+            );
         }
         if matches!(self.tab, op_editor_core::PropertyTab::Code) {
             return crate::widgets::property_panel_code::code_action_hit_with_locale_for_touch(
@@ -163,13 +229,11 @@ impl PropertyPanel {
         if self.fill_type_picker.open {
             match self.fill_type_picker_hit_logical(panel_rect, point) {
                 SelectHit::Row(idx) => {
-                    if let Some(fill_type) = crate::widgets::property_panel_fill::fill_type_at(idx)
-                    {
-                        return Some(PropertyPanelAction::SetFillType {
-                            index: self.fill_type_picker_index,
-                            fill_type,
-                        });
-                    }
+                    return crate::widgets::property_panel_fill_picker::action_for_row(
+                        self.fill_type_picker_index,
+                        idx,
+                        self.fill_type_picker_shader_sources,
+                    );
                 }
                 SelectHit::Inside => return None,
                 SelectHit::Outside => {}
@@ -229,6 +293,11 @@ impl PropertyPanel {
         // toggle, otherwise clicking a row would just re-toggle.
         for (action, rect) in rects.into_iter().rev() {
             if (rect).contains(point) {
+                if matches!(action, PropertyPanelAction::OpenInnerShadow(_))
+                    && !self.can_add_inner_shadow
+                {
+                    return None;
+                }
                 if let PropertyPanelAction::AdjustEffectParam { effect, field, .. } = &action {
                     return Some(PropertyPanelAction::AdjustEffectParam {
                         effect: *effect,
@@ -398,7 +467,16 @@ impl PropertyPanel {
     pub fn hit_test(&self, panel_rect: Rect, point: Point2D) -> Option<PropertyFocus> {
         let point = self.logical_point(panel_rect, point);
         let panel_rect = self.logical_rect(panel_rect);
-        if self.is_multi {
+        if panel_rect.contains(point) && self.variant_dropdown_layout(panel_rect).is_some() {
+            return None;
+        }
+        if let Some(layout) = self.ascii_motion_layout(panel_rect) {
+            return panel_rect
+                .contains(point)
+                .then(|| layout.focus_at(point))
+                .flatten();
+        }
+        if self.is_multi && self.mixed.is_none() && self.scale.is_none() {
             // Inputs inert in v1 multi-select aggregate view.
             return None;
         }
@@ -410,8 +488,32 @@ impl PropertyPanel {
         if self.page_only {
             return self.page_input_at(panel_rect, point);
         }
+        if self.shape.is_some_and(|profile| profile.editable)
+            && super::shape::name_rect(panel_rect).contains(point)
+            && panel_rect.contains(point)
+        {
+            return Some(PropertyFocus::NodeName);
+        }
         if !self.point_in_section_viewport(panel_rect, point) {
             return None;
+        }
+        if self.primary_linear_editor
+            && self.scale.is_none()
+            && self.shape.is_none()
+            && !self.aggregate_move_alignment()
+        {
+            let scrolled = self.scrolled_rect(panel_rect);
+            if super::super::primary_gradient::name_rect(
+                scrolled,
+                scrolled.origin.y + self.pinned_height(),
+            )
+            .contains(point)
+            {
+                return Some(PropertyFocus::NodeName);
+            }
+        }
+        if self.scale.is_some() {
+            return self.scale_input_at(self.scrolled_rect(panel_rect), point);
         }
         for (focus, rect) in sections::editable_input_rects_with_interactions(
             self.scrolled_rect(panel_rect),
@@ -420,7 +522,11 @@ impl PropertyPanel {
             &self.snapshot.effects,
             &self.snapshot.interactions,
         ) {
-            if (rect).contains(point) {
+            if rect.contains(point)
+                && !self.path_stroke.as_ref().is_some_and(|profile| {
+                    !profile.layout.editable && super::path_stroke::owns_field(focus)
+                })
+            {
                 return Some(focus);
             }
         }
@@ -439,10 +545,12 @@ impl PropertyPanel {
     }
 
     fn action_hover_index_logical(&self, panel_rect: Rect, point: Point2D) -> Option<usize> {
-        if self.is_multi || matches!(self.tab, op_editor_core::PropertyTab::Code) {
+        if (self.is_multi && !self.move_alignment)
+            || matches!(self.tab, op_editor_core::PropertyTab::Code)
+        {
             return None;
         }
-        if self.page_only {
+        if self.page_only || self.scale.is_some() || self.ascii_motion.is_some() {
             return None;
         }
         if self.fill_type_picker.open
@@ -474,7 +582,14 @@ impl PropertyPanel {
             self.padding_mode_popover_open,
         )
         .iter()
-        .position(|(_, r)| (*r).contains(point))
+        .position(|(action, r)| {
+            (!self.is_multi
+                || matches!(
+                    action,
+                    PropertyPanelAction::Shape(super::shape::ShapeAction::Align(_))
+                ))
+                && r.contains(point)
+        })
     }
 
     /// Pinned Design / Code tab under the cursor.
@@ -485,6 +600,22 @@ impl PropertyPanel {
     ) -> Option<op_editor_core::PropertyTab> {
         let point = self.logical_point(panel_rect, point);
         let panel_rect = self.logical_rect(panel_rect);
+        self.tab_at_logical(panel_rect, point)
+    }
+
+    fn tab_at_logical(
+        &self,
+        panel_rect: Rect,
+        point: Point2D,
+    ) -> Option<op_editor_core::PropertyTab> {
+        if self.aggregate_move_alignment() {
+            return (self.code_tab_available
+                && super::move_alignment::code_rect(panel_rect).contains(point))
+            .then_some(op_editor_core::PropertyTab::Code);
+        }
+        if self.content_sized() {
+            return None;
+        }
         sections::tab_strip_hit(
             &self.labels,
             panel_rect.origin.x,

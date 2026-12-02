@@ -10,12 +10,14 @@
 
 use super::WidgetHost;
 use op_editor_ui::widgets::host_canvas_geometry as canvas_geometry;
+use op_editor_ui::widgets::host_frame_bookkeeping::sample_editor_canvas as sample_canvas;
 use op_editor_ui::widgets::variables_panel::VariablesPanel;
 use op_editor_ui::widgets::{
-    motion_timeline, AIChatPlaceholder, CanvasViewport, LayerPanel, LayoutCx, PaintCx,
-    PropertyPanel, ShapePicker, StatusBar, Toolbar, Widget, TOOLBAR_WIDTH,
+    motion_timeline, CanvasViewport, PaintCx, PropertyPanel, StatusBar, Toolbar, Widget,
 };
 use op_editor_ui::{Point2D, Rect, RenderBackend};
+#[cfg(feature = "canvaskit")]
+use op_preview_core::{presentation_handoff, presentation_host::PresentationHost};
 
 impl WidgetHost {
     /// Backend-generic public paint entry (used by the CanvasKit host).
@@ -53,6 +55,18 @@ impl WidgetHost {
         viewport_height: f32,
     ) {
         self.image_input_geometry = None;
+        op_editor_ui::widgets::scene_template_panel::reconcile_shader_catalog_viewport(
+            &mut self.editor_state,
+            (viewport_width, viewport_height),
+            self.last_viewport_w != viewport_width || self.last_viewport_h != viewport_height,
+        );
+        self.last_viewport_w = viewport_width;
+        self.last_viewport_h = viewport_height;
+        self.editor_state.sync_inspector_viewport(viewport_width);
+        op_editor_ui::widgets::host_frame_bookkeeping::sample_editor_chrome(
+            &mut self.editor_state,
+            self.now_ms,
+        );
         let _shader_frame = op_editor_ui::shader_clock::begin_frame(self.now_ms);
         // Rotate the transcript-cache owner if the active chat session changed,
         // BEFORE any resolve stores under it (mirrors native paint).
@@ -126,15 +140,19 @@ impl WidgetHost {
                 }
             }
         }
+        #[cfg(feature = "canvaskit")]
+        if self.is_preview_active() {
+            self.paint_play_surface(backend, viewport_width, viewport_height);
+            self.request_next_play_frame();
+            return;
+        }
         backend.fill_rect(
             Rect {
                 origin: Point2D::new(0.0, 0.0),
                 size: Point2D::new(viewport_width, viewport_height),
             },
-            self.theme.background,
+            self.theme.canvas_surface,
         );
-
-        let dpi = backend.dpi_scale();
 
         // Studio Home is a full-surface takeover: it and the overlays it
         // opens are the whole frame (native `paint.rs` returns the same way).
@@ -168,8 +186,11 @@ impl WidgetHost {
             return;
         }
 
-        // Advance a playing motion timeline to this frame's time.
-        self.editor_state.tick_motion_timeline(self.now_ms);
+        sample_canvas(
+            &mut self.editor_state,
+            (viewport_width, viewport_height),
+            self.now_ms,
+        );
         // Rebuild the layout-resolved render scene ONCE for the whole
         // paint pass. Every widget builder below reads `editor_state`
         // directly; the canvas reads `self.layout_scene`.
@@ -179,128 +200,29 @@ impl WidgetHost {
         // and the pinned chat paint through the ordinary sections below at
         // the docked `canvas_region`, and the strip / banners / report paint
         // over them after the chat (native `paint.rs` §8.1).
-        let workspace_visible = self.workspace_visible() && !self.preview_slideshow_active();
+        let workspace_visible = self.workspace_visible();
         if workspace_visible {
             self.paint_workspace_chrome(&mut *backend, viewport_width, viewport_height);
         }
         // The rail's slides tab, resolved ahead of the long immutable
         // borrow below because deriving it needs `&mut self` (mirrors
         // native paint.rs), and it OWNS the rail when it is on show.
-        let rail_open = self.editor_state.editor_ui.sidebar_open && !workspace_visible;
-        let slides_panel = if rail_open {
-            self.slides_panel_frame(viewport_width, viewport_height)
-        } else {
-            None
-        };
-
-        // Frame the slideshow board BEFORE the canvas painting so the camera
-        // is ready.
-        #[cfg(feature = "canvaskit")]
-        if self.preview_slideshow_active() {
-            self.frame_slideshow_board((viewport_width, viewport_height));
-        }
-
+        let rail_open = (self.editor_state.editor_ui.sidebar_open
+            || op_editor_ui::widgets::editor_workspace::sidebar_painted(&self.editor_state))
+            && !workspace_visible;
         let top_bar = self.top_bar();
         let top_bar_rect = self.top_bar_rect(viewport_width);
-        if !workspace_visible {
+        let floating = op_editor_ui::widgets::editor_workspace::active(&self.editor_state);
+        if !workspace_visible && !floating {
             let mut cx = PaintCx {
                 backend: &mut *backend,
             };
             top_bar.paint(&mut cx, top_bar_rect);
         }
 
-        // 3a. Slides tab — the same rail showing the deck's page
-        //     navigator instead of the layer tree.
-        if let Some(slides) = &slides_panel {
-            self.paint_slides_panel(&mut *backend, slides);
+        if rail_open && !floating {
+            self.paint_left_rail(backend, viewport_width, viewport_height);
         }
-        // 3a-1. Chat tab — the pinned chat owns the rail's BODY (it
-        //        paints in the ordinary chat pass below); the rail keeps
-        //        its card behind the panel and its tab row on top, and a
-        //        minimized chat carried in from a floating session is
-        //        expanded exactly like the native rail does.
-        let chat_owns_rail = rail_open
-            && slides_panel.is_none()
-            && op_editor_ui::widgets::slides_panel_flow::chat_tab_active(&self.editor_state);
-        if chat_owns_rail {
-            backend.fill_rect(self.layer_panel_rect(viewport_height), self.theme.card);
-            if self.editor_state.chat.is_minimized() {
-                self.editor_state.chat.expand();
-            }
-            if let Some(tabs) = self.slides_tab_row(viewport_height) {
-                self.paint_slides_tab_row(&mut *backend, &tabs);
-            }
-        }
-        if rail_open && slides_panel.is_none() && !chat_owns_rail {
-            let layer_panel_rect = self.layer_panel_rect(viewport_height);
-            // While a drag is active, paint against a panel with the
-            // source's subtree excluded — see native paint.rs. The
-            // panel walks the canonical `PenNode` tree off
-            // `EditorState`; the drag source id is shell-core's
-            // `NodeId` from the input path, losslessly accepted.
-            let active_drag = self.layer_drag.clone().filter(|d| {
-                d.active
-                    && self
-                        .layout_scene
-                        .active_page()
-                        .map(|p| p.find(d.source.as_str()).is_some())
-                        .unwrap_or(false)
-            });
-            let mut layer_panel = if let Some(d) = &active_drag {
-                LayerPanel::from_editor_with_drag_source(&self.editor_state, &d.source)
-            } else {
-                // Per-frame paint: resolve the row model through the
-                // owner-scoped cache so idle / streaming / hover repaints
-                // that don't touch the layer tree skip the walk + measure.
-                self.layer_panel()
-            };
-
-            // Auto-reveal selected node: if the selection changed and differs
-            // from the last-revealed anchor, expand ancestors and reveal.
-            // This covers MCP set_selection, undo/redo, and programmatic
-            // selection changes (not just canvas clicks).
-            if active_drag.is_none() {
-                // Only auto-reveal when not dragging; explicit drag interactions
-                // take precedence and manual collapse should be respected.
-                let should_reveal = match (
-                    &self.editor_state.selection.anchor,
-                    &self.editor_state.editor_ui.last_revealed_layer_anchor,
-                ) {
-                    (anchor, last) if anchor.is_real() => Some(anchor) != last.as_ref(),
-                    _ => false,
-                };
-                if should_reveal {
-                    op_editor_ui::widgets::scroll_flow::reveal_layer_panel_selection(
-                        &mut self.editor_state,
-                        &layer_panel,
-                        layer_panel_rect,
-                    );
-                    // Rebuild the panel after reveal to reflect any expanded ancestors.
-                    layer_panel = self.layer_panel();
-                }
-            }
-
-            if let Some(d) = &active_drag {
-                layer_panel.drop_target = layer_panel
-                    .drop_target_at(layer_panel_rect, Point2D::new(d.current_x, d.current_y));
-                if let Some(item) = LayerPanel::ghost_item_for(&self.editor_state, &d.source) {
-                    layer_panel.drag_ghost = Some((item, d.current_y));
-                }
-            }
-            layer_panel.now_ms = self.now_ms;
-            {
-                let mut cx = PaintCx {
-                    backend: &mut *backend,
-                };
-                layer_panel.paint(&mut cx, layer_panel_rect);
-            }
-            // The tab row heads the rail in BOTH tabs — it is how the
-            // user gets back to the slides.
-            if let Some(tabs) = self.slides_tab_row(viewport_height) {
-                self.paint_slides_tab_row(&mut *backend, &tabs);
-            }
-        }
-
         // The region's own top edge: the TopBar's bottom in the editor, the
         // workspace toolbar's bottom while the workspace is docked.
         let (canvas_left, canvas_top, canvas_w, canvas_h) =
@@ -309,89 +231,103 @@ impl WidgetHost {
             origin: Point2D::new(canvas_left, canvas_top),
             size: Point2D::new(canvas_w, canvas_h),
         };
-        if canvas_w > 0.0 && canvas_h > 0.0 {
-            // Check if preview mode is active and we have a session
-            #[cfg(feature = "canvaskit")]
-            if self.editor_state.editor_ui.preview.mode && self.preview.is_some() {
-                // PREVIEW PAINT path. Clear first: neither presentation
-                // necessarily covers the whole canvas rect, and the previous
-                // frame's design content must not show through around it.
-                backend.fill_rect(canvas_rect, self.theme.canvas_surface);
-
-                // Slideshow presentation paints the board letterboxed in the full viewport.
-                if self.preview_slideshow_active() {
-                    let viewport_rect = Rect {
-                        origin: Point2D::new(0.0, 0.0),
-                        size: Point2D::new(viewport_width, viewport_height),
-                    };
-                    self.paint_slideshow(backend, viewport_rect);
-                } else if self.device_mode_active() {
-                    // Phone / Desktop — present inside the device silhouette,
-                    // with the screen's bottom nav and top status bar pinned
-                    // out of the scroll flow.
-                    self.paint_device_frame(backend, canvas_rect);
-                } else if let Some(session) = self.preview.as_ref() {
-                    // Canvas segment — the raw scene at the editor's own
-                    // pan/zoom. Painting at a hard-coded identity transform
-                    // would draw the document at its own origin instead of
-                    // where the user is looking.
-                    let viewport = self.editor_state.viewport;
-                    session.paint_scene(
-                        backend,
-                        canvas_rect,
-                        (viewport.pan_x, viewport.pan_y),
-                        viewport.zoom,
-                        self.now_ms,
-                    );
-                }
-                // Chrome paints over the presentation in every segment.
-                self.paint_preview_switcher(backend, canvas_rect);
-                self.paint_screen_switcher(backend, canvas_rect);
-            } else {
-                // NORMAL PAINT path — the canvas reads editor state + the
-                // layout-resolved render scene (`refresh_layout_scene`).
-                // Mid layout transition and/or at the timeline playhead.
-                let transition_scene =
-                    op_editor_ui::widgets::canvas_paint_scene::canvas_paint_scene(
-                        &self.editor_state,
-                        &self.layout_scene,
-                        self.layout_transition.as_ref(),
-                        self.now_ms,
-                    );
-                let canvas_scene = transition_scene.as_ref().unwrap_or(&self.layout_scene);
-                let mut canvas = CanvasViewport::from_editor(&self.editor_state, canvas_scene);
-                canvas.now_ms = self.now_ms;
-                canvas.set_node_drag_active(self.node_drag.as_ref().is_some_and(|drag| drag.moved));
-                canvas.set_node_drag_overlay(self.node_drag_overlay_for_paint());
-                let mut cx = PaintCx {
-                    backend: &mut *backend,
-                };
-                canvas.paint(&mut cx, canvas_rect);
+        #[cfg(feature = "canvaskit")]
+        let return_camera = {
+            let camera = presentation_handoff::editor_paint_camera(
+                &mut self.editor_state,
+                canvas_rect.origin,
+                self.now_ms,
+            );
+            if camera.is_some() {
+                crate::repaint_coalescer::request();
             }
-
-            #[cfg(not(feature = "canvaskit"))]
+            camera
+        };
+        if canvas_w > 0.0 && canvas_h > 0.0 {
             {
-                // NORMAL PAINT path (non-canvaskit build)
                 // Mid layout transition and/or at the timeline playhead.
+                let draft = op_editor_ui::widgets::selection_move::canvas_selection_preview(
+                    &self.editor_state,
+                    &self.scene_cache,
+                    self.scale_gesture.as_ref(),
+                    self.move_selection.as_ref(),
+                );
+                let base_scene = draft
+                    .as_ref()
+                    .map_or(&self.layout_scene, |(scene, _)| scene);
                 let transition_scene =
                     op_editor_ui::widgets::canvas_paint_scene::canvas_paint_scene(
                         &self.editor_state,
-                        &self.layout_scene,
-                        self.layout_transition.as_ref(),
+                        base_scene,
+                        self.layout_transition.as_ref().filter(|_| draft.is_none()),
                         self.now_ms,
                     );
-                let canvas_scene = transition_scene.as_ref().unwrap_or(&self.layout_scene);
+                let canvas_scene = transition_scene.as_ref().unwrap_or(base_scene);
                 let mut canvas = CanvasViewport::from_editor(&self.editor_state, canvas_scene);
+                canvas.set_move_layout_stable(self.move_layout_is_stable());
+                canvas.set_scale_preview_geometry(&self.editor_state, self.scale_gesture.as_ref());
+                #[cfg(feature = "canvaskit")]
+                if let Some(camera) = return_camera {
+                    canvas.set_presentation_return_camera(camera);
+                }
+                canvas.set_professional_paint_details(
+                    draft.as_ref().map_or(&self.scene_cache, |(_, cache)| cache),
+                );
                 canvas.now_ms = self.now_ms;
-                canvas.set_node_drag_active(self.node_drag.as_ref().is_some_and(|drag| drag.moved));
+                canvas.set_node_drag_active(
+                    self.node_drag.as_ref().is_some_and(|drag| drag.moved)
+                        || self
+                            .move_selection
+                            .as_ref()
+                            .is_some_and(|g| g.hiding_selection(&self.editor_state)),
+                );
                 canvas.set_node_drag_overlay(self.node_drag_overlay_for_paint());
-                let mut cx = PaintCx {
-                    backend: &mut *backend,
+                let paint = |backend: &mut dyn RenderBackend| {
+                    canvas.paint(&mut PaintCx { backend }, canvas_rect)
                 };
-                canvas.paint(&mut cx, canvas_rect);
+                #[cfg(all(feature = "canvaskit", target_arch = "wasm32"))]
+                {
+                    // Camera tracks can advance inside this paint, or override
+                    // the viewport for the return from presentation.
+                    let zoom =
+                        return_camera.map_or(self.editor_state.viewport.zoom, |camera| camera.zoom);
+                    crate::canvaskit::paint_editor_canvas_with_pen(backend, zoom, paint);
+                }
+                #[cfg(not(all(feature = "canvaskit", target_arch = "wasm32")))]
+                paint(backend);
             }
         }
 
+        if floating && self.editor_state.editor_ui.product_menu.canvas_only {
+            self.paint_agent_settings_overlay(backend, viewport_width, viewport_height);
+            return;
+        }
+        op_editor_ui::widgets::browser_canvas::paint_chrome(
+            backend,
+            &self.editor_state,
+            &self.layout_scene,
+            viewport_width,
+            viewport_height,
+            op_editor_core::browser_layer::canvas_pointer(&self.editor_state),
+        );
+        self.paint_prototype_links(backend, (viewport_width, viewport_height));
+        op_editor_ui::widgets::left_assets_panel::paint_drop_target(
+            self,
+            backend,
+            viewport_width,
+            viewport_height,
+        );
+        if floating {
+            top_bar.paint(
+                &mut PaintCx {
+                    backend: &mut *backend,
+                },
+                top_bar_rect,
+            );
+            if rail_open {
+                self.paint_left_rail(backend, viewport_width, viewport_height);
+            }
+        }
         if !workspace_visible {
             self.paint_comment_pins_layer(&mut *backend, viewport_width, viewport_height);
         }
@@ -412,6 +348,21 @@ impl WidgetHost {
             };
             panel.paint(&mut cx, property_rect);
         }
+
+        if !workspace_visible {
+            op_editor_ui::widgets::comment_sidebar::paint(
+                backend,
+                &self.editor_state,
+                (viewport_width, viewport_height),
+            );
+        }
+
+        op_editor_ui::widgets::editor_panel_chrome::paint_inspector_button(
+            backend,
+            &self.editor_state,
+            viewport_width,
+            viewport_height,
+        );
 
         // 5b. VariablesPanel — mirrors TS' `{}` toolbar toggle as a
         //     floating canvas overlay next to the toolbar (#21: same
@@ -442,45 +393,40 @@ impl WidgetHost {
         }
 
         let toolbar = Toolbar::for_editor(&self.editor_state);
-        let toolbar_h = toolbar
-            .layout(&LayoutCx {
-                available_width: TOOLBAR_WIDTH,
-                dpi,
-            })
-            .rect
+        let toolbar_rect =
+            canvas_geometry::toolbar_rect_for(&self.editor_state, viewport_width, viewport_height);
+        if canvas_geometry::toolbar_fits(
+            canvas_geometry::usable_canvas_rect(
+                &self.editor_state,
+                viewport_width,
+                viewport_height,
+            )
             .size
-            .y;
-        let toolbar_rect = canvas_geometry::toolbar_rect(&self.editor_state, toolbar_h);
-        if canvas_geometry::toolbar_fits(canvas_w) && !workspace_visible {
+            .x,
+        ) && !workspace_visible
+        {
             let mut cx = PaintCx {
                 backend: &mut *backend,
             };
             toolbar.paint(&mut cx, toolbar_rect);
         }
 
-        if let Some(chat_rect) = self.ai_chat_rect(viewport_width, viewport_height) {
-            // Owner-stamp so paint stores the canonical build under THIS host's
-            // owner (mirrors native).
-            let chat = AIChatPlaceholder::from_editor_at(&self.editor_state, self.now_ms)
-                .owned_by(self.chat_panel_owner);
-            let mut cx = PaintCx {
-                backend: &mut *backend,
-            };
-            chat.paint(&mut cx, chat_rect);
+        op_editor_ui::widgets::svg_path_point_controls::paint_done(
+            backend,
+            &self.editor_state,
+            (viewport_width, viewport_height),
+        );
+        let status_rect = self.status_bar_rect(viewport_width, viewport_height);
+        StatusBar::paint_editor_layer(&self.editor_state, backend, status_rect, true);
+        let expanded_chat =
+            op_editor_ui::widgets::editor_workspace::chat_expanded(&self.editor_state);
+        if !expanded_chat {
+            self.paint_editor_chat(backend, viewport_width, viewport_height);
         }
 
         // Motion timeline, docked under the canvas region (native §7.9).
         motion_timeline::paint(backend, &self.editor_state, viewport_width, viewport_height);
-
-        if let Some(status_rect) =
-            canvas_geometry::status_bar_rect(&self.editor_state, viewport_width, viewport_height)
-        {
-            let status = StatusBar::for_editor(&self.editor_state);
-            let mut cx = PaintCx {
-                backend: &mut *backend,
-            };
-            status.paint(&mut cx, status_rect);
-        }
+        StatusBar::paint_editor_layer(&self.editor_state, backend, status_rect, false);
 
         // Workspace deck strip previews, canvas banners and the quality
         // report — above the canvas and the pinned chat, below every
@@ -489,12 +435,18 @@ impl WidgetHost {
             self.paint_workspace_overlays(&mut *backend, viewport_width, viewport_height);
         }
 
-        // Floating align/distribute toolbar — visible whenever 2+
-        // nodes are selected. Sits above the canvas but below
-        // marquee / pickers / modals.
+        // Floating align/distribute toolbar. Sits above the canvas but below
+        // marquee / pickers / modals when the shared visibility gate allows it.
         if !workspace_visible {
             use op_editor_ui::widgets::AlignToolbar;
-            if let Some(tb) = AlignToolbar::for_canvas_region(canvas_rect, &self.editor_state) {
+            if let Some(tb) = AlignToolbar::for_canvas_region(
+                canvas_geometry::usable_canvas_rect(
+                    &self.editor_state,
+                    viewport_width,
+                    viewport_height,
+                ),
+                &self.editor_state,
+            ) {
                 let hover = self.editor_state.editor_ui.align_toolbar_hover;
                 tb.paint(&mut *backend, &self.theme, hover);
             }
@@ -531,12 +483,14 @@ impl WidgetHost {
                 viewport_width,
                 viewport_height,
             );
-            let mut cx = PaintCx {
-                backend: &mut *backend,
-            };
-            panel.paint_overlays(&mut cx, property_rect);
             self.image_input_geometry =
-                panel.image_popover_input_geometry(property_rect, &mut *backend);
+                op_editor_ui::widgets::primary_gradient::paint_inspector_overlays(
+                    backend,
+                    &self.editor_state,
+                    panel,
+                    property_rect,
+                    (viewport_width, viewport_height),
+                );
         }
 
         // TopBar hover tooltip — hangs off a chrome button into whatever
@@ -556,20 +510,29 @@ impl WidgetHost {
             );
         }
 
+        self.paint_slides_menu(&mut *backend, viewport_width, viewport_height);
+
         // Bound here rather than at the top of the pass: the rail section
         // above needs `&mut self.editor_state` to reveal the selection, and a
         // chrome-wide immutable borrow would outlive it.
         let ui = &self.editor_state.editor_ui;
 
+        op_editor_ui::widgets::editor_menus::move_tools::paint(
+            backend,
+            &self.editor_state,
+            (viewport_width, viewport_height),
+            self.now_ms,
+        );
         // ShapePicker — anchored to the right of the toolbar shape
         // slot; same z-priority as the locale picker (native §9).
         if ui.shape_picker.open {
-            let picker_rect = self.shape_picker_rect(viewport_width, viewport_height);
-            let picker = ShapePicker::for_editor_ui(&self.editor_state.editor_ui);
-            let mut cx = PaintCx {
-                backend: &mut *backend,
-            };
-            picker.paint(&mut cx, picker_rect);
+            op_editor_ui::widgets::editor_menus::paint_shape(
+                backend,
+                &self.editor_state,
+                viewport_width,
+                viewport_height,
+                self.now_ms,
+            );
         }
 
         if ui.import_menu_open {
@@ -613,37 +576,45 @@ impl WidgetHost {
         // z-order above everything painted so far. Split into its own
         // method purely to keep this file under the repo's 800-line cap;
         // the call sits exactly where the moved block used to run.
-        self.paint_menu_modal_and_panel_layers(&mut *backend, viewport_width, viewport_height);
+        self.paint_run_settings(backend, viewport_width, viewport_height);
+        if expanded_chat {
+            self.paint_editor_chat(backend, viewport_width, viewport_height);
+        }
 
-        // Keep the frame loop alive while EITHER preview animation plays.
-        // This host repaints only on request, so an animation that stops
-        // asking for frames freezes mid-way and then jumps whenever some
-        // unrelated event (a sync poll) happens to repaint.
-        //
-        // Both must be checked: `preview_mode_transition` is the canvas <->
-        // device-frame merge on enter/exit, while the app-mode screen slide
-        // lives inside the session and is what a nav tap starts. Checking
-        // only the former is why switching screens rendered as one or two
-        // discrete jumps, leaving a half-composited nav strip on screen
-        // until the next poll repainted over it.
-        #[cfg(feature = "canvaskit")]
+        self.paint_menu_modal_and_panel_layers(&mut *backend, viewport_width, viewport_height);
+        op_editor_ui::widgets::editor_navigation::paint(
+            backend,
+            &mut self.editor_state,
+            &self.layout_scene,
+            viewport_width,
+            viewport_height,
+            self.now_ms,
+        );
+    }
+
+    #[cfg(feature = "canvaskit")]
+    fn request_next_play_frame(&self) {
+        // Device framing and authored navigation both repaint from the
+        // existing PreviewSession clock, even in the absence of more input.
+        let mode_animating = self
+            .preview_mode_transition
+            .as_ref()
+            .is_some_and(|t| t.is_active(self.now_ms));
+        let screen_animating = self
+            .preview
+            .as_ref()
+            .is_some_and(|session| session.transition_active());
+        // Play shares the input/asset rAF owner. Request only after this
+        // sample has painted so a deadline becoming idle cannot skip its
+        // terminal frame. A second preview pump would paint each live frame
+        // again in the same browser animation tick.
+        if mode_animating
+            || screen_animating
+            || self.preview_wake_deadline_ms().is_some()
+            || self.slideshow_zoom_deadline_ms().is_some()
+            || self.editor_state.editor_ui.preview.deck_handoff.is_some()
         {
-            let mode_animating = self
-                .preview_mode_transition
-                .as_ref()
-                .is_some_and(|t| t.is_active(self.now_ms));
-            let screen_animating = self
-                .preview
-                .as_ref()
-                .is_some_and(|session| session.transition_active());
-            let preview_wake_pending = self.preview_wake_deadline_ms().is_some();
-            if crate::preview_pump::needs_next_paint(
-                mode_animating,
-                screen_animating,
-                preview_wake_pending,
-            ) {
-                crate::repaint_coalescer::request();
-            }
+            crate::repaint_coalescer::request();
         }
     }
 }

@@ -2,6 +2,7 @@
 
 use std::collections::HashSet;
 
+use crate::command_node::insert_new_layers;
 use crate::node_id::NodeId;
 use crate::pen_node_ext::PenNodeExt;
 use crate::state::EditorState;
@@ -13,23 +14,8 @@ impl EditorState {
         &mut self,
         nodes: Vec<PenNode>,
         parent_id: &NodeId,
-    ) -> bool {
-        self.cmd_insert_authored_subtree_with_root_policy(nodes, parent_id, true)
-    }
-
-    pub(crate) fn cmd_insert_authored_subtree_preserving_roots(
-        &mut self,
-        nodes: Vec<PenNode>,
-        parent_id: &NodeId,
-    ) -> bool {
-        self.cmd_insert_authored_subtree_with_root_policy(nodes, parent_id, false)
-    }
-
-    fn cmd_insert_authored_subtree_with_root_policy(
-        &mut self,
-        nodes: Vec<PenNode>,
-        parent_id: &NodeId,
         replace_empty_root: bool,
+        stack_freeform: bool,
     ) -> bool {
         if nodes.is_empty() {
             return false;
@@ -70,24 +56,13 @@ impl EditorState {
             return false;
         }
 
-        if parent_id.is_real() {
-            let Some(parent) = walkers::find_node_mut(self.active_children_mut(), parent_id) else {
+        let roots = self.active_children_mut();
+        if let Some(replacement) = replacement.as_ref() {
+            if !crate::command_root_replace::remove_root_frame_replacement(roots, replacement) {
                 return false;
-            };
-            let Some(children) = parent.children_mut() else {
-                return false;
-            };
-            children.extend(nodes);
-        } else {
-            let roots = self.active_children_mut();
-            if let Some(replacement) = replacement.as_ref() {
-                if !crate::command_root_replace::remove_root_frame_replacement(roots, replacement) {
-                    return false;
-                }
             }
-            roots.extend(nodes);
         }
-        true
+        insert_new_layers(roots, parent_id, nodes.into_iter(), stack_freeform)
     }
 }
 

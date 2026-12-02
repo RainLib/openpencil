@@ -1,0 +1,98 @@
+{
+  "PenAnonymous": {
+    "offlineDuringAuthoring": true,
+    "X": [
+      "-285",
+      "-284",
+      "-285"
+    ],
+    "returnFocus": {
+      "tag": "BODY",
+      "role": null,
+      "label": null,
+      "id": null,
+      "a11y": null
+    }
+  },
+  "baseline": {
+    "build": "0e017bd2908fa468a28e0066d134d67839f8359c",
+    "sourceSha256": "4695b3148106d53f97cd9002abc2b4bf2307e991b9801e4ccabd78ad0bdaf97e",
+    "diskBefore": "4695b3148106d53f97cd9002abc2b4bf2307e991b9801e4ccabd78ad0bdaf97e",
+    "diskAfterPlay": "4695b3148106d53f97cd9002abc2b4bf2307e991b9801e4ccabd78ad0bdaf97e",
+    "diskAfterExplicitSave": "2fab8d8f3f070672a6ef9c1d0c4799cd05582b6c26ef9ccfe965c8a97c497eda",
+    "version": {
+      "boot": 0,
+      "before": 1,
+      "afterPlay": 1,
+      "edited": 2,
+      "undone": 3
+    },
+    "saveMtimeMs": [
+      1795815467582.929,
+      1795815563604.5068
+    ],
+    "deckDesignUnchanged": true,
+    "plainEscapeFocus": {
+      "tag": "BODY",
+      "role": null,
+      "label": null,
+      "id": null,
+      "a11y": null
+    },
+    "toolbarEscapeFocus": {
+      "tag": "DIV",
+      "role": "img",
+      "label": "Canvas",
+      "id": "op-accesskit-4000",
+      "a11y": "4000"
+    }
+  },
+  "fixed": {
+    "build": "479589310caf04f1a9c809a1e28caac8ce2809e9",
+    "sourceSha256": "4695b3148106d53f97cd9002abc2b4bf2307e991b9801e4ccabd78ad0bdaf97e",
+    "diskBefore": "4695b3148106d53f97cd9002abc2b4bf2307e991b9801e4ccabd78ad0bdaf97e",
+    "diskAfterPlay": "4695b3148106d53f97cd9002abc2b4bf2307e991b9801e4ccabd78ad0bdaf97e",
+    "diskAfterExplicitSave": "2fab8d8f3f070672a6ef9c1d0c4799cd05582b6c26ef9ccfe965c8a97c497eda",
+    "version": {
+      "boot": 0,
+      "before": 1,
+      "afterPlay": 1,
+      "edited": 2,
+      "undone": 3
+    },
+    "saveMtimeMs": [
+      1795815467584.4485,
+      1795815549096.39
+    ],
+    "deckDesignUnchanged": true,
+    "plainEscapeFocus": {
+      "tag": "BODY",
+      "role": null,
+      "label": null,
+      "id": null,
+      "a11y": null
+    },
+    "toolbarEscapeFocus": {
+      "tag": "DIV",
+      "role": "img",
+      "label": "Canvas",
+      "id": "op-accesskit-4000",
+      "a11y": "4000"
+    }
+  },
+  "restart": {
+    "mode": "reopened",
+    "retainedFileHash": "2fab8d8f3f070672a6ef9c1d0c4799cd05582b6c26ef9ccfe965c8a97c497eda",
+    "originalSourceHash": "4695b3148106d53f97cd9002abc2b4bf2307e991b9801e4ccabd78ad0bdaf97e",
+    "activePage": 0
+  },
+  "nativeRasterSize": [
+    2596,
+    2058
+  ],
+  "os": {
+    "macOS": "26.7.3 (25G342)",
+    "screenLocked": true,
+    "systemInputOrPresentTested": false
+  }
+}

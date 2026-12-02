@@ -1,0 +1,13 @@
+{
+  "platform": "macOS",
+  "startup": "document argument",
+  "delivery": "background",
+  "activeDocument": "consumer.pen",
+  "documentTabs": 1,
+  "actualWindowTitleObserved": true,
+  "unchangedFiles": {
+    "consumer.pen": "76cfd1168efd68b97ba9b42d7c862354440a41aad04da7ae7fbc544eb7f1d9a8",
+    "v.lib.pen": "0c85d7f9915225d896b7ea8ef3e91e2f68601241f2cdd7bc5685302314287d90",
+    "kits/alt.lib.pen": "c04131e0cb5fb6455e35190c0a4fd314b224c35fbc1c3ad47840ed8e7410b009"
+  }
+}

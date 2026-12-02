@@ -3,7 +3,8 @@
 	url = https://github.com/ZSeven-W/agent-rs.git
 [submodule "vendor/jian"]
 	path = vendor/jian
-	url = https://github.com/ZSeven-W/jian.git
+	# Local Jian changes are pinned by the deps/jian-1a805367 tag in this fork.
+	url = https://github.com/RainLib/openpencil.git
 [submodule "vendor/casement"]
 	path = vendor/casement
 	url = https://github.com/ZSeven-W/casement.git

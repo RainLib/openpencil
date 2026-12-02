@@ -179,6 +179,7 @@ pub(super) fn map_stroke(style: &ComputedStyle, context: &mut MapCtx<'_>) -> Opt
         cap: None,
         dash_pattern,
         dash_offset: None,
+        dash_placement: None,
         fill: Some(vec![solid_fill(color, None)]),
     })
 }
@@ -377,6 +378,7 @@ fn map_gradient(value: &str, style: &ComputedStyle, context: &mut MapCtx<'_>) ->
             cx: center.0,
             cy: center.1,
             radius,
+            box_geometry: None,
             stops: stops
                 .into_iter()
                 .map(|stop| GradientStop {
@@ -396,7 +398,8 @@ fn map_gradient(value: &str, style: &ComputedStyle, context: &mut MapCtx<'_>) ->
             // 90 = left→right, 180 = top→bottom). The jian runtime
             // renderer and the React codegen use `.op 90 = top→bottom`;
             // that divergence is theirs — shifting here would break the canvas.
-            angle: Some(angle.rem_euclid(360.0)),
+            angle: Some(f64::from(angle.rem_euclid(360.0))),
+            box_geometry: None,
             stops: stops
                 .into_iter()
                 .map(|stop| GradientStop {
@@ -523,6 +526,7 @@ fn map_shadow(
     Some(ShadowBody {
         inner: inner.then_some(true),
         visible: None,
+        blend_mode: None,
         offset_x: lengths[0],
         offset_y: lengths[1],
         blur: lengths.get(2).copied().unwrap_or(0.0).max(0.0),
@@ -543,9 +547,11 @@ fn map_filter(
     }
     for function in split_whitespace_top_level(value) {
         if let Some(body) = exact_function_body(function, "blur") {
-            if let Some(radius) = length_px(body, style, context) {
+            if let Some(sigma) = length_px(body, style, context) {
                 let blur = BlurBody {
-                    radius: radius.max(0.0) as f32,
+                    // CSS blur() is the Gaussian standard deviation, but
+                    // the editor's effect radius maps to sigma = radius / 2.
+                    radius: (sigma.max(0.0) * 2.0) as f32,
                     visible: None,
                 };
                 effects.push(if backdrop {
@@ -558,7 +564,10 @@ fn map_filter(
             }
         } else if !backdrop {
             if let Some(body) = exact_function_body(function, "drop-shadow") {
-                if let Some(shadow) = map_shadow(body, style, context, true) {
+                if let Some(mut shadow) = map_shadow(body, style, context, false) {
+                    // As with blur(), the filter length is sigma, not a
+                    // box-shadow radius.
+                    shadow.blur *= 2.0;
                     effects.push(PenEffect::Shadow(shadow));
                 } else {
                     context.warn_once(ImportWarning::FilterDropShadowUnsupported);

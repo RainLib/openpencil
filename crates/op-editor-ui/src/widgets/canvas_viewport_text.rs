@@ -22,11 +22,12 @@
 //!   gap-free (e.g. CJK) lines are left-aligned.
 
 use crate::layout_scene::{SceneNode, SceneTextAlign, SceneTextRun};
-use crate::widgets::canvas_text_edit::text_edit_layout;
+use crate::widgets::canvas_text_edit::{text_edit_layout_with_line_box, TextEditLayout};
 use crate::widgets::canvas_viewport::EditCaret;
 use crate::widgets::PaintCx;
 use crate::{Color, Point2D, Rect, RenderBackend, TextBaselineRequest, TextLayout};
 use jian_core::text_input::prev_char_boundary;
+use op_editor_core::canvas_line_box::CanvasLineBox;
 
 /// Fully resolved paint style for one line slice.
 #[derive(Clone, Copy)]
@@ -190,15 +191,18 @@ fn draw_slice(
     baseline_y: f32,
     letter_spacing: f32,
     justify_extra: f32,
+    visible: bool,
 ) -> (f32, f32) {
     let jc = (style.color).to_jian();
     if letter_spacing.abs() < f32::EPSILON && justify_extra <= 0.0 {
-        backend.draw_text(
-            &TextLayout::single_run(slice, family, style.font_size, jc, Point2D::ZERO)
-                .with_font_weight(style.weight)
-                .with_italic(style.italic),
-            Point2D::new(x, baseline_y),
-        );
+        if visible {
+            backend.draw_text(
+                &TextLayout::single_run(slice, family, style.font_size, jc, Point2D::ZERO)
+                    .with_font_weight(style.weight)
+                    .with_italic(style.italic),
+                Point2D::new(x, baseline_y),
+            );
+        }
         let advance = backend.measure_text_family_styled(
             slice,
             style.font_size,
@@ -208,6 +212,22 @@ fn draw_slice(
         );
         return (x + advance, x + advance);
     }
+    if visible {
+        let text = crate::tracked_text::TrackedText {
+            text: slice,
+            family,
+            size: style.font_size,
+            weight: style.weight,
+            italic: style.italic,
+            ink: style.color,
+            origin: Point2D::new(x, baseline_y),
+            tracking: letter_spacing,
+            justify: justify_extra,
+        };
+        if let Some(extents) = crate::tracked_text::try_draw(backend, &text) {
+            return extents;
+        }
+    }
     // Per-char path — letter spacing after every glyph (legacy painter
     // model) plus the justify share after each space.
     let mut cursor = x;
@@ -215,12 +235,14 @@ fn draw_slice(
     for ch in slice.chars() {
         let mut buf = [0u8; 4];
         let s = ch.encode_utf8(&mut buf);
-        backend.draw_text(
-            &TextLayout::single_run(s, family, style.font_size, jc, Point2D::ZERO)
-                .with_font_weight(style.weight)
-                .with_italic(style.italic),
-            Point2D::new(cursor, baseline_y),
-        );
+        if visible {
+            backend.draw_text(
+                &TextLayout::single_run(s, family, style.font_size, jc, Point2D::ZERO)
+                    .with_font_weight(style.weight)
+                    .with_italic(style.italic),
+                Point2D::new(cursor, baseline_y),
+            );
+        }
         let adv = backend.measure_text_family_styled(
             s,
             style.font_size,
@@ -282,6 +304,198 @@ pub fn paint_text_node(
     zoom: f32,
     edit_caret: &Option<EditCaret>,
 ) {
+    paint_text_node_with_line_box(cx, node, world_rect, zoom, edit_caret, None);
+}
+
+pub(super) fn paint_text_node_with_line_box(
+    cx: &mut PaintCx<'_>,
+    node: &SceneNode,
+    world_rect: Rect,
+    zoom: f32,
+    caret: &Option<EditCaret>,
+    line_box: Option<CanvasLineBox>,
+) {
+    paint_text_parts(cx, node, world_rect, zoom, caret, TextParts::All, line_box);
+}
+
+pub(super) fn paint_text_contents(
+    cx: &mut PaintCx<'_>,
+    node: &SceneNode,
+    rect: Rect,
+    zoom: f32,
+    caret: &Option<EditCaret>,
+    line_box: Option<CanvasLineBox>,
+) {
+    paint_text_parts(cx, node, rect, zoom, caret, TextParts::Content, line_box);
+}
+
+pub(super) fn paint_text_chrome(
+    cx: &mut PaintCx<'_>,
+    node: &SceneNode,
+    zoom: f32,
+    caret: &Option<EditCaret>,
+    line_box: Option<CanvasLineBox>,
+) {
+    paint_text_parts(
+        cx,
+        node,
+        node.bounds,
+        zoom,
+        caret,
+        TextParts::Chrome,
+        line_box,
+    );
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum TextParts {
+    All,
+    Content,
+    Chrome,
+}
+
+#[derive(Clone, Copy)]
+enum GlyphPaint {
+    Normal,
+    InheritedCoverage,
+    ExplicitColors,
+    GeometryCoverage,
+}
+
+/// Replay the same glyph geometry, including explicit-color runs, without
+/// their ink or any editing chrome. The field is independent of run color.
+pub(super) fn paint_sdf_glyph_coverage(
+    backend: &mut dyn RenderBackend,
+    node: &SceneNode,
+    layout: &TextEditLayout,
+    local_rect: Rect,
+) {
+    paint_glyphs(
+        backend,
+        node,
+        layout,
+        local_rect,
+        Color::WHITE,
+        GlyphPaint::GeometryCoverage,
+    );
+}
+
+fn paint_glyphs(
+    backend: &mut dyn RenderBackend,
+    node: &SceneNode,
+    layout: &TextEditLayout,
+    rect: Rect,
+    ink: Color,
+    pass: GlyphPaint,
+) {
+    let text = node.text.as_deref().unwrap_or("");
+    let family = layout.family.as_str();
+    let font_size = layout.font_size;
+    let weight = layout.weight;
+    let letter_spacing = layout.letter_spacing;
+    // Imported text may already have vertical alignment baked into x/y.
+    // Do not apply it a second time.
+    let baseline_offset = if let Some(baseline) = layout.auto_baseline {
+        baseline
+    } else if node.line_height > 0.0 {
+        backend.text_first_baseline(&TextBaselineRequest {
+            text: layout.lines.first().map_or("", String::as_str),
+            font_family: family,
+            font_size,
+            font_weight: weight,
+            italic: node.italic,
+            line_height: node.line_height,
+        })
+    } else {
+        backend.text_ascent_family(font_size, family, weight)
+    };
+    let first_baseline_y = rect.origin.y + baseline_offset;
+    let last_line = layout.lines.len().saturating_sub(1);
+    for (idx, line) in layout.lines.iter().enumerate() {
+        if line.is_empty() {
+            continue;
+        }
+        let line_start = layout.line_starts[idx];
+        let line_end = line_start + line.len();
+        let needs_residual = match node.text_align {
+            SceneTextAlign::Left => false,
+            SceneTextAlign::Justify => idx != last_line && line.contains(' '),
+            SceneTextAlign::Center | SceneTextAlign::Right => true,
+        };
+        let residual = if needs_residual {
+            let line_w = measure_line_slices(
+                backend,
+                node,
+                text,
+                line_start,
+                line_end,
+                font_size,
+                weight,
+                ink,
+                family,
+                letter_spacing,
+            );
+            (layout.align_width - line_w).max(0.0)
+        } else {
+            0.0
+        };
+        let x0 = rect.origin.x
+            + match node.text_align {
+                SceneTextAlign::Center => residual / 2.0,
+                SceneTextAlign::Right => residual,
+                SceneTextAlign::Left | SceneTextAlign::Justify => 0.0,
+            };
+        let justify_extra = if node.text_align == SceneTextAlign::Justify && idx != last_line {
+            justify_extra_per_gap(residual, line)
+        } else {
+            0.0
+        };
+        let baseline_y = first_baseline_y + idx as f32 * layout.line_h;
+        let mut x = x0;
+        for_each_slice_range(&node.text_runs, line_start, line_end, |start, end, run| {
+            let run = run.map(|i| &node.text_runs[i]);
+            let explicit = run.is_some_and(|r| r.fill.is_some());
+            let mut style = resolved_slice_style(node, font_size, weight, ink, run);
+            let visible = match pass {
+                GlyphPaint::Normal => true,
+                GlyphPaint::InheritedCoverage => {
+                    style.color = Color::WHITE;
+                    !explicit
+                }
+                GlyphPaint::ExplicitColors => explicit,
+                GlyphPaint::GeometryCoverage => {
+                    style.color = Color::WHITE;
+                    true
+                }
+            };
+            let (next_x, glyph_end) = draw_slice(
+                backend,
+                &text[start..end],
+                style,
+                family,
+                x,
+                baseline_y,
+                letter_spacing,
+                justify_extra,
+                visible,
+            );
+            if visible {
+                decorate_slice(backend, style, x, glyph_end, baseline_y);
+            }
+            x = next_x;
+        });
+    }
+}
+
+fn paint_text_parts(
+    cx: &mut PaintCx<'_>,
+    node: &SceneNode,
+    world_rect: Rect,
+    zoom: f32,
+    edit_caret: &Option<EditCaret>,
+    parts: TextParts,
+    line_box: Option<CanvasLineBox>,
+) {
     let editing = edit_caret.as_ref().filter(|c| c.editing == node.id);
     let mut edit_node = None;
     let mut composition_range = None;
@@ -336,11 +550,6 @@ pub fn paint_text_node(
             return;
         }
     }
-    let family = if paint_node.font_family.trim().is_empty() {
-        "system-ui"
-    } else {
-        paint_node.font_family.as_str()
-    };
     // Shared line layout — the same resolution the inline text editor
     // hit-tests against (`canvas_text_edit`), so caret / selection /
     // click-to-caret geometry always matches the painted glyphs.
@@ -350,10 +559,8 @@ pub fn paint_text_node(
     // viewport scale as a canvas transform. The layout (and therefore
     // the text editor) works on the FLAT string with node-level
     // metrics; styled runs only restyle the painted slices.
-    let layout = text_edit_layout(cx.backend, paint_node);
+    let layout = text_edit_layout_with_line_box(cx.backend, paint_node, line_box);
     let font_size = layout.font_size;
-    let weight = layout.weight;
-    let letter_spacing = layout.letter_spacing;
     // Selection wash behind the glyphs: Cmd/Ctrl+A's whole-content
     // wash and a partial anchor..caret drag share the same painter.
     let selection = editing.and_then(|c| {
@@ -364,98 +571,33 @@ pub fn paint_text_node(
                 .filter(|(start, end)| start != end)
         })?
     });
-    if let (Some(c), Some((sel_start, sel_end))) = (editing, selection) {
+    if let (Some(c), Some((sel_start, sel_end))) =
+        (editing.filter(|_| parts != TextParts::Content), selection)
+    {
         for hl in layout.selection_rects(cx.backend, sel_start, sel_end) {
             cx.backend.fill_round_rect(hl, 2.0, c.selection_color);
         }
     }
-    if !text.is_empty() {
-        // TS `pen-renderer` draws text at the node's authored top-left
-        // and does not apply `textAlignVertical` during paint. Figma
-        // exports already bake vertical placement into `x/y`; applying
-        // middle/bottom again shifts imported labels away from their
-        // TS positions.
-        // Only authored line boxes opt into shaped fallback metrics.
-        let baseline_offset = if paint_node.line_height > 0.0 {
-            cx.backend.text_first_baseline(&TextBaselineRequest {
-                text: layout.lines.first().map_or("", String::as_str),
-                font_family: family,
-                font_size,
-                font_weight: weight,
-                italic: paint_node.italic,
-                line_height: paint_node.line_height,
-            })
-        } else {
-            cx.backend.text_ascent_family(font_size, family, weight)
+    if parts != TextParts::Chrome && !text.is_empty() {
+        let draw = |cx: &mut PaintCx<'_>, pass| {
+            paint_glyphs(cx.backend, paint_node, &layout, world_rect, ink, pass);
         };
-        let first_baseline_y = world_rect.origin.y + baseline_offset;
-        let last_line = layout.lines.len().saturating_sub(1);
-        for (idx, line) in layout.lines.iter().enumerate() {
-            if line.is_empty() {
-                continue;
-            }
-            let line_start = layout.line_starts[idx];
-            let line_end = line_start + line.len();
-            let line_w = measure_line_slices(
-                cx.backend,
-                paint_node,
-                text,
-                line_start,
-                line_end,
-                font_size,
-                weight,
-                ink,
-                family,
-                letter_spacing,
-            );
-            let x0 = match paint_node.text_align {
-                SceneTextAlign::Center => {
-                    world_rect.origin.x + (layout.align_width - line_w).max(0.0) / 2.0
-                }
-                SceneTextAlign::Right => {
-                    world_rect.origin.x + (layout.align_width - line_w).max(0.0)
-                }
-                SceneTextAlign::Left | SceneTextAlign::Justify => world_rect.origin.x,
-            };
-            // Justify spreads the residual width across space gaps on
-            // every line except the last (TS Justify parity).
-            let justify_extra =
-                if paint_node.text_align == SceneTextAlign::Justify && idx != last_line {
-                    justify_extra_per_gap((layout.align_width - line_w).max(0.0), line)
-                } else {
-                    0.0
-                };
-            let baseline_y = first_baseline_y + idx as f32 * layout.line_h;
-            let mut x = x0;
-            for_each_slice_range(
-                &paint_node.text_runs,
-                line_start,
-                line_end,
-                |start, end, run| {
-                    let style = resolved_slice_style(
-                        paint_node,
-                        font_size,
-                        weight,
-                        ink,
-                        run.map(|i| &paint_node.text_runs[i]),
-                    );
-                    let slice = &text[start..end];
-                    let slice_x0 = x;
-                    let (next_x, glyph_end) = draw_slice(
-                        cx.backend,
-                        slice,
-                        style,
-                        family,
-                        x,
-                        baseline_y,
-                        letter_spacing,
-                        justify_extra,
-                    );
-                    decorate_slice(cx.backend, style, slice_x0, glyph_end, baseline_y);
-                    x = next_x;
-                },
-            );
+        let masked = super::canvas_viewport_fill_layers::paint_text_shader_fills(
+            cx,
+            paint_node,
+            world_rect,
+            &layout,
+            |cx| draw(cx, GlyphPaint::InheritedCoverage),
+        );
+        if !masked {
+            draw(cx, GlyphPaint::Normal);
+        } else if paint_node.text_runs.iter().any(|run| run.fill.is_some()) {
+            // Explicit rich-text ink still overrides the node's paint.
+            draw(cx, GlyphPaint::ExplicitColors);
         }
+    }
+    if parts == TextParts::Content {
+        return;
     }
     if let Some((start, end, _)) = composition_range {
         let thickness = (1.0 / zoom).max(1.0);

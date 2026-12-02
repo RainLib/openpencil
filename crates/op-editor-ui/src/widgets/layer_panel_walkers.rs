@@ -12,6 +12,7 @@
 use crate::widgets::icons::Icon;
 use crate::widgets::layer_panel_metrics::LayerPanelMetrics;
 use crate::widgets::layer_panel_paint::{approx_text_width, ROW_FONT};
+use crate::widgets::sidebar_navigation_chrome::TITLE_HEIGHT;
 use crate::Rect;
 use jian_core::scroll::{self, ScrollState};
 use op_editor_core::NodeId;
@@ -23,6 +24,8 @@ use op_editor_core::ui_draft::LayerContextTarget;
 use op_editor_core::EditorState;
 
 use super::layer_panel::{LayerItem, PageItem};
+
+pub(super) const WORKBENCH_TREE_TOP: f32 = 6.0;
 
 /// Snapshot of the active inline rename (page or layer), pulled off
 /// `EditorState.ui.layer_rename` so the panel builders can apply the
@@ -47,6 +50,7 @@ impl<'a> RenameView<'a> {
                     page: None,
                     layer: Some((id.as_str(), s.input.text())),
                 },
+                LayerContextTarget::Canvas => Self::default(),
             },
             None => Self::default(),
         }
@@ -259,8 +263,10 @@ pub(super) fn pages_content_width(
 /// Human-readable kind label for the layer row's `kind_label`.
 pub(super) fn kind_label(node: &PenNode) -> &'static str {
     match node {
+        PenNode::Frame(_) if op_editor_core::canvas_note::body(node).is_some() => "Note",
         PenNode::Frame(_) => "Frame",
         PenNode::Group(_) => "Group",
+        PenNode::Rectangle(_) if op_editor_core::browser_layer::is_browser_node(node) => "Browser",
         PenNode::Rectangle(_) => "Rectangle",
         PenNode::Ellipse(_) => "Ellipse",
         PenNode::Line(_) => "Line",
@@ -286,11 +292,27 @@ pub(super) fn kind_label(node: &PenNode) -> &'static str {
 /// Map a `PenNode` variant onto a LayerPanel row icon. Reusable
 /// component definitions + Ref instances paint the TS Diamond glyph.
 pub(super) fn icon_for_node(node: &PenNode) -> Icon {
+    use jian_ops_schema::node::LayoutMode;
+    use op_editor_core::browser_import::ImportLayout;
     match node {
+        PenNode::Frame(_) if op_editor_core::canvas_note::body(node).is_some() => Icon::StickyNote,
         PenNode::Frame(f) if f.reusable == Some(true) => Icon::Diamond,
         PenNode::Ref(_) => Icon::Diamond,
-        PenNode::Frame(_) => Icon::Hash,
-        PenNode::Group(_) => Icon::Square,
+        PenNode::Frame(f) => match f.container.layout {
+            Some(LayoutMode::Horizontal) => Icon::Columns3,
+            Some(LayoutMode::Vertical) => Icon::Rows3,
+            _ => match f.base.role.as_deref().and_then(ImportLayout::from_role) {
+                Some(ImportLayout::Row) => Icon::Columns3,
+                Some(ImportLayout::Column) => Icon::Rows3,
+                Some(ImportLayout::Grid) => Icon::LayoutGrid,
+                Some(ImportLayout::Stack) => Icon::Layers,
+                None => Icon::Hash,
+            },
+        },
+        PenNode::Group(_) => Icon::Layers,
+        PenNode::Rectangle(_) if op_editor_core::browser_layer::is_browser_node(node) => {
+            Icon::Globe
+        }
         PenNode::Rectangle(_) => Icon::Square,
         PenNode::Ellipse(_) => Icon::Circle,
         PenNode::Polygon(_) => Icon::Triangle,
@@ -305,7 +327,7 @@ pub(super) fn icon_for_node(node: &PenNode) -> Icon {
         | PenNode::NumberInput(_)
         | PenNode::Progress(_)
         | PenNode::Tabs(_) => Icon::Square,
-        PenNode::Image(_) => Icon::Square,
+        PenNode::Image(_) => Icon::Image,
         PenNode::IconFont(_) => Icon::Square,
     }
 }
@@ -355,7 +377,7 @@ pub struct LayerRegions {
     pub layers_header_y: f32,
     /// Top y of the clipped layer-row viewport.
     pub layers_rows_top: f32,
-    /// Height of the layer-row viewport (fills the rail's tail).
+    /// Height of the layer-row viewport. In the workbench it ends above Pages.
     pub layers_view_h: f32,
     /// Layers-region scroll metrics, clamped to the scrollable range.
     pub layers: LayerResolvedScroll,
@@ -385,25 +407,57 @@ pub fn layer_regions(input: LayerRegionInput) -> LayerRegions {
         metrics,
     } = input;
 
-    let pages_header_y = rect.origin.y + 8.0;
-    let pages_rows_top = pages_header_y + metrics.section_header_height;
     let pages_content = pages_len as f32 * metrics.page_row_height;
     let pages_view_max = metrics.page_row_height * metrics.pages_max_rows as f32;
     let mut pages_view_h = pages_content.min(pages_view_max);
-    if metrics.touch {
-        let fixed_height = 8.0
-            + metrics.section_header_height
-            + metrics.section_gap
-            + metrics.section_header_height
-            + metrics.layer_row_height * 3.0
-            + 8.0;
-        pages_view_h = pages_view_h.min((rect.size.y - fixed_height).max(0.0));
-    }
+    let bottom = rect.origin.y + (rect.size.y - 8.0).max(0.0);
+    let (pages_header_y, pages_rows_top, layers_header_y, layers_rows_top, layers_bottom) =
+        if metrics.workbench {
+            // Pen doesn't put a Pages section in front of Layers. Keep our real
+            // page navigation in its own bounded footer, independent of the tree
+            // scroll, instead of pushing all common rows below it.
+            let pages_header_h = metrics.section_header_height;
+            let title_h = TITLE_HEIGHT
+                .min((bottom - rect.origin.y - pages_header_h - metrics.section_gap).max(0.0));
+            let layers_rows_top = rect.origin.y + title_h + WORKBENCH_TREE_TOP;
+            let row_reserve = items_len.clamp(1, 3) as f32 * metrics.layer_row_height;
+            pages_view_h = pages_view_h.min(
+                (bottom - layers_rows_top - metrics.section_gap - pages_header_h - row_reserve)
+                    .max(0.0),
+            );
+            let pages_rows_top = bottom - pages_view_h;
+            let pages_header_y = (pages_rows_top - pages_header_h).max(rect.origin.y);
+            (
+                pages_header_y,
+                pages_rows_top,
+                rect.origin.y,
+                layers_rows_top,
+                pages_header_y - metrics.section_gap,
+            )
+        } else {
+            let pages_header_y = rect.origin.y + 8.0;
+            let pages_rows_top = pages_header_y + metrics.section_header_height;
+            if metrics.touch {
+                let fixed_height = 8.0
+                    + metrics.section_header_height
+                    + metrics.section_gap
+                    + metrics.section_header_height
+                    + metrics.layer_row_height * 3.0
+                    + 8.0;
+                pages_view_h = pages_view_h.min((rect.size.y - fixed_height).max(0.0));
+            }
+            let layers_header_y = pages_rows_top + pages_view_h + metrics.section_gap;
+            (
+                pages_header_y,
+                pages_rows_top,
+                layers_header_y,
+                layers_header_y + metrics.section_header_height,
+                bottom,
+            )
+        };
     let pages = resolve_layer_scroll(pages, pages_content, pages_view_h, rect.size.x);
 
-    let layers_header_y = pages_rows_top + pages_view_h + metrics.section_gap;
-    let layers_rows_top = layers_header_y + metrics.section_header_height;
-    let layers_view_h = (rect.origin.y + rect.size.y - 8.0 - layers_rows_top).max(0.0);
+    let layers_view_h = (layers_bottom - layers_rows_top).max(0.0);
     let layers_content = items_len.max(1) as f32 * metrics.layer_row_height;
     let layers = resolve_layer_scroll(layers, layers_content, layers_view_h, rect.size.x);
 
