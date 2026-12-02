@@ -40,11 +40,7 @@ impl PasteScope {
     }
 }
 
-// Same two markers as op-figma's native detector. Their recognition must
-// remain synchronous for preventDefault without linking the converter.
-pub(super) fn recognizes(html: &str) -> bool {
-    html.contains("figmeta") || html.contains("data-buffer")
-}
+pub(super) use op_util::is_figma_clipboard_html as recognizes;
 
 pub(super) fn queue<C: RepaintContext + 'static>(inner: &InnerRc<C>, html: &str) {
     let scope = std::rc::Rc::new(PasteScope::capture(inner.borrow().host()));

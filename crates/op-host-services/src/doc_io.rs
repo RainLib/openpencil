@@ -773,3 +773,26 @@ mod tests {
         let _ = std::fs::remove_file(&path);
     }
 }
+
+/// Resolve the canonical path for an open Windows file or directory handle.
+#[cfg(windows)]
+pub fn final_handle_path(file: &std::fs::File) -> std::io::Result<std::path::PathBuf> {
+    use std::ffi::OsString;
+    use std::os::windows::{ffi::OsStringExt, io::AsRawHandle};
+    use windows_sys::Win32::Storage::FileSystem::GetFinalPathNameByHandleW;
+
+    let mut name = vec![0u16; 32_768];
+    // SAFETY: The file handle is live and the buffer has the passed length.
+    let len = unsafe {
+        GetFinalPathNameByHandleW(
+            file.as_raw_handle(),
+            name.as_mut_ptr(),
+            name.len() as u32,
+            0,
+        )
+    } as usize;
+    if len == 0 || len >= name.len() {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(std::path::PathBuf::from(OsString::from_wide(&name[..len])))
+}

@@ -5,15 +5,17 @@ use crate::chat_spawn::{build_command, find_binary, runtime_path_for_binary};
 use crate::chat_subprocess::SubprocessProvider;
 use crate::chat_subprocess_quirks::{codex_child_env, codex_reasoning_effort, CODEX_TURN_TIMEOUT};
 use crate::chat_subprocess_safety::{IsolatedTurn, EXIT_GRACE};
-use op_ai::chat_provider::{ChatDelta, ChatProvider, ChatRequest, CliName, StopReason};
+use op_ai::chat_provider::{
+    send_untracked, ChatDelta, ChatProvider, ChatRequest, CliName, StopReason,
+};
+use op_chat_agent::runtime::wait_for_cancellation;
 use op_process_io::LineStreamChild;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::io;
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
-use std::time::Duration;
 use tokio::sync::mpsc;
 
 pub struct CanvasCodexProvider;
@@ -26,7 +28,7 @@ impl ChatProvider for CanvasCodexProvider {
         true
     }
     fn send(&self, request: ChatRequest) -> Box<dyn Iterator<Item = ChatDelta> + Send> {
-        self.send_cancellable(request, Arc::new(AtomicBool::new(false)))
+        send_untracked(self, request)
     }
     fn send_cancellable(
         &self,
@@ -40,7 +42,7 @@ impl ChatProvider for CanvasCodexProvider {
             let result = tokio::select! {
                 biased;
                 _ = tx.closed() => return,
-                _ = cancelled(&cancel) => Ok(StopReason::Aborted),
+                _ = wait_for_cancellation(&cancel) => Ok(StopReason::Aborted),
                 result = tokio::time::timeout(CODEX_TURN_TIMEOUT, exchange) => result.unwrap_or_else(|_| Err(io::Error::new(io::ErrorKind::TimedOut, "Codex drawing timed out"))),
             };
             if !submitted && result.as_ref().is_err_and(|e| e.kind() == io::ErrorKind::Unsupported) {
@@ -65,12 +67,6 @@ impl ChatProvider for CanvasCodexProvider {
             let _ = tx.send(ChatDelta::Done { stop_reason }).await;
         });
         Box::new(BlockingRecvIter::new(rx))
-    }
-}
-
-async fn cancelled(cancel: &AtomicBool) {
-    while !cancel.load(Ordering::Acquire) {
-        tokio::time::sleep(Duration::from_millis(20)).await;
     }
 }
 

@@ -11,6 +11,7 @@ name = "op_figma"
 path = "src/lib.rs"
 
 [dependencies]
+op-util = { path = "../op-util" }
 jian-ops-schema = { path = "../../vendor/jian/crates/jian-ops-schema" }
 # Binary `.fig` pipeline. flate2's default miniz_oxide backend + ruzstd are
 # pure-Rust (no C toolchain, wasm32-clean); base64 builds the image data URLs.

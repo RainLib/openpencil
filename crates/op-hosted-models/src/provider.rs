@@ -2,7 +2,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use op_ai::chat_provider::{ChatDelta, ChatProvider, ChatRequest, StopReason};
+use op_ai::chat_provider::{send_untracked, ChatDelta, ChatProvider, ChatRequest, StopReason};
+use op_chat_agent::runtime::wait_for_cancellation;
 use op_editor_core::{HostedModelRoute, HostedProtocol};
 use serde_json::{json, Value};
 use tokio::sync::mpsc;
@@ -30,7 +31,7 @@ impl ChatProvider for HostedProvider {
         true
     }
     fn send(&self, request: ChatRequest) -> Box<dyn Iterator<Item = ChatDelta> + Send> {
-        self.send_cancellable(request, Arc::new(AtomicBool::new(false)))
+        send_untracked(self, request)
     }
     fn send_cancellable(
         &self,
@@ -100,7 +101,7 @@ impl ChatProvider for HostedProvider {
                 result = operation => result,
                 _ = tx.closed() => return,
                 error = watch_session(&session, epoch) => Err(error),
-                _ = watch_cancel(&worker_cancel) => Err(HostedRuntimeError::Cancelled),
+                _ = wait_for_cancellation(&worker_cancel) => Err(HostedRuntimeError::Cancelled),
             };
             match result {
                 Ok(true) => {}
@@ -119,12 +120,6 @@ impl ChatProvider for HostedProvider {
         Box::new(op_chat_agent::blocking_recv::BlockingRecvIter::cancellable(
             rx, cancel, task,
         ))
-    }
-}
-
-async fn watch_cancel(cancel: &AtomicBool) {
-    while !cancel.load(Ordering::Acquire) {
-        tokio::time::sleep(Duration::from_millis(20)).await;
     }
 }
 

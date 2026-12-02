@@ -29,6 +29,11 @@ pub fn open(state: &EditorState) -> bool {
     state.editor_ui.left_assets.locate_library.is_some()
 }
 
+/// Capture editor input through dispatch of the queued file chooser.
+pub fn owns_input(state: &EditorState) -> bool {
+    open(state) || state.editor_ui.left_assets.locate_pick_pending()
+}
+
 fn current(state: &EditorState, epoch: u64, now: u64) -> Option<&LocateLibraryDialog> {
     let ui = &state.editor_ui;
     let dialog = ui.left_assets.locate_library.as_ref()?;

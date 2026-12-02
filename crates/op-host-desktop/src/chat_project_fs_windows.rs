@@ -1,13 +1,14 @@
 use super::*;
+use op_host_services::doc_io::final_handle_path;
 use std::ffi::{OsStr, OsString};
 use std::fs::{self, OpenOptions};
-use std::os::windows::{ffi::OsStringExt, fs::OpenOptionsExt, io::AsRawHandle};
+use std::os::windows::{fs::OpenOptionsExt, io::AsRawHandle};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use windows_sys::Win32::Storage::FileSystem::{
-    GetFileInformationByHandle, GetFinalPathNameByHandleW, BY_HANDLE_FILE_INFORMATION,
-    FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS,
-    FILE_FLAG_OPEN_REPARSE_POINT, FILE_READ_ATTRIBUTES, FILE_SHARE_READ, FILE_SHARE_WRITE,
+    GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_DIRECTORY,
+    FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
+    FILE_READ_ATTRIBUTES, FILE_SHARE_READ, FILE_SHARE_WRITE,
 };
 
 pub(in super::super) struct Directory(Arc<DirHandle>);
@@ -37,7 +38,7 @@ impl Directory {
         let info = info(&file)?;
         if info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY == 0
             || info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT != 0
-            || final_path(&file)? != path
+            || final_handle_path(&file)? != path
         {
             return Err(invalid());
         }
@@ -97,23 +98,6 @@ fn info(file: &File) -> io::Result<BY_HANDLE_FILE_INFORMATION> {
         return Err(io::Error::last_os_error());
     }
     Ok(info)
-}
-
-fn final_path(file: &File) -> io::Result<PathBuf> {
-    let mut name = vec![0u16; 32_768];
-    // SAFETY: The file handle is live and the buffer has the passed length.
-    let len = unsafe {
-        GetFinalPathNameByHandleW(
-            file.as_raw_handle(),
-            name.as_mut_ptr(),
-            name.len() as u32,
-            0,
-        )
-    } as usize;
-    if len == 0 || len >= name.len() {
-        return Err(io::Error::last_os_error());
-    }
-    Ok(PathBuf::from(OsString::from_wide(&name[..len])))
 }
 
 fn combine(high: u32, low: u32) -> u64 {

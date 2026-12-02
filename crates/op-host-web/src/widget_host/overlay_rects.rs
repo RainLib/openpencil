@@ -154,46 +154,6 @@ impl WidgetHost {
         )
     }
 
-    /// Whether `point` is inside ANY top-most floating panel
-    /// (Design-MD / Variables / Icon picker / Component browser). Used
-    /// to suppress lower-layer input updates under overlapping panels.
-    ///
-    /// The HTML-import diagnostics card joins them: it is non-modal (an
-    /// outside press still reaches the canvas) but it is opaque, so
-    /// input landing ON it belongs to it.
-    pub(in crate::widget_host) fn over_topmost_panel(
-        &self,
-        x: f32,
-        y: f32,
-        viewport_w: f32,
-        viewport_h: f32,
-    ) -> bool {
-        let p = Point2D::new(x, y);
-        op_editor_ui::widgets::property_panel_inner_shadow::shader_color_covers(
-            &self.editor_state,
-            (viewport_w, viewport_h),
-            p,
-            self.now_ms,
-        ) || self
-            .html_import_diagnostics_rect(viewport_w, viewport_h)
-            .is_some_and(|r| (r).contains(p))
-            || self
-                .design_md_panel_rect(viewport_w, viewport_h)
-                .is_some_and(|r| (r).contains(p))
-            || self
-                .variables_panel_rect(viewport_w, viewport_h)
-                .is_some_and(|r| (r).contains(p))
-            || self
-                .icon_picker_panel_rect(viewport_w, viewport_h)
-                .is_some_and(|r| (r).contains(p))
-            || self
-                .prompt_center_panel_rect(viewport_w, viewport_h)
-                .is_some_and(|r| (r).contains(p))
-            || self
-                .component_browser_panel_rect(viewport_w, viewport_h)
-                .is_some_and(|r| (r).contains(p))
-    }
-
     /// Panels painted above Chat. Variables is intentionally excluded:
     /// it sits below Chat even though [`Self::over_topmost_panel`] groups
     /// it with floating chrome for canvas suppression.

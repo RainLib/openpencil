@@ -1,18 +1,13 @@
 //! Native input capture and stale-capability handling for the Locate dialog.
 
 use super::WidgetHostNative;
-use op_editor_ui::widgets::left_assets_panel::locate_dialog;
+use op_editor_ui::widgets::left_assets_panel::locate_dialog::{self, owns_input};
 use op_editor_ui::Point2D;
 
 impl WidgetHostNative {
     /// The queued confirmation still owns input until the chooser is dispatched.
     pub fn linked_library_locate_owns_input(&self) -> bool {
-        locate_dialog::open(&self.editor_state)
-            || self
-                .editor_state
-                .editor_ui
-                .left_assets
-                .locate_pick_pending()
+        owns_input(&self.editor_state)
     }
 
     pub fn linked_library_locate_captured(&self) -> bool {

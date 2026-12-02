@@ -395,6 +395,14 @@ pub trait ChatProvider: Send + Sync {
     }
 }
 
+/// Start a cancellable transport without an external cancellation flag.
+pub fn send_untracked(
+    provider: &dyn ChatProvider,
+    request: ChatRequest,
+) -> Box<dyn Iterator<Item = ChatDelta> + Send> {
+    provider.send_cancellable(request, Arc::new(AtomicBool::new(false)))
+}
+
 /// One canvas tool exposed to a tool-capable chat transport (the
 /// builtin Anthropic / OpenAI-compatible agent loop). Mirrors the TS
 /// `ToolDef` in `apps/web/src/services/ai/agent-tools.ts` — name,

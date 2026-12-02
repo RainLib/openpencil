@@ -142,9 +142,6 @@ pub(super) fn open_canonical_file(_root: &Path, path: &Path) -> io::Result<File>
 
 #[cfg(windows)]
 pub(super) fn open_canonical_file(root: &Path, path: &Path) -> io::Result<File> {
-    use std::os::windows::{ffi::OsStringExt, io::AsRawHandle};
-    use windows_sys::Win32::Storage::FileSystem::GetFinalPathNameByHandleW;
-
     if !path.metadata()?.is_file() {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
@@ -152,20 +149,7 @@ pub(super) fn open_canonical_file(root: &Path, path: &Path) -> io::Result<File> 
         ));
     }
     let file = File::open(path)?;
-    let mut name = vec![0u16; 32_768];
-    // SAFETY: The handle is live and the buffer has the passed length.
-    let len = unsafe {
-        GetFinalPathNameByHandleW(
-            file.as_raw_handle(),
-            name.as_mut_ptr(),
-            name.len() as u32,
-            0,
-        )
-    } as usize;
-    if len == 0 || len >= name.len() {
-        return Err(io::Error::last_os_error());
-    }
-    let resolved = PathBuf::from(std::ffi::OsString::from_wide(&name[..len]));
+    let resolved = super::final_handle_path(&file)?;
     if !resolved.starts_with(root) {
         return Err(io::Error::new(
             io::ErrorKind::PermissionDenied,

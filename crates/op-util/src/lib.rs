@@ -25,3 +25,11 @@ pub use image_dimensions::{
 pub fn is_variable_ref(value: &str) -> bool {
     value.starts_with('$') && value.len() > 1
 }
+
+/// Quick HTML-prefix check for the Figma clipboard. Matches TS
+/// `isFigmaClipboardHtml` — looks for either the `figmeta` comment
+/// marker or the `data-buffer` attribute, whichever wrapper Figma is
+/// using on the platform.
+pub fn is_figma_clipboard_html(html: &str) -> bool {
+    html.contains("figmeta") || html.contains("data-buffer")
+}

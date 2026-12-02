@@ -4629,6 +4629,7 @@ dependencies = [
  "op-editor-ui",
  "op-host-services",
  "op-pen-loader",
+ "op-util",
  "ruzstd",
  "serde_json",
 ]

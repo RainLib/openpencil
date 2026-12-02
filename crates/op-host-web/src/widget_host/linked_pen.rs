@@ -5,7 +5,10 @@ use op_editor_core::editor_toast::EditorToastLevel;
 use op_editor_core::editor_ui_state::left_assets::{
     LinkedLibraryPickRequest, LinkedLibraryPickScope,
 };
-use op_editor_ui::widgets::left_assets_panel::{self, locate_dialog};
+use op_editor_ui::widgets::left_assets_panel::{
+    self,
+    locate_dialog::{self, owns_input},
+};
 use op_editor_ui::Point2D;
 use op_pen_loader::payload::linked_pen::{
     linked_asset_libraries, LinkedPenCanvas, LinkedPenCanvasSnapshot, LinkedPenProjection,
@@ -207,12 +210,7 @@ impl WidgetHost {
     }
 
     pub(crate) fn locate_library_owns_input(&self) -> bool {
-        locate_dialog::open(&self.editor_state)
-            || self
-                .editor_state
-                .editor_ui
-                .left_assets
-                .locate_pick_pending()
+        owns_input(&self.editor_state)
     }
 
     pub(super) fn press_locate_library(&mut self, x: f32, y: f32, w: f32, h: f32) -> bool {
