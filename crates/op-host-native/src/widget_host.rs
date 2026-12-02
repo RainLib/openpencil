@@ -48,10 +48,10 @@ mod blur_inputs;
 #[cfg(test)]
 mod blur_inputs_tests;
 mod boolean_op;
+mod canvas_damage_tiles;
 #[cfg(test)]
 mod canvas_drag_transition_tests;
 mod canvas_overview_pan;
-mod canvas_damage_tiles;
 mod canvas_pan_cache;
 mod canvas_rigid_drag;
 mod canvas_scene_patch;
@@ -130,10 +130,10 @@ mod git_press;
 mod helpers;
 mod history_guard;
 mod home;
-mod welcome;
 mod home_brand;
 mod home_document_swap;
 mod home_site_import;
+mod welcome;
 pub use home_document_swap::ReplacedHomeDocument;
 mod home_overlays;
 mod home_quick_start;

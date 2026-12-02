@@ -118,8 +118,7 @@ impl MovingRaster {
         let local_wanted = if self.whole_fits {
             wanted
         } else {
-            self.area(source_clip, IN_PLACE_LOOKAHEAD)
-                .unwrap_or(needed)
+            self.area(source_clip, IN_PLACE_LOOKAHEAD).unwrap_or(needed)
         };
         if let Some(old) = self
             .resident

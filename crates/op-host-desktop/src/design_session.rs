@@ -24,11 +24,11 @@ mod canvas;
 #[cfg(test)]
 #[path = "chat_canvas_live_replay.rs"]
 mod chat_canvas_live_replay;
+#[path = "design_session_commands.rs"]
+mod commands;
 #[cfg(test)]
 #[path = "editor_surface_live_replay.rs"]
 mod editor_surface_live_replay;
-#[path = "design_session_commands.rs"]
-mod commands;
 pub use commands::pump_commands;
 
 #[path = "design_session_lifecycle.rs"]
@@ -207,8 +207,7 @@ pub fn launch_subtask_retry_if_pending(
         std::sync::Arc::from(provider);
     let llm = op_host_services::chat_provider_llm::ChatProviderLlmClient::new(provider_arc)
         .with_model(crate::chat_session::selected_cli_model_id(host));
-    let initial_state =
-        op_editor_core::request_snapshot::design_snapshot(host.editor_state_mut());
+    let initial_state = op_editor_core::request_snapshot::design_snapshot(host.editor_state_mut());
     *current_design = Some(
         op_host_services::design_session::start_subtask_retry(llm, request, subtask, initial_state)
             .with_hosted_session_epoch(hosted_session_epoch),

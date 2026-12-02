@@ -265,7 +265,10 @@ fn six_cli_mcp_payload_migrates_to_new_cli_count() {
 
     assert_eq!(
         dst.editor_ui.agent_settings.mcp_cli_enabled,
-        [true, false, false, true, true, false, false, false, false, false, false, false, false, false]
+        [
+            true, false, false, true, true, false, false, false, false, false, false, false, false,
+            false
+        ]
     );
 }
 
@@ -282,7 +285,10 @@ fn seven_cli_mcp_payload_keeps_its_toggles_and_leaves_the_new_clis_off() {
 
     assert_eq!(
         dst.editor_ui.agent_settings.mcp_cli_enabled,
-        [true, false, true, false, true, false, true, false, false, false, false, false, false, false]
+        [
+            true, false, true, false, true, false, true, false, false, false, false, false, false,
+            false
+        ]
     );
 }
 

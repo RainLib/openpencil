@@ -30,7 +30,7 @@ impl AudioPreviewHost {
         now_ms: u64,
     ) -> bool {
         let ui = &host.editor_state().editor_ui;
-        self.welcome.tick(ui,now_ms);
+        self.welcome.tick(ui, now_ms);
         if ui.preview.mode || ui.home.visible || ui.works_reader_visible() {
             self.player = None;
             self.started_clock = None;

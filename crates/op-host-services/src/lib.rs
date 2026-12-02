@@ -23,14 +23,14 @@ pub mod ai_proxy;
 pub mod ai_proxy_error;
 pub mod brand_extract;
 pub mod builtin_model_discovery;
+pub mod canvas_codex;
 pub mod chat_agent_loop;
 pub mod chat_attachment;
 #[cfg(test)]
 mod chat_avatar_modify_tests;
 pub mod chat_builtin_http;
-pub mod chat_canvas_authoring;
-pub mod canvas_codex;
 mod chat_builtin_http_wire;
+pub mod chat_canvas_authoring;
 pub mod chat_canvas_tools;
 pub mod chat_claude;
 pub mod chat_copilot;

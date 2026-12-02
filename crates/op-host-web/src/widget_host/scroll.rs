@@ -3,8 +3,8 @@
 //! Mirrors the native host's `widget_host/scroll.rs`.
 
 use op_editor_ui::util::scroll_by_max;
-use op_editor_ui::widgets::{scroll_flow, slides_panel_accessibility};
 use op_editor_ui::widgets::PropertyPanel;
+use op_editor_ui::widgets::{scroll_flow, slides_panel_accessibility};
 use op_editor_ui::Point2D;
 
 use super::WidgetHost;
