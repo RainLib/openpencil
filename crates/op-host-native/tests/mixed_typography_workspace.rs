@@ -121,7 +121,8 @@ impl Replay {
     }
 
     fn toggle_panel(&mut self) {
-        let rect = chrome::inspector_button(self.host.editor_state(), self.size.0).unwrap();
+        let rect = chrome::inspector_button_at(self.host.editor_state(), self.size.0, self.size.1)
+            .unwrap();
         self.click(rect.origin + rect.size * 0.5);
     }
 

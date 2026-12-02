@@ -114,6 +114,7 @@ pub(crate) fn download_text(url: &str, limit: usize) -> Result<String, String> {
 
 fn download_response(url: &str) -> Result<reqwest::blocking::Response, String> {
     let response = reqwest::blocking::Client::builder()
+        .use_rustls_tls()
         .timeout(Duration::from_secs(12))
         .https_only(true)
         .redirect(reqwest::redirect::Policy::none())
