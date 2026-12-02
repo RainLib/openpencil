@@ -48,14 +48,16 @@ pub(super) fn footer(panel: &AIChatPlaceholder<'_>, dock: Rect) -> Option<Footer
         ACTION_D,
     );
     let model_right = action.origin.x - 8.0;
-    let room =
-        (model_right - (left + 31.0 + 6.0 + TRIGGER_W + 6.0)).clamp(MODEL_ARROW_W, MODEL_MAX_W);
-    let measured =
-        super::ai_chat_panel::footer_label_width(panel.composer_model_label(), MODEL_FONT);
-    // The chevron stays anchored next to Send. The name and its hit area
-    // expand to the left, moving Run Settings without crowding the add button.
-    let model_w = (measured.ceil() + MODEL_ARROW_W + 2.0 * MODEL_PAD_X + 4.0).min(room);
-    let model = at(model_right - model_w, model_w, 20.0);
+    let model = if floating && dock.size.x >= 430.0 {
+        let room =
+            (model_right - (left + 31.0 + 6.0 + TRIGGER_W + 6.0)).clamp(MODEL_ARROW_W, MODEL_MAX_W);
+        let measured =
+            super::ai_chat_panel::footer_label_width(panel.composer_model_label(), MODEL_FONT);
+        let width = (measured.ceil() + MODEL_ARROW_W + 2.0 * MODEL_PAD_X + 4.0).min(room);
+        at(model_right - width, width, 20.0)
+    } else {
+        at(model_right - MODEL_ARROW_W, MODEL_ARROW_W, 16.0)
+    };
     Some(Footer {
         add: at(left + 7.0, 24.0, 24.0),
         run: at(model.origin.x - 6.0 - TRIGGER_W, TRIGGER_W, TRIGGER_H),
