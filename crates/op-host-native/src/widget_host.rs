@@ -210,6 +210,7 @@ mod preview_edge_swipe;
 mod preview_edge_swipe_tests;
 mod preview_effects;
 mod preview_frame;
+mod preview_frame_raster;
 #[cfg(test)]
 #[cfg(all(test, not(target_os = "windows")))]
 mod preview_frame_tests;
@@ -565,6 +566,7 @@ pub struct WidgetHostNative {
     /// document JSON, dropped on exit so the document stays untouched.
     pub(in crate::widget_host) preview: Option<crate::preview::PreviewSession>,
     pub(in crate::widget_host) preview_device_frame: Option<preview_frame::DeviceFrame>,
+    preview_frame_raster: preview_frame_raster::PreviewFrameRaster,
     pub(in crate::widget_host) preview_scroll_y: f32,
     pub(in crate::widget_host) preview_manual_pick: Option<PreviewDeviceKind>,
     pub(in crate::widget_host) preview_surface_capture: Option<preview_frame::PreviewSurface>,

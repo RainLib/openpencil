@@ -41,7 +41,7 @@ use mask::paint_child_siblings;
 
 #[path = "canvas_viewport_layer_bounds.rs"]
 mod layer_bounds;
-pub use layer_bounds::ordered_effect_visual_bounds;
+pub use layer_bounds::{cached_subtree_visual_bounds, ordered_effect_visual_bounds};
 use layer_bounds::{
     node_composite_layer_bounds, sibling_mask_layer_bounds, subtree_intersects_cull,
 };

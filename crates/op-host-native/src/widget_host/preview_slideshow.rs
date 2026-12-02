@@ -142,35 +142,26 @@ impl WidgetHostNative {
         if self.preview.is_none() {
             return;
         }
-        let ui = &self.editor_state.editor_ui;
+        let dark = self.editor_state.editor_ui.theme_mode == op_editor_core::ThemeMode::Dark;
         let shell = self.presentation_shell(w, h);
-        shell.paint_stage(
-            backend,
-            &self.theme,
-            ui.theme_mode == op_editor_core::ThemeMode::Dark,
-        );
+        shell.paint_stage(backend, &self.theme, dark);
         if self.preview_slideshow_active() {
-            self.paint_deck_scene(
-                backend,
-                shell,
-                &self.theme,
-                ui.theme_mode == op_editor_core::ThemeMode::Dark,
-            );
+            self.paint_deck_scene(backend, shell, &self.theme, dark);
         } else {
             if self.device_mode_active() {
-                self.paint_device_frame(backend, shell.stage);
+                self.paint_cached_device_frame(backend, shell.stage);
             } else {
                 self.paint_native_play_canvas(backend, shell.stage);
             }
             self.paint_preview_switcher(backend, shell.stage);
         }
-        let fullscreen = ui.window_fullscreen;
+        let ui = &self.editor_state.editor_ui;
         shell.paint_controls(
             backend,
             &ui.preview,
             &self.theme,
-            fullscreen,
-            ui.theme_mode == op_editor_core::ThemeMode::Dark,
+            ui.window_fullscreen,
+            dark,
         );
     }
 

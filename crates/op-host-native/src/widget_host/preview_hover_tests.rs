@@ -64,6 +64,13 @@ fn bare_native_cursor_move_sets_preview_session_hover() {
             .hovered_node(),
         Some("preview-switch")
     );
+    host.editor_state_dirty = false;
+    let within = screen_at(&host, 43.0, 37.0);
+    assert!(
+        !host.apply_cursor_move(within.x, within.y),
+        "different coordinates inside the same widget do not need a GPU frame"
+    );
+    assert!(!host.editor_state_dirty);
 
     let empty = screen_at(&host, 160.0, 120.0);
     host.editor_state_dirty = false;

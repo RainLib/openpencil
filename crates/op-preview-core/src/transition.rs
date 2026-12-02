@@ -30,7 +30,7 @@ pub(crate) use jian_core::motion::screen_transition::{
     DEFAULT_FADE_MS as REPLACE_DURATION_MS, DEFAULT_SLIDE_MS as PUSH_POP_DURATION_MS,
 };
 use jian_core::motion::TimedTransition;
-use op_editor_ui::layout_scene::{LayoutScene, SceneNode, ScenePage};
+use op_editor_ui::layout_scene::{SceneNode, ScenePage};
 use op_editor_ui::shader_clock::begin_playback_sample;
 use op_editor_ui::widgets::{paint_scene_page_with, PaintCx, PaintSceneOptions};
 use op_editor_ui::{Point2D, Rect, RenderBackend};
@@ -350,19 +350,7 @@ impl PreviewSession {
             return;
         };
 
-        let overlaid_entering;
-        let entering_scene: &LayoutScene = if self.runtime.widget_states.iter().next().is_none()
-            && !self.has_preview_widget_visuals()
-            && self.binding_sites.is_empty()
-            && !self.ui_actions.has_visual_state()
-            && !self.binding_overlay.has_visual_state()
-            && !self.scene_motion_needs_overlay()
-        {
-            &self.scene
-        } else {
-            overlaid_entering = self.overlay_runtime_state(&self.scene);
-            &overlaid_entering
-        };
+        let entering_scene = self.live_paint_scene();
         let Some(entering_page) = entering_scene.active_page() else {
             return;
         };

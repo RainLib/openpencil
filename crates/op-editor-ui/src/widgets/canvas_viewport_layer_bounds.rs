@@ -45,6 +45,12 @@ pub fn ordered_effect_visual_bounds(node: &SceneNode) -> Option<Rect> {
     ordered_node_bounds(node, Point2D::ZERO, 1.0, None)
 }
 
+/// Document-space paint extent for a detached cache, including shadows,
+/// Gaussian support and the node's own transform.
+pub fn cached_subtree_visual_bounds(node: &SceneNode) -> Option<Rect> {
+    subtree_visual_bounds(node, true, None).ok()?
+}
+
 /// Bounds for a node-level blend layer. The caller has already installed the
 /// root node's transform, so only descendant transforms are folded into this
 /// local-coordinate allocation hint.
@@ -134,14 +140,20 @@ fn subtree_visual_bounds(
         .map(|bounds| stroke_visual_bounds(node, bounds))
         .transpose()?;
 
-    for child in &node.children {
-        let mut child = subtree_visual_bounds(child, true, hidden_id)?;
-        if !node.effect_stack.is_empty() && node.clip_content {
-            child = child
-                .zip(own_bounds)
-                .and_then(|(child, own)| intersect_rects(child, own));
+    // The painter clips descendants before applying this node's effects.
+    // A positive clipped artboard already bounds its children. Walking an
+    // entire website here just to reject an offscreen board (or each pan
+    // strip) repeats work without changing any pixels.
+    if !(node.clip_content && own_bounds.is_some() && node.bounds.size.min_element() > 0.0) {
+        for child in &node.children {
+            let mut child = subtree_visual_bounds(child, true, hidden_id)?;
+            if !node.effect_stack.is_empty() && node.clip_content {
+                child = child
+                    .zip(own_bounds)
+                    .and_then(|(child, own)| intersect_rects(child, own));
+            }
+            visual = union_options(visual, child)?;
         }
-        visual = union_options(visual, child)?;
     }
 
     // The painter currently casts outer shadows only for shapes whose
@@ -550,6 +562,46 @@ mod tests {
                 &[],
             ),
             Rect::xywh(209.0, 399.0, 92.0, 42.0)
+        );
+    }
+
+    #[test]
+    fn clipped_board_bounds_do_not_include_offscreen_descendants() {
+        let mut root = rect("board", Rect::xywh(0.0, 0.0, 100.0, 100.0));
+        root.kind = NodeKind::Frame;
+        root.clip_content = true;
+        root.children
+            .push(rect("overflow", Rect::xywh(1_000.0, 0.0, 200.0, 250.0)));
+        let cull = Rect::xywh(1_020.0, 0.0, 100.0, 100.0);
+        assert!(!subtree_intersects_cull(
+            &root,
+            Point2D::ZERO,
+            1.0,
+            cull,
+            None,
+            &[]
+        ));
+        root.clip_content = false;
+        assert!(subtree_intersects_cull(
+            &root,
+            Point2D::ZERO,
+            1.0,
+            cull,
+            None,
+            &[]
+        ));
+        root.clip_content = true;
+        root.effects.push(Effect::Blur(BlurEffect { radius: 30.0 }));
+        assert!(
+            subtree_intersects_cull(
+                &root,
+                Point2D::ZERO,
+                1.0,
+                Rect::xywh(120.0, 10.0, 20.0, 20.0),
+                None,
+                &[],
+            ),
+            "own blur is allowed past the child clip"
         );
     }
 

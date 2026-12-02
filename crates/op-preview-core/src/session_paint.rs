@@ -13,6 +13,8 @@
 //! `transition` / `app_mode` modules reuse the exact same overlay for
 //! framed / animated rendering, and the render tests can walk it.
 
+use std::borrow::Cow;
+
 use jian_core::render::widget_style::{
     active_override, derived_overlay, resolve_authored_widget_visual, with_visual_opacity,
     InteractionState as WidgetInteractionState, WidgetTheme,
@@ -101,23 +103,7 @@ impl PreviewSession {
         now_ms: u64,
         editor_play: bool,
     ) {
-        // Avoid cloning the (potentially large) design scene when it has no
-        // live state and no preview widgets. A widget scene must use the
-        // overlay from its first frame because a static disabled flag or a
-        // later hover can change its paint without changing geometry.
-        let overlaid;
-        let scene: &LayoutScene = if self.runtime.widget_states.iter().next().is_none()
-            && !self.has_preview_widget_visuals()
-            && self.binding_sites.is_empty()
-            && !self.ui_actions.has_visual_state()
-            && !self.binding_overlay.has_visual_state()
-            && !self.scene_motion_needs_overlay()
-        {
-            &self.scene
-        } else {
-            overlaid = self.overlay_runtime_state(&self.scene);
-            &overlaid
-        };
+        let scene = self.live_paint_scene();
         let Some(page) = scene.active_page() else {
             return;
         };
@@ -161,7 +147,7 @@ impl PreviewSession {
             let mut cx = PaintCx { backend };
             // Only a static editor stage uses the authored projection. The
             // promoted/routed or animated runtime can apply its own styles.
-            if editor_play && std::ptr::eq(scene, &self.scene) && !self.is_app_mode() {
+            if editor_play && matches!(&scene, Cow::Borrowed(_)) && !self.is_app_mode() {
                 let paths = self.play_stroke_geometry.get_or_init(|| {
                     op_pen_loader::CanvasStrokeGeometry::for_whole_page_output(
                         &self.reset_seed.document,
@@ -185,7 +171,7 @@ impl PreviewSession {
         let backend = target.backend_mut();
         self.paint_focus_caret(
             backend,
-            scene,
+            &scene,
             viewport_origin,
             zoom,
             self.logical_frame_time(now_ms),
@@ -203,6 +189,26 @@ impl PreviewSession {
         self.observe_motion(&scene);
         self.animation.apply_to_scene(&mut scene);
         scene
+    }
+
+    pub(crate) fn needs_scene_overlay(&self) -> bool {
+        self.runtime.widget_states.iter().next().is_some()
+            || self.has_preview_widget_visuals()
+            || !self.binding_sites.is_empty()
+            || self.ui_actions.has_visual_state()
+            || self.binding_overlay.has_visual_state()
+            || self.scene_motion_needs_overlay()
+    }
+
+    /// Pointer mapping and painting share one choice of geometry. A plain
+    /// imported page already has the right scene and must not clone it on
+    /// every cursor movement or page scroll.
+    pub(crate) fn live_paint_scene(&self) -> Cow<'_, LayoutScene> {
+        if self.needs_scene_overlay() {
+            Cow::Owned(self.overlay_runtime_state(&self.scene))
+        } else {
+            Cow::Borrowed(&self.scene)
+        }
     }
 
     /// Preview widgets always need the cloned overlay: even before a runtime

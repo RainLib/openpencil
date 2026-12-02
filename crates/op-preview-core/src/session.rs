@@ -106,6 +106,8 @@ pub struct PreviewSession {
     /// match design mode by construction. Live widget values are
     /// overlaid onto a clone of this each frame in `paint_scene`.
     pub(crate) scene: LayoutScene,
+    /// Identity of the current base scene for hosts that retain its pixels.
+    pub(crate) framed_scene_revision: Rc<()>,
     /// Populated only by the editor's static Play shell. Routed and framed
     /// runtime paint, external consumers and motion export do not opt in.
     pub(crate) play_stroke_geometry: std::cell::OnceCell<op_pen_loader::CanvasStrokeGeometry>,
@@ -549,6 +551,7 @@ impl PreviewSession {
             pending_activation: None,
             root_frames,
             scene,
+            framed_scene_revision: Rc::new(()),
             play_stroke_geometry: std::cell::OnceCell::new(),
             layout_doc,
             preserve_authored_geometry,

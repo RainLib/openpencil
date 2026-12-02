@@ -75,6 +75,8 @@ pub trait PenNodeExt {
     /// canonical schema (the interaction-wiring passes + the property
     /// panel's Interactions section both key off it).
     fn events(&self) -> Option<&jian_ops_schema::events::EventHandlers>;
+    /// Shared layout, paint and scrolling properties of frame-like nodes.
+    fn container_props(&self) -> Option<&jian_ops_schema::node::container::ContainerProps>;
 
     /// Authored `onTap` action list, if any — shorthand for
     /// `events().and_then(|e| e.on_tap.as_deref())`.
@@ -188,6 +190,15 @@ impl PenNodeExt for PenNode {
 
     fn events(&self) -> Option<&jian_ops_schema::events::EventHandlers> {
         events_arms!(self)
+    }
+
+    fn container_props(&self) -> Option<&jian_ops_schema::node::container::ContainerProps> {
+        match self {
+            PenNode::Frame(node) => Some(&node.container),
+            PenNode::Group(node) => Some(&node.container),
+            PenNode::Rectangle(node) => Some(&node.container),
+            _ => None,
+        }
     }
 
     fn screen(&self) -> Option<&str> {

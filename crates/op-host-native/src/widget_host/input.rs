@@ -535,10 +535,11 @@ impl WidgetHostNative {
     }
 
     fn apply_cursor_move_inner(&mut self, x: f32, y: f32) -> bool {
-        let browser_changed = op_editor_core::browser_layer::set_canvas_pointer(
-            &mut self.editor_state,
-            Point2D::new(x, y),
-        );
+        let browser_changed = !self.preview_active()
+            && op_editor_core::browser_layer::set_canvas_pointer(
+                &mut self.editor_state,
+                Point2D::new(x, y),
+            );
         // Browser pointer affordances paint above the cached canvas.
         if let Some(changed) = self.update_prototype_link(x, y) {
             return changed || browser_changed;
@@ -572,8 +573,8 @@ impl WidgetHostNative {
             {
                 return changed;
             }
-            self.preview_switcher_hover(x, y, w, h);
-            return self.preview_dispatch_move(x, y) || changed;
+            let switcher_changed = self.preview_switcher_hover(x, y, w, h);
+            return self.preview_move_needs_redraw(x, y) || switcher_changed || changed;
         }
         if let Some(changed) = self.hover_editor_navigation(Point2D::new(x, y)) {
             return changed;

@@ -95,6 +95,7 @@ impl WidgetHostNative {
             keyboard_occlusion: 0.0,
             preview: None,
             preview_device_frame: None,
+            preview_frame_raster: Default::default(),
             preview_scroll_y: 0.0,
             preview_manual_pick: None,
             preview_surface_capture: None,

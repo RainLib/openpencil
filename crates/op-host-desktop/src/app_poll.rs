@@ -151,6 +151,11 @@ impl DesktopApp {
 
     pub(crate) fn drain_pending_cursor_move(&mut self) -> bool {
         if let Some((cx, cy)) = self.pending_cursor_move.take() {
+            // Play has no editor rail. Do not build/hit-test the layer
+            // sidebar on every cursor sample or let it swallow Play hover.
+            if self.host.preview_active() {
+                return self.host.apply_cursor_move(cx, cy);
+            }
             if let Some(changed) = self.drag_document_tab(cx) {
                 return changed;
             }

@@ -124,6 +124,28 @@ impl<'a> NativeFrameBackend<'a> {
         self.draw_offscreen_layer_to_with_alpha(image, clip, dst, 1.0);
     }
 
+    /// Blit an integer-pixel crop without sampling its padded neighbors.
+    /// The device frame owns the outer clip; adjacent bands share exact
+    /// pixel boundaries and must not each introduce an antialiased clip.
+    #[cfg(feature = "widget-host")]
+    pub(crate) fn draw_offscreen_band(
+        &mut self,
+        image: &skia_safe::Image,
+        src_y: i32,
+        src_height: i32,
+        dst: Rect,
+    ) {
+        let src =
+            skia_safe::Rect::from_xywh(0.0, src_y as f32, image.width() as f32, src_height as f32);
+        self.canvas.draw_image_rect_with_sampling_options(
+            image,
+            Some((&src, skia_safe::canvas::SrcRectConstraint::Strict)),
+            skia_safe::Rect::from_xywh(dst.origin.x, dst.origin.y, dst.size.x, dst.size.y),
+            skia_safe::SamplingOptions::default(),
+            &skia_safe::Paint::default(),
+        );
+    }
+
     /// Alpha-blit variant — the result view's boards fade in over their
     /// entrance window, so their rasters must composite at the same
     /// phase the widget's placeholder slots paint at.

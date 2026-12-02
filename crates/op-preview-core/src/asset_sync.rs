@@ -131,6 +131,7 @@ impl PreviewSession {
                 for node in &mut current.children {
                     sync_scene(node, fresh, &expanded);
                 }
+                self.framed_scene_revision = std::rc::Rc::new(());
             }
         }
         true
