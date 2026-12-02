@@ -18,6 +18,8 @@ use crate::{
     MAX_OUTPUT_NODES,
 };
 
+#[path = "snapshot_bounds.rs"]
+mod bounds;
 #[path = "snapshot_media.rs"]
 mod media;
 #[path = "snapshot_stack.rs"]
@@ -132,8 +134,8 @@ fn import_snapshot_inner(
         .get("background")
         .and_then(Value::as_str)
         .and_then(parse_css_color);
-    let root_node = context
-        .map_element(root, root_rect, None, Some(title))
+    let picked = object.get("scope").and_then(Value::as_str) == Some("element");
+    let root_node = bounds::map_root(&mut context, root, root_rect, title, picked)
         .ok_or(SnapshotError::RootConversionFailed)?;
     if object
         .get("truncated")
@@ -248,7 +250,12 @@ impl<'a> SnapshotCtx<'a> {
             return None;
         };
         match object.get("kind").and_then(Value::as_str) {
-            Some("element") => self.map_element(object, rect, Some(parent_rect), None),
+            Some("element") => self.map_element(
+                object,
+                bounds::element_rect(object, rect),
+                Some(parent_rect),
+                None,
+            ),
             Some("text") => self.map_text(object, rect, parent_rect),
             // A captured `<svg>` carries both shapes: the image serialization
             // every importer understands and, when the capture could reduce it

@@ -113,12 +113,7 @@ fn dispatch(
                 done(Err(CaptureError::WebKit));
                 return;
             };
-            let script = font_capture::script(
-                &script,
-                MAX_DATA,
-                delegate.font_refetch_allowed(),
-                !selection,
-            );
+            let script = font_capture::script(&script, MAX_DATA, delegate.font_refetch_allowed());
             let owner = Weak::new(delegate);
             let guest = web.clone();
             evaluate(web, &script, true, move |out| {

@@ -49,7 +49,6 @@ pub(super) fn script(
     snapshot_script: &str,
     max_snapshot_bytes: usize,
     allow_refetch: bool,
-    whole_document: bool,
 ) -> String {
     // Compute layout before the brief wait so fonts for currently rendered
     // text can settle. Never call FontFace.load() or start on hidden styles.
@@ -57,12 +56,10 @@ pub(super) fn script(
         r#"{}
             let sweep = {{}};
             let browserSvgSprites = null;
-            async function prepareBrowserSnapshot(root, sample, observeReveals) {{
-                if ({whole_document}) {{
-                    try {{ sweep = await warmWholeBrowserPage(sample, observeReveals); }}
-                    catch (_) {{ sweep = {{incomplete:true}}; }}
-                    if (sweep.abandoned) return false;
-                }}
+            async function prepareBrowserSnapshot(root, sample, observeReveals, scroller) {{
+                try {{ sweep = await warmWholeBrowserPage(sample, observeReveals, scroller, root); }}
+                catch (_) {{ sweep = {{incomplete:true}}; }}
+                if (sweep.abandoned || (root && !root.isConnected)) return false;
                 void document.body?.offsetWidth;
                 if (document.fonts?.status === "loading") {{
                     let timer;

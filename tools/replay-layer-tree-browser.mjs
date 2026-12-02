@@ -120,6 +120,7 @@ export async function withChrome(use) {
       chrome.kill();
       await Promise.race([new Promise(done => chrome.once('exit',done)), delay(1500)]);
     }
-    await rm(profile, {recursive:true, force:true});
+    // Chromium's disk cache can finish writing just after the browser exits.
+    await rm(profile, {recursive:true, force:true, maxRetries:5, retryDelay:100});
   }
 }

@@ -19,7 +19,7 @@ pub(super) fn editable_script(extractor: &str, selection: bool) -> Option<String
     let (before_root, after_root) = body.split_once(CAPTURE_ROOT)?;
     let body = format!(
         "{before_root}\n{RENDERED_GEOMETRY}\n{REVEAL_CAPTURE}\n{SVG_REFERENCES}\n{SVG_CAPTURE}\n{MEDIA_CAPTURE}\n{BACKDROP_CAPTURE}\n{COMPACT_CAPTURE}\n{MOUNT_CAPTURE}\n\
-         if (!await prepareBrowserSnapshot(requestedRoot, recordBrowserMount, observeBrowserReveals)) return null;\n\
+         if (!await prepareBrowserSnapshot(requestedRoot, recordBrowserMount, observeBrowserReveals, scrollport)) return null;\n\
          prepareBrowserBackdrops(requestedRoot || document.body);\n{CAPTURE_ROOT}{after_root}"
     );
     let target = if selection {

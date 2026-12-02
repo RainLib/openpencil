@@ -46,6 +46,18 @@ export const SETTLE_BUDGET_MS = 7000;
  * source, so they cannot close over anything in this module.
  * ---------------------------------------------------------------------- */
 
+function inspectScrollport(keepPickedRoot) {
+  const root = keepPickedRoot ? globalThis.openpencilSnapshotOptions?.root : undefined;
+  globalThis.openpencilSnapshotOptions = {
+    root,
+    inspectScrollport(port) {
+      (globalThis.openpencilCapture ||= {}).scrollport = port;
+      // Be ready for the normal capture even if this probe is retried.
+      globalThis.openpencilSnapshotOptions = { root };
+    },
+  };
+}
+
 function beginCapture(captureUrl, keepPickedRoot) {
   const state = (globalThis.openpencilCapture ||= {});
   state.blob = null;
@@ -143,17 +155,28 @@ function readChunk(offset, length) {
  * hang the capture: whatever loaded within the budget is what gets
  * captured. Returns the original scroll offset for `restoreScroll`.
  */
-export async function settlePageForCapture(maxMs) {
+export async function settlePageForCapture(maxMs, pickedRoot = false) {
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  const scroller = document.scrollingElement || document.documentElement;
-  const original = { x: window.scrollX, y: window.scrollY };
+  const page = document.scrollingElement || document.documentElement;
+  const scroller = globalThis.openpencilCapture?.scrollport || page;
+  const root = pickedRoot && globalThis.openpencilSnapshotOptions?.root;
+  const viewport = scroller === page ? window.innerHeight : scroller.clientHeight;
+  const selected = root && !root.contains(scroller) && root !== document.body;
+  const box = selected && root.getBoundingClientRect();
+  if (box && box.height <= viewport + 1) return null;
+  const original = { x: scroller.scrollLeft, y: scroller.scrollTop };
+  (globalThis.openpencilCapture ||= {}).scrollOrigin = original;
+  const portTop = scroller === page ? 0 : scroller.getBoundingClientRect().top + scroller.clientTop;
+  const start = box ? Math.max(0, box.top - portTop + original.y) : 0;
+  const end = box ? start + box.height : Infinity;
+  const move = (top) => scroller.scrollTo({ left: original.x, top, behavior: 'instant' });
   const deadline = Date.now() + maxMs;
-  const step = Math.max(200, window.innerHeight * 0.85);
-  let y = 0;
+  const step = Math.max(200, viewport * 0.85);
+  let y = start;
   let steps = 0;
   // Re-read scrollHeight every pass: it grows as lazy sections materialize.
-  while (y < scroller.scrollHeight && Date.now() < deadline && steps < 120) {
-    window.scrollTo(0, y);
+  while (y < Math.min(scroller.scrollHeight, end) && Date.now() < deadline && steps < 120) {
+    move(y);
     y += step;
     steps += 1;
     // oxlint-disable-next-line no-await-in-loop -- the pause IS the point:
@@ -167,15 +190,22 @@ export async function settlePageForCapture(maxMs) {
     // oxlint-disable-next-line no-await-in-loop
     await sleep(150);
   }
-  window.scrollTo(0, 0);
+  move(start);
   await sleep(180);
   return original;
 }
 
 /** Put the page back where the user left it. */
 export function restoreScroll(position) {
-  if (position && typeof position.y === 'number') {
-    window.scrollTo(position.x || 0, position.y);
+  const state = globalThis.openpencilCapture;
+  const original = position || state?.scrollOrigin;
+  if (original && typeof original.y === 'number') {
+    const scroller = state?.scrollport || document.scrollingElement;
+    if (scroller?.isConnected) scroller.scrollTo({ left: original.x || 0, top: original.y, behavior: 'instant' });
+  }
+  if (state) {
+    delete state.scrollport;
+    delete state.scrollOrigin;
   }
   return true;
 }
@@ -233,20 +263,17 @@ export async function runInTab(tabId, injection) {
 export async function capturePage(tabId, onProgress, options) {
   const core = getCore();
   const pickedRoot = Boolean(options && options.pickedRoot);
-  // Full-page captures walk the viewport through the page first so lazy
-  // content loads and fixed chrome rests at the top (see
-  // `settlePageForCapture`). A picked element was chosen on screen, already
-  // loaded — scrolling out from under the user's pick would be worse than
-  // capturing it as seen.
   let scrollBack = null;
-  if (!pickedRoot) {
+  try {
+    // Resolve the page scroller with the same extractor that measures the
+    // eventual layers. A short picked element never moves the page.
+    await runInTab(tabId, { func: inspectScrollport, args: [pickedRoot] });
+    await runInTab(tabId, { files: [EXTRACTOR_FILE] });
     scrollBack = await runInTab(tabId, {
       func: settlePageForCapture,
-      args: [SETTLE_BUDGET_MS],
-    }).catch(() => null);
-  }
-  await runInTab(tabId, { func: beginCapture, args: [CAPTURE_URL, pickedRoot] });
-  try {
+      args: [SETTLE_BUDGET_MS, pickedRoot],
+    });
+    await runInTab(tabId, { func: beginCapture, args: [CAPTURE_URL, pickedRoot] });
     await runInTab(tabId, { files: [EXTRACTOR_FILE] });
     const meta = await runInTab(tabId, { func: finishCapture });
     if (!meta || !meta.ok) {
@@ -307,8 +334,6 @@ export async function capturePage(tabId, onProgress, options) {
     // leave the tab with its own `URL.createObjectURL` / anchor `click` /
     // clipboard back in place and the parked snapshot freed.
     await runInTab(tabId, { func: endCapture }).catch(() => undefined);
-    if (scrollBack) {
-      await runInTab(tabId, { func: restoreScroll, args: [scrollBack] }).catch(() => undefined);
-    }
+    await runInTab(tabId, { func: restoreScroll, args: [scrollBack] }).catch(() => undefined);
   }
 }

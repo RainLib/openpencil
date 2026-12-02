@@ -1,39 +1,46 @@
 // Warm the current document before a whole-page import. This runs in the
 // private WKWebView world and lets the page load its own visible resources.
 // It does not navigate, open a new guest, or issue any application fetches.
-async function warmWholeBrowserPage(sample, observeReveals) {
+async function warmWholeBrowserPage(sample, observeReveals, scroller, scope) {
     const html = document.documentElement;
     const body = document.body;
-    const scroller = document.scrollingElement || html;
-    const viewport = innerHeight;
-    const initial = scroller?.scrollHeight || 0;
+    const documentPort = document.scrollingElement || html;
+    const embedded = scroller !== documentPort;
+    const viewport = embedded ? scroller.clientHeight : innerHeight;
+    const initial = scroller.scrollHeight;
     if (!body || viewport < 1 || initial - viewport <= 1) return {};
-
-    const origin = { left: scrollX, top: scrollY };
+    const origin = {left: scroller.scrollLeft, top: scroller.scrollTop};
+    const portTop = embedded ? scroller.getBoundingClientRect().top + scroller.clientTop : 0;
+    const scoped = scope && !scope.contains(scroller) && scope !== body;
+    const scopeBox = scoped && scope.getBoundingClientRect();
+    if (scopeBox && scopeBox.height <= viewport + 1) return {};
+    const start = scopeBox ? Math.max(0, scopeBox.top - portTop + origin.top) : 0;
+    const end = scopeBox ? start + scopeBox.height : Infinity;
     const url = location.href;
     const previous = globalThis.__openPencilLastBoundedSweep;
     // Do not double the retained extent on every repeated import of an
     // endless feed. Reset the baseline after a real navigation or resize.
-    const baseline = previous?.url === url && previous?.height === initial &&
-        previous?.width === innerWidth && previous?.viewport === viewport
+    const baseline = previous?.url === url && previous?.port === scroller &&
+        previous?.height === initial && previous?.width === innerWidth && previous?.viewport === viewport
         ? previous.baseline : initial;
     const furthest = baseline * 2;
-    const bottom = () => Math.max(0, Math.min(scroller.scrollHeight, furthest) - innerHeight);
+    const bottom = () => Math.max(0, Math.min(scroller.scrollHeight, furthest, end) - viewport);
     const maxSteps = 32;
     const deadline = performance.now() + 12000;
     const overrides = [];
-    const inlineStyles = [html, body].map(element => ({
+    const scrollAncestors = [...new Set([html, body, scroller])];
+    const inlineStyles = scrollAncestors.map(element => ({
         element, raw: element.getAttribute("style"), serialized: element.style.cssText
     }));
     const controller = new AbortController();
     let interrupted = false;
     let complete = false;
-    const mounts = sample && observeBrowserMounts(body, sample);
-    const recordReveals = observeReveals?.(body);
-    const lazyImages = warmPageImages(body, baseline);
+    const mounts = sample && observeBrowserMounts(scope || body, sample);
+    const recordReveals = observeReveals?.(scope || body);
+    const lazyImages = warmPageImages(scope || body, Math.min(baseline, end), scroller, portTop);
     let mountsIncomplete = false;
     const whileHere = () => !interrupted && location.href === url;
-    const go = (top) => window.scrollTo({left: origin.left, top, behavior: "instant"});
+    const go = (top) => scroller.scrollTo({left: origin.left, top, behavior: "instant"});
     const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
     const wait = (ms) => delay(Math.max(0, Math.min(ms, deadline - performance.now())));
     window.addEventListener("pagehide", () => { interrupted = true; }, {
@@ -41,7 +48,7 @@ async function warmWholeBrowserPage(sample, observeReveals) {
     });
 
     try {
-        for (const element of [html, body]) {
+        for (const element of scrollAncestors) {
             for (const [key, temporary] of [
                 ["scroll-behavior", "auto"], ["scroll-snap-type", "none"], ["overflow-anchor", "none"],
             ]) {
@@ -54,27 +61,27 @@ async function warmWholeBrowserPage(sample, observeReveals) {
         }
         // A tiny overlap between neighboring views catches observers at
         // their boundaries. Very tall pages use a proportional stride.
-        const stride = Math.max(1, viewport * 0.8, bottom() / maxSteps);
-        go(0);
+        const stride = Math.max(1, viewport * 0.8, (bottom() - start) / maxSteps);
+        go(Math.min(start, bottom()));
         let last = -1;
         for (let step = 0; step <= maxSteps + 2 && whileHere() && performance.now() < deadline; step++) {
             await wait(200);
             if (!whileHere()) break;
             mounts?.collect();
             recordReveals?.();
-            if (scrollY >= bottom() - 1) {
+            if (scroller.scrollTop >= bottom() - 1) {
                 // Feed and lazy-image observers may run after the scroll
                 // event. Recheck against the new document height.
                 await wait(500);
                 if (!whileHere()) break;
                 mounts?.collect();
                 recordReveals?.();
-                if (scrollY >= bottom() - 1) {
+                if (scroller.scrollTop >= bottom() - 1) {
                     complete = true;
                     break;
                 }
             }
-            const position = scrollY;
+            const position = scroller.scrollTop;
             if (position <= last + 0.5) break;
             last = position;
             go(Math.min(bottom(), position + stride));
@@ -106,25 +113,25 @@ async function warmWholeBrowserPage(sample, observeReveals) {
         }
     }
     if (!whileHere()) return {abandoned: true};
-    const grewPastBound = scroller.scrollHeight > furthest;
+    const grewPastBound = Math.min(scroller.scrollHeight, end) > furthest;
     if (grewPastBound) {
         globalThis.__openPencilLastBoundedSweep = {
-            url, height: scroller.scrollHeight, width: innerWidth, viewport, baseline
+            url, port: scroller, height: scroller.scrollHeight, width: innerWidth, viewport, baseline
         };
     } else {
         delete globalThis.__openPencilLastBoundedSweep;
     }
-    return {heightLimit: grewPastBound ? baseline : null, incomplete: grewPastBound || !complete || mountsIncomplete};
+    return {heightLimit: grewPastBound ? portTop + scrollY + baseline : null, incomplete: grewPastBound || !complete || mountsIncomplete};
 }
 
-function warmPageImages(body, initialHeight) {
+function warmPageImages(body, initialHeight, scroller, portTop) {
     const pending = [];
     let scanned = 0;
     for (const image of body.querySelectorAll('img[loading="lazy" i]')) {
         if (++scanned > 384 || pending.length >= 64) break;
         if (image.complete || image.closest('[hidden], [inert], dialog, [role="dialog"], [popover]')) continue;
         const rect = image.getBoundingClientRect();
-        if (rect.width < 1 || rect.height < 1 || rect.top + scrollY >= initialHeight ||
+        if (rect.width < 1 || rect.height < 1 || rect.top - portTop + scroller.scrollTop >= initialHeight ||
             getComputedStyle(image).visibility !== "visible") continue;
         // Let the original HTML image load itself, with its authored srcset
         // and policy. Background browsers may otherwise defer network for
