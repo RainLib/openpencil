@@ -114,16 +114,15 @@ impl WidgetHostNative {
             return Some((hover, false));
         }
         let anchor = &state.selection.anchor;
-        let implicit_scope = state
-            .editor_ui
-            .entered_container
-            .as_ref()
-            .is_none_or(|entered| entered == anchor);
-        Some((anchor, implicit_scope))
+        // A selected wrapper owns an ordinary body press until its scope is entered.
+        Some((
+            anchor,
+            state.editor_ui.entered_container.as_ref() == Some(anchor),
+        ))
     }
 
     fn predicted_move_target(&self, selected: &NodeId) -> NodeId {
-        // A plain press inside a board targets a direct child. Website
+        // A plain press inside an entered board targets a direct child. Website
         // imports often have one content frame covering the board. Warm
         // that child separately so its transparency and ancestor clip are
         // intact. A press on the board edge or another layer checks the

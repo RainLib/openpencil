@@ -144,46 +144,51 @@ fn idle_prepare(
 #[test]
 fn selected_website_frame_prepares_its_content_before_the_first_hover() {
     let _guard = crate::agent_indicator_test_support::read();
-    let mut state = prepared_fixture();
-    let content = std::mem::take(&mut state.doc.children);
-    let mut doc = jian_ops_schema::load_str(
+    for (entered, expected) in [(false, "board"), (true, "tiles")] {
+        let mut state = prepared_fixture();
+        let content = std::mem::take(&mut state.doc.children);
+        let mut doc = jian_ops_schema::load_str(
         r##"{"version":"1.0.0","children":[{"type":"frame","id":"board","layout":"none","width":720,"height":610,"fill":[{"type":"solid","color":"#111122"}]}]}"##,
     ).unwrap().value;
-    *doc.children[0].children_mut().unwrap() = content;
-    state.doc = doc;
-    state.set_single_selection(NodeId::new("board"));
-    let mut host = WidgetHostNative::new();
-    assert!(host.replace_editor_state(state));
-    host.refresh_layout_scene();
-    let mut backend = NativeBackend::with_dpi(2.0);
-    idle_prepare(&mut host, &mut backend, 15, false);
-    assert!(host.moving_raster_preparation_stats().0 > 3);
-    assert!(host.editor_state.editor_ui.canvas_hover_node.is_none());
-    host.set_now_ms(1400);
-    assert!(host.apply_canvas_node_press(
-        vec![
-            NodeId::new("board"),
-            NodeId::new("tiles"),
-            NodeId::new("tile-0")
-        ],
-        342.0,
-        340.0,
-        false,
-        W as f32,
-        H as f32,
-    ));
-    assert_eq!(host.editor_state.selection.anchor.as_str(), "tiles");
-    assert!(host.apply_cursor_move(374.0, 368.0));
-    let _ = canvas_pixels(&mut host, &mut backend, true);
-    assert_eq!(host.moving_raster_preparation_stats().1, 1);
-    assert!(host.apply_release_with_viewport(W as f32, H as f32));
-    assert!(host.editor_state.undo());
-    assert_eq!(
-        host.editor_state.active_children()[0].children().unwrap()[0]
-            .base()
-            .x,
-        Some(91.0)
-    );
+        *doc.children[0].children_mut().unwrap() = content;
+        state.doc = doc;
+        state.set_single_selection(NodeId::new("board"));
+        if entered {
+            state.editor_ui.entered_container = Some(NodeId::new("board"));
+        }
+        let mut host = WidgetHostNative::new();
+        assert!(host.replace_editor_state(state));
+        host.refresh_layout_scene();
+        let mut backend = NativeBackend::with_dpi(2.0);
+        idle_prepare(&mut host, &mut backend, 15, false);
+        assert!(host.moving_raster_preparation_stats().0 > 3);
+        assert!(host.editor_state.editor_ui.canvas_hover_node.is_none());
+        host.set_now_ms(1400);
+        assert!(host.apply_canvas_node_press(
+            vec![
+                NodeId::new("board"),
+                NodeId::new("tiles"),
+                NodeId::new("tile-0")
+            ],
+            342.0,
+            340.0,
+            false,
+            W as f32,
+            H as f32,
+        ));
+        assert_eq!(host.editor_state.selection.anchor.as_str(), expected);
+        assert!(host.apply_cursor_move(374.0, 368.0));
+        let _ = canvas_pixels(&mut host, &mut backend, true);
+        assert_eq!(host.moving_raster_preparation_stats().1, 1);
+        assert!(host.apply_release_with_viewport(W as f32, H as f32));
+        assert!(host.editor_state.undo());
+        assert_eq!(
+            host.editor_state.active_children()[0].children().unwrap()[0]
+                .base()
+                .x,
+            Some(91.0)
+        );
+    }
 }
 
 #[test]
@@ -480,6 +485,7 @@ fn drop_back_into_the_same_child_slot_reuses_artwork_and_restores_sharp_pixels()
     host.refresh_layout_scene();
     let mut backend = NativeBackend::with_dpi(2.0);
     host.start_node_drag(380.0, 229.0);
+    let builds = host.pan_cache_stats().2;
     for (i, (x, y)) in [(398.0, 230.0), (554.0, 235.0), (438.0, 236.0)]
         .into_iter()
         .enumerate()
@@ -488,7 +494,9 @@ fn drop_back_into_the_same_child_slot_reuses_artwork_and_restores_sharp_pixels()
         assert!(host.apply_cursor_move(x, y));
         let _ = canvas_pixels(&mut host, &mut backend, true);
     }
-    assert!(host.rigid_drag_raster.artwork.as_ref().unwrap().lifted);
+    assert_eq!(host.editor_state.active_children()[0].id_str(), "parent");
+    assert!(!host.rigid_drag_raster.artwork.as_ref().unwrap().lifted);
+    assert_eq!(host.pan_cache_stats().2, builds + 1);
     assert!(host.apply_release_with_viewport(W as f32, H as f32));
     assert_eq!(host.editor_state.active_children()[0].id_str(), "parent");
     assert!(host.rigid_drag_raster.settled_document.is_some());

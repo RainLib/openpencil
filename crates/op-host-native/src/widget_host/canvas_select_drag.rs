@@ -224,16 +224,31 @@ impl WidgetHostNative {
             step,
             (drag.total_dx, drag.total_dy),
         );
-        let Some(preview) = drag_flow::apply_live_drag_preview_indexed(
+        let Some(plan) = drag_flow::plan_drag_commit_indexed(&self.layout_scene, index, dx, dy)
+        else {
+            self.editor_state.editor_ui.canvas_drop_indicator = None;
+            return false;
+        };
+        // Free-positioned destinations attach immediately. Resolve the same
+        // affected roots as a release, preserving every unrelated scene node.
+        if plan.indicator.is_none() && self.apply_scoped_container_drop(&id, &plan) {
+            self.canvas_drop_index = None;
+            self.editor_state.editor_ui.canvas_drop_indicator = None;
+            if let Some(active) = &mut self.node_drag {
+                active.overlay_bounds = None;
+            }
+            return true;
+        }
+        let Some(index) = self.canvas_drop_index.as_ref() else {
+            return false;
+        };
+        let preview = drag_flow::apply_indexed_drag_plan(
             &mut self.editor_state,
             &self.layout_scene,
             index,
             &id,
-            dx,
-            dy,
-        ) else {
-            return false;
-        };
+            plan,
+        );
         if preview.mutated {
             self.canvas_drop_index = None;
             self.force_rotate_layer_panel_owner();
@@ -352,40 +367,55 @@ impl WidgetHostNative {
     /// affected canvas roots. Other native and linked projections use the
     /// existing full rebuild.
     pub(super) fn commit_node_drag_scoped(&mut self, drag: &NodeDragState) -> bool {
-        use op_editor_core::{drag_mutators::DragDropTarget, walkers::descendant_contains};
-        use op_editor_ui::layout_scene::{LayoutScene, ScenePage};
         if !drag.moved
             || self.editor_state.selection_count() != 1
-            || self.has_linked_pen_projection()
             || !self
                 .collab_allows_document_mutation(op_editor_core::CollabDocumentMutation::NodeMove)
         {
             return false;
         }
         self.refresh_layout_scene();
-        let state = &self.editor_state;
-        if !self
-            .scene_cache
-            .can_patch_canvas_drop(state, &self.layout_scene)
-        {
-            return false;
-        }
-        let id = state.selection.anchor.clone();
-        let Some(plan) = drag_flow::plan_drag_commit(
-            state,
+        let id = self.editor_state.selection.anchor.clone();
+        let (dx, dy) = drag_flow::drop_delta(
             &self.layout_scene,
             &id,
-            drag.total_dx,
-            drag.total_dy,
+            drag.overlay_bounds,
+            (0.0, 0.0),
+            (drag.total_dx, drag.total_dy),
+        );
+        let Some(plan) = drag_flow::plan_drag_commit(
+            &self.editor_state,
+            &self.layout_scene,
+            &id,
+            dx,
+            dy,
             &self.option_drag_source_ids,
         ) else {
             return false;
         };
+        self.apply_scoped_container_drop(&id, &plan)
+    }
+
+    fn apply_scoped_container_drop(
+        &mut self,
+        id: &NodeId,
+        plan: &drag_flow::DragCommitPlan,
+    ) -> bool {
+        use op_editor_core::{drag_mutators::DragDropTarget, walkers::descendant_contains};
+        use op_editor_ui::layout_scene::{LayoutScene, ScenePage};
         let Some(DragDropTarget::Container { parent_id, .. }) = plan.target.as_ref() else {
             return false;
         };
+        let state = &self.editor_state;
+        if self.has_linked_pen_projection()
+            || !self
+                .scene_cache
+                .can_patch_canvas_drop(state, &self.layout_scene)
+        {
+            return false;
+        }
         let mut affected = Vec::new();
-        for target in [&id, parent_id] {
+        for target in [id, parent_id] {
             let Some(root) = state
                 .active_children()
                 .iter()
@@ -414,7 +444,7 @@ impl WidgetHostNative {
                     .collect(),
             }],
         };
-        if !drag_flow::apply_drag_commit(&mut self.editor_state, &id, plan) {
+        if !drag_flow::apply_drag_commit(&mut self.editor_state, id, plan.clone()) {
             return false;
         }
         self.force_rotate_layer_panel_owner();
@@ -430,7 +460,11 @@ impl WidgetHostNative {
             self.scene_cache.invalidate();
             self.mark_dirty();
         }
-        self.start_layout_transition_from_scene(before);
+        if self.node_drag.is_some() {
+            self.start_layout_transition_from_scene_excluding(before, id);
+        } else {
+            self.start_layout_transition_from_scene(before);
+        }
         if let Some(raster) = drop_artwork {
             self.retain_artwork_at_drop(raster, true);
         }

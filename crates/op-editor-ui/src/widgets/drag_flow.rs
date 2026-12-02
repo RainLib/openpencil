@@ -30,6 +30,7 @@ pub use super::drag_flow_index::{
 
 /// Read-phase summary of one dragged node — collected before any
 /// mutation so no document / scene borrow survives into the mutators.
+#[derive(Clone)]
 pub struct DragCommitPlan {
     /// Where the node should land, or `None` when the drop is a no-op.
     pub target: Option<DragDropTarget>,
@@ -303,14 +304,25 @@ pub fn apply_live_drag_preview_indexed(
         state.editor_ui.canvas_drop_indicator = None;
         return None;
     };
-    Some(apply_live_drag_preview_plan(
+    Some(apply_indexed_drag_plan(state, scene, index, id, plan))
+}
+
+/// Apply a plan already resolved by a host against this gesture index.
+pub fn apply_indexed_drag_plan(
+    state: &mut EditorState,
+    scene: &LayoutScene,
+    index: &CanvasDropIndex,
+    id: &NodeId,
+    plan: DragCommitPlan,
+) -> LiveDragPreview {
+    apply_live_drag_preview_plan(
         state,
         scene,
         id,
         index.current_parent().cloned(),
         index.current_index(),
         plan,
-    ))
+    )
 }
 
 fn apply_live_drag_preview_plan(

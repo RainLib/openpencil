@@ -49,7 +49,7 @@ impl WidgetHostNative {
             || node.id != key.id.as_str()
             || node.bounds.size != artwork.moving_size
             || (!keep_lifted && node.clip_content != artwork.source_clips_children)
-            || !self.pan_cache_content_static()
+            || (self.node_drag.is_none() && !self.pan_cache_content_static())
             // The exact scoped relayout may have reflowed neighbours. In
             // that case the pre-release backing is not the final artwork.
             || stationary_geometry_stamp(&page.children, key.id.as_str())
@@ -58,7 +58,13 @@ impl WidgetHostNative {
             return;
         }
         artwork.lifted = keep_lifted;
-        raster.settled_document = Some((state.document_generation(), state.document_revision()));
+        if returned_to_source {
+            raster.lift = None;
+        }
+        raster.settled_document = self
+            .node_drag
+            .is_none()
+            .then(|| (state.document_generation(), state.document_revision()));
         self.rigid_drag_raster = raster;
     }
 
