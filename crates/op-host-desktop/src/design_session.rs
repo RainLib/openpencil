@@ -101,8 +101,8 @@ pub fn pump_commands(
                     false
                 } else {
                     let state = host.editor_state_mut();
-                    let applied = state.apply(cmd);
-                    if applied && target_is_visible {
+                    let applied = state.apply_canvas_authoring_command(cmd);
+                    if applied && target_is_visible && state.editor_ui.workspace.visible {
                         fit_design_viewport_to_content(state, viewport_width, viewport_height);
                     }
                     applied

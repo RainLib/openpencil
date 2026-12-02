@@ -65,6 +65,8 @@ pub struct EditorState {
     pub tool: Tool,
     /// Infinite-canvas pan / zoom.
     pub viewport: Viewport,
+    /// Paint-only feedback for the latest live external writes on this document.
+    pub(crate) canvas_writes: crate::canvas_write_activity::CanvasWriteActivity,
     /// Undo / redo stacks.
     pub history: History,
     /// Monotonic local document-content revision. Selection, viewport,
@@ -150,6 +152,7 @@ impl EditorState {
             selection: SelectionState::empty(),
             tool: Tool::default(),
             viewport: Viewport::IDENTITY,
+            canvas_writes: Default::default(),
             history: History::new(),
             revision: 0,
             saved_revision: 0,
@@ -213,6 +216,7 @@ impl EditorState {
         self.document_generation = self.document_generation.saturating_add(1);
         self.history_push_count = 0;
         self.ui = UiDraftState::new();
+        self.canvas_writes = Default::default();
         self.editor_ui.clear_document_derived();
         self.codegen.reset_for_document_replacement();
         self.sync_dirty_flag();
@@ -241,6 +245,7 @@ impl EditorState {
         self.history_push_past(snap);
         self.document_generation = self.document_generation.saturating_add(1);
         self.ui = UiDraftState::new();
+        self.canvas_writes = Default::default();
         self.editor_ui.clear_document_derived();
         self.codegen.reset_for_document_replacement();
         // Generation-run ownership is doc-scoped; clear on whole-doc replace.

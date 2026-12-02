@@ -602,6 +602,32 @@ pub(crate) fn paint_presence_cursor(
     paint_sprite(cx, &sprite, 0, &silhouette_for(style));
 }
 
+pub(super) fn paint_external_cursor(
+    cx: &mut PaintCx<'_>,
+    pos: Point2D,
+    color: Color,
+    name: &str,
+    alpha: f32,
+) {
+    // External presence is a neutral pointer, not a chat persona or pencil.
+    let at = |x, y| Point2D::new(pos.x + x, pos.y + y);
+    let arrow = [at(0.0, 0.0), at(16.0, 5.1), at(8.9, 8.2), at(6.0, 16.0)];
+    paint_soft_shadow(cx, &arrow, alpha);
+    paint_rim(cx, &arrow, alpha);
+    cx.backend.fill_polygon(&arrow, color.with_alpha(alpha));
+    paint_name_pill(
+        cx,
+        &CursorSprite {
+            pos,
+            color,
+            alpha,
+            name: None,
+            current_rect: None,
+        },
+        name,
+    );
+}
+
 #[path = "canvas_cursor_silhouette.rs"]
 mod silhouette_geometry;
 use silhouette_geometry::{paint_rim, paint_soft_shadow};

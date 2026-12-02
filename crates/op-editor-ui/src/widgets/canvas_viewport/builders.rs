@@ -79,6 +79,10 @@ impl<'a> CanvasViewport<'a> {
             id: WidgetId::new(4000),
             viewport,
             scene,
+            canvas_writes: (!reading)
+                .then(|| state.canvas_write_activity())
+                .flatten()
+                .cloned(),
             focused_board,
             selected: if reading {
                 String::new()
@@ -178,6 +182,7 @@ impl<'a> CanvasViewport<'a> {
             id: WidgetId::new(4000),
             viewport,
             scene,
+            canvas_writes: None,
             focused_board: None,
             selected: String::new(),
             selected_set: Vec::new(),

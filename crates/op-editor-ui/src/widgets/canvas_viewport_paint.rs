@@ -129,6 +129,12 @@ fn paint_node_inner<'a>(
     let zoom = options.zoom;
     let edit_caret = &options.edit_caret;
     let cull = options.cull;
+    let external = options
+        .reveals
+        .and_then(|schedule| schedule.external.map(|writes| (writes, schedule.now_ms)));
+    let write_opacity = external.map_or(1.0, |(writes, now)| writes.content_opacity(&node.id, now));
+    let write_highlight =
+        external.and_then(|(writes, now)| writes.highlight_progress(&node.id, now));
     // Hidden nodes (and their subtree) skip canvas paint entirely.
     // Layer panel still shows them, dimmed, so the user can unhide.
     let reveal_state = options
@@ -320,11 +326,12 @@ fn paint_node_inner<'a>(
     } else {
         node.blend_mode
     };
-    let node_composite_opacity = if node.composite_opacity.is_finite() {
-        node.composite_opacity.clamp(0.0, 1.0)
-    } else {
-        1.0
-    };
+    let node_composite_opacity = write_opacity
+        * if node.composite_opacity.is_finite() {
+            node.composite_opacity.clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
     let node_composite_pushed =
         node_composite_mode != crate::ImageBlendMode::Normal || node_composite_opacity < 1.0;
     if node_composite_pushed {
@@ -625,6 +632,7 @@ fn paint_node_inner<'a>(
                     cx.backend.restore();
                     cx.backend.restore();
                 }
+                super::canvas_write_feedback::paint_highlight(cx, world_rect, write_highlight);
                 if transformed {
                     cx.backend.restore();
                 }
@@ -717,6 +725,7 @@ fn paint_node_inner<'a>(
         cx.backend.restore();
         cx.backend.restore();
     }
+    super::canvas_write_feedback::paint_highlight(cx, world_rect, write_highlight);
     if transformed {
         cx.backend.restore();
     }
