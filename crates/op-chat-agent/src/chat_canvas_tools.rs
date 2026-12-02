@@ -196,7 +196,7 @@ pub fn execute_with_registry(
             }
             let mut mutated = false;
             if let Some(cmd) = command {
-                if state.apply(cmd.clone()) {
+                if state.apply_canvas_authoring_command(cmd.clone()) {
                     mutated = true;
                 } else {
                     return (

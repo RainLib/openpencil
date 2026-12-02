@@ -179,7 +179,8 @@ impl DesktopApp {
             let Some(server) = self.mcp_server.as_mut() else {
                 return false;
             };
-            let outcome = server.pump(self.host.editor_state_mut());
+            let now_ms = self.clock_start.elapsed().as_millis() as u64;
+            let outcome = server.pump_at(self.host.editor_state_mut(), now_ms);
             let pending_design_md = server.take_pending_design_md_request();
             (outcome, pending_design_md)
         };

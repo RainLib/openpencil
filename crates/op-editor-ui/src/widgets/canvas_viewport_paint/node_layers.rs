@@ -22,6 +22,12 @@ pub(super) fn node_composite(
     } else {
         1.0
     };
+    let opacity = options
+        .reveals
+        .and_then(|schedule| schedule.external.map(|writes| (writes, schedule.now_ms)))
+        .map_or(opacity, |(writes, now_ms)| {
+            opacity * writes.content_opacity(&node.id, now_ms)
+        });
     (opacity, mode)
 }
 

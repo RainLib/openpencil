@@ -65,6 +65,7 @@ mod reveal_pop_tests {
             None,
             cull,
             Some(RevealSchedule {
+                external: None,
                 starts: &reveals,
                 now_ms,
             }),

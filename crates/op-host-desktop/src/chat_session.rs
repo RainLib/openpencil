@@ -216,13 +216,9 @@ fn pump_with_channel_interleave(
         evidence,
     ) {
         changed = true;
-        // Keep the design in view while it generates:
-        //  - first fit when the first SIZED root lands ("the artboard sits
-        //    roughly centered when output starts");
-        //  - after that, refit ONLY when a growth batch pushed content out
-        //    of the visible canvas — a design that still fits never yanks
-        //    the user's own pan/zoom framing.
-        if session.is_design_loop() {
+        // The framed Studio surface still fits its work. The free editor
+        // camera belongs to the user, including after a write off screen.
+        if session.is_design_loop() && host.editor_state().editor_ui.workspace.visible {
             let (vw, vh) = viewport_size;
             let state = host.editor_state_mut();
             if !session.viewport_fitted() {

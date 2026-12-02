@@ -162,6 +162,12 @@ pub fn base_animation_deadline_ms(
     {
         next = earliest(next, deadline);
     }
+    if let Some(deadline) = state
+        .canvas_write_activity()
+        .and_then(|writes| writes.deadline_ms(now_ms))
+    {
+        next = earliest(next, deadline);
+    }
     if let Some(deadline) =
         op_editor_core::agent_indicators::next_generation_scan_deadline_ms(now_ms)
     {

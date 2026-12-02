@@ -31,6 +31,7 @@ pub mod browser_fonts;
 pub mod browser_import;
 pub mod browser_layer;
 pub mod button_press_state;
+pub mod canvas_write_activity;
 mod catalog_toml;
 pub mod chat;
 pub mod chat_activity;

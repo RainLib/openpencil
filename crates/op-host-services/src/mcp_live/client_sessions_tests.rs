@@ -1,5 +1,8 @@
 use super::super::*;
+use jian_ops_schema::node::PenNode;
+use op_editor_core::PenNodeExt;
 use serde_json::json;
+use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::time::Instant;
@@ -55,9 +58,8 @@ I(frame,{{"type":"text","content":"Ready"}})"#
 
 #[test]
 fn independent_http_clients_attribute_real_canvas_writes_to_their_own_agents() {
-    let _guard = op_editor_core::agent_indicators::test_guard();
-    op_editor_core::agent_indicators::clear();
     let (wake_tx, wake_rx) = mpsc::channel();
+    let (seen_tx, seen_rx) = mpsc::channel();
     let mut server = McpLiveServer::start_with_wake(0, move || {
         let _ = wake_tx.send(());
     })
@@ -69,17 +71,31 @@ fn independent_http_clients_attribute_real_canvas_writes_to_their_own_agents() {
         assert_ne!(codex, claude);
         // Codex writes after Claude has already initialized. Then both act.
         add_frame(port, Some(&codex), "Codex frame");
+        seen_rx.recv_timeout(Duration::from_secs(4)).unwrap();
         add_frame(port, Some(&claude), "Claude frame");
+        seen_rx.recv_timeout(Duration::from_secs(4)).unwrap();
         add_frame(port, None, "Legacy frame");
+        seen_rx.recv_timeout(Duration::from_secs(4)).unwrap();
         assert!(send_http(port, "DELETE", Some(&codex), "").starts_with("HTTP/1.1 204"));
         let ping = r#"{"jsonrpc":"2.0","id":3,"method":"ping"}"#;
         assert!(send_http(port, "POST", Some(&codex), ping).starts_with("HTTP/1.1 404"));
     });
     let mut state = EditorState::new();
-    let deadline = Instant::now() + Duration::from_secs(5);
+    let start = Instant::now();
+    let deadline = start + Duration::from_secs(5);
+    let mut authors = HashMap::new();
     while !worker.is_finished() && Instant::now() < deadline {
         if wake_rx.recv_timeout(Duration::from_millis(10)).is_ok() {
-            server.pump(&mut state);
+            let now_ms = start.elapsed().as_millis() as u64;
+            server.pump_at(&mut state, now_ms);
+            if let Some(cursor) = state.canvas_write_activity().and_then(|a| a.cursor(now_ms)) {
+                if authors
+                    .insert(cursor.target.clone(), cursor.name.clone())
+                    .is_none()
+                {
+                    let _ = seen_tx.send(());
+                }
+            }
         }
     }
     assert!(
@@ -87,7 +103,6 @@ fn independent_http_clients_attribute_real_canvas_writes_to_their_own_agents() {
         "MCP requests did not reach the canvas"
     );
     worker.join().unwrap();
-    let indicators = op_editor_core::agent_indicators::snapshot();
     fn layer_named<'a>(nodes: &'a [PenNode], name: &str) -> Option<&'a PenNode> {
         nodes.iter().find_map(|node| {
             if node.base().name.as_deref() == Some(name) {
@@ -104,11 +119,8 @@ fn independent_http_clients_attribute_real_canvas_writes_to_their_own_agents() {
     ] {
         let node = layer_named(state.active_children(), layer)
             .unwrap_or_else(|| panic!("{layer} was not committed"));
-        assert_eq!(indicators.nodes[node.id_str()].name, agent);
-        assert_eq!(indicators.frames[node.id_str()].name, agent);
-        let child = &node.children().unwrap()[0];
-        assert_eq!(indicators.nodes[child.id_str()].name, agent);
+        assert_eq!(authors[node.id_str()], agent);
+        assert_eq!(node.children().unwrap().len(), 1);
     }
-    op_editor_core::agent_indicators::clear();
     server.stop();
 }

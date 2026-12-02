@@ -290,6 +290,7 @@ impl EditorState {
             .effect_inspector_change
             .clone_from(&destination.effect_inspector_change);
         self.restore(destination);
+        self.canvas_writes = Default::default();
         if let Some(index) = inspector {
             crate::inner_shadow::bind(self, index);
         }

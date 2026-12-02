@@ -320,6 +320,16 @@ fn paint_node_inner<'a>(
     let mut hits = PaintNodeHits::for_node(node, options, transforms, parent_hovered);
 
     node_layers::paint_node_layers(cx, node, options, transforms, is_hovered, &mut hits);
+    if let Some((writes, now_ms)) = options
+        .reveals
+        .and_then(|schedule| schedule.external.map(|writes| (writes, schedule.now_ms)))
+    {
+        super::canvas_write_feedback::paint_highlight(
+            cx,
+            world_rect,
+            writes.highlight_progress(&node.id, now_ms),
+        );
+    }
 
     if transformed {
         cx.backend.restore();

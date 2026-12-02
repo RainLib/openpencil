@@ -67,6 +67,7 @@ pub fn narrowed_snapshot(state: &mut EditorState) -> EditorState {
     let chat = std::mem::take(&mut state.chat);
     let codegen = std::mem::take(&mut state.codegen);
     let theme_presets = std::mem::take(&mut state.theme_presets);
+    let canvas_writes = std::mem::take(&mut state.canvas_writes);
     let collab = std::mem::take(&mut state.editor_ui.collab);
     let diagnostics = std::mem::take(&mut state.editor_ui.html_import_diagnostics);
     // Neither posted local library comments nor an unposted draft are
@@ -89,6 +90,7 @@ pub fn narrowed_snapshot(state: &mut EditorState) -> EditorState {
     state.chat = chat;
     state.codegen = codegen;
     state.theme_presets = theme_presets;
+    state.canvas_writes = canvas_writes;
     snapshot
 }
 

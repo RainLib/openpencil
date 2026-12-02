@@ -146,6 +146,7 @@ pub struct CanvasViewport<'a> {
     pub theme: Theme,
     /// Host ms clock — text-edit caret blink.
     pub now_ms: u64,
+    pub(super) canvas_writes: Option<op_editor_core::canvas_write_activity::CanvasWriteActivity>,
     /// Hierarchy focus under the cursor. An unselected focus paints a
     /// solid outline; its direct visible children paint dashed hints.
     pub(super) hovered: Option<String>,
@@ -287,9 +288,24 @@ impl<'a> Widget for CanvasViewport<'a> {
                     rect.size.y + CULL_MARGIN * 2.0,
                 ),
             });
-            let reveal_schedule = indicators
+            let mut reveal_schedule = indicators
                 .as_ref()
                 .and_then(|indicators| reveal_schedule_for_paint(&indicators.reveals, self.now_ms));
+            if let Some(external) = self
+                .canvas_writes
+                .as_ref()
+                .filter(|feedback| feedback.deadline_ms(self.now_ms).is_some())
+            {
+                static EMPTY: std::sync::LazyLock<std::collections::HashMap<String, u64>> =
+                    std::sync::LazyLock::new(Default::default);
+                reveal_schedule
+                    .get_or_insert(super::canvas_viewport_paint::RevealSchedule {
+                        starts: &EMPTY,
+                        now_ms: self.now_ms,
+                        external: None,
+                    })
+                    .external = Some(external);
+            }
             let hidden_drag_node = self
                 .node_drag_overlay
                 .as_ref()
@@ -445,6 +461,16 @@ impl<'a> Widget for CanvasViewport<'a> {
                         rect.origin.x + rect.size.x / 2.0,
                         rect.origin.y + rect.size.y / 2.0,
                     ),
+                );
+            }
+            if let Some(feedback) = self.canvas_writes.as_ref() {
+                super::canvas_write_feedback::paint_cursor(
+                    cx,
+                    feedback,
+                    roots,
+                    viewport_origin,
+                    viewport.zoom,
+                    self.now_ms,
                 );
             }
             const HOVER: Color = Color {
@@ -699,6 +725,7 @@ pub(crate) fn reveal_schedule_for_paint<'a>(
     (!reveals.is_empty()).then_some(super::canvas_viewport_paint::RevealSchedule {
         starts: reveals,
         now_ms,
+        external: None,
     })
 }
 

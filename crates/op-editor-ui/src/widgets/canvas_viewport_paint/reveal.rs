@@ -8,6 +8,7 @@ use std::collections::HashMap;
 pub struct RevealSchedule<'a> {
     pub(crate) starts: &'a HashMap<String, u64>,
     pub(crate) now_ms: u64,
+    pub(crate) external: Option<&'a op_editor_core::canvas_write_activity::CanvasWriteActivity>,
 }
 
 /// Scale-in pop window right after a node's reveal starts — the Stitch
