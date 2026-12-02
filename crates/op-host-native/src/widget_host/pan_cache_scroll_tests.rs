@@ -8,8 +8,8 @@
 use super::WidgetHostNative;
 use crate::backend::{NativeBackend, NativeFrameBackend};
 
-const W: i32 = 900;
-const H: i32 = 700;
+pub(super) const W: i32 = 900;
+pub(super) const H: i32 = 700;
 
 /// A dense grid of small squares: a misregistered band shows up as a
 /// large pixel diff, and the varied colours make a whole-cell shift
@@ -97,7 +97,11 @@ fn a_settled_large_canvas_reuses_pixels_through_first_pan_turns_and_restore() {
 
 /// Paint one frame the way the desktop runner does: a physical-pixel
 /// surface carrying the DPI scale, logical sizes handed to `paint`.
-fn paint_frame(host: &mut WidgetHostNative, backend: &mut NativeBackend, dpi: f32) -> Vec<u8> {
+pub(super) fn paint_frame(
+    host: &mut WidgetHostNative,
+    backend: &mut NativeBackend,
+    dpi: f32,
+) -> Vec<u8> {
     let (pw, ph) = ((W as f32 * dpi) as i32, (H as f32 * dpi) as i32);
     let mut surface =
         skia_safe::surfaces::raster_n32_premul((pw, ph)).expect("raster surface allocated");
@@ -139,7 +143,7 @@ fn reference_frame(zoom: f32, dpi: f32, pan_x: f32, pan_y: f32) -> Vec<u8> {
 /// where a shape edge lands exactly on a tile seam — present with or
 /// without the cache, and orders of magnitude below what
 /// misregistration produces (a shifted band swaps whole fills).
-fn diff_report(actual: &[u8], expected: &[u8], dpi: f32) -> Option<String> {
+pub(super) fn diff_report(actual: &[u8], expected: &[u8], dpi: f32) -> Option<String> {
     const TOLERANCE: i32 = 8;
     // A handful of isolated pixels is the same seam-rounding class as the
     // per-channel tolerance above, just past its threshold — Windows'
@@ -197,6 +201,30 @@ fn assert_matches_direct_paint(
     let reference = reference_frame(zoom, dpi, viewport.pan_x, viewport.pan_y);
     if let Some(report) = diff_report(actual, &reference, dpi) {
         panic!("{what} diverged from a direct paint: {report}");
+    }
+}
+
+#[test]
+fn oversized_drag_sample_reuses_the_still_visible_overlap() {
+    let _guard = crate::agent_indicator_test_support::read();
+    let mut host = WidgetHostNative::new();
+    seed_grid(&mut host, 1.0);
+    let dpi = 2.0;
+    let mut backend = NativeBackend::with_dpi(dpi);
+    host.set_now_ms(1_000);
+    let _ = paint_frame(&mut host, &mut backend, dpi);
+    pan(&mut host, 16.0, 4.0);
+    let _ = paint_frame(&mut host, &mut backend, dpi);
+    let builds = host.pan_cache_builds_for_test();
+    let font_generation = jian_skia::font_generation();
+    for (dx, dy) in [(310.0, -294.0), (-328.0, 294.0), (-18.0, 320.0)] {
+        pan(&mut host, dx, dy);
+        let actual = paint_frame(&mut host, &mut backend, dpi);
+        assert_matches_direct_paint(&host, &actual, 1.0, dpi, "coalesced-pan overlap");
+    }
+    if jian_skia::font_generation() == font_generation {
+        assert_eq!(host.pan_cache_builds_for_test(), builds);
+        assert!(host.pan_cache_scrolls_for_test() >= 3);
     }
 }
 

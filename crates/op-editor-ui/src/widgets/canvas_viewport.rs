@@ -35,6 +35,7 @@ use crate::widgets::canvas_frame_labels::FrameLabel;
 use crate::widgets::{LayoutBox, LayoutCx, PaintCx, Widget, WidgetId};
 use crate::{Color, Point2D, Rect};
 use jian_core::text_input::TextInputState;
+use op_editor_core::agent_indicators::AgentIndicators;
 use op_editor_core::Viewport as DocViewport;
 
 #[path = "canvas_viewport/builders.rs"]
@@ -43,6 +44,8 @@ pub(super) mod builders;
 mod hit_test;
 #[path = "canvas_viewport/overlays.rs"]
 mod overlays;
+#[path = "canvas_viewport/overview.rs"]
+mod overview;
 
 #[cfg(test)]
 use builders::generating_label_text;
@@ -208,6 +211,25 @@ impl<'a> Widget for CanvasViewport<'a> {
     }
 
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
+        let indicators = op_editor_core::agent_indicators::snapshot_at_if_active(self.now_ms);
+        self.paint_canvas(cx, rect, indicators.as_ref(), false);
+    }
+
+    fn access_node(&self) -> accesskit::Node {
+        let mut node = accesskit::Node::new(accesskit::Role::Canvas);
+        node.set_label("Canvas");
+        node
+    }
+}
+
+impl CanvasViewport<'_> {
+    fn paint_canvas(
+        &self,
+        cx: &mut PaintCx<'_>,
+        rect: Rect,
+        indicators: Option<&AgentIndicators>,
+        artwork_only: bool,
+    ) {
         if rect.size.x <= 0.0 || rect.size.y <= 0.0 {
             return;
         }
@@ -222,7 +244,6 @@ impl<'a> Widget for CanvasViewport<'a> {
         if self.show_grid {
             super::canvas_viewport_grid::paint_grid(cx, rect, viewport, &self.theme);
         }
-        let indicators = op_editor_core::agent_indicators::snapshot_at_if_active(self.now_ms);
         let selection_chrome_visible = !self.node_drag_active;
         let show_handles = selection_chrome_visible
             && !self.image_crop_edit_active
@@ -288,7 +309,6 @@ impl<'a> Widget for CanvasViewport<'a> {
                 ),
             });
             let reveal_schedule = indicators
-                .as_ref()
                 .and_then(|indicators| reveal_schedule_for_paint(&indicators.reveals, self.now_ms));
             let hidden_drag_node = self
                 .node_drag_overlay
@@ -296,7 +316,7 @@ impl<'a> Widget for CanvasViewport<'a> {
                 .map(|overlay| overlay.node_id.as_str());
             let generation_sets = super::canvas_generation_scan::generating_paint_sets(
                 roots,
-                indicators.as_ref(),
+                indicators,
                 self.now_ms,
             );
             // Starter ghost: after a design prompt clears the blank starter
@@ -409,6 +429,11 @@ impl<'a> Widget for CanvasViewport<'a> {
             }
         }
 
+        if artwork_only {
+            cx.backend.restore();
+            return;
+        }
+
         // The pixel grid crosses the painted design, not the editor chrome.
         if self.show_pixel_grid {
             super::canvas_pixel_grid::paint(cx, rect, rect.origin, viewport);
@@ -416,37 +441,7 @@ impl<'a> Widget for CanvasViewport<'a> {
 
         if let Some(page) = self.scene.active_page() {
             let roots = self.focused_roots(page);
-            if let Some(indicators) = indicators.as_ref() {
-                let swarm = super::canvas_agent_swarm::swarm_frame(
-                    self.agent_swarm,
-                    roots,
-                    indicators,
-                    viewport_origin,
-                    viewport.zoom,
-                    rect,
-                    self.starter_ghost,
-                    self.now_ms,
-                );
-                super::canvas_agent_swarm::paint_swarm(
-                    cx,
-                    &swarm,
-                    self.now_ms,
-                    self.pencil_cursor_style,
-                );
-                super::canvas_agent_cursor::paint_agent_cursors(
-                    cx,
-                    roots,
-                    viewport_origin,
-                    viewport.zoom,
-                    self.now_ms,
-                    indicators,
-                    self.pencil_cursor_style,
-                    Point2D::new(
-                        rect.origin.x + rect.size.x / 2.0,
-                        rect.origin.y + rect.size.y / 2.0,
-                    ),
-                );
-            }
+            self.paint_agent_chrome(cx, roots, viewport_origin, rect, indicators);
             const HOVER: Color = Color {
                 r: 0.231,
                 g: 0.51,
@@ -479,7 +474,7 @@ impl<'a> Widget for CanvasViewport<'a> {
                     cx.backend.restore();
                 }
             }
-            super::canvas_frame_labels::paint_frame_labels(
+            self.paint_root_chrome(
                 cx,
                 roots,
                 frame_labels,
@@ -489,25 +484,7 @@ impl<'a> Widget for CanvasViewport<'a> {
                     &self.selected_set
                 },
                 viewport_origin,
-                viewport,
                 rect,
-            );
-            super::canvas_generator_badge::paint_generator_badges(
-                cx,
-                roots,
-                &self.generator_badges,
-                &self.theme,
-                viewport_origin,
-                viewport,
-                rect,
-            );
-            super::canvas_collab_presence::paint(
-                cx,
-                roots,
-                &self.collab_presence,
-                rect,
-                viewport,
-                self.pencil_cursor_style,
             );
         }
 
@@ -560,7 +537,7 @@ impl<'a> Widget for CanvasViewport<'a> {
         if selection_chrome_visible && self.svg_path_point_edit.is_none() {
             if let Some(page) = active_page {
                 let selection_input = super::canvas_selection_overlay::SelectionPaintInput {
-                    indicators: indicators.as_ref(),
+                    indicators,
                     now_ms: self.now_ms,
                     canvas_rect: rect,
                     viewport,
@@ -683,12 +660,6 @@ impl<'a> Widget for CanvasViewport<'a> {
             }
         }
         cx.backend.restore();
-    }
-
-    fn access_node(&self) -> accesskit::Node {
-        let mut node = accesskit::Node::new(accesskit::Role::Canvas);
-        node.set_label("Canvas");
-        node
     }
 }
 

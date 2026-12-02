@@ -212,6 +212,9 @@ impl WidgetHostNative {
                 .as_ref()
                 .map_or(self.editor_state.viewport.zoom, |c| c.zoom);
             frame.with_editor_scene_painters(zoom, |frame| {
+                if return_camera.is_none() && self.paint_overview_pan(frame, canvas_rect, dpi) {
+                    return;
+                }
                 if return_camera.is_none() && self.serve_canvas_from_pan_cache(frame, canvas_rect) {
                     self.degraded_canvas_on_screen =
                         self.pan_cache.as_ref().is_none_or(|c| !c.sharp);

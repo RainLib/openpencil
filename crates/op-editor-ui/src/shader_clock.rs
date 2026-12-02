@@ -126,6 +126,19 @@ pub fn animated_shader_on_screen() -> bool {
     ON_SCREEN.with(Cell::get)
 }
 
+/// Detect a live shader in a speculative raster without counting the raster as
+/// presented. The caller discards it when animated and paints the live view.
+pub fn probe_detached_paint<T>(paint: impl FnOnce() -> T) -> (T, bool) {
+    struct RestorePainted(bool);
+    impl Drop for RestorePainted {
+        fn drop(&mut self) {
+            PAINTED.with(|painted| painted.set(self.0));
+        }
+    }
+    let _restore = RestorePainted(PAINTED.with(|painted| painted.replace(false)));
+    (paint(), PAINTED.with(Cell::get))
+}
+
 /// `uniform float time;` / `uniform half time;` anywhere in the source.
 pub fn declares_time_uniform(sksl: &str) -> bool {
     let mut tokens = sksl
@@ -148,6 +161,22 @@ mod tests {
     use super::*;
 
     const ANIMATED: &str = "uniform float2 size;\nuniform half time;\nhalf4 main(float2 p) { return half4(sin(time)); }";
+
+    #[test]
+    fn discarded_capture_cannot_mark_an_offscreen_shader_as_presented() {
+        let frame = begin_frame(200);
+        let (_, animated) = probe_detached_paint(|| bind_time(ANIMATED));
+        assert!(animated);
+        drop(frame);
+        assert!(!animated_shader_on_screen());
+
+        let frame = begin_frame(300);
+        bind_time(ANIMATED);
+        let (_, animated) = probe_detached_paint(|| {});
+        assert!(!animated);
+        drop(frame);
+        assert!(animated_shader_on_screen());
+    }
 
     #[test]
     fn timeline_only_shaders_ignore_idle_redraws_and_sample_export_time() {

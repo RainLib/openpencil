@@ -622,6 +622,17 @@ impl WidgetHostNative {
             if dx == 0.0 && dy == 0.0 {
                 return false;
             }
+            // Hover is suspended during a captured pan and is recomputed
+            // against the new camera on the first uncaptured move.
+            if self
+                .editor_state
+                .editor_ui
+                .canvas_hover_node
+                .take()
+                .is_some()
+            {
+                self.drop_viewport_pan_cache();
+            }
             self.editor_state.viewport.pan(dx, dy);
             self.last_hover_probe = None;
             self.note_viewport_gesture();

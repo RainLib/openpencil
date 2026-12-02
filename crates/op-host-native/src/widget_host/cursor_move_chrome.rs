@@ -276,7 +276,9 @@ impl WidgetHostNative {
         };
         if new_canvas_hover != self.editor_state.editor_ui.canvas_hover_node {
             self.editor_state.editor_ui.canvas_hover_node = new_canvas_hover;
-            self.mark_dirty();
+            // Only the old viewport bitmap contains the transient outline.
+            // Keep the artwork-only overview warm for a pan that starts here.
+            self.drop_viewport_pan_cache();
             return true;
         }
         // Fold stale-hover clearing into the repaint signal.

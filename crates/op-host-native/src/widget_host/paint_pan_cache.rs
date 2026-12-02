@@ -133,7 +133,7 @@ impl WidgetHostNative {
     ) -> bool {
         use super::canvas_pan_cache::PAN_CACHE_SCROLL_THRESHOLD;
         if op_editor_ui::widgets::editor_pixel_grid_active(&self.editor_state) {
-            self.drop_pan_cache();
+            self.drop_viewport_pan_cache();
             return false;
         }
         if !self.fast_interaction_active() {
@@ -146,11 +146,11 @@ impl WidgetHostNative {
         // A live gesture supersedes any in-flight restore.
         self.pan_cache_restore = None;
         if !self.pan_cache_usable() {
-            self.drop_pan_cache();
+            self.drop_viewport_pan_cache();
             return false;
         }
         let dpi = frame.dpi_scale();
-        let Some(offset) = self.pan_cache_offset(canvas_rect, dpi) else {
+        let Some(offset) = self.pan_cache_translation(canvas_rect, dpi) else {
             // Zoom gesture with a retained layer: serve an approximate
             // SCALED blit (soft zoom); the gesture-end repaint restores
             // sharpness. Only zoom gestures take this path — a pan
@@ -163,8 +163,14 @@ impl WidgetHostNative {
             }
             return false;
         };
-        let offset = if offset.x.abs().max(offset.y.abs()) > PAN_CACHE_SCROLL_THRESHOLD {
-            match self.scroll_refresh_pan_cache(frame, canvas_rect, dpi) {
+        let travelled = offset.abs().max_element();
+        let offset = if travelled > PAN_CACHE_SCROLL_THRESHOLD {
+            match self.scroll_refresh_pan_cache(
+                frame,
+                canvas_rect,
+                dpi,
+                travelled > PAN_CACHE_MARGIN,
+            ) {
                 Some(residual) => residual,
                 None => return false,
             }
@@ -230,9 +236,11 @@ impl WidgetHostNative {
         frame: &mut NativeFrameBackend<'_>,
         canvas_rect: Rect,
         dpi: f32,
+        beyond_margin: bool,
     ) -> Option<Point2D> {
         use super::canvas_pan_cache::PAN_CACHE_MARGIN as M;
-        let mut cache = self.pan_cache.take()?;
+        use op_editor_ui::widgets::browser_canvas::intersection;
+        let cache = self.pan_cache.as_ref()?;
         let snap = |v: f32| (v * dpi).round() / dpi;
         let dx = self.editor_state.viewport.pan_x - cache.pan.x;
         let dy = self.editor_state.viewport.pan_y - cache.pan.y;
@@ -241,11 +249,31 @@ impl WidgetHostNative {
         // fling whose minor axis also crosses the threshold simply
         // refreshes it on the next frame — same total work, half the
         // single-frame budget.
-        let (sdx, sdy) = if dx.abs() >= dy.abs() {
+        let (sdx, sdy) = if beyond_margin {
+            (snap(dx), snap(dy))
+        } else if dx.abs() >= dy.abs() {
             (snap(dx), 0.0)
         } else {
             (0.0, snap(dy))
         };
+        let expanded = expanded_rect(canvas_rect);
+        let shift = Point2D::new(sdx, sdy);
+        let residual = Point2D::new(dx - sdx, dy - sdy);
+        let overflow_coverage = if beyond_margin {
+            // An OS-coalesced pointer sample can outrun the entire guard
+            // band while most of the preceding viewport is still visible.
+            // Keep that overlap and let extend_pan_seed fill visible gaps.
+            let coverage = shifted_coverage(cache.coverage.unwrap_or(expanded), shift, expanded);
+            let wanted = Rect {
+                origin: canvas_rect.origin - residual,
+                size: canvas_rect.size,
+            };
+            intersection(coverage, wanted)?;
+            Some(coverage)
+        } else {
+            None
+        };
+        let mut cache = self.pan_cache.take()?;
         // 1. Shift the surviving pixels by a whole device-pixel delta —
         //    a lossless copy, so repeated refreshes never accumulate
         //    resampling blur.
@@ -268,14 +296,14 @@ impl WidgetHostNative {
         // as if the pan were `cache.pan` — painting them at the live
         // pan lands them at twice the residual, a mis-registered band
         // up to the full margin wide on a diagonal gesture.
-        let residual = Point2D::new(dx - sdx, dy - sdy);
         // 2. Repaint only the exposed strips. Shifting content right
         //    (sdx > 0) exposes the left edge, and vice versa; the
         //    vertical strip runs full height and the horizontal strip
         //    full width so a diagonal pan's L-shape is fully covered.
-        let expanded = expanded_rect(canvas_rect);
-        let shift = Point2D::new(sdx, sdy);
-        let strips = if let Some(coverage) = cache.coverage {
+        let strips = if let Some(coverage) = overflow_coverage {
+            cache.coverage = Some(coverage);
+            Vec::new()
+        } else if let Some(coverage) = cache.coverage {
             cache.coverage = Some(shifted_coverage(coverage, shift, expanded));
             // The caller fills any gap the new camera can actually see.
             Vec::new()
@@ -323,7 +351,7 @@ impl WidgetHostNative {
         // Rest blits must never freeze time-driven canvas visuals.
         let rest_usable = self.pan_cache_content_static();
         if !rest_usable {
-            self.drop_pan_cache();
+            self.drop_viewport_pan_cache();
             return false;
         }
         let dpi = frame.dpi_scale();
@@ -342,7 +370,7 @@ impl WidgetHostNative {
             // Hover is baked into the layer, and some hover clears skip
             // `mark_dirty` — a stamp mismatch must repaint direct.
             if cache.hovered != hovered_now {
-                self.drop_pan_cache();
+                self.drop_viewport_pan_cache();
                 return false;
             }
         }

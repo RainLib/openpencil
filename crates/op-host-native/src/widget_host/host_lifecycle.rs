@@ -82,6 +82,7 @@ impl WidgetHostNative {
             interaction_hot_until_ms: 0,
             degraded_canvas_on_screen: false,
             pan_cache: None,
+            overview_pan: Default::default(),
             pan_cache_restore: None,
             pan_cache_blits: 0,
             pan_cache_scrolls: 0,

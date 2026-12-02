@@ -82,13 +82,17 @@ impl WidgetHostNative {
     }
 
     pub(in crate::widget_host) fn pan_cache_content_static(&self) -> bool {
+        self.canvas_scene_stable_for_pan()
+            && op_editor_core::agent_indicators::snapshot_at_if_active(self.now_ms).is_none()
+    }
+
+    pub(super) fn canvas_scene_stable_for_pan(&self) -> bool {
         !op_editor_ui::widgets::editor_pixel_grid_active(&self.editor_state)
             && self.preview.is_none()
             && self
                 .layout_transition
                 .as_ref()
                 .is_none_or(|transition| !transition.is_active(self.now_ms))
-            && op_editor_core::agent_indicators::snapshot_at_if_active(self.now_ms).is_none()
             && self.node_drag.is_none()
             && self.move_selection.is_none()
             && self.marquee_drag.is_none()
@@ -105,8 +109,8 @@ impl WidgetHostNative {
     /// For a large static scene, keep the settled paint and reuse that same
     /// work on the first gesture. Pay for the margins only as they appear.
     pub(in crate::widget_host) fn should_seed_pan_cache(&self, rect: Rect, dpi: f32) -> bool {
-        use op_editor_ui::layout_scene::SceneNode;
         if self.pan_cache.is_some()
+            || self.overview_pan_retained()
             || self.canvas_fast_interaction_active()
             || !self.pan_cache_content_static()
             || (rect.size.x + 2.0 * PAN_CACHE_MARGIN)
@@ -117,7 +121,11 @@ impl WidgetHostNative {
         {
             return false;
         }
-        // This is an inexpensive bounded probe, made only on cache misses.
+        self.pan_scene_worth_caching()
+    }
+
+    pub(super) fn pan_scene_worth_caching(&self) -> bool {
+        use op_editor_ui::layout_scene::SceneNode;
         // Small documents don't need a second resident surface at rest.
         fn consume(nodes: &[SceneNode], remaining: &mut usize) -> bool {
             for node in nodes.iter().filter(|node| !node.hidden) {
@@ -136,20 +144,28 @@ impl WidgetHostNative {
     /// Blit offset for a cache hit: the pan delta since capture, if the
     /// cache matches this frame's viewport and stays within the margin.
     pub(in crate::widget_host) fn pan_cache_offset(&self, rect: Rect, dpi: f32) -> Option<Point2D> {
+        self.pan_cache_translation(rect, dpi)
+            .filter(|offset| offset.abs().max_element() <= PAN_CACHE_MARGIN)
+    }
+
+    pub(super) fn pan_cache_translation(&self, rect: Rect, dpi: f32) -> Option<Point2D> {
         let cache = self.pan_cache.as_ref()?;
         let viewport = &self.editor_state.viewport;
         if cache.zoom != viewport.zoom || cache.rect != rect || cache.dpi != dpi {
             return None;
         }
-        let dx = viewport.pan_x - cache.pan.x;
-        let dy = viewport.pan_y - cache.pan.y;
-        (dx.abs() <= PAN_CACHE_MARGIN && dy.abs() <= PAN_CACHE_MARGIN)
-            .then_some(Point2D::new(dx, dy))
+        let offset = Point2D::new(viewport.pan_x, viewport.pan_y) - cache.pan;
+        offset.is_finite().then_some(offset)
     }
 
     /// Drop the cached layer (editor-state mutation etc.) and any
     /// in-flight progressive restore over it.
     pub(in crate::widget_host) fn drop_pan_cache(&mut self) {
+        self.drop_viewport_pan_cache();
+        self.overview_pan = Default::default();
+    }
+
+    pub(super) fn drop_viewport_pan_cache(&mut self) {
         self.pan_cache = None;
         self.pan_cache_restore = None;
     }
@@ -172,6 +188,7 @@ impl WidgetHostNative {
         dpi: f32,
         raster_generation: u64,
     ) {
+        self.drop_overview_pan_raster();
         self.pan_cache_builds = self.pan_cache_builds.wrapping_add(1);
         let ui = &self.editor_state.editor_ui;
         let hovered = ui

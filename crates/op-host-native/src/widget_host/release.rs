@@ -239,7 +239,11 @@ impl WidgetHostNative {
         was_dragging || pressed_released
     }
 
-    /// Viewport-less release variant — drops viewport-bound drags.
+    /// A captured pan keeps owning pointer samples when crossing editor chrome.
+    pub fn canvas_pan_captured(&self) -> bool {
+        self.drag.is_some()
+    }
+
     /// Begin a canvas pan directly (middle-mouse press) — bypasses
     /// the tool branch; the shared cursor-move / release paths drive
     /// and end it like any pan drag.

@@ -45,6 +45,18 @@ impl DesktopApp {
             }
             return true;
         }
+        if self.host.canvas_pan_captured() {
+            // Camera capture fixes the cursor affordance. Coalesce before
+            // layout, sidebar hit tests and cursor resolution, not after.
+            if self.pending_cursor_move.is_none() {
+                if let Some(window) = self.window.as_ref() {
+                    window.set_cursor(winit::window::CursorIcon::Grabbing);
+                }
+            }
+            self.pending_cursor_move = Some((self.cursor_x, self.cursor_y));
+            self.request_redraw(false);
+            return true;
+        }
         // Preserve slop crossings even if the cursor comes back before the next frame.
         if let Some(changed) = self
             .host
