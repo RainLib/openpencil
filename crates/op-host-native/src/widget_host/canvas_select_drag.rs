@@ -14,7 +14,7 @@
 
 use super::{NodeDragState, WidgetHostNative};
 use op_editor_core::host_drag_transitions as core_drag;
-use op_editor_core::NodeId;
+use op_editor_core::{NodeId, PenNodeExt};
 use op_editor_ui::widgets::drag_flow;
 use op_editor_ui::widgets::svg_path_point_controls as vector_edit;
 use op_editor_ui::widgets::CanvasNodeDragOverlay;
@@ -153,6 +153,7 @@ impl WidgetHostNative {
         }
         self.canvas_drop_index = None;
         self.option_drag_source_ids.clear();
+        self.remember_drag_backdrop();
         self.node_drag = Some(NodeDragState {
             last_screen_x: x,
             last_screen_y: y,
@@ -179,22 +180,42 @@ impl WidgetHostNative {
         &mut self,
         drag: &NodeDragState,
         step: (f64, f64),
-    ) {
+    ) -> bool {
         if !self.collab_allows_document_mutation(op_editor_core::CollabDocumentMutation::NodeMove) {
-            return;
+            return false;
         }
         if self.editor_state.selection_count() != 1 {
             self.update_node_drag_preview(drag);
-            return;
+            return false;
         }
         self.refresh_layout_scene();
         let id = self.editor_state.selection.anchor.clone();
         if self.ensure_canvas_drop_index(&id).is_none() {
             self.editor_state.editor_ui.canvas_drop_indicator = None;
-            return;
+            return false;
+        }
+        if let Some(lift) = (self.rigid_drag_raster.can_lift_artwork_for(&id)
+            && !self.has_linked_pen_projection())
+        .then(|| {
+            drag_flow::try_lift_fixed_frame_to_root(
+                &mut self.editor_state,
+                &mut self.layout_scene,
+                self.canvas_drop_index.as_mut()?,
+                (drag.total_dx, drag.total_dy),
+            )
+        })
+        .flatten()
+        {
+            // The normal sibling order becomes background to the new
+            // page root. Keep the detached artwork and the live drop guide.
+            self.rigid_drag_raster.record_lift(lift);
+            self.force_rotate_layer_panel_owner();
+            self.scene_cache.invalidate();
+            self.layout_transition = None;
+            return true;
         }
         let Some(index) = self.canvas_drop_index.as_ref() else {
-            return;
+            return false;
         };
         let (dx, dy) = drag_flow::drop_delta(
             &self.layout_scene,
@@ -211,10 +232,11 @@ impl WidgetHostNative {
             dx,
             dy,
         ) else {
-            return;
+            return false;
         };
         if preview.mutated {
             self.canvas_drop_index = None;
+            self.force_rotate_layer_panel_owner();
             // Drag history advances the document revision when the gesture
             // starts, before this live reorder mutates the tree. Invalidate the
             // revision-keyed scene cache so sibling reflow observes the new
@@ -228,6 +250,49 @@ impl WidgetHostNative {
         if let Some(active_drag) = self.node_drag.as_mut() {
             active_drag.overlay_bounds = preview.overlay_bounds;
         }
+        preview.mutated
+    }
+
+    /// Keep the resolved scene aligned with a rigid document translation.
+    /// Unsupported or stale nodes leave the normal layout refresh pending.
+    pub(super) fn patch_node_drag_scene(
+        &mut self,
+        (dx, dy): (f64, f64),
+        previous_revision: u64,
+    ) -> bool {
+        if self.editor_state_dirty {
+            self.mark_dirty();
+            return false;
+        }
+        let single = self.editor_state.selection_count() == 1;
+        let patched = if single {
+            drag_flow::translate_drag_anchor(
+                &mut self.layout_scene,
+                &self.editor_state.selection.anchor,
+                dx as f32,
+                dy as f32,
+            )
+        } else {
+            let ids = drag_flow::drag_scene_translate_ids(&self.editor_state);
+            self.layout_scene
+                .translate_nodes(&ids, dx as f32, dy as f32)
+        };
+        if patched && single {
+            if let Some(index) = self.canvas_drop_index.as_mut() {
+                index.advance_source_translation(
+                    &self.editor_state,
+                    &self.layout_scene,
+                    previous_revision,
+                );
+            }
+        }
+        // The live scene is now ahead of its last full build. A future
+        // ordinary dirty refresh (including undo) must reconcile it.
+        self.scene_cache.invalidate();
+        if !patched {
+            self.mark_dirty();
+        }
+        patched
     }
 
     pub(in crate::widget_host) fn node_drag_overlay_for_paint(
@@ -273,6 +338,7 @@ impl WidgetHostNative {
         );
         if mutated {
             self.canvas_drop_index = None;
+            self.force_rotate_layer_panel_owner();
             // The drag snapshot already consumed this gesture's document
             // revision, so the final tree mutation must invalidate the scene
             // cache explicitly.
@@ -280,6 +346,141 @@ impl WidgetHostNative {
             self.mark_dirty();
         }
         mutated
+    }
+
+    /// Commit an ordinary, single cross-container drop and resolve only the
+    /// affected canvas roots. Other native and linked projections use the
+    /// existing full rebuild.
+    pub(super) fn commit_node_drag_scoped(&mut self, drag: &NodeDragState) -> bool {
+        use op_editor_core::{drag_mutators::DragDropTarget, walkers::descendant_contains};
+        use op_editor_ui::layout_scene::{LayoutScene, ScenePage};
+        if !drag.moved
+            || self.editor_state.selection_count() != 1
+            || self.has_linked_pen_projection()
+            || !self
+                .collab_allows_document_mutation(op_editor_core::CollabDocumentMutation::NodeMove)
+        {
+            return false;
+        }
+        self.refresh_layout_scene();
+        let state = &self.editor_state;
+        if !self
+            .scene_cache
+            .can_patch_canvas_drop(state, &self.layout_scene)
+        {
+            return false;
+        }
+        let id = state.selection.anchor.clone();
+        let Some(plan) = drag_flow::plan_drag_commit(
+            state,
+            &self.layout_scene,
+            &id,
+            drag.total_dx,
+            drag.total_dy,
+            &self.option_drag_source_ids,
+        ) else {
+            return false;
+        };
+        let Some(DragDropTarget::Container { parent_id, .. }) = plan.target.as_ref() else {
+            return false;
+        };
+        let mut affected = Vec::new();
+        for target in [&id, parent_id] {
+            let Some(root) = state
+                .active_children()
+                .iter()
+                .find(|node| descendant_contains(node, target))
+            else {
+                return false;
+            };
+            let root = op_editor_core::NodeId::new(root.id_str());
+            if !affected.contains(&root) {
+                affected.push(root);
+            }
+        }
+        let Some(active) = self.layout_scene.active_page() else {
+            return false;
+        };
+        let before = LayoutScene {
+            active_page_index: 0,
+            pages: vec![ScenePage {
+                id: active.id.clone(),
+                name: active.name.clone(),
+                children: active
+                    .children
+                    .iter()
+                    .filter(|root| affected.iter().any(|id| id.as_str() == root.id))
+                    .cloned()
+                    .collect(),
+            }],
+        };
+        if !drag_flow::apply_drag_commit(&mut self.editor_state, &id, plan) {
+            return false;
+        }
+        self.force_rotate_layer_panel_owner();
+        let patched = self.scene_cache.relayout_canvas_drop_roots(
+            &self.editor_state,
+            &mut self.layout_scene,
+            &affected,
+        );
+        let drop_artwork = patched.then(|| std::mem::take(&mut self.rigid_drag_raster));
+        if patched {
+            self.drop_pan_cache();
+        } else {
+            self.scene_cache.invalidate();
+            self.mark_dirty();
+        }
+        self.start_layout_transition_from_scene(before);
+        if let Some(raster) = drop_artwork {
+            self.retain_artwork_at_drop(raster, true);
+        }
+        true
+    }
+
+    /// A rigid translation was already visible at the last pointer sample.
+    /// Resolve only its root and the original fixed parent of a live lift.
+    pub(super) fn settle_rigid_drag_in_place(&mut self, drag: &NodeDragState) -> bool {
+        use op_editor_core::walkers::descendant_contains;
+        if !drag.moved
+            || drag.overlay_bounds.is_some()
+            || self.editor_state_dirty
+            || self.editor_state.selection_count() != 1
+            || self.has_linked_pen_projection()
+        {
+            return false;
+        }
+        let state = &self.editor_state;
+        let id = &state.selection.anchor;
+        let Some(source) = self.rigid_drag_raster.artwork_source_for(id) else {
+            return false;
+        };
+        if !self
+            .scene_cache
+            .can_patch_canvas_drop(state, &self.layout_scene)
+        {
+            return false;
+        }
+        let Some(root) = state
+            .active_children()
+            .iter()
+            .find(|root| descendant_contains(root, id))
+        else {
+            return false;
+        };
+        let mut affected = vec![NodeId::new(root.id_str())];
+        if let Some(source) = source.filter(|source| !affected.contains(source)) {
+            affected.push(source.clone());
+        }
+        if !self
+            .scene_cache
+            .relayout_canvas_drop_roots(state, &mut self.layout_scene, &affected)
+        {
+            return false;
+        }
+        let raster = std::mem::take(&mut self.rigid_drag_raster);
+        self.drop_pan_cache();
+        self.retain_artwork_at_drop(raster, false);
+        true
     }
 
     fn ensure_canvas_drop_index(&mut self, dragged_id: &NodeId) -> Option<()> {

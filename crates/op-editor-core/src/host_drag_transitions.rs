@@ -181,6 +181,7 @@ pub fn apply_canvas_press_selection(
 }
 
 /// Outcome of the first cursor move that promotes a press into a drag.
+#[derive(Default)]
 pub struct NodeDragActivation {
     /// Selection ids the Option/Alt gesture cloned away from — the drop
     /// policy must not treat them as containers.
@@ -200,12 +201,15 @@ pub fn activate_node_drag(
     total_dx: f64,
     total_dy: f64,
 ) -> NodeDragActivation {
+    // A plain move never allocates an id. Discovering the document's
+    // next free id here makes the first drag sample visit every layer.
+    if !alt_held || state.selection.set.is_empty() {
+        state.editor_ui.last_canvas_click = None;
+        return NodeDragActivation::default();
+    }
     let Ok(mut allocator) = SequentialIdAllocator::for_document(&state.doc, *next_node_id) else {
         state.editor_ui.last_canvas_click = None;
-        return NodeDragActivation {
-            option_drag_source_ids: Vec::new(),
-            duplicated: false,
-        };
+        return NodeDragActivation::default();
     };
     match activate_node_drag_with_allocator(state, &mut allocator, alt_held, total_dx, total_dy) {
         Ok(activation) => {
@@ -217,10 +221,7 @@ pub fn activate_node_drag(
         Err(_) => {
             // Preserve the legacy infallible gesture behavior.
             state.editor_ui.last_canvas_click = None;
-            NodeDragActivation {
-                option_drag_source_ids: Vec::new(),
-                duplicated: false,
-            }
+            NodeDragActivation::default()
         }
     }
 }
@@ -239,17 +240,16 @@ pub fn activate_node_drag_with_allocator(
     // Once the gesture becomes a drag it cannot be the first half of a
     // later double-click drill.
     let previous_canvas_click = state.editor_ui.last_canvas_click.take();
+    if !alt_held || state.selection.set.is_empty() {
+        return Ok(NodeDragActivation::default());
+    }
     let option_source_ids: Vec<NodeId> = state.selection.set.to_vec();
-    let duplicated = if alt_held && !option_source_ids.is_empty() {
-        match state.duplicate_selected_with_allocator(allocator, 0.0) {
-            Ok(result) => result.is_some(),
-            Err(error) => {
-                state.editor_ui.last_canvas_click = previous_canvas_click;
-                return Err(error);
-            }
+    let duplicated = match state.duplicate_selected_with_allocator(allocator, 0.0) {
+        Ok(result) => result.is_some(),
+        Err(error) => {
+            state.editor_ui.last_canvas_click = previous_canvas_click;
+            return Err(error);
         }
-    } else {
-        false
     };
     if duplicated {
         let _ = state.move_selected_in_layout_direction(total_dx, total_dy);
@@ -258,10 +258,7 @@ pub fn activate_node_drag_with_allocator(
             duplicated: true,
         })
     } else {
-        Ok(NodeDragActivation {
-            option_drag_source_ids: Vec::new(),
-            duplicated: false,
-        })
+        Ok(NodeDragActivation::default())
     }
 }
 
@@ -270,6 +267,23 @@ mod tests {
     use super::*;
     use crate::id_allocator::{NamespacedIdAllocator, PeerNamespace};
     use crate::test_support::{rect, state_with};
+
+    #[test]
+    fn ordinary_drag_does_not_allocate_or_change_the_selection() {
+        let mut state = state_with(vec![rect("n1", "Rectangle", 1.0, 2.0, 10.0, 10.0)]);
+        let id = NodeId::new("n1");
+        state.set_single_selection(id.clone());
+        state.editor_ui.last_canvas_click = Some((id.clone(), 10));
+        let before = state.doc.clone();
+        let mut next = 42;
+        let activation = activate_node_drag(&mut state, &mut next, false, 3.0, 4.0);
+        assert!(!activation.duplicated);
+        assert!(activation.option_drag_source_ids.is_empty());
+        assert_eq!(next, 42);
+        assert_eq!(state.doc, before);
+        assert_eq!(state.selection.anchor, id);
+        assert!(state.editor_ui.last_canvas_click.is_none());
+    }
 
     #[test]
     fn allocator_aware_alt_drag_uses_session_namespace() {

@@ -132,12 +132,16 @@ impl WidgetHostNative {
         let viewport_height = ctx.viewport_height;
         let rename_committed = ctx.rename_committed;
         let text_edit_committed = ctx.text_edit_committed;
-        // 0b. TopBar — sidebar toggle button + theme + locale picker.
-        self.refresh_layout_scene();
         let top_bar_rect = Rect {
             origin: Point2D::new(0.0, 0.0),
             size: Point2D::new(viewport_width, TOP_BAR_HEIGHT),
         };
+        // A canvas press cannot be claimed by this tier. Don't refresh the
+        // scene or initialize native text measurement for the title bar.
+        if !top_bar_rect.contains(Point2D::new(x, y)) {
+            return None;
+        }
+        self.refresh_layout_scene();
         let top_bar = TopBar::for_editor(&self.editor_state);
         // Window-control dots first: they are painted at the bar's left edge
         // and overlap nothing the app owns, so resolving them before the
@@ -230,14 +234,11 @@ impl WidgetHostNative {
                 _ => return Some(true),
             }
         }
-        if (top_bar_rect).contains(Point2D::new(x, y)) {
-            // Other top-bar gaps eat clicks but don't act — still a
-            // blank press, so every text input blurs.
-            let image_closed = self.close_image_popovers_for_higher_overlay();
-            let blurred = self.blur_text_inputs_on_blank_press();
-            return Some(image_closed || blurred || rename_committed || text_edit_committed);
-        }
-        None
+        // Other top-bar gaps eat clicks but don't act — still a blank
+        // press, so every text input blurs.
+        let image_closed = self.close_image_popovers_for_higher_overlay();
+        let blurred = self.blur_text_inputs_on_blank_press();
+        Some(image_closed || blurred || rename_committed || text_edit_committed)
     }
 
     pub(super) fn prepare_top_bar_hit(&mut self, hit: TopBarHit) {

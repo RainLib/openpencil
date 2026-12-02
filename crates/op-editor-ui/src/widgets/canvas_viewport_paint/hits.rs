@@ -200,6 +200,122 @@ impl<'a> PaintNodeHits<'a> {
     }
 }
 
+/// The path whose outline a static artwork blit may draw without repainting.
+/// Mask runs and effect-driven branches stay with the ordinary paint walk.
+pub(crate) fn static_hover_path<'a>(
+    roots: &'a [SceneNode],
+    id: &str,
+) -> Option<Vec<&'a SceneNode>> {
+    fn find<'a>(siblings: &'a [SceneNode], id: &str, path: &mut Vec<&'a SceneNode>) -> bool {
+        for node in siblings.iter().filter(|node| !node.hidden) {
+            path.push(node);
+            if node.id == id || find(painted_children(node), id, path) {
+                return true;
+            }
+            path.pop();
+        }
+        false
+    }
+    fn has_mask(nodes: &[SceneNode]) -> bool {
+        nodes
+            .iter()
+            .any(|node| !node.hidden && mask_type(node).is_some())
+    }
+    let mut path = Vec::new();
+    if !find(roots, id, &mut path) {
+        return None;
+    }
+    let mut siblings = roots;
+    for node in &path {
+        if has_mask(siblings)
+            || node.shader.is_some()
+            || node.needs_shader_backdrop
+            || !node.effect_stack.is_empty()
+        {
+            return None;
+        }
+        siblings = painted_children(node);
+    }
+    (!has_mask(siblings)).then_some(path)
+}
+
+/// Reuse the paint walk's cull, visibility, transform and LOD rules, but
+/// visit just the focus path and its direct children and draw no artwork.
+pub(crate) fn static_hover_hits<'a>(
+    path: &[&'a SceneNode],
+    origin: Point2D,
+    zoom: f32,
+    dpi: f32,
+    cull: Rect,
+    selected: Option<&str>,
+) -> PaintNodeHits<'a> {
+    let Some(&focus) = path.last() else {
+        return PaintNodeHits::default();
+    };
+    let child_clips = RefCell::default();
+    let options = PaintNodeOptions {
+        details: Default::default(),
+        viewport_origin: origin,
+        zoom,
+        edit_caret: None,
+        cull,
+        reveals: None,
+        hovered: Some(focus.id.as_str()),
+        selected,
+        pen: None,
+        hidden: None,
+        now_ms: 0,
+        generating_descendant_ids: None,
+        generation_accent: None,
+        queued_shell_ids: None,
+        mask_source: false,
+        show_video_badge: true,
+        suppress_node_composite_id: None,
+        fast_interaction: false,
+        clean_scene: true,
+        detached_effect_source: false,
+        child_clips: &child_clips,
+    };
+    fn prefix_transform(
+        node: &SceneNode,
+        options: &PaintNodeOptions<'_, '_>,
+        chain: &mut Vec<OverlayTransform>,
+        dpi: f32,
+    ) -> Option<bool> {
+        visible_reveal(node, options)?;
+        let rect = node_world_rect(node, options.viewport_origin, options.zoom);
+        if !node_reaches_painter(node, rect, options, chain, || dpi) {
+            return None;
+        }
+        let moved = node.flip_x || node.flip_y || node.rotation.abs() > f32::EPSILON;
+        if moved {
+            chain.push(OverlayTransform {
+                rotation: node.rotation,
+                flip_x: node.flip_x,
+                flip_y: node.flip_y,
+                pivot: node_pivot(node, options.viewport_origin, options.zoom),
+            });
+        }
+        Some(moved)
+    }
+    let mut chain = Vec::new();
+    for node in path {
+        if prefix_transform(node, &options, &mut chain, dpi).is_none() {
+            return PaintNodeHits::default();
+        }
+    }
+    let mut hits = PaintNodeHits::for_node(focus, &options, &chain, false);
+    for child in painted_children(focus).iter().rev() {
+        if let Some(moved) = prefix_transform(child, &options, &mut chain, dpi) {
+            hits.merge_missing(PaintNodeHits::for_node(child, &options, &chain, true));
+            if moved {
+                chain.pop();
+            }
+        }
+    }
+    hits
+}
+
 fn node_outline_rect(node: &SceneNode, options: &PaintNodeOptions<'_, '_>) -> Option<Rect> {
     let bounds = node.aggregate_bounds();
     if bounds.size.x <= 0.0 || bounds.size.y <= 0.0 {

@@ -1,0 +1,20 @@
+{
+  "version": "1.0.0",
+  "children": [
+    {
+      "type": "rectangle", "id": "browser", "name": "Browser",
+      "role": "openpencil:browser-layer:v1", "explain": "{\"url\":\"https://example.org/desk\"}",
+      "x": 400, "y": 60, "width": 300, "height": 200,
+      "fill": [{"type": "solid", "color": "#00000000"}],
+      "children": [{
+        "type": "rectangle", "id": "guest-title", "x": 12, "y": 16, "width": 106, "height": 40,
+        "fill": [{"type": "solid", "color": "#487CEF"}]
+      }]
+    },
+    {
+      "type": "rectangle", "id": "other", "name": "Other Browser",
+      "role": "openpencil:browser-layer:v1", "explain": "{\"url\":\"https://example.org/desk\"}",
+      "x": 400, "y": 320, "width": 300, "height": 200
+    }
+  ]
+}

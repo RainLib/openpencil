@@ -55,10 +55,10 @@ fn stamp(entry: &ModelEntry) -> u64 {
 
 pub(in crate::widgets::ai_chat_model_picker) fn button(row: Rect) -> Rect {
     Rect::xywh(
-        row.origin.x + row.size.x - 33.0,
-        row.origin.y + 3.0,
-        25.0,
-        30.0,
+        row.origin.x + row.size.x - 38.0,
+        row.origin.y,
+        28.0,
+        row.size.y,
     )
 }
 
@@ -74,24 +74,30 @@ fn visible_buttons(
         .scroll
         .offset
         .clamp(0.0, picker.scroll_max(models, query));
-    super::walk_rows(models, query, picker.list.origin.y, |row, y, h| {
-        let super::Row::Model { idx, .. } = row else {
-            return;
-        };
-        if available(&models[*idx]) {
-            let r = button(Rect::xywh(
-                picker.card.origin.x,
-                y - offset,
-                picker.card.size.x,
-                h,
-            ));
-            if r.origin.y >= picker.list.origin.y
-                && r.origin.y + r.size.y <= picker.list.origin.y + picker.list.size.y
-            {
-                visit(*idx, r);
+    super::walk_rows(
+        models,
+        query,
+        picker.list.origin.y,
+        picker.rows(),
+        |row, y, h| {
+            let super::Row::Model { idx, .. } = row else {
+                return;
+            };
+            if available(&models[*idx]) {
+                let r = button(Rect::xywh(
+                    picker.card.origin.x,
+                    y - offset,
+                    picker.card.size.x,
+                    h,
+                ));
+                if r.origin.y >= picker.list.origin.y
+                    && r.origin.y + r.size.y <= picker.list.origin.y + picker.list.size.y
+                {
+                    visit(*idx, r);
+                }
             }
-        }
-    });
+        },
+    );
 }
 
 pub(super) fn hit(

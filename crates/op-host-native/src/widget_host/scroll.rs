@@ -375,11 +375,10 @@ impl WidgetHostNative {
     ) -> bool {
         let rect = self.layers_content_rect(viewport_width, viewport_height);
         let panel = self.layer_panel();
-        if !scroll_flow::reveal_layer_panel_selection(&mut self.editor_state, &panel, rect) {
-            return false;
-        }
-        self.mark_dirty();
-        true
+        // This only changes Layers UI, not authored or resolved geometry.
+        // The press caller already repaints. Keeping canvas pixels resident
+        // here lets selecting an offscreen row flow into a drag immediately.
+        scroll_flow::reveal_layer_panel_selection(&mut self.editor_state, &panel, rect)
     }
 
     /// Wheel event — zoom centered at (x, y) over the canvas.

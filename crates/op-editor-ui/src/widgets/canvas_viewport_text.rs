@@ -212,6 +212,22 @@ fn draw_slice(
         );
         return (x + advance, x + advance);
     }
+    if visible {
+        let text = crate::tracked_text::TrackedText {
+            text: slice,
+            family,
+            size: style.font_size,
+            weight: style.weight,
+            italic: style.italic,
+            ink: style.color,
+            origin: Point2D::new(x, baseline_y),
+            tracking: letter_spacing,
+            justify: justify_extra,
+        };
+        if let Some(extents) = crate::tracked_text::try_draw(backend, &text) {
+            return extents;
+        }
+    }
     // Per-char path — letter spacing after every glyph (legacy painter
     // model) plus the justify share after each space.
     let mut cursor = x;
@@ -401,19 +417,28 @@ fn paint_glyphs(
         }
         let line_start = layout.line_starts[idx];
         let line_end = line_start + line.len();
-        let line_w = measure_line_slices(
-            backend,
-            node,
-            text,
-            line_start,
-            line_end,
-            font_size,
-            weight,
-            ink,
-            family,
-            letter_spacing,
-        );
-        let residual = (layout.align_width - line_w).max(0.0);
+        let needs_residual = match node.text_align {
+            SceneTextAlign::Left => false,
+            SceneTextAlign::Justify => idx != last_line && line.contains(' '),
+            SceneTextAlign::Center | SceneTextAlign::Right => true,
+        };
+        let residual = if needs_residual {
+            let line_w = measure_line_slices(
+                backend,
+                node,
+                text,
+                line_start,
+                line_end,
+                font_size,
+                weight,
+                ink,
+                family,
+                letter_spacing,
+            );
+            (layout.align_width - line_w).max(0.0)
+        } else {
+            0.0
+        };
         let x0 = rect.origin.x
             + match node.text_align {
                 SceneTextAlign::Center => residual / 2.0,

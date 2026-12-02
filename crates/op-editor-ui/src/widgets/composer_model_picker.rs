@@ -52,7 +52,9 @@ pub(crate) fn popup_rect(dock: Rect, panel: &AIChatPlaceholder<'_>) -> Rect {
     let width = dock.size.x.min(WIDTH);
     let right = trigger.origin.x + trigger.size.x;
     let bottom = trigger.origin.y - GAP;
-    let h = height.min((bottom - TOP_BAR_HEIGHT).max(0.0));
+    // Keep the chooser inside the window, including on short windows and
+    // when the platform keyboard constrains the available height.
+    let h = height.min((bottom - TOP_BAR_HEIGHT - 4.0).max(0.0));
     Rect::xywh((right - width).max(dock.origin.x), bottom - h, width, h)
 }
 
@@ -365,6 +367,7 @@ fn rows(state: &EditorState, list: Rect) -> Vec<(usize, f32, f32)> {
         &state.chat.available_models,
         state.editor_ui.chat_model_picker_input.text(),
         list.origin.y,
+        super::COMPOSER_ROWS,
         |row, y, h| {
             if let Row::Model { idx, .. } = row {
                 rows.push((*idx, y, h));

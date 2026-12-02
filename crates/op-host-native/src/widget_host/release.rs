@@ -130,38 +130,48 @@ impl WidgetHostNative {
             self.canvas_drop_index = None;
             // Drag ended — drop the transient smart-guide lines, then
             // run the drop policy (auto-layout reorder / reparent).
-            self.refresh_layout_scene();
-            let before_scene = self.layout_scene.clone();
             let release_overlay = (self.editor_state.selection_count() == 1)
                 .then(|| {
                     drag.overlay_bounds
                         .map(|bounds| (self.editor_state.selection.anchor.clone(), bounds))
                 })
                 .flatten();
-            let should_commit_drop = self
-                .editor_state
-                .editor_ui
-                .canvas_drop_indicator
-                .as_ref()
-                .map(|indicator| indicator.target.is_some())
-                .unwrap_or(false)
-                || self.editor_state.selection_count() != 1;
+            let should_commit_drop = drag.moved
+                && (self
+                    .editor_state
+                    .editor_ui
+                    .canvas_drop_indicator
+                    .as_ref()
+                    .is_some_and(|indicator| indicator.target.is_some())
+                    || self.editor_state.selection_count() != 1);
             self.editor_state.editor_ui.active_guides.clear();
             self.editor_state.editor_ui.canvas_drop_indicator = None;
-            if should_commit_drop {
-                let _ = self.commit_node_drag(&drag);
+            if should_commit_drop && self.commit_node_drag_scoped(&drag) {
+                self.option_drag_source_ids.clear();
+                return true;
             }
-            self.option_drag_source_ids.clear();
-            self.mark_dirty();
-            if should_commit_drop {
-                self.start_layout_transition_from_scene(before_scene);
-            } else {
+            if !should_commit_drop && self.settle_rigid_drag_in_place(&drag) {
+                self.option_drag_source_ids.clear();
+                return true;
+            }
+            let before_scene = if should_commit_drop {
                 self.refresh_layout_scene();
-                if let Some((node_id, bounds)) = release_overlay {
-                    self.start_layout_transition_from_bounds(&node_id, bounds);
-                }
+                let before = self.layout_scene.clone();
+                let _ = self.commit_node_drag(&drag);
+                Some(before)
+            } else {
+                None
+            };
+            self.option_drag_source_ids.clear();
+            if drag.moved {
+                self.mark_dirty();
             }
-            self.mark_dirty();
+            if let Some(before_scene) = before_scene {
+                self.start_layout_transition_from_scene(before_scene);
+            } else if let Some((node_id, bounds)) = release_overlay {
+                self.refresh_layout_scene();
+                self.start_layout_transition_from_bounds(&node_id, bounds);
+            }
             return true;
         }
         if self.code_selection_drag.take().is_some() {
@@ -239,7 +249,11 @@ impl WidgetHostNative {
         was_dragging || pressed_released
     }
 
-    /// Viewport-less release variant — drops viewport-bound drags.
+    /// A captured pan keeps owning pointer samples when crossing editor chrome.
+    pub fn canvas_pan_captured(&self) -> bool {
+        self.drag.is_some()
+    }
+
     /// Begin a canvas pan directly (middle-mouse press) — bypasses
     /// the tool branch; the shared cursor-move / release paths drive
     /// and end it like any pan drag.

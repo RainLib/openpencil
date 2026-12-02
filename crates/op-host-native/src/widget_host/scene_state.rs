@@ -122,6 +122,7 @@ impl WidgetHostNative {
             {
                 self.layout_scene = scene;
                 scene_rebuilt = true;
+                self.canvas_drop_index = None;
                 if let (Some(staged), Some(source)) = (staged, self.linked_pen_projection.as_mut())
                 {
                     if staged != source.staged_unsupported_edit {

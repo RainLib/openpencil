@@ -41,7 +41,7 @@ use mask::paint_child_siblings;
 
 #[path = "canvas_viewport_layer_bounds.rs"]
 mod layer_bounds;
-pub use layer_bounds::ordered_effect_visual_bounds;
+pub use layer_bounds::{cached_subtree_visual_bounds, ordered_effect_visual_bounds};
 use layer_bounds::{
     node_composite_layer_bounds, sibling_mask_layer_bounds, subtree_intersects_cull,
 };
@@ -97,6 +97,7 @@ pub(super) use entry::{
 };
 pub use hits::PaintNodeHits;
 use hits::PaintNodeOptions;
+pub(crate) use hits::{static_hover_hits, static_hover_path};
 use path_points::doc_to_world_point;
 pub(crate) use path_points::world_path_points;
 #[cfg(test)]
@@ -199,15 +200,35 @@ fn node_reaches_painter(
     transforms: &[OverlayTransform],
     dpi: impl FnOnce() -> f32,
 ) -> bool {
-    // Cull complete subtrees with effect/stroke/descendant bounds.
-    if !subtree_intersects_cull(
-        node,
-        options.viewport_origin,
-        options.zoom,
-        options.cull,
-        options.hidden,
-        transforms,
-    ) {
+    // The visual union contains the node's own box. For an already
+    // visible, untransformed box, walking all of its descendants again
+    // cannot cull it. Still use the full visual bounds for transformed,
+    // unbounded and off-screen nodes, whose descendants can paint inside.
+    let own_box_visible = transforms.is_empty()
+        && !node.flip_x
+        && !node.flip_y
+        && node.rotation.abs() <= f32::EPSILON
+        && (node.bounds.origin + node.bounds.size)
+            .cmpgt(node.bounds.origin)
+            .all()
+        && world_rect.size.min_element() > 0.0
+        && options.cull.size.min_element() > 0.0
+        && (world_rect.origin + world_rect.size)
+            .cmpgt(options.cull.origin)
+            .all()
+        && (options.cull.origin + options.cull.size)
+            .cmpgt(world_rect.origin)
+            .all();
+    if !own_box_visible
+        && !subtree_intersects_cull(
+            node,
+            options.viewport_origin,
+            options.zoom,
+            options.cull,
+            options.hidden,
+            transforms,
+        )
+    {
         return false;
     }
     // Only the screen uses leaf device-pixel LOD. Full detached paint

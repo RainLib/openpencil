@@ -283,10 +283,19 @@ impl WidgetHostNative {
         // once the hot window has closed needs the same wake: the
         // gesture-end deadline above retires the instant it elapses, so
         // without this the restore never starts until the next input.
+        let overview_refresh = self.overview_asset_refresh_deadline();
         if self.pan_cache_restore.is_some()
-            || (self.degraded_canvas_on_screen && !self.fast_interaction_active())
+            || (overview_refresh.is_none()
+                && self.degraded_canvas_on_screen
+                && !self.fast_interaction_active())
         {
             next = bookkeeping::earliest(next, self.now_ms.saturating_add(16));
+        }
+        if let Some(at) = overview_refresh {
+            next = bookkeeping::earliest(next, at);
+        }
+        if let Some(at) = self.moving_raster_wake() {
+            next = bookkeeping::earliest(next, at);
         }
         // Home's 加链接 hint erases itself: wake once when it expires.
         // So does a failed website import's hint over Send.

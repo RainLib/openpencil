@@ -48,6 +48,27 @@ pub const MODEL_FOOTER_H: f32 = 36.0;
 pub const MODEL_PICKER_MAX_H: f32 = 288.0;
 const MODEL_EMPTY_H: f32 = 44.0;
 
+#[derive(Clone, Copy)]
+struct ModelRows {
+    group: f32,
+    row: f32,
+    edge: f32,
+    hosted_first: bool,
+}
+
+const STANDARD_ROWS: ModelRows = ModelRows {
+    group: MODEL_GROUP_H,
+    row: MODEL_ROW_H,
+    edge: MODEL_PICKER_PAD_Y,
+    hosted_first: false,
+};
+const COMPOSER_ROWS: ModelRows = ModelRows {
+    group: 28.0,
+    row: 28.0,
+    edge: 5.0,
+    hosted_first: true,
+};
+
 /// The catalog consumes the same bands for painting, hits and scroll, even
 /// when the floating composer reserves different space for its footer.
 #[derive(Clone, Copy)]
@@ -75,11 +96,19 @@ impl PickerLayout {
     }
 
     fn scroll_max(self, models: &[ModelEntry], query: &str) -> f32 {
-        let content = picker_list_height(models, query);
+        let content = picker_list_height(models, query, self.rows());
         if self.floating && content == MODEL_EMPTY_H {
             0.0
         } else {
             (content - self.list.size.y).max(0.0)
+        }
+    }
+
+    fn rows(self) -> ModelRows {
+        if self.floating {
+            COMPOSER_ROWS
+        } else {
+            STANDARD_ROWS
         }
     }
 
@@ -225,12 +254,19 @@ fn grouped_visible_model_indices(models: &[ModelEntry], search: &str) -> Vec<Vec
 /// Walk the dropdown row layout, invoking `f(row, y, height)` for
 /// each row top-to-bottom starting at `top`. Paint and hit-test
 /// both drive off this so they never drift apart.
-fn walk_rows(models: &[ModelEntry], search: &str, top: f32, mut f: impl FnMut(&Row, f32, f32)) {
-    let mut y = top + MODEL_PICKER_PAD_Y;
-    for (group_idx, group) in grouped_visible_model_indices(models, search)
-        .into_iter()
-        .enumerate()
-    {
+fn walk_rows(
+    models: &[ModelEntry],
+    search: &str,
+    top: f32,
+    metrics: ModelRows,
+    mut f: impl FnMut(&Row, f32, f32),
+) {
+    let mut y = top + metrics.edge;
+    let mut groups = grouped_visible_model_indices(models, search);
+    if metrics.hosted_first {
+        groups.sort_by_key(|ids| models[ids[0]].hosted_route_id().is_none());
+    }
+    for (group_idx, group) in groups.into_iter().enumerate() {
         let first_idx = group[0];
         let entry = &models[first_idx];
         f(
@@ -239,9 +275,9 @@ fn walk_rows(models: &[ModelEntry], search: &str, top: f32, mut f: impl FnMut(&R
                 label: group_label_for_entry(entry),
             },
             y,
-            MODEL_GROUP_H,
+            metrics.group,
         );
-        y += MODEL_GROUP_H;
+        y += metrics.group;
         for (group_row, idx) in group.into_iter().enumerate() {
             f(
                 &Row::Model {
@@ -249,9 +285,9 @@ fn walk_rows(models: &[ModelEntry], search: &str, top: f32, mut f: impl FnMut(&R
                     first_in_group: group_row == 0,
                 },
                 y,
-                MODEL_ROW_H,
+                metrics.row,
             );
-            y += MODEL_ROW_H;
+            y += metrics.row;
         }
     }
 }
@@ -259,18 +295,16 @@ fn walk_rows(models: &[ModelEntry], search: &str, top: f32, mut f: impl FnMut(&R
 /// Total dropdown height for `models` (search strip + group headers
 /// + rows + the top/bottom list padding + the footer action row).
 pub fn picker_content_height(models: &[ModelEntry], search: &str) -> f32 {
-    MODEL_SEARCH_H + picker_list_height(models, search) + MODEL_FOOTER_H
+    MODEL_SEARCH_H + picker_list_height(models, search, STANDARD_ROWS) + MODEL_FOOTER_H
 }
 
-fn picker_list_height(models: &[ModelEntry], search: &str) -> f32 {
+fn picker_list_height(models: &[ModelEntry], search: &str, metrics: ModelRows) -> f32 {
     let groups = grouped_visible_model_indices(models, search);
     if groups.is_empty() {
         return MODEL_EMPTY_H;
     }
     let model_count: usize = groups.iter().map(Vec::len).sum();
-    groups.len() as f32 * MODEL_GROUP_H
-        + model_count as f32 * MODEL_ROW_H
-        + MODEL_PICKER_PAD_Y * 2.0
+    groups.len() as f32 * metrics.group + model_count as f32 * metrics.row + metrics.edge * 2.0
 }
 
 /// Map a click inside the dropdown `rect` to the index of the
@@ -345,6 +379,7 @@ fn hit_in_layout(
                 .scroll
                 .offset
                 .clamp(0.0, layout.scroll_max(models, search)),
+        layout.rows(),
         |row, y, h| {
             if point.y >= y
                 && point.y < y + h

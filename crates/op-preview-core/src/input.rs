@@ -552,7 +552,7 @@ impl PreviewSession {
     /// what R4 interaction-state tracking needs to record which node a
     /// pointer pressed or hovers.
     pub(crate) fn deepest_mapped_hit(&self, x: f32, y: f32) -> Option<(Rect, Rect, String)> {
-        let scene = self.overlay_runtime_state(&self.scene);
+        let scene = self.live_paint_scene();
         let page = scene.active_page()?;
         for node in &page.children {
             if let Some(hit) = self.deepest_mapped_in(node, x, y) {

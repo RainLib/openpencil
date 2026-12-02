@@ -6,7 +6,10 @@
 //! host's state + decoration on top of it.
 
 use op_editor_core::PreviewDeviceKind;
-use op_editor_ui::{Point2D, Rect};
+use op_editor_ui::{Point2D, Rect, RenderBackend};
+
+use super::preview_frame_raster::FrameRasterInput;
+use crate::backend::NativeFrameBackend;
 
 pub(crate) use op_preview_core::device_frame::{
     compute_frame_geometry, device_scene_point, device_surface_at, frame_radius,
@@ -37,6 +40,7 @@ impl super::WidgetHostNative {
 
     pub(crate) fn clear_device_preview_state(&mut self) {
         self.preview_device_frame = None;
+        self.preview_frame_raster = Default::default();
         self.preview_scroll_y = 0.0;
         self.sync_in_view_viewport();
         self.preview_manual_pick = None;
@@ -194,6 +198,7 @@ impl super::WidgetHostNative {
         viewport_h: f32,
     ) {
         self.preview_manual_pick = Some(kind);
+        self.preview_frame_raster = Default::default();
         self.editor_state.editor_ui.preview.device = Some(kind);
         self.preview_scroll_y = 0.0;
         self.preview_surface_capture = None;
@@ -235,10 +240,30 @@ impl super::WidgetHostNative {
     /// un-settled end of the animation (`chrome_blend`) — see
     /// `preview::ModeTransition`'s module doc for why content itself
     /// needs no separate fade.
-    pub(crate) fn paint_device_frame(
-        &self,
-        frame_backend: &mut dyn op_editor_ui::RenderBackend,
+    #[cfg(test)]
+    pub(crate) fn paint_device_frame(&self, backend: &mut impl RenderBackend, canvas_rect: Rect) {
+        self.paint_device_frame_using(backend, canvas_rect, |_, _, _| false);
+    }
+
+    pub(super) fn paint_cached_device_frame(
+        &mut self,
+        backend: &mut NativeFrameBackend<'_>,
         canvas_rect: Rect,
+    ) {
+        let mut cache = std::mem::take(&mut self.preview_frame_raster);
+        #[cfg(target_os = "macos")]
+        cache.set_browser_fonts(&self.editor_state.browser_fonts);
+        self.paint_device_frame_using(backend, canvas_rect, |backend, session, input| {
+            cache.paint(backend, session, input)
+        });
+        self.preview_frame_raster = cache;
+    }
+
+    fn paint_device_frame_using<B: RenderBackend>(
+        &self,
+        frame_backend: &mut B,
+        canvas_rect: Rect,
+        paint_raster: impl FnOnce(&mut B, &crate::preview::PreviewSession, FrameRasterInput<'_>) -> bool,
     ) {
         let Some(session) = self.preview.as_ref() else {
             return;
@@ -322,16 +347,34 @@ impl super::WidgetHostNative {
             // Track C-3: routes to the plain single-layer `paint_framed`
             // when idle, or composites the outgoing/entering screens for
             // an in-flight push/pop/replace transition.
-            session.paint_framed_animated(
-                frame_backend,
-                &root_id,
-                content_clip,
-                content_origin,
-                device_frame.fit,
-                pinned_paint.as_ref(),
-                pinned_top_paint.as_ref(),
-                self.now_ms,
-            );
+            let rendered = active_mode_transition.is_none()
+                && paint_raster(
+                    frame_backend,
+                    session,
+                    FrameRasterInput {
+                        root_id: &root_id,
+                        clip: content_clip,
+                        origin: device_frame.content_origin,
+                        fit: device_frame.fit,
+                        bezel: bezel_fill,
+                        scroll: self.preview_scroll_y * device_frame.fit,
+                        scroll_extent: scroll_max(device_frame) * device_frame.fit,
+                        bottom: pinned_paint.as_ref(),
+                        top: pinned_top_paint.as_ref(),
+                    },
+                );
+            if !rendered {
+                session.paint_framed_animated(
+                    frame_backend,
+                    &root_id,
+                    content_clip,
+                    content_origin,
+                    device_frame.fit,
+                    pinned_paint.as_ref(),
+                    pinned_top_paint.as_ref(),
+                    self.now_ms,
+                );
+            }
         }
 
         // The outward ring masks square clip bleed without covering the
@@ -407,17 +450,19 @@ impl super::WidgetHostNative {
         y: f32,
         viewport_w: f32,
         viewport_h: f32,
-    ) {
+    ) -> bool {
         use op_editor_ui::widgets::PreviewDeviceSwitcher;
         if self.preview.is_none() {
-            return;
+            return false;
         }
         let canvas = self.preview_canvas_rect(viewport_w, viewport_h);
         let hit = PreviewDeviceSwitcher::hit_test(canvas, Point2D::new(x, y));
         if self.editor_state.editor_ui.preview.switcher_hover != hit {
             self.editor_state.editor_ui.preview.switcher_hover = hit;
             self.mark_dirty();
+            return true;
         }
+        false
     }
 
     fn preview_switcher_labels(&self) -> [&'static str; 3] {

@@ -399,6 +399,33 @@ pub fn translate_subtree(node: &mut PenNode, dx: f64, dy: f64) {
     base.y = Some(base.y.unwrap_or(0.0) + dy);
 }
 
+/// Move a single unlocked/visible node and stop at its first match.
+/// A flex-managed match returns `Some(false)` so callers still stop.
+pub(crate) fn translate_first_match(
+    nodes: &mut [PenNode],
+    id: &NodeId,
+    dx: f64,
+    dy: f64,
+    parent_is_flex: bool,
+) -> Option<bool> {
+    if let Some(index) = nodes.iter().position(|node| node.id_str() == id.as_str()) {
+        if !parent_is_flex {
+            translate_subtree(&mut nodes[index], dx, dy);
+        }
+        return Some(!parent_is_flex);
+    }
+    for node in nodes.iter_mut().filter(|node| node.children().is_some()) {
+        let is_flex = node.is_auto_layout_container();
+        if let Some(result) = node
+            .children_mut()
+            .and_then(|children| translate_first_match(children, id, dx, dy, is_flex))
+        {
+            return Some(result);
+        }
+    }
+    None
+}
+
 /// Locate `target`'s parent container anywhere in the forest.
 /// `Some((None, idx))` when `target` sits at the top level,
 /// `Some((Some(parent_id), idx))` for a nested target, `None` when
@@ -418,6 +445,28 @@ pub fn find_parent_and_index(
         }
     }
     None
+}
+
+/// Append the parent chain, nearest first, with the same sibling-first
+/// search order as `find_parent_and_index`. Missing targets append nothing.
+pub(super) fn collect_ancestor_ids(
+    siblings: &[PenNode],
+    target: &NodeId,
+    out: &mut Vec<NodeId>,
+) -> bool {
+    if siblings.iter().any(|node| node.id_str() == target.as_str()) {
+        return true;
+    }
+    for sibling in siblings {
+        if sibling
+            .children()
+            .is_some_and(|children| collect_ancestor_ids(children, target, out))
+        {
+            out.extend(NodeId::new_opt(sibling.id_str()));
+            return true;
+        }
+    }
+    false
 }
 
 /// Insert `node` into the container `parent` (`None` = top level) at

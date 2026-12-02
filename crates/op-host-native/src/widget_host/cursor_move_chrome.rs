@@ -276,7 +276,8 @@ impl WidgetHostNative {
         };
         if new_canvas_hover != self.editor_state.editor_ui.canvas_hover_node {
             self.editor_state.editor_ui.canvas_hover_node = new_canvas_hover;
-            self.mark_dirty();
+            // A clean artwork raster does not contain the transient outline.
+            self.drop_baked_hover_pan_cache();
             return true;
         }
         // Fold stale-hover clearing into the repaint signal.

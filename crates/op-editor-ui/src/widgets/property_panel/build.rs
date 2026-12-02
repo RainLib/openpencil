@@ -189,8 +189,10 @@ impl PropertyPanel {
                 ),
             };
             let is_instance = matches!(authored_node, Some(jian_ops_schema::node::PenNode::Ref(_)));
-            let display_node = display.or_else(|| authored_node.cloned())?;
-            let node = &display_node;
+            // Snapshots only borrow the source. Cloning an ordinary Frame
+            // here copied its entire subtree (including imported assets) on
+            // every paint, even when only the camera had moved.
+            let node = display.as_ref().or(authored_node)?;
             let fill_type = op_editor_core::first_fill_type(node);
             let variable_name = |raw: Option<&str>| {
                 raw.and_then(|value| value.strip_prefix('$'))

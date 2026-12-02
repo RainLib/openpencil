@@ -50,7 +50,10 @@ mod blur_inputs_tests;
 mod boolean_op;
 #[cfg(test)]
 mod canvas_drag_transition_tests;
+mod canvas_overview_pan;
+mod canvas_damage_tiles;
 mod canvas_pan_cache;
+mod canvas_rigid_drag;
 mod canvas_scene_patch;
 mod canvas_select_drag;
 #[cfg(test)]
@@ -211,6 +214,7 @@ mod preview_edge_swipe;
 mod preview_edge_swipe_tests;
 mod preview_effects;
 mod preview_frame;
+mod preview_frame_raster;
 #[cfg(test)]
 #[cfg(all(test, not(target_os = "windows")))]
 mod preview_frame_tests;
@@ -512,6 +516,9 @@ pub struct WidgetHostNative {
     /// Offscreen canvas layer serving pure-pan frames during a live
     /// gesture. See `widget_host/canvas_pan_cache.rs`.
     pub(in crate::widget_host) pan_cache: Option<canvas_pan_cache::CanvasPanCache>,
+    overview_pan: canvas_overview_pan::OverviewPan,
+    rigid_drag_raster: canvas_rigid_drag::DragRasterCache,
+    moving_raster_warmup: canvas_rigid_drag::MovingRasterWarmup,
     /// Progressive gesture-end quality restore over `pan_cache`.
     pub(in crate::widget_host) pan_cache_restore: Option<canvas_pan_cache::PanCacheRestore>,
     /// Frames served by a pan-cache blit (test observability).
@@ -566,6 +573,7 @@ pub struct WidgetHostNative {
     /// document JSON, dropped on exit so the document stays untouched.
     pub(in crate::widget_host) preview: Option<crate::preview::PreviewSession>,
     pub(in crate::widget_host) preview_device_frame: Option<preview_frame::DeviceFrame>,
+    preview_frame_raster: preview_frame_raster::PreviewFrameRaster,
     pub(in crate::widget_host) preview_scroll_y: f32,
     pub(in crate::widget_host) preview_manual_pick: Option<PreviewDeviceKind>,
     pub(in crate::widget_host) preview_surface_capture: Option<preview_frame::PreviewSurface>,

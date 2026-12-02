@@ -24,6 +24,7 @@ use crate::payload::linked_pen::LinkedPenProjection;
 use crate::{CanvasStrokeGeometry, CanvasTextMeasure};
 
 mod component_previews;
+mod root_drop;
 pub use component_previews::ComponentPreviews;
 
 /// The inputs of the last layout-scene build, retained so an unchanged refresh

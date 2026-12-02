@@ -1,6 +1,5 @@
 //! Press-path tests for selection promotion / enter-group and the
 //! node-drag release commit (auto-layout reorder + reparent-to-root).
-//!
 
 use super::{CursorHint, NodeDragState, WidgetHostNative};
 use op_editor_core::{NodeId, PenNodeExt, Tool};

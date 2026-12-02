@@ -126,6 +126,11 @@ impl LayerPanel {
         Self::from_editor_owned(state, layer_panel_cache::UNOWNED)
     }
 
+    /// Retain this owner's cached rows after a position-only edit.
+    pub fn advance_geometry_revision(owner: u64, previous: u64, next: u64) {
+        layer_panel_cache::advance_geometry_revision(owner, previous, next);
+    }
+
     /// Owner-scoped build for a persistent host's paint and event paths.
     /// Resolves the row model through the thread-local cache scoped to
     /// `owner`; rebuilds only when the document revision / active page /

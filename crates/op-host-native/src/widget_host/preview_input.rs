@@ -248,20 +248,32 @@ impl WidgetHostNative {
         screen_x: f32,
         screen_y: f32,
     ) -> bool {
+        self.preview_move(pointer_id, screen_x, screen_y).0
+    }
+
+    /// Cursor input is routed exclusively to Play, but its being consumed
+    /// does not imply any pixels changed. The native event loop uses the
+    /// second result to decide whether to submit another GPU frame.
+    pub(super) fn preview_move_needs_redraw(&mut self, x: f32, y: f32) -> bool {
+        self.preview_move(LEGACY_PREVIEW_POINTER_ID, x, y).1
+    }
+
+    fn preview_move(&mut self, pointer_id: u32, screen_x: f32, screen_y: f32) -> (bool, bool) {
         use jian_core::gesture::pointer::{PointerKind, PointerPhase};
         let (vw, vh) = (self.last_viewport_w, self.last_viewport_h);
         let held = self.preview_pressed_pids.contains(&pointer_id);
         let Some(doc) = self.preview_doc_point(screen_x, screen_y, vw, vh) else {
+            let mut changed = false;
             if !held {
-                let cleared = self
+                changed = self
                     .preview
                     .as_mut()
                     .is_some_and(op_preview_core::PreviewSession::clear_hover);
-                if cleared {
+                if changed {
                     self.mark_dirty();
                 }
             }
-            return false;
+            return (false, changed);
         };
         // Track C-4: a held drag that crosses the edge-swipe threshold
         // fires `pop` and cancels the underlying gesture instead of
@@ -274,7 +286,7 @@ impl WidgetHostNative {
         {
             self.cancel_preview_gesture_for_edge_swipe();
             self.mark_dirty();
-            return true;
+            return (true, true);
         }
         let phase = if held {
             PointerPhase::Move
@@ -284,22 +296,26 @@ impl WidgetHostNative {
         self.preview_last_doc_by_pid
             .insert(pointer_id, (doc.x, doc.y));
         let t_ms = self.preview_pointer_time_ms();
-        let interaction_before = self
+        let hovered_before = self
             .preview
             .as_ref()
-            .map(|preview| preview.interaction().clone());
+            .and_then(|preview| preview.interaction().hovered_node())
+            .map(str::to_owned);
         let emitted = self.preview.as_mut().is_some_and(|p| {
             p.dispatch_pointer_for_id_at(pointer_id, PointerKind::Mouse, doc.x, doc.y, phase, t_ms)
         });
-        let interaction_changed = self
+        let hovered_now = self
             .preview
             .as_ref()
-            .zip(interaction_before.as_ref())
-            .is_some_and(|(preview, before)| preview.interaction() != before);
-        if emitted || interaction_changed || held {
+            .and_then(|preview| preview.interaction().hovered_node());
+        // Factual pointer samples still update every event. Author bindings
+        // and handlers report their own changes via `emitted`. Only a node
+        // boundary changes the ordinary hover appearance.
+        let changed = emitted || hovered_now != hovered_before.as_deref() || held;
+        if changed {
             self.mark_dirty();
         }
-        true
+        (true, changed)
     }
 
     /// Complete a preview drag: pointer Up at the last known document

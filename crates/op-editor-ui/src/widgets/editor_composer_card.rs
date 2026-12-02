@@ -23,13 +23,8 @@ struct DraftSize {
 }
 
 fn compact_right(panel: &AIChatPlaceholder<'_>, width: f32) -> f32 {
-    let extra =
-        if !panel.editor_column && panel.composer_sidebar_fraction == 0.0 && panel.is_streaming() {
-            28.0
-        } else {
-            0.0
-        };
-    COMPACT_TEXT_RIGHT + footer::model_label_width(panel, width) + extra
+    let dock = Rect::xywh(0.0, 0.0, width, COMPOSER_REST_HEIGHT);
+    footer::footer(panel, dock).map_or(COMPACT_TEXT_RIGHT, |row| width - row.run.origin.x + 10.0)
 }
 
 fn compact_width(panel: &AIChatPlaceholder<'_>, width: f32) -> f32 {

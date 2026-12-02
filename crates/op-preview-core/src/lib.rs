@@ -139,7 +139,7 @@ pub use error::{PreviewEnterError, PreviewLayoutError};
 pub use mode_transition::{lerp_color, ModeTransition, ModeTransitionKind};
 /// Pinned paint tracking for caret animation — used by the host integration layer.
 #[allow(unused_imports)]
-pub use present::PinnedPaint;
+pub use present::{PinnedPaint, StaticFramedScene};
 /// The live preview runtime session — constructed by
 /// [`PreviewSession::enter`] from a snapshot of the editor document.
 pub use session::PreviewSession;

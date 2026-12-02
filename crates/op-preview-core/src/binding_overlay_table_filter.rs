@@ -147,6 +147,7 @@ impl crate::session::PreviewSession {
             page,
             self.measure.clone(),
         );
+        self.framed_scene_revision = std::rc::Rc::new(());
         self.binding_overlay.clamp_scroll_after_filter(&self.scene);
     }
 }

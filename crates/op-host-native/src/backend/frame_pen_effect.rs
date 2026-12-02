@@ -140,7 +140,9 @@ impl NativeFrameBackend<'_> {
                 &target.effect.scale,
                 target.effect.scale.replace(Some(scale)),
             );
-            with_pen_effect_painter(frame, scale, target.clone(), paint)
+            op_editor_ui::tracked_text::with_tracked_text(frame, target.clone(), |frame| {
+                with_pen_effect_painter(frame, scale, target.clone(), paint)
+            })
         })
     }
 

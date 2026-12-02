@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::canvas_text_metrics::{self, CanvasTextMeasurements};
-use jian_core::document::NodeKey;
+use jian_core::document::{NodeData, NodeKey};
 use jian_core::layout::resolve::node_is_stack_container;
 use op_editor_core::PenNodeExt;
 
@@ -125,16 +125,58 @@ fn compute_layout(
     measure: Rc<dyn MeasureBackend>,
     canvas_text: Option<&CanvasTextMeasurements<'_>>,
 ) {
-    let (root_w, root_h) = root_available_size(root);
-    let mut tree = NodeTree::new();
     let mut layout_node = root.clone();
     if let Some(measurements) = canvas_text {
         canvas_text_metrics::apply(&mut layout_node, measurements);
     }
-    tree.insert_subtree(layout_node, None);
+    let tree = layout_only_tree(layout_node);
+    collect_layout_rects(root, &tree, out, measure, canvas_text);
+}
+
+/// Layout needs the node's own schema and the indexed child links. Move
+/// descendants out of the one owned schema copy rather than copying every
+/// subtree into each ancestor's slot as the runtime document tree does.
+fn layout_only_tree(root: PenNode) -> NodeTree {
+    fn insert(tree: &mut NodeTree, mut schema: PenNode, parent: Option<NodeKey>) -> NodeKey {
+        let children = if schema.children().is_some() {
+            schema
+                .children_mut()
+                .map(std::mem::take)
+                .unwrap_or_default()
+        } else {
+            Vec::new()
+        };
+        let id = schema.id_str().to_owned();
+        let key = tree.nodes.insert(NodeData {
+            schema,
+            parent,
+            children: Vec::with_capacity(children.len()),
+        });
+        tree.by_id.insert(id, key);
+        for child in children {
+            let child = insert(tree, child, Some(key));
+            tree.nodes[key].children.push(child);
+        }
+        key
+    }
+
+    let mut tree = NodeTree::new();
+    let root = insert(&mut tree, root, None);
+    tree.roots.push(root);
+    tree
+}
+
+fn collect_layout_rects(
+    root: &PenNode,
+    tree: &NodeTree,
+    out: &mut BTreeMap<String, [f32; 4]>,
+    measure: Rc<dyn MeasureBackend>,
+    canvas_text: Option<&CanvasTextMeasurements<'_>>,
+) {
+    let (root_w, root_h) = root_available_size(root);
     // Preview must use its injected runtime backend for paint geometry too.
     let mut engine = LayoutEngine::with_backend(measure);
-    let Ok(taffy_roots) = engine.build(&tree) else {
+    let Ok(taffy_roots) = engine.build(tree) else {
         return;
     };
     let Some(root_id) = taffy_roots.first() else {
@@ -151,7 +193,7 @@ fn compute_layout(
     // further adjustment here.
     let mut exact_paths = Vec::new();
     for (id_str, node_key) in tree.by_id.iter() {
-        if uses_exact_svg_bounds(&tree, *node_key) {
+        if uses_exact_svg_bounds(tree, *node_key) {
             exact_paths.push(*node_key);
         }
         if let Some(rect) = engine.node_rect(*node_key) {
@@ -213,3 +255,7 @@ fn uses_exact_svg_bounds(tree: &NodeTree, key: NodeKey) -> bool {
 pub fn layout_measure_backend() -> Rc<dyn MeasureBackend> {
     LAYOUT_MEASURE_BACKEND.with(Rc::clone)
 }
+
+#[cfg(test)]
+#[path = "pages_tests.rs"]
+mod tests;
