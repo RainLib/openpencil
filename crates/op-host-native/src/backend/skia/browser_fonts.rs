@@ -71,6 +71,7 @@ impl NativeBackend {
             self.paragraph_baseline = jian_skia::ParagraphBaseline::new(&resolver);
             self.shaped_text = super::shaped_text::ShapedText::new(&resolver);
             self.font_resolver = resolver;
+            self.text_runs = Default::default();
             self.browser_fonts = fonts.clone();
         }
     }

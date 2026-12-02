@@ -83,6 +83,7 @@ mod path;
 mod runtime_uniforms;
 mod shaped_text;
 mod text;
+mod text_runs;
 #[cfg(test)]
 use image::{cover_rect, figma_image_local_matrix, image_adjustment_matrix};
 pub use image_diagnostics::{
@@ -103,6 +104,7 @@ pub struct NativeBackend {
     /// jian-skia's `SkiaMeasure`, so geometry sees the same typeface
     /// and synthetic-bold branch the painter uses.
     font_resolver: jian_skia::FontResolver,
+    text_runs: text_runs::TextRuns,
     #[cfg(target_os = "macos")]
     browser_fonts: op_editor_core::browser_fonts::BrowserFonts,
     /// Cached Paragraph shaper used only for authored line-box baselines.
@@ -265,6 +267,7 @@ impl NativeBackend {
             skia,
             dpi,
             font_resolver,
+            text_runs: Default::default(),
             #[cfg(target_os = "macos")]
             browser_fonts: Default::default(),
             paragraph_baseline,

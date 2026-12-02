@@ -58,6 +58,7 @@ pub mod scene_bounds;
 pub mod shader_clock;
 pub mod svg_export;
 pub mod theme;
+pub mod tracked_text;
 pub mod util;
 pub mod web_style_guides;
 pub mod widgets;
